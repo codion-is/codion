@@ -1,0 +1,3 @@
+is.codion.framework.json.domain.CustomEntityObjectMapperConfigurer
+is.codion.framework.json.domain.DuplicateConfigurers$First
+is.codion.framework.json.domain.DuplicateConfigurers$Second

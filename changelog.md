@@ -15,6 +15,7 @@ Codion Change Log
 - EntityObjectMapper.parameter() and returnType() now return the type registered via EntityObjectMapper.Builder.parameter() and returnType(), throwing IllegalStateException in case none is, EntityObjectMapper.JsonType removed.
 - EntityObjectMapper.Factory.configure() added, configuring the builder, replacing Factory.entityObjectMapper(), EntityObjectMapper.builder() and entityObjectMapper() now applying the configuration of the Factory supporting the domain, every mapper of the domain then carrying it, Factory.instance() removed.
 - EntityObjectMapper.module() removed.
+- EntityObjectMapper.Factory renamed Configurer, AbstractFactory AbstractConfigurer, supports() replaced by domainType(), EntityObjectMapper.builder() now parameterless, starting with Builder.EntitiesStep, whose entities() throws IllegalStateException in case more than one Configurer is registered for the domain, where the first one found was used.
 ### is.codion.framework.json.db
 - DatabaseObjectMapper bug fixed, it is now configured as the EntityObjectMapper it is based on, where it had only its serializers and deserializers, a java.time value failing over a JSON connection as a function, procedure or report parameter or return value, or in the values of select(Column, Select), and a decimal read as a Double where no type was declared.
 ### is.codion.tools.generator.domain

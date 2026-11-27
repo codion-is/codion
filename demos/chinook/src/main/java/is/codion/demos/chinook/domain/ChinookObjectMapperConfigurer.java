@@ -31,9 +31,9 @@ import is.codion.framework.json.domain.EntityObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 // tag::procedureFunction[]
-public final class ChinookObjectMapperFactory extends EntityObjectMapper.AbstractFactory {
+public final class ChinookObjectMapperConfigurer extends EntityObjectMapper.AbstractConfigurer {
 
-	public ChinookObjectMapperFactory() {
+	public ChinookObjectMapperConfigurer() {
 		super(Chinook.DOMAIN);
 	}
 

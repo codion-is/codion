@@ -60,13 +60,15 @@ import java.util.ServiceLoader;
 import java.util.function.Consumer;
 
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.StreamSupport.stream;
 
 /**
  * Entity object mapper for mapping {@link Entity} and {@link Entity.Key} to and from JSON.
  * <p>
- * For instances use the {@link #entityObjectMapper(Entities)} factory method or a {@link #builder(Entities)},
- * which starts from the configuration of the {@link Factory} supporting the domain, in case one is registered as a service.
+ * For instances use the {@link #entityObjectMapper(Entities)} factory method or a {@link #builder()},
+ * which starts from the configuration of the domain's {@link Configurer}, in case one is registered as a service.
  * <p>
  * A mapper is configured by its builder only, its configuration fixed once built. It is not to be reconfigured
  * through the methods it inherits from {@link ObjectMapper}, {@code registerModule()} and {@code configure()} for example.
@@ -268,28 +270,22 @@ public final class EntityObjectMapper extends ObjectMapper {
 	}
 
 	/**
-	 * A factory method for {@link EntityObjectMapper} instances, configured by the {@link Factory}
-	 * supporting the domain, in case one is registered as a service.
+	 * A factory method for {@link EntityObjectMapper} instances, configured by the domain's {@link Configurer},
+	 * in case one is registered as a service.
 	 * @param entities the domain entities
 	 * @return a new {@link EntityObjectMapper} instance based on the given entities
-	 * @see #builder(Entities)
+	 * @throws IllegalStateException in case more than one {@link Configurer} is registered for the domain
+	 * @see #builder()
 	 */
 	public static EntityObjectMapper entityObjectMapper(Entities entities) {
-		return builder(entities).build();
+		return builder().entities(entities).build();
 	}
 
 	/**
-	 * Returns a new {@link Builder}, configured by the {@link Factory} supporting the domain,
-	 * in case one is registered as a service.
-	 * @param entities the domain entities
-	 * @return a new {@link Builder} instance based on the given entities
-	 * @see Factory#configure(Builder)
+	 * @return a {@link Builder.EntitiesStep}
 	 */
-	public static Builder builder(Entities entities) {
-		DefaultBuilder builder = new DefaultBuilder(entities);
-		factory(entities.domainType()).ifPresent(factory -> factory.configure(builder));
-
-		return builder;
+	public static Builder.EntitiesStep builder() {
+		return DefaultBuilder.ENTITIES_STEP;
 	}
 
 	/**
@@ -301,9 +297,25 @@ public final class EntityObjectMapper extends ObjectMapper {
 	 * resolves, which is what JSON avoids. A generic type is registered via a {@link TypeReference},
 	 * {@code new TypeReference<List<Track>>() {}}, whose type arguments, unlike those of a {@link Class},
 	 * survive to the deserialization site.
-	 * @see #builder(Entities)
+	 * @see #builder()
 	 */
 	public interface Builder {
+
+		/**
+		 * The first step in building a {@link EntityObjectMapper}
+		 */
+		interface EntitiesStep {
+
+			/**
+			 * Returns a new {@link Builder}, configured by the domain's {@link Configurer},
+			 * in case one is registered as a service.
+			 * @param entities the domain entities
+			 * @return a new {@link Builder} instance based on the given entities
+			 * @throws IllegalStateException in case more than one {@link Configurer} is registered for the domain
+			 * @see Configurer#configure(Builder)
+			 */
+			Builder entities(Entities entities);
+		}
 
 		/**
 		 * @param includeForeignKeyValues true if the entities referenced via foreign keys should be included in serialized entities
@@ -453,61 +465,66 @@ public final class EntityObjectMapper extends ObjectMapper {
 	/**
 	 * Configures the {@link EntityObjectMapper} instances of a domain: the serializers and deserializers of its
 	 * custom types, and the parameter and return types of its procedures, functions and reports.
-	 * Applied by {@link EntityObjectMapper#builder(Entities)} for the domain the factory {@link #supports(DomainType) supports},
-	 * the first one found if several do.
+	 * Applied by {@link Builder.EntitiesStep#entities(Entities)} for its {@link #domainType()}, a single one registered per domain.
 	 * <p>
-	 * Exposed as a service, {@link AbstractFactory} provided for extension.
+	 * Exposed as a service, {@link AbstractConfigurer} provided for extension.
 	 */
-	public interface Factory {
+	public interface Configurer {
 
 		/**
-		 * Configures the given builder, called by {@link EntityObjectMapper#builder(Entities)}
+		 * @return the type of the domain whose mappers this configurer configures
+		 */
+		DomainType domainType();
+
+		/**
+		 * Configures the given builder, called by {@link Builder.EntitiesStep#entities(Entities)}
 		 * before the builder is returned.
 		 * @param builder the builder to configure
 		 */
 		void configure(Builder builder);
-
-		/**
-		 * Returns true if this mapper factory supports the given domain type.
-		 * @param domainType the domain type
-		 * @return true if this mapper factory supports the given domain type
-		 */
-		boolean supports(DomainType domainType);
 	}
 
 	/**
-	 * An abstract {@link Factory} implementation supporting a single domain, extend to configure the mappers of the domain.
+	 * An abstract {@link Configurer} implementation, extend to configure the mappers of a domain.
 	 * <p>
 	 * Subclasses should be exposed as a service.
 	 */
-	public abstract static class AbstractFactory implements Factory {
+	public abstract static class AbstractConfigurer implements Configurer {
 
 		private final DomainType domainType;
 
 		/**
-		 * Instantiates a new instance supporting the given domain type.
+		 * Instantiates a new instance, configuring the mappers of the given domain.
 		 * @param domainType the domain type
 		 */
-		protected AbstractFactory(DomainType domainType) {
+		protected AbstractConfigurer(DomainType domainType) {
 			this.domainType = requireNonNull(domainType);
 		}
 
 		@Override
-		public final boolean supports(DomainType domainType) {
-			return this.domainType.equals(requireNonNull(domainType));
+		public final DomainType domainType() {
+			return domainType;
 		}
 	}
 
-	private static Optional<Factory> factory(DomainType domainType) {
+	private static Optional<Configurer> configurer(DomainType domainType) {
 		try {
-			Optional<Factory> factory = stream(ServiceLoader.load(Factory.class).spliterator(), false)
-							.filter(mapperFactory -> mapperFactory.supports(domainType))
-							.findFirst();
-			if (!factory.isPresent()) {
-				LOG.debug("No EntityObjectMapper.Factory registered for domain: {}", domainType);
+			List<Configurer> configurers = stream(ServiceLoader.load(Configurer.class).spliterator(), false)
+							.filter(configurer -> configurer.domainType().equals(domainType))
+							.collect(toList());
+			if (configurers.size() > 1) {
+				throw new IllegalStateException("More than one EntityObjectMapper.Configurer registered for domain: " + domainType + ", "
+								+ configurers.stream()
+								.map(configurer -> configurer.getClass().getName())
+								.collect(joining(", ")));
+			}
+			if (configurers.isEmpty()) {
+				LOG.debug("No EntityObjectMapper.Configurer registered for domain: {}", domainType);
+
+				return Optional.empty();
 			}
 
-			return factory;
+			return Optional.of(configurers.get(0));
 		}
 		catch (ServiceConfigurationError e) {
 			throw Exceptions.runtime(e, ServiceConfigurationError.class);
@@ -519,6 +536,8 @@ public final class EntityObjectMapper extends ObjectMapper {
 	}
 
 	private static final class DefaultBuilder implements Builder {
+
+		private static final EntitiesStep ENTITIES_STEP = new DefaultEntitiesStep();
 
 		private final Entities entities;
 		private final Map<Class<?>, Consumer<SimpleModule>> serializers = new LinkedHashMap<>();
@@ -637,6 +656,17 @@ public final class EntityObjectMapper extends ObjectMapper {
 			//the type reference, not its raw type, a List<Track> deserialized as a
 			//List leaves the caller holding a List<LinkedHashMap>
 			return TypeFactory.defaultInstance().constructType(requireNonNull(type));
+		}
+
+		private static final class DefaultEntitiesStep implements EntitiesStep {
+
+			@Override
+			public Builder entities(Entities entities) {
+				DefaultBuilder builder = new DefaultBuilder(entities);
+				configurer(entities.domainType()).ifPresent(configurer -> configurer.configure(builder));
+
+				return builder;
+			}
 		}
 	}
 }

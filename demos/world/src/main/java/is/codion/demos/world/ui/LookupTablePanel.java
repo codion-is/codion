@@ -106,7 +106,8 @@ final class LookupTablePanel extends EntityTablePanel {
 		super(lookupModel, config -> config
 						.conditionView(SIMPLE));
 		columnSelectionPanelVisible.addConsumer(this::setColumnSelectionPanelVisible);
-		objectMapper = EntityObjectMapper.builder(lookupModel.entities())
+		objectMapper = EntityObjectMapper.builder()
+						.entities(lookupModel.entities())
 						.includeNullValues(false)
 						.build();
 		table().setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);

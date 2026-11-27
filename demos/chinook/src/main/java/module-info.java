@@ -51,8 +51,8 @@ module is.codion.framework.demos.chinook {
 	provides is.codion.common.utilities.resource.Resources
 					with is.codion.demos.chinook.i18n.ChinookResources;
 	// tag::entityObjectMapper[]
-	provides is.codion.framework.json.domain.EntityObjectMapper.Factory
-					with is.codion.demos.chinook.domain.ChinookObjectMapperFactory;
+	provides is.codion.framework.json.domain.EntityObjectMapper.Configurer
+					with is.codion.demos.chinook.domain.ChinookObjectMapperConfigurer;
 	// end::entityObjectMapper[]
 	// tag::entityPersistence[]
 	provides is.codion.framework.model.EntityPersistence.Factory

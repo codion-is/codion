@@ -26,11 +26,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 
 import java.time.LocalDate;
 
-public final class TestObjectMapperFactory implements EntityObjectMapper.Factory {
+public final class TestObjectMapperConfigurer implements EntityObjectMapper.Configurer {
 
 	@Override
-	public boolean supports(DomainType domainType) {
-		return TestDomain.DOMAIN.equals(domainType);
+	public DomainType domainType() {
+		return TestDomain.DOMAIN;
 	}
 
 	@Override

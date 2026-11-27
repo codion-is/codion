@@ -798,14 +798,14 @@ include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=con
 include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=converter]
 ----
 
-When using the HTTP connection in an application using a custom data type, you must implement an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Factory.html[EntityObjectMapper.Factory], adding a serializer and deserializer for the custom types to the {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Builder.html[EntityObjectMapper.Builder] it configures, that of every {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.html[EntityObjectMapper] built for the domain.
+When using the HTTP connection in an application using a custom data type, you must implement an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Configurer.html[EntityObjectMapper.Configurer], adding a serializer and deserializer for the custom types to the {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Builder.html[EntityObjectMapper.Builder] it configures, that of every {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.html[EntityObjectMapper] built for the domain.
 
 [source,java,indent=0]
 ----
-include::{dir-world-source}/is/codion/demos/world/domain/WorldObjectMapperFactory.java[tags=customSerializer]
+include::{dir-world-source}/is/codion/demos/world/domain/WorldObjectMapperConfigurer.java[tags=customSerializer]
 ----
 
-This *EntityObjectMapper.Factory* must be exposed to the ServiceLoader.
+This *EntityObjectMapper.Configurer* must be exposed to the ServiceLoader.
 
 _src/main/java/module-info.java_
 

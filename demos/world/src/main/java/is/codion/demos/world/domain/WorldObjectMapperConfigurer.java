@@ -35,12 +35,12 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import java.io.IOException;
 
 // tag::customSerializer[]
-public final class WorldObjectMapperFactory extends EntityObjectMapper.AbstractFactory {
+public final class WorldObjectMapperConfigurer extends EntityObjectMapper.AbstractConfigurer {
 
 	private static final String LATITUDE = "latitude";
 	private static final String LONGITUDE = "longitude";
 
-	public WorldObjectMapperFactory() {
+	public WorldObjectMapperConfigurer() {
 		super(World.DOMAIN);
 	}
 

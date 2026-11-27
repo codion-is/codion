@@ -14,29 +14,28 @@
  * You should have received a copy of the GNU General Public License
  * along with Codion.  If not, see <https://www.gnu.org/licenses/>.
  *
- * Copyright (c) 2026, Björn Darri Sigurðsson.
+ * Copyright (c) 2025 - 2026, Björn Darri Sigurðsson.
  */
-package is.codion.plugin.jasperreports;
+package is.codion.framework.servlet;
 
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.json.domain.EntityObjectMapper;
-import is.codion.plugin.jasperreports.TestDomain.Employee;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 
-public final class TestObjectMapperFactory implements EntityObjectMapper.Factory {
+public final class TestObjectMapperConfigurer implements EntityObjectMapper.Configurer {
 
 	@Override
-	public boolean supports(DomainType domainType) {
-		return TestDomain.DOMAIN.equals(domainType);
+	public DomainType domainType() {
+		return TestDomain.DOMAIN;
 	}
 
 	@Override
 	public void configure(EntityObjectMapper.Builder builder) {
-		//the reports return bytes, which JSON base64 encodes, so a JSON connection carries them
-		builder.parameter(Employee.PDF_REPORT, new TypeReference<>() {})
-						.returnType(Employee.PDF_REPORT, byte[].class)
-						.parameter(Employee.SERIALIZED_REPORT, new TypeReference<>() {})
-						.returnType(Employee.SERIALIZED_REPORT, byte[].class);
+		builder.parameter(TestDomain.FUNCTION, new TypeReference<>() {})
+						.parameter(TestDomain.PROCEDURE, new TypeReference<>() {})
+						.parameter(TestDomain.REPORT, String.class)
+						.returnType(TestDomain.REPORT, String.class)
+						.returnType(TestDomain.FUNCTION, new TypeReference<>() {});
 	}
 }

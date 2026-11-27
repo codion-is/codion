@@ -20,9 +20,9 @@
  * JSON serialization for domain related classes.
  * <ul>
  * <li>{@link is.codion.framework.json.domain.EntityObjectMapper}
- * <li>{@link is.codion.framework.json.domain.EntityObjectMapper.Factory}
+ * <li>{@link is.codion.framework.json.domain.EntityObjectMapper.Configurer}
  * </ul>
- * @uses is.codion.framework.json.domain.EntityObjectMapper.Factory
+ * @uses is.codion.framework.json.domain.EntityObjectMapper.Configurer
  */
 @org.jspecify.annotations.NullMarked
 module is.codion.framework.json.domain {
@@ -33,5 +33,5 @@ module is.codion.framework.json.domain {
 
 	exports is.codion.framework.json.domain;
 
-	uses is.codion.framework.json.domain.EntityObjectMapper.Factory;
+	uses is.codion.framework.json.domain.EntityObjectMapper.Configurer;
 }

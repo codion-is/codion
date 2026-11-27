@@ -201,7 +201,7 @@ public final class EntityObjectMapperTest {
 
 	@Test
 	void entityForeignKeys() throws JsonProcessingException {
-		EntityObjectMapper mapper = EntityObjectMapper.builder(entities).includeForeignKeyValues(true).build();
+		EntityObjectMapper mapper = EntityObjectMapper.builder().entities(entities).includeForeignKeyValues(true).build();
 
 		Entity dept = entities.entity(Department.TYPE)
 						.with(Department.DEPTNO, 1)
@@ -395,7 +395,7 @@ public final class EntityObjectMapperTest {
 						.with(Employee.SALARY, null)
 						.build();
 
-		EntityObjectMapper excluding = EntityObjectMapper.builder(entities)
+		EntityObjectMapper excluding = EntityObjectMapper.builder().entities(entities)
 						.includeForeignKeyValues(false)
 						.includeNullValues(false)
 						.build();
@@ -424,13 +424,13 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
-	void factory() throws JsonProcessingException {
-		//CustomEntityObjectMapperFactory, a service supporting the test domain, configures every builder
+	void configurer() throws JsonProcessingException {
+		//CustomEntityObjectMapperConfigurer, a service configuring the test domain's mappers, configures every builder
 		Custom custom = new Custom("a value");
 		assertEquals("{\"value\":\"a value\"}", mapper.writeValueAsString(custom));
 		assertEquals(custom.value, mapper.readValue(mapper.writeValueAsString(custom), Custom.class).value);
 
-		EntityObjectMapper replaced = EntityObjectMapper.builder(entities)
+		EntityObjectMapper replaced = EntityObjectMapper.builder().entities(entities)
 						.serializer(Custom.class, new StdSerializer<Custom>(Custom.class) {
 							@Override
 							public void serialize(Custom value, JsonGenerator generator, SerializerProvider provider) throws IOException {
@@ -439,6 +439,15 @@ public final class EntityObjectMapperTest {
 						})
 						.build();
 		assertEquals("\"a value\"", replaced.writeValueAsString(custom));
+	}
+
+	@Test
+	void moreThanOneConfigurer() {
+		//DuplicateConfigurers.First and Second, both services for the one domain
+		IllegalStateException exception = assertThrows(IllegalStateException.class,
+						() -> EntityObjectMapper.builder().entities(new DuplicateConfigurers().entities()));
+		assertEquals("More than one EntityObjectMapper.Configurer registered for domain: duplicateConfigurers, "
+						+ DuplicateConfigurers.First.class.getName() + ", " + DuplicateConfigurers.Second.class.getName(), exception.getMessage());
 	}
 
 	@Test
@@ -463,7 +472,7 @@ public final class EntityObjectMapperTest {
 		assertEquals("No json return type for report: report registered, "
 						+ "register one via EntityObjectMapper.Builder.returnType(reportType, type)", exception.getMessage());
 
-		EntityObjectMapper registered = EntityObjectMapper.builder(entities)
+		EntityObjectMapper registered = EntityObjectMapper.builder().entities(entities)
 						.parameter(function, new TypeReference<List<String>>() {})
 						.returnType(function, Integer.class)
 						.parameter(procedure, String.class)

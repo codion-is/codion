@@ -33,19 +33,19 @@ The entity definitions served by the *entities route* deliberately omit these: t
 == Registering operation types
 
 Entities, keys and conditions serialize out of the box.
-The parameter and return values of database <<manual.adoc#_procedures_functions, procedures, functions>> and reports are domain-specific types, so the domain registers how they travel, in an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Factory.html[EntityObjectMapper.Factory]:
+The parameter and return values of database <<manual.adoc#_procedures_functions, procedures, functions>> and reports are domain-specific types, so the domain registers how they travel, in an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Configurer.html[EntityObjectMapper.Configurer]:
 
 [source,java,indent=0]
 ----
-include::{dir-chinook-source}/is/codion/demos/chinook/domain/ChinookObjectMapperFactory.java[tags=procedureFunction]
+include::{dir-chinook-source}/is/codion/demos/chinook/domain/ChinookObjectMapperConfigurer.java[tags=procedureFunction]
 ----
 
 Registration is mandatory for the operations a JSON client calls — a function with an unregistered return type fails at the first call, with a message naming the function and the registration site.
-Both client and server resolve these registrations from the same factory, so there is one source of truth and no type name ever crosses the wire.
+Both client and server resolve these registrations from the same configurer, so there is one source of truth and no type name ever crosses the wire.
 
-The factory is discovered via the *ServiceLoader*, so it must be registered as a service provider — in *module-info.java* for the module path, and in *META-INF/services* for clients running on the classpath, Android included, where JPMS *provides* clauses are inert.
+The configurer is discovered via the *ServiceLoader*, so it must be registered as a service provider — in *module-info.java* for the module path, and in *META-INF/services* for clients running on the classpath, Android included, where JPMS *provides* clauses are inert.
 
-TIP: Keeping the mapper factory in its own module, depending only on the domain API, lets clients that need it (HTTP/JSON) include it while others (local, RMI) skip it — and keeps Jackson off the classpaths that don't need it.
+TIP: Keeping the mapper configurer in its own module, depending only on the domain API, lets clients that need it (HTTP/JSON) include it while others (local, RMI) skip it — and keeps Jackson off the classpaths that don't need it.
 
 == Errors
 

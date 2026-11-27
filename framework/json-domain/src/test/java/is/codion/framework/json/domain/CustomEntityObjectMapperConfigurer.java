@@ -30,9 +30,9 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
 import java.io.IOException;
 
-public final class CustomEntityObjectMapperFactory extends EntityObjectMapper.AbstractFactory {
+public final class CustomEntityObjectMapperConfigurer extends EntityObjectMapper.AbstractConfigurer {
 
-	public CustomEntityObjectMapperFactory() {
+	public CustomEntityObjectMapperConfigurer() {
 		super(TestDomain.DOMAIN);
 	}
 
