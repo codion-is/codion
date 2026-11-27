@@ -31,6 +31,7 @@ import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.model.EntityExport.Builder.AttributesStep;
+import is.codion.framework.model.EntityExport.Builder.ConnectionStep;
 import is.codion.framework.model.EntityExport.Builder.EntitiesStep;
 import is.codion.framework.model.EntityExport.Builder.OutputStep;
 
@@ -56,6 +57,8 @@ import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
 final class DefaultEntityExport implements EntityExport {
+
+	static final Builder.EntityTypeStep ENTITY_TYPE_STEP = new DefaultEntityTypeStep();
 
 	private static final String TAB = "\t";
 	private static final String SPACE = " ";
@@ -333,17 +336,25 @@ final class DefaultEntityExport implements EntityExport {
 		}
 	}
 
-	static final class DefaultEntityTypeStep implements Builder.EntityTypeStep {
+	private static final class DefaultEntityTypeStep implements Builder.EntityTypeStep {
 
-		private final EntityConnection connection;
+		@Override
+		public ConnectionStep entityType(EntityType entityType) {
+			return new DefaultConnectionStep(requireNonNull(entityType));
+		}
+	}
 
-		DefaultEntityTypeStep(EntityConnection connection) {
-			this.connection = connection;
+	private static final class DefaultConnectionStep implements ConnectionStep {
+
+		private final EntityType entityType;
+
+		private DefaultConnectionStep(EntityType entityType) {
+			this.entityType = entityType;
 		}
 
 		@Override
-		public AttributesStep entityType(EntityType entityType) {
-			return new DefaultAttributesStep(connection, requireNonNull(entityType));
+		public AttributesStep connection(EntityConnection connection) {
+			return new DefaultAttributesStep(requireNonNull(connection), entityType);
 		}
 	}
 

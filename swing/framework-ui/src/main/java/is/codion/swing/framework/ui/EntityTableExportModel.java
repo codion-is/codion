@@ -379,8 +379,9 @@ final class EntityTableExportModel {
 			@Override
 			public Path execute(ProgressReporter<Void> progress) throws Exception {
 				try (BufferedWriter output = Files.newBufferedWriter(file)) {
-					EntityExport.builder(connection)
+					EntityExport.builder()
 									.entityType(entityType)
+									.connection(connection)
 									.attributes(attributes)
 									.entities(entities)
 									.output(line -> write(line, output))
@@ -417,8 +418,9 @@ final class EntityTableExportModel {
 			@Override
 			public String execute(ProgressReporter<Void> progress) {
 				StringBuilder builder = new StringBuilder();
-				EntityExport.builder(connection)
+				EntityExport.builder()
 								.entityType(entityType)
+								.connection(connection)
 								.attributes(attributes)
 								.entities(entities)
 								.output(builder::append)

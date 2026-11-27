@@ -24,14 +24,11 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
-import is.codion.framework.model.DefaultEntityExport.DefaultEntityTypeStep;
 import is.codion.framework.model.EntityExport.Builder.EntityTypeStep;
 
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Consumer;
-
-import static java.util.Objects.requireNonNull;
 
 /**
  * <p>Exports entity data to tab separated text, optionally traversing foreign keys to include
@@ -39,16 +36,15 @@ import static java.util.Objects.requireNonNull;
  * <p>A header line is followed by a line per entity. Tabs and line breaks in headers and values are replaced by spaces,
  * and a header or value containing a double quote is quoted, its quotes doubled, as in CSV, so that Excel, for example,
  * reads it as is.
- * @see #builder(EntityConnection)
+ * @see #builder()
  */
 public interface EntityExport {
 
 	/**
-	 * @param connection the connection
-	 * @return a new {@link EntityTypeStep}
+	 * @return a {@link EntityTypeStep}
 	 */
-	static EntityTypeStep builder(EntityConnection connection) {
-		return new DefaultEntityTypeStep(requireNonNull(connection));
+	static EntityTypeStep builder() {
+		return DefaultEntityExport.ENTITY_TYPE_STEP;
 	}
 
 	/**
@@ -87,9 +83,21 @@ public interface EntityExport {
 
 			/**
 			 * @param entityType the entity type
+			 * @return the {@link ConnectionStep}
+			 */
+			ConnectionStep entityType(EntityType entityType);
+		}
+
+		/**
+		 * Specifies the connection
+		 */
+		interface ConnectionStep {
+
+			/**
+			 * @param connection the connection
 			 * @return the {@link AttributesStep}
 			 */
-			AttributesStep entityType(EntityType entityType);
+			AttributesStep connection(EntityConnection connection);
 		}
 
 		/**

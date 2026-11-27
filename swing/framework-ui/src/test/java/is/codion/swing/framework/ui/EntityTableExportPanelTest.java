@@ -587,8 +587,9 @@ public final class EntityTableExportPanelTest {
 
 	private static String header(EntityTableExportColumns columns) {
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(columns::attributes)
 						.entities(CONNECTION.select(all(Employee.TYPE).build()).iterator())
 						.output(output::append)

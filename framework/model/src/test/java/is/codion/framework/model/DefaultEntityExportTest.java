@@ -70,8 +70,9 @@ public final class DefaultEntityExportTest {
 		EntityConnection connection = CONNECTION;
 		// no included attributes, an export of nothing is a configuration error
 		StringBuilder empty = new StringBuilder();
-		assertThrows(IllegalStateException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalStateException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> {})
 						.entities(connection.select(Select.all(Employee.TYPE)
 														.orderBy(ascending(Employee.NAME))
@@ -84,8 +85,9 @@ public final class DefaultEntityExportTest {
 		Set<Entity.Key> jones = singleton(connection.selectSingle(Employee.NAME.equalTo("JONES")).primaryKey());
 
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> employee.add(Employee.NAME))
 						.keys(jones.iterator())
 						.output(output::append)
@@ -93,8 +95,9 @@ public final class DefaultEntityExportTest {
 		assertEquals("Name\nJONES\n", output.toString());
 
 		output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> employee
 										.add(Employee.NAME)
 										.add(Employee.JOB)
@@ -106,8 +109,9 @@ public final class DefaultEntityExportTest {
 		assertEquals("Name\tJob\tCommission\tHiredate\nJONES\tMANAGER\t\t04-02-1981\n", output.toString());
 
 		output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> employee
 										.add(Employee.DEPARTMENT)
 										.add(Employee.NAME)
@@ -121,20 +125,24 @@ public final class DefaultEntityExportTest {
 
 	@Test
 	void invalidPaths() {
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
-						.attributes(attributes -> attributes.add()));
+						.connection(CONNECTION)
+						.attributes(Attributes::add));
 		// an attribute of another entity
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes.add(Department.NAME)));
 		// only the last attribute may be other than a foreign key
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes.add(Employee.NAME, Employee.JOB)));
 		// an attribute not of the referenced entity
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes.add(Employee.DEPARTMENT_FK, Employee.NAME)));
 	}
 
@@ -144,8 +152,9 @@ public final class DefaultEntityExportTest {
 
 		// the attributes of a referenced entity need not follow each other
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> employee
 										.add(Employee.DEPARTMENT_FK, Department.NAME)
 										.add(Employee.NAME)
@@ -164,8 +173,9 @@ public final class DefaultEntityExportTest {
 		Set<Entity.Key> jones = singleton(CONNECTION.selectSingle(Employee.NAME.equalTo("JONES")).primaryKey());
 
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> employee
 										.add("Employee", Employee.NAME)
 										.add(Employee.JOB)
@@ -179,8 +189,9 @@ public final class DefaultEntityExportTest {
 						"JONES\tMANAGER\tKING\tDALLAS\n", output.toString());
 
 		// the path validated as without a header
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes.add("Name", Employee.NAME, Employee.JOB)));
 	}
 
@@ -197,8 +208,9 @@ public final class DefaultEntityExportTest {
 						.build();
 
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes
 										.add("The \"name\"", Employee.NAME)
 										.add("Location", Employee.DEPARTMENT_FK, Department.LOCATION))
@@ -213,8 +225,9 @@ public final class DefaultEntityExportTest {
 	@Test
 	void derived() {
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes
 										.add(Employee.DEPARTMENT_LOCATION)
 										.add(Employee.INITIAL)
@@ -234,8 +247,9 @@ public final class DefaultEntityExportTest {
 		try (EntityResultIterator iterator = connection.iterator(Select.all(Employee.TYPE)
 						.orderBy(ascending(Employee.NAME))
 						.build())) {
-			EntityExport.builder(CONNECTION)
+			EntityExport.builder()
 							.entityType(Employee.TYPE)
+							.connection(CONNECTION)
 							.attributes(employee -> captionOrder(Employee.TYPE).forEach(employee::add))
 							.entities(iterator)
 							.output(output::append)
@@ -253,8 +267,9 @@ public final class DefaultEntityExportTest {
 		try (EntityResultIterator iterator = connection.iterator(Select.all(Employee.TYPE)
 						.orderBy(ascending(Employee.NAME))
 						.build())) {
-			EntityExport.builder(CONNECTION)
+			EntityExport.builder()
 							.entityType(Employee.TYPE)
+							.connection(CONNECTION)
 							.attributes(employee -> employee
 											.add(Employee.DEPARTMENT_FK, Department.LOCATION)
 											.add(Employee.DEPARTMENT_FK, Department.NAME)
@@ -275,8 +290,9 @@ public final class DefaultEntityExportTest {
 		try (EntityResultIterator iterator = connection.iterator(Select.all(Employee.TYPE)
 						.orderBy(ascending(Employee.NAME))
 						.build())) {
-			EntityExport.builder(CONNECTION)
+			EntityExport.builder()
 							.entityType(Employee.TYPE)
+							.connection(CONNECTION)
 							.attributes(employee -> employee
 											.add(Employee.MGR_FK, Employee.DEPARTMENT_FK, Department.LOCATION)
 											.add(Employee.MGR_FK, Employee.DEPARTMENT_FK, Department.NAME)
@@ -299,8 +315,9 @@ public final class DefaultEntityExportTest {
 		try (EntityResultIterator iterator = connection.iterator(Select.all(Employee.TYPE)
 						.orderBy(ascending(Employee.NAME))
 						.build())) {
-			EntityExport.builder(CONNECTION)
+			EntityExport.builder()
 							.entityType(Employee.TYPE)
+							.connection(CONNECTION)
 							.attributes(employee -> captionOrder(employee, emptyList(), Employee.TYPE, asList(
 											singletonList(Employee.DEPARTMENT_FK),
 											singletonList(Employee.MGR_FK),
@@ -320,8 +337,9 @@ public final class DefaultEntityExportTest {
 
 		List<Entity.Key> keys = asList(jones.primaryKey(), accounting.primaryKey());
 
-		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder(CONNECTION)
+		assertThrows(IllegalArgumentException.class, () -> EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(employee -> captionOrder(Employee.TYPE).forEach(employee::add))
 						.keys(keys.iterator())
 						.output(line -> {})
@@ -343,8 +361,9 @@ public final class DefaultEntityExportTest {
 						.build();
 
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes
 										.add(Employee.DEPARTMENT_FK, Department.LOCATION)
 										.add(Employee.DEPARTMENT_FK, Department.NAME)
@@ -370,8 +389,9 @@ public final class DefaultEntityExportTest {
 						.build();
 
 		StringBuilder output = new StringBuilder();
-		EntityExport.builder(CONNECTION)
+		EntityExport.builder()
 						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
 						.attributes(attributes -> attributes
 										.add(Employee.DEPARTMENT_FK, Department.LOCATION)
 										.add(Employee.DEPARTMENT_FK, Department.NAME)
