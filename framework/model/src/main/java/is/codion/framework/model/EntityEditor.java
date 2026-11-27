@@ -897,7 +897,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 			}
 
 			return EntitySearchModel.builder()
-							.foreignKey(foreignKey)
+							.entityType(foreignKey.referencedType())
 							.connection(connection)
 							.build();
 		}

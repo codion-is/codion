@@ -18,6 +18,8 @@ Codion Change Log
 - EntityObjectMapper.Factory renamed Configurer, AbstractFactory AbstractConfigurer, supports() replaced by domainType(), EntityObjectMapper.builder() now parameterless, starting with Builder.EntitiesStep, whose entities() throws IllegalStateException in case more than one Configurer is registered for the domain, where the first one found was used.
 ### is.codion.framework.json.db
 - DatabaseObjectMapper bug fixed, it is now configured as the EntityObjectMapper it is based on, where it had only its serializers and deserializers, a java.time value failing over a JSON connection as a function, procedure or report parameter or return value, or in the values of select(Column, Select), and a decimal read as a Double where no type was declared.
+### is.codion.framework.model
+- EntityEditor.ComponentModels.searchModel() now back to creating the search model via EntitySearchModel.Builder.entityType() instead of foreignKey(), so all attributes are included by default, for the table selector.
 ### is.codion.tools.generator.domain
 - DomainSource bug fixed, a column or foreign key named type now has its constant prefixed by the name of its entity, PROGRESS_TYPE, where its constant TYPE collided with the entity type's own, the source not compiling.
 - DomainSource bug fixed, entities are now ordered by the longest chain of foreign keys from each, by table within the same, so that an entity follows the ones it references, where a larger domain could have an entity added before one it references, the domain failing to load.
