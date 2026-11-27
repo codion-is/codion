@@ -19,7 +19,6 @@
 package is.codion.plugin.jasperreports;
 
 import is.codion.framework.domain.DomainType;
-import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.json.domain.EntityObjectMapper;
 import is.codion.plugin.jasperreports.TestDomain.Employee;
 
@@ -33,14 +32,11 @@ public final class TestObjectMapperFactory implements EntityObjectMapper.Factory
 	}
 
 	@Override
-	public EntityObjectMapper entityObjectMapper(Entities entities) {
-		EntityObjectMapper entityObjectMapper = EntityObjectMapper.Factory.super.entityObjectMapper(entities);
+	public void configure(EntityObjectMapper.Builder builder) {
 		//the reports return bytes, which JSON base64 encodes, so a JSON connection carries them
-		entityObjectMapper.parameter(Employee.PDF_REPORT).set(new TypeReference<>() {});
-		entityObjectMapper.returnType(Employee.PDF_REPORT).set(byte[].class);
-		entityObjectMapper.parameter(Employee.SERIALIZED_REPORT).set(new TypeReference<>() {});
-		entityObjectMapper.returnType(Employee.SERIALIZED_REPORT).set(byte[].class);
-
-		return entityObjectMapper;
+		builder.parameter(Employee.PDF_REPORT, new TypeReference<>() {})
+						.returnType(Employee.PDF_REPORT, byte[].class)
+						.parameter(Employee.SERIALIZED_REPORT, new TypeReference<>() {})
+						.returnType(Employee.SERIALIZED_REPORT, byte[].class);
 	}
 }

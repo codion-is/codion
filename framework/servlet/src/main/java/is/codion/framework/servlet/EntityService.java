@@ -499,7 +499,7 @@ public final class EntityService implements AuxiliaryServer {
 				Object parameter = null;
 				JsonNode parameterNode = requestNode.get(PARAMETER);
 				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.entityObjectMapper().parameter(procedureType).get();
+					JavaType parameterType = objectMapper.entityObjectMapper().parameter(procedureType);
 					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
 				}
 
@@ -541,12 +541,12 @@ public final class EntityService implements AuxiliaryServer {
 				Object parameter = null;
 				JsonNode parameterNode = requestNode.get(PARAMETER);
 				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.entityObjectMapper().parameter(functionType).get();
+					JavaType parameterType = objectMapper.entityObjectMapper().parameter(functionType);
 					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
 				}
 				//resolved before the function runs, an unregistered return type must not
 				//fail after the fact, the function having already had its effect
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(functionType).get();
+				JavaType returnType = objectMapper.entityObjectMapper().returnType(functionType);
 
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_JSON)
@@ -584,12 +584,12 @@ public final class EntityService implements AuxiliaryServer {
 				Object parameter = null;
 				JsonNode parameterNode = requestNode.get(PARAMETER);
 				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.entityObjectMapper().parameter(reportType).get();
+					JavaType parameterType = objectMapper.entityObjectMapper().parameter(reportType);
 					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
 				}
 				//resolved before the report is filled, an unregistered return type must not
 				//fail after the fact, the report having already been filled
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(reportType).get();
+				JavaType returnType = objectMapper.entityObjectMapper().returnType(reportType);
 
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_JSON)
@@ -1089,8 +1089,7 @@ public final class EntityService implements AuxiliaryServer {
 
 	private ObjectMapper objectMapper(Entities entities) {
 		return domainObjectMappers.computeIfAbsent(entities.domainType(), domainType ->
-						DatabaseObjectMapper.databaseObjectMapper(EntityObjectMapper.Factory.instance(domainType)
-										.entityObjectMapper(entities)));
+						DatabaseObjectMapper.databaseObjectMapper(EntityObjectMapper.entityObjectMapper(entities)));
 	}
 
 	/**

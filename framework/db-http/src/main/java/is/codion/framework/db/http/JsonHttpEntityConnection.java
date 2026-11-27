@@ -44,7 +44,6 @@ import is.codion.framework.domain.report.ReportType;
 import is.codion.framework.json.db.DatabaseObjectMapper;
 import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
-import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
@@ -61,8 +60,7 @@ import java.util.List;
 import java.util.Map;
 
 import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
-import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
-import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
+import static is.codion.framework.json.domain.EntityObjectMapper.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 
@@ -77,7 +75,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 
 	JsonHttpEntityConnection(DefaultBuilder builder) {
 		super(builder, "/entities/json/");
-		this.objectMapper = databaseObjectMapper(EntityObjectMapper.Factory.instance(entities().domainType()).entityObjectMapper(entities));
+		this.objectMapper = databaseObjectMapper(entityObjectMapper(entities()));
 	}
 
 	@Override
@@ -326,7 +324,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 				}
 				//both ends resolve the return type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(functionType).get();
+				JavaType returnType = objectMapper.entityObjectMapper().returnType(functionType);
 
 				return handleJsonResponse(execute(createJsonRequest("function", request.toString())), objectMapper, returnType);
 			}
@@ -367,7 +365,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 				}
 				//both ends resolve the result type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(reportType).get();
+				JavaType returnType = objectMapper.entityObjectMapper().returnType(reportType);
 
 				return handleJsonResponse(execute(createJsonRequest("report", request.toString())), objectMapper, returnType);
 			}

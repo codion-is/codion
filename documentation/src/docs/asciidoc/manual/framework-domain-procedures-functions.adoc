@@ -137,7 +137,7 @@ include::{dir-chinook-source}/is/codion/demos/chinook/model/PlaylistTableModel.j
 
 == HTTP/JSON Serialization
 
-When using HTTP-based connections with JSON serialization enabled (via {url-javadoc}{framework-db-http}/is/codion/framework/db/http/HttpEntityConnection.html[HttpEntityConnection]), procedures and functions are executed by serializing arguments and return values as JSON. This requires registering the argument and return types with the {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.html[EntityObjectMapper].
+When using HTTP-based connections with JSON serialization enabled (via {url-javadoc}{framework-db-http}/is/codion/framework/db/http/HttpEntityConnection.html[HttpEntityConnection]), procedures and functions are executed by serializing arguments and return values as JSON. This requires registering the argument and return types with the {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Builder.html[EntityObjectMapper.Builder].
 
 === Why Type Registration is Needed
 
@@ -148,7 +148,7 @@ A function called over a JSON connection therefore requires a registered return 
 [#_entityobjectmapperfactory]
 === EntityObjectMapper.Factory
 
-Create an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Factory.html[EntityObjectMapper.Factory] implementation and define your procedure and function types:
+Create an {url-javadoc}{framework-json-domain}/is/codion/framework/json/domain/EntityObjectMapper.Factory.html[EntityObjectMapper.Factory] implementation, registering your procedure and function types with the builder it configures, that of every mapper built for the domain:
 
 [source,java,indent=0]
 ----

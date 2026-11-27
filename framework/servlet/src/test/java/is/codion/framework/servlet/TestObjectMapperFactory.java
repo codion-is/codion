@@ -19,7 +19,6 @@
 package is.codion.framework.servlet;
 
 import is.codion.framework.domain.DomainType;
-import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -32,14 +31,11 @@ public final class TestObjectMapperFactory implements EntityObjectMapper.Factory
 	}
 
 	@Override
-	public EntityObjectMapper entityObjectMapper(Entities entities) {
-		EntityObjectMapper entityObjectMapper = EntityObjectMapper.Factory.super.entityObjectMapper(entities);
-		entityObjectMapper.parameter(TestDomain.FUNCTION).set(new TypeReference<>() {});
-		entityObjectMapper.parameter(TestDomain.PROCEDURE).set(new TypeReference<>() {});
-		entityObjectMapper.parameter(TestDomain.REPORT).set(String.class);
-		entityObjectMapper.returnType(TestDomain.REPORT).set(String.class);
-		entityObjectMapper.returnType(TestDomain.FUNCTION).set(new TypeReference<>() {});
-
-		return entityObjectMapper;
+	public void configure(EntityObjectMapper.Builder builder) {
+		builder.parameter(TestDomain.FUNCTION, new TypeReference<>() {})
+						.parameter(TestDomain.PROCEDURE, new TypeReference<>() {})
+						.parameter(TestDomain.REPORT, String.class)
+						.returnType(TestDomain.REPORT, String.class)
+						.returnType(TestDomain.FUNCTION, new TypeReference<>() {});
 	}
 }

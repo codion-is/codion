@@ -35,7 +35,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
@@ -52,11 +51,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serial;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.function.Consumer;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.StreamSupport.stream;
@@ -64,42 +65,50 @@ import static java.util.stream.StreamSupport.stream;
 /**
  * Entity object mapper for mapping {@link Entity} and {@link Entity.Key} to and from JSON.
  * <p>
- * For instances use the {@link #entityObjectMapper(Entities)} factory method.
+ * For instances use the {@link #entityObjectMapper(Entities)} factory method or a {@link #builder(Entities)},
+ * which starts from the configuration of the {@link Factory} supporting the domain, in case one is registered as a service.
+ * <p>
+ * A mapper is configured by its builder only, its configuration fixed once built. It is not to be reconfigured
+ * through the methods it inherits from {@link ObjectMapper}, {@code registerModule()} and {@code configure()} for example.
  */
 public final class EntityObjectMapper extends ObjectMapper {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
+	private static final Logger LOG = LoggerFactory.getLogger(EntityObjectMapper.class);
+
 	public static final TypeReference<List<Entity.Key>> KEY_LIST_REFERENCE = new TypeReference<List<Entity.Key>>() {};
 	public static final TypeReference<List<Entity>> ENTITY_LIST_REFERENCE = new TypeReference<List<Entity>>() {};
 
 	private final Entities entities;
-	private final SimpleModule module;
-	private final EntitySerializer entitySerializer;
-	private final EntityDeserializer entityDeserializer;
 	private final ConditionSerializer conditionSerializer;
 	private final ConditionDeserializer conditionDeserializer;
-	private final Map<ProcedureType<?, ?>, JsonType<?>> procedureParameters = new HashMap<>();
-	private final Map<FunctionType<?, ?, ?>, JsonType<?>> functionParameters = new HashMap<>();
-	private final Map<ReportType<?, ?>, JsonType<?>> reportParameters = new HashMap<>();
-	private final Map<FunctionType<?, ?, ?>, JsonType<?>> functionReturnTypes = new HashMap<>();
-	private final Map<ReportType<?, ?>, JsonType<?>> reportReturnTypes = new HashMap<>();
+	private final Map<ProcedureType<?, ?>, JavaType> procedureParameters;
+	private final Map<FunctionType<?, ?, ?>, JavaType> functionParameters;
+	private final Map<ReportType<?, ?>, JavaType> reportParameters;
+	private final Map<FunctionType<?, ?, ?>, JavaType> functionReturnTypes;
+	private final Map<ReportType<?, ?>, JavaType> reportReturnTypes;
 
-	EntityObjectMapper(Entities entities) {
-		this.entities = requireNonNull(entities);
-		this.entitySerializer = new EntitySerializer(this);
-		this.entityDeserializer = new EntityDeserializer(entities, this);
+	private EntityObjectMapper(DefaultBuilder builder) {
+		this.entities = builder.entities;
 		this.conditionSerializer = new ConditionSerializer(this);
 		this.conditionDeserializer = new ConditionDeserializer(this);
-		module = new SimpleModule();
-		module.addSerializer(Entity.class, entitySerializer);
-		module.addDeserializer(Entity.class, entityDeserializer);
+		this.procedureParameters = new HashMap<>(builder.procedureParameters);
+		this.functionParameters = new HashMap<>(builder.functionParameters);
+		this.reportParameters = new HashMap<>(builder.reportParameters);
+		this.functionReturnTypes = new HashMap<>(builder.functionReturnTypes);
+		this.reportReturnTypes = new HashMap<>(builder.reportReturnTypes);
+		SimpleModule module = new SimpleModule();
+		module.addSerializer(Entity.class, new EntitySerializer(this, builder.includeForeignKeyValues, builder.includeNullValues));
+		module.addDeserializer(Entity.class, new EntityDeserializer(entities, this));
 		module.addSerializer(Entity.Key.class, new EntityKeySerializer(this));
 		module.addDeserializer(Entity.Key.class, new EntityKeyDeserializer(this));
 		module.addKeyDeserializer(EntityType.class, new EntityTypeKeyDeserializer(entities));
 		module.addSerializer(Condition.class, conditionSerializer);
 		module.addDeserializer(Condition.class, conditionDeserializer);
+		builder.serializers.values().forEach(serializer -> serializer.accept(module));
+		builder.deserializers.values().forEach(deserializer -> deserializer.accept(module));
 		registerModule(module);
 		registerModule(new JavaTimeModule());
 		disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -113,31 +122,6 @@ public final class EntityObjectMapper extends ObjectMapper {
 	 */
 	public Entities entities() {
 		return entities;
-	}
-
-	/**
-	 * @return the underlying module
-	 */
-	public Module module() {
-		return module;
-	}
-
-	/**
-	 * @param includeForeignKeyValues if true then the foreign key graph is included in serialized entities
-	 * @return this {@link EntityObjectMapper} instance
-	 */
-	public EntityObjectMapper includeForeignKeyValues(boolean includeForeignKeyValues) {
-		entitySerializer.setIncludeForeignKeyValues(includeForeignKeyValues);
-		return this;
-	}
-
-	/**
-	 * @param includeNullValues true if null values should be included in exported entities
-	 * @return this {@link EntityObjectMapper} instance
-	 */
-	public EntityObjectMapper includeNullValues(boolean includeNullValues) {
-		entitySerializer.setIncludeNullValues(includeNullValues);
-		return this;
 	}
 
 	/**
@@ -202,194 +186,286 @@ public final class EntityObjectMapper extends ObjectMapper {
 	}
 
 	/**
-	 * Adds a serializer to this EntityObjectMapper instance.
-	 * @param clazz the class
-	 * @param serializer the serializer
-	 * @param <T> the type
-	 */
-	public <T> void addSerializer(Class<? extends T> clazz, StdSerializer<T> serializer) {
-		module.addSerializer(requireNonNull(clazz), requireNonNull(serializer));
-	}
-
-	/**
-	 * Adds a deserializer to this EntityObjectMapper instance.
-	 * @param clazz the class
-	 * @param deserializer the deserializer
-	 * @param <T> the type
-	 */
-	public <T> void addDeserializer(Class<T> clazz, StdDeserializer<? extends T> deserializer) {
-		module.addDeserializer(requireNonNull(clazz), requireNonNull(deserializer));
-	}
-
-	/**
-	 * Returns the {@link JsonType} of the given procedure's parameter, for registering the type
-	 * the parameter is deserialized as, when the procedure is called over a JSON connection.
+	 * Returns the type the given procedure's parameter is deserialized as, when the procedure is called over a JSON connection.
 	 * @param procedureType the procedure type
-	 * @param <P> the procedure parameter type, its {@link JsonType} that of the non-null value
-	 * @return the parameter {@link JsonType} for the given procedure
+	 * @return the parameter type registered for the given procedure
+	 * @throws IllegalStateException in case no parameter type has been registered for the procedure
+	 * @see Builder#parameter(ProcedureType, Class)
 	 */
-	public <P extends @Nullable Object> JsonType<@NonNull P> parameter(ProcedureType<?, P> procedureType) {
-		return (JsonType<@NonNull P>) procedureParameters.computeIfAbsent(requireNonNull(procedureType),
-						k -> new DefaultJsonType<>("json parameter type for procedure: " + procedureType.name(),
-										"EntityObjectMapper.parameter(procedureType).set(..)"));
+	public JavaType parameter(ProcedureType<?, ?> procedureType) {
+		JavaType type = procedureParameters.get(requireNonNull(procedureType));
+		if (type == null) {
+			throw notRegistered("parameter type for procedure: " + procedureType.name(), "parameter(procedureType, type)");
+		}
+
+		return type;
 	}
 
 	/**
-	 * Returns the {@link JsonType} of the given function's parameter, for registering the type
-	 * the parameter is deserialized as, when the function is called over a JSON connection.
+	 * Returns the type the given function's parameter is deserialized as, when the function is called over a JSON connection.
 	 * @param functionType the function type
-	 * @param <P> the function parameter type, its {@link JsonType} that of the non-null value
-	 * @return the parameter {@link JsonType} for the given function
-	 * @see #returnType(FunctionType)
+	 * @return the parameter type registered for the given function
+	 * @throws IllegalStateException in case no parameter type has been registered for the function
+	 * @see Builder#parameter(FunctionType, Class)
 	 */
-	public <P extends @Nullable Object> JsonType<@NonNull P> parameter(FunctionType<?, P, ?> functionType) {
-		return (JsonType<@NonNull P>) functionParameters.computeIfAbsent(requireNonNull(functionType),
-						k -> new DefaultJsonType<>("json parameter type for function: " + functionType.name(),
-										"EntityObjectMapper.parameter(functionType).set(..)"));
+	public JavaType parameter(FunctionType<?, ?, ?> functionType) {
+		JavaType type = functionParameters.get(requireNonNull(functionType));
+		if (type == null) {
+			throw notRegistered("parameter type for function: " + functionType.name(), "parameter(functionType, type)");
+		}
+
+		return type;
 	}
 
 	/**
-	 * Returns the {@link JsonType} of the given report's parameter, for registering the type
-	 * the parameter is deserialized as, when the report is filled over a JSON connection.
+	 * Returns the type the given report's parameter is deserialized as, when the report is filled over a JSON connection.
 	 * @param reportType the report type
-	 * @param <P> the report parameter type, its {@link JsonType} that of the non-null value
-	 * @return the parameter {@link JsonType} for the given report
+	 * @return the parameter type registered for the given report
+	 * @throws IllegalStateException in case no parameter type has been registered for the report
+	 * @see Builder#parameter(ReportType, Class)
 	 */
-	public <P extends @Nullable Object> JsonType<@NonNull P> parameter(ReportType<P, ?> reportType) {
-		return (JsonType<@NonNull P>) reportParameters.computeIfAbsent(requireNonNull(reportType),
-						k -> new DefaultJsonType<>("json parameter type for report: " + reportType.name(),
-										"EntityObjectMapper.parameter(reportType).set(..)"));
+	public JavaType parameter(ReportType<?, ?> reportType) {
+		JavaType type = reportParameters.get(requireNonNull(reportType));
+		if (type == null) {
+			throw notRegistered("parameter type for report: " + reportType.name(), "parameter(reportType, type)");
+		}
+
+		return type;
 	}
 
 	/**
-	 * Returns the {@link JsonType} of the given report's result, for registering the type it is
-	 * serialized as and deserialized from, when the report is filled over a JSON connection.
-	 * <p>A report filled over a JSON connection requires a registered result type; the type parameter
-	 * of {@link ReportType} is erased at runtime, leaving nothing to deserialize the response as, and
-	 * a type name on the wire would be a type name the client resolves, which is what JSON avoids. A
-	 * report exported to a {@code byte[]}, a PDF for example, registers {@code set(byte[].class)}.
-	 * @param reportType the report type
-	 * @param <R> the report result type
-	 * @return the result {@link JsonType} for the given report
-	 * @see #parameter(ReportType)
-	 */
-	public <R> JsonType<R> returnType(ReportType<?, R> reportType) {
-		return (JsonType<R>) reportReturnTypes.computeIfAbsent(requireNonNull(reportType),
-						k -> new DefaultJsonType<>("json return type for report: " + reportType.name(),
-										"EntityObjectMapper.returnType(reportType).set(..)"));
-	}
-
-	/**
-	 * Returns the {@link JsonType} of the given function's return value, for registering the type
-	 * it is serialized as and deserialized from, when the function is called over a JSON connection.
-	 * <p>A function called over a JSON connection requires a registered return type; the type parameter
-	 * of {@link FunctionType} is erased at runtime, leaving nothing to deserialize the response as, and
-	 * a type name on the wire would be a type name the client resolves, which is what JSON avoids.
+	 * Returns the type the given function's return value is serialized as and deserialized from,
+	 * when the function is called over a JSON connection.
 	 * @param functionType the function type
-	 * @param <R> the function return type, its {@link JsonType} that of the non-null value
-	 * @return the return {@link JsonType} for the given function
-	 * @see #parameter(FunctionType)
+	 * @return the return type registered for the given function
+	 * @throws IllegalStateException in case no return type has been registered for the function
+	 * @see Builder#returnType(FunctionType, Class)
 	 */
-	public <R extends @Nullable Object> JsonType<@NonNull R> returnType(FunctionType<?, ?, R> functionType) {
-		return (JsonType<@NonNull R>) functionReturnTypes.computeIfAbsent(requireNonNull(functionType),
-						k -> new DefaultJsonType<>("json return type for function: " + functionType.name(),
-										"EntityObjectMapper.returnType(functionType).set(..)"));
+	public JavaType returnType(FunctionType<?, ?, ?> functionType) {
+		JavaType type = functionReturnTypes.get(requireNonNull(functionType));
+		if (type == null) {
+			throw notRegistered("return type for function: " + functionType.name(), "returnType(functionType, type)");
+		}
+
+		return type;
 	}
 
 	/**
-	 * The type a value is serialized as and deserialized from, registered once and for all.
-	 * @param <T> the value type
-	 * @see EntityObjectMapper#parameter(FunctionType)
-	 * @see EntityObjectMapper#returnType(FunctionType)
+	 * Returns the type the given report's result is serialized as and deserialized from,
+	 * when the report is filled over a JSON connection.
+	 * @param reportType the report type
+	 * @return the return type registered for the given report
+	 * @throws IllegalStateException in case no return type has been registered for the report
+	 * @see Builder#returnType(ReportType, Class)
 	 */
-	public sealed interface JsonType<T> {
+	public JavaType returnType(ReportType<?, ?> reportType) {
+		JavaType type = reportReturnTypes.get(requireNonNull(reportType));
+		if (type == null) {
+			throw notRegistered("return type for report: " + reportType.name(), "returnType(reportType, type)");
+		}
 
-		/**
-		 * Registers a generic type, {@code new TypeReference<List<Track>>() {}}, whose type arguments,
-		 * unlike those of a {@link Class}, survive to the deserialization site.
-		 * @param type the type
-		 * @throws IllegalStateException in case a type has already been registered
-		 */
-		void set(TypeReference<T> type);
-
-		/**
-		 * @param type the type
-		 * @throws IllegalStateException in case a type has already been registered
-		 */
-		void set(Class<T> type);
-
-		/**
-		 * @return the registered type
-		 * @throws IllegalStateException in case no type has been registered
-		 */
-		JavaType get();
+		return type;
 	}
 
 	/**
-	 * A factory method for {@link EntityObjectMapper} instances.
+	 * A factory method for {@link EntityObjectMapper} instances, configured by the {@link Factory}
+	 * supporting the domain, in case one is registered as a service.
 	 * @param entities the domain entities
 	 * @return a new {@link EntityObjectMapper} instance based on the given entities
+	 * @see #builder(Entities)
 	 */
 	public static EntityObjectMapper entityObjectMapper(Entities entities) {
-		return new EntityObjectMapper(entities);
-	}
-
-	private static final class DefaultJsonType<T> implements JsonType<T> {
-
-		private final String identifier;
-		private final String registration;
-
-		private @Nullable JavaType type;
-
-		private DefaultJsonType(String identifier, String registration) {
-			this.identifier = identifier;
-			this.registration = registration;
-		}
-
-		@Override
-		public void set(TypeReference<T> type) {
-			//the type reference, not its raw type, a List<Track> deserialized as a
-			//List leaves the caller holding a List<LinkedHashMap>
-			set(TypeFactory.defaultInstance().constructType(requireNonNull(type)));
-		}
-
-		@Override
-		public void set(Class<T> type) {
-			set(TypeFactory.defaultInstance().constructType(requireNonNull(type)));
-		}
-
-		@Override
-		public JavaType get() {
-			if (type == null) {
-				throw new IllegalStateException("No " + identifier + " registered, register one via " + registration);
-			}
-
-			return type;
-		}
-
-		private void set(JavaType javaType) {
-			if (type != null) {
-				throw new IllegalStateException(identifier + " already registered");
-			}
-			this.type = javaType;
-		}
+		return builder(entities).build();
 	}
 
 	/**
-	 * Provides {@link EntityObjectMapper} instances for a given domain.
-	 * {@link AbstractFactory} is provided for extension.
+	 * Returns a new {@link Builder}, configured by the {@link Factory} supporting the domain,
+	 * in case one is registered as a service.
+	 * @param entities the domain entities
+	 * @return a new {@link Builder} instance based on the given entities
+	 * @see Factory#configure(Builder)
 	 */
-	@FunctionalInterface
+	public static Builder builder(Entities entities) {
+		DefaultBuilder builder = new DefaultBuilder(entities);
+		factory(entities.domainType()).ifPresent(factory -> factory.configure(builder));
+
+		return builder;
+	}
+
+	/**
+	 * Builds a {@link EntityObjectMapper}.
+	 * <p>
+	 * The parameter and return types of functions, procedures and reports are registered for the
+	 * ones called or filled over a JSON connection, their type parameters erased at runtime, leaving
+	 * nothing to deserialize a value as, and a type name on the wire would be a type name the client
+	 * resolves, which is what JSON avoids. A generic type is registered via a {@link TypeReference},
+	 * {@code new TypeReference<List<Track>>() {}}, whose type arguments, unlike those of a {@link Class},
+	 * survive to the deserialization site.
+	 * @see #builder(Entities)
+	 */
+	public interface Builder {
+
+		/**
+		 * @param includeForeignKeyValues true if the entities referenced via foreign keys should be included in serialized entities
+		 * @return this builder instance
+		 */
+		Builder includeForeignKeyValues(boolean includeForeignKeyValues);
+
+		/**
+		 * @param includeNullValues true if null values should be included in serialized entities
+		 * @return this builder instance
+		 */
+		Builder includeNullValues(boolean includeNullValues);
+
+		/**
+		 * Adds a serializer for the given type, replacing any previously added one.
+		 * @param type the type
+		 * @param serializer the serializer
+		 * @param <T> the type
+		 * @return this builder instance
+		 */
+		<T> Builder serializer(Class<? extends T> type, StdSerializer<T> serializer);
+
+		/**
+		 * Adds a deserializer for the given type, replacing any previously added one.
+		 * @param type the type
+		 * @param deserializer the deserializer
+		 * @param <T> the type
+		 * @return this builder instance
+		 */
+		<T> Builder deserializer(Class<T> type, StdDeserializer<? extends T> deserializer);
+
+		/**
+		 * Registers the type the given procedure's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param procedureType the procedure type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the procedure parameter type
+		 * @return this builder instance
+		 */
+		<P extends @Nullable Object> Builder parameter(ProcedureType<?, P> procedureType, Class<@NonNull P> type);
+
+		/**
+		 * Registers the generic type the given procedure's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param procedureType the procedure type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the procedure parameter type
+		 * @return this builder instance
+		 */
+		<P extends @Nullable Object> Builder parameter(ProcedureType<?, P> procedureType, TypeReference<@NonNull P> type);
+
+		/**
+		 * Registers the type the given function's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param functionType the function type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the function parameter type
+		 * @return this builder instance
+		 * @see #returnType(FunctionType, Class)
+		 */
+		<P extends @Nullable Object> Builder parameter(FunctionType<?, P, ?> functionType, Class<@NonNull P> type);
+
+		/**
+		 * Registers the generic type the given function's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param functionType the function type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the function parameter type
+		 * @return this builder instance
+		 * @see #returnType(FunctionType, TypeReference)
+		 */
+		<P extends @Nullable Object> Builder parameter(FunctionType<?, P, ?> functionType, TypeReference<@NonNull P> type);
+
+		/**
+		 * Registers the type the given report's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param reportType the report type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the report parameter type
+		 * @return this builder instance
+		 * @see #returnType(ReportType, Class)
+		 */
+		<P extends @Nullable Object> Builder parameter(ReportType<P, ?> reportType, Class<@NonNull P> type);
+
+		/**
+		 * Registers the generic type the given report's parameter is deserialized as,
+		 * replacing any previously registered one.
+		 * @param reportType the report type
+		 * @param type the parameter type, that of the non-null value
+		 * @param <P> the report parameter type
+		 * @return this builder instance
+		 * @see #returnType(ReportType, TypeReference)
+		 */
+		<P extends @Nullable Object> Builder parameter(ReportType<P, ?> reportType, TypeReference<@NonNull P> type);
+
+		/**
+		 * Registers the type the given function's return value is serialized as and deserialized from,
+		 * replacing any previously registered one. A function called over a JSON connection requires one.
+		 * @param functionType the function type
+		 * @param type the return type, that of the non-null value
+		 * @param <R> the function return type
+		 * @return this builder instance
+		 * @see #parameter(FunctionType, Class)
+		 */
+		<R extends @Nullable Object> Builder returnType(FunctionType<?, ?, R> functionType, Class<@NonNull R> type);
+
+		/**
+		 * Registers the generic type the given function's return value is serialized as and deserialized from,
+		 * replacing any previously registered one. A function called over a JSON connection requires one.
+		 * @param functionType the function type
+		 * @param type the return type, that of the non-null value
+		 * @param <R> the function return type
+		 * @return this builder instance
+		 * @see #parameter(FunctionType, TypeReference)
+		 */
+		<R extends @Nullable Object> Builder returnType(FunctionType<?, ?, R> functionType, TypeReference<@NonNull R> type);
+
+		/**
+		 * Registers the type the given report's result is serialized as and deserialized from,
+		 * replacing any previously registered one. A report filled over a JSON connection requires one,
+		 * a report exported to a {@code byte[]}, a PDF for example, registering {@code byte[].class}.
+		 * @param reportType the report type
+		 * @param type the result type
+		 * @param <R> the report result type
+		 * @return this builder instance
+		 * @see #parameter(ReportType, Class)
+		 */
+		<R> Builder returnType(ReportType<?, R> reportType, Class<R> type);
+
+		/**
+		 * Registers the generic type the given report's result is serialized as and deserialized from,
+		 * replacing any previously registered one. A report filled over a JSON connection requires one.
+		 * @param reportType the report type
+		 * @param type the result type
+		 * @param <R> the report result type
+		 * @return this builder instance
+		 * @see #parameter(ReportType, TypeReference)
+		 */
+		<R> Builder returnType(ReportType<?, R> reportType, TypeReference<R> type);
+
+		/**
+		 * @return a new {@link EntityObjectMapper} instance based on this builder
+		 */
+		EntityObjectMapper build();
+	}
+
+	/**
+	 * Configures the {@link EntityObjectMapper} instances of a domain: the serializers and deserializers of its
+	 * custom types, and the parameter and return types of its procedures, functions and reports.
+	 * Applied by {@link EntityObjectMapper#builder(Entities)} for the domain the factory {@link #supports(DomainType) supports},
+	 * the first one found if several do.
+	 * <p>
+	 * Exposed as a service, {@link AbstractFactory} provided for extension.
+	 */
 	public interface Factory {
 
 		/**
-		 * Creates a new {@link EntityObjectMapper} instance.
-		 * @param entities the domain entities
-		 * @return a new {@link EntityObjectMapper} instance.
+		 * Configures the given builder, called by {@link EntityObjectMapper#builder(Entities)}
+		 * before the builder is returned.
+		 * @param builder the builder to configure
 		 */
-		default EntityObjectMapper entityObjectMapper(Entities entities) {
-			return EntityObjectMapper.entityObjectMapper(entities);
-		}
+		void configure(Builder builder);
 
 		/**
 		 * Returns true if this mapper factory supports the given domain type.
@@ -397,26 +473,14 @@ public final class EntityObjectMapper extends ObjectMapper {
 		 * @return true if this mapper factory supports the given domain type
 		 */
 		boolean supports(DomainType domainType);
-
-		/**
-		 * Returns the first available {@link Factory} instance supporting the given domain type,
-		 * if no such mapper factory is available a default one, supporting all domain models, is returned.
-		 * @param domainType the domain type for which to find a mapper factory
-		 * @return a {@link Factory} instance supporting the given domain type.
-		 */
-		static Factory instance(DomainType domainType) {
-			return AbstractFactory.resolve(requireNonNull(domainType));
-		}
 	}
 
 	/**
-	 * An abstract {@link Factory} implementation, extend to add custom serializers/deserializers.
+	 * An abstract {@link Factory} implementation supporting a single domain, extend to configure the mappers of the domain.
 	 * <p>
 	 * Subclasses should be exposed as a service.
 	 */
 	public abstract static class AbstractFactory implements Factory {
-
-		private static final Logger LOG = LoggerFactory.getLogger(AbstractFactory.class);
 
 		private final DomainType domainType;
 
@@ -432,23 +496,147 @@ public final class EntityObjectMapper extends ObjectMapper {
 		public final boolean supports(DomainType domainType) {
 			return this.domainType.equals(requireNonNull(domainType));
 		}
+	}
 
-		static Factory resolve(DomainType domainType) {
-			try {
-				Optional<Factory> mapperFactory = stream(ServiceLoader.load(Factory.class).spliterator(), false)
-								.filter(factory -> factory.supports(domainType))
-								.findFirst();
-				if (mapperFactory.isPresent()) {
-					return mapperFactory.get();
-				}
-				LOG.warn("No EntityObjectMapper.Factory registered for domain: {}, using the default one", domainType);
+	private static Optional<Factory> factory(DomainType domainType) {
+		try {
+			Optional<Factory> factory = stream(ServiceLoader.load(Factory.class).spliterator(), false)
+							.filter(mapperFactory -> mapperFactory.supports(domainType))
+							.findFirst();
+			if (!factory.isPresent()) {
+				LOG.debug("No EntityObjectMapper.Factory registered for domain: {}", domainType);
+			}
 
-				//supports all domain models
-				return mapperDomainType -> true;
-			}
-			catch (ServiceConfigurationError e) {
-				throw Exceptions.runtime(e, ServiceConfigurationError.class);
-			}
+			return factory;
+		}
+		catch (ServiceConfigurationError e) {
+			throw Exceptions.runtime(e, ServiceConfigurationError.class);
+		}
+	}
+
+	private static IllegalStateException notRegistered(String identifier, String registration) {
+		return new IllegalStateException("No json " + identifier + " registered, register one via EntityObjectMapper.Builder." + registration);
+	}
+
+	private static final class DefaultBuilder implements Builder {
+
+		private final Entities entities;
+		private final Map<Class<?>, Consumer<SimpleModule>> serializers = new LinkedHashMap<>();
+		private final Map<Class<?>, Consumer<SimpleModule>> deserializers = new LinkedHashMap<>();
+		private final Map<ProcedureType<?, ?>, JavaType> procedureParameters = new HashMap<>();
+		private final Map<FunctionType<?, ?, ?>, JavaType> functionParameters = new HashMap<>();
+		private final Map<ReportType<?, ?>, JavaType> reportParameters = new HashMap<>();
+		private final Map<FunctionType<?, ?, ?>, JavaType> functionReturnTypes = new HashMap<>();
+		private final Map<ReportType<?, ?>, JavaType> reportReturnTypes = new HashMap<>();
+
+		private boolean includeForeignKeyValues = true;
+		private boolean includeNullValues = true;
+
+		private DefaultBuilder(Entities entities) {
+			this.entities = requireNonNull(entities);
+		}
+
+		@Override
+		public Builder includeForeignKeyValues(boolean includeForeignKeyValues) {
+			this.includeForeignKeyValues = includeForeignKeyValues;
+			return this;
+		}
+
+		@Override
+		public Builder includeNullValues(boolean includeNullValues) {
+			this.includeNullValues = includeNullValues;
+			return this;
+		}
+
+		@Override
+		public <T> Builder serializer(Class<? extends T> type, StdSerializer<T> serializer) {
+			requireNonNull(type);
+			requireNonNull(serializer);
+			serializers.put(type, module -> module.addSerializer(type, serializer));
+			return this;
+		}
+
+		@Override
+		public <T> Builder deserializer(Class<T> type, StdDeserializer<? extends T> deserializer) {
+			requireNonNull(type);
+			requireNonNull(deserializer);
+			deserializers.put(type, module -> module.addDeserializer(type, deserializer));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(ProcedureType<?, P> procedureType, Class<@NonNull P> type) {
+			procedureParameters.put(requireNonNull(procedureType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(ProcedureType<?, P> procedureType, TypeReference<@NonNull P> type) {
+			procedureParameters.put(requireNonNull(procedureType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(FunctionType<?, P, ?> functionType, Class<@NonNull P> type) {
+			functionParameters.put(requireNonNull(functionType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(FunctionType<?, P, ?> functionType, TypeReference<@NonNull P> type) {
+			functionParameters.put(requireNonNull(functionType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(ReportType<P, ?> reportType, Class<@NonNull P> type) {
+			reportParameters.put(requireNonNull(reportType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <P extends @Nullable Object> Builder parameter(ReportType<P, ?> reportType, TypeReference<@NonNull P> type) {
+			reportParameters.put(requireNonNull(reportType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <R extends @Nullable Object> Builder returnType(FunctionType<?, ?, R> functionType, Class<@NonNull R> type) {
+			functionReturnTypes.put(requireNonNull(functionType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <R extends @Nullable Object> Builder returnType(FunctionType<?, ?, R> functionType, TypeReference<@NonNull R> type) {
+			functionReturnTypes.put(requireNonNull(functionType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <R> Builder returnType(ReportType<?, R> reportType, Class<R> type) {
+			reportReturnTypes.put(requireNonNull(reportType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public <R> Builder returnType(ReportType<?, R> reportType, TypeReference<R> type) {
+			reportReturnTypes.put(requireNonNull(reportType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public EntityObjectMapper build() {
+			return new EntityObjectMapper(this);
+		}
+
+		private static JavaType javaType(Class<?> type) {
+			return TypeFactory.defaultInstance().constructType(requireNonNull(type));
+		}
+
+		private static JavaType javaType(TypeReference<?> type) {
+			//the type reference, not its raw type, a List<Track> deserialized as a
+			//List leaves the caller holding a List<LinkedHashMap>
+			return TypeFactory.defaultInstance().constructType(requireNonNull(type));
 		}
 	}
 }

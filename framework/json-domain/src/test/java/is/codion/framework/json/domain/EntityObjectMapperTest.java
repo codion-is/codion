@@ -22,14 +22,20 @@ import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.CustomCondition;
+import is.codion.framework.domain.operation.FunctionType;
+import is.codion.framework.domain.operation.ProcedureType;
+import is.codion.framework.domain.report.ReportType;
 import is.codion.framework.json.TestDomain;
 import is.codion.framework.json.TestDomain.Department;
 import is.codion.framework.json.TestDomain.Employee;
 import is.codion.framework.json.TestDomain.TestEntity;
 
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -48,6 +54,10 @@ import java.util.Random;
 
 import static is.codion.framework.domain.entity.condition.Condition.and;
 import static is.codion.framework.domain.entity.condition.Condition.or;
+import static is.codion.framework.domain.operation.FunctionType.functionType;
+import static is.codion.framework.domain.operation.ProcedureType.procedureType;
+import static is.codion.framework.domain.report.ReportType.reportType;
+import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -57,7 +67,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class EntityObjectMapperTest {
 
 	private final Entities entities = new TestDomain().entities();
-	private final EntityObjectMapper mapper = new EntityObjectMapper(entities);
+	private final EntityObjectMapper mapper = entityObjectMapper(entities);
 
 	@Test
 	void r8RulesKeepTypeReferences() throws IOException {
@@ -180,7 +190,7 @@ public final class EntityObjectMapperTest {
 		// construction, so the mapper is built after flipping it.
 		Entities.STRICT_DESERIALIZATION.set(false);
 		try {
-			Entity lenient = new EntityObjectMapper(entities).readValue(json, Entity.class);
+			Entity lenient = entityObjectMapper(entities).readValue(json, Entity.class);
 			assertEquals(1, lenient.get(Department.DEPTNO));
 			assertEquals("Name", lenient.get(Department.NAME));
 		}
@@ -191,7 +201,7 @@ public final class EntityObjectMapperTest {
 
 	@Test
 	void entityForeignKeys() throws JsonProcessingException {
-		EntityObjectMapper mapper = new EntityObjectMapper(entities).includeForeignKeyValues(true);
+		EntityObjectMapper mapper = EntityObjectMapper.builder(entities).includeForeignKeyValues(true).build();
 
 		Entity dept = entities.entity(Department.TYPE)
 						.with(Department.DEPTNO, 1)
@@ -312,8 +322,6 @@ public final class EntityObjectMapperTest {
 		jsonString = mapper.writeValueAsString(singletonList(emp1));
 		assertTrue(emp1.valuesEqual(mapper.deserializeEntities(jsonString).get(0)));
 
-		mapper.includeForeignKeyValues(true);
-
 		jsonString = mapper.writeValueAsString(singletonList(emp1));
 		Entity emp1Deserialized = mapper.deserializeEntities(jsonString).get(0);
 		assertTrue(emp1.valuesEqual(emp1Deserialized));
@@ -355,8 +363,6 @@ public final class EntityObjectMapperTest {
 						.with(Employee.SALARY, BigDecimal.valueOf(3500.5))
 						.build();
 
-		mapper.includeForeignKeyValues(true);
-
 		List<Entity> entityList = asList(emp1, emp2);
 		jsonString = mapper.writeValueAsString(entityList);
 		List<Entity> parsedEntities = mapper.deserializeEntities(jsonString);
@@ -389,10 +395,12 @@ public final class EntityObjectMapperTest {
 						.with(Employee.SALARY, null)
 						.build();
 
-		mapper.includeForeignKeyValues(false);
-		mapper.includeNullValues(false);
+		EntityObjectMapper excluding = EntityObjectMapper.builder(entities)
+						.includeForeignKeyValues(false)
+						.includeNullValues(false)
+						.build();
 
-		Entity emp3Parsed = mapper.deserializeEntities(mapper.writeValueAsString(singletonList(emp3))).get(0);
+		Entity emp3Parsed = excluding.deserializeEntities(excluding.writeValueAsString(singletonList(emp3))).get(0);
 		assertFalse(emp3Parsed.contains(Employee.HIREDATE));
 		assertFalse(emp3Parsed.contains(Employee.SALARY));
 	}
@@ -416,11 +424,59 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
-	void customSerializer() throws JsonProcessingException {
-		EntityObjectMapper mapper = new CustomEntityObjectMapperFactory().entityObjectMapper(entities);
-
+	void factory() throws JsonProcessingException {
+		//CustomEntityObjectMapperFactory, a service supporting the test domain, configures every builder
 		Custom custom = new Custom("a value");
+		assertEquals("{\"value\":\"a value\"}", mapper.writeValueAsString(custom));
 		assertEquals(custom.value, mapper.readValue(mapper.writeValueAsString(custom), Custom.class).value);
+
+		EntityObjectMapper replaced = EntityObjectMapper.builder(entities)
+						.serializer(Custom.class, new StdSerializer<Custom>(Custom.class) {
+							@Override
+							public void serialize(Custom value, JsonGenerator generator, SerializerProvider provider) throws IOException {
+								generator.writeString(value.value);
+							}
+						})
+						.build();
+		assertEquals("\"a value\"", replaced.writeValueAsString(custom));
+	}
+
+	@Test
+	void parameterAndReturnTypes() {
+		FunctionType<Object, List<String>, Integer> function = functionType("function");
+		ProcedureType<Object, String> procedure = procedureType("procedure");
+		ReportType<Integer, byte[]> report = reportType("report");
+
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> mapper.parameter(function));
+		assertEquals("No json parameter type for function: function registered, "
+						+ "register one via EntityObjectMapper.Builder.parameter(functionType, type)", exception.getMessage());
+		exception = assertThrows(IllegalStateException.class, () -> mapper.returnType(function));
+		assertEquals("No json return type for function: function registered, "
+						+ "register one via EntityObjectMapper.Builder.returnType(functionType, type)", exception.getMessage());
+		exception = assertThrows(IllegalStateException.class, () -> mapper.parameter(procedure));
+		assertEquals("No json parameter type for procedure: procedure registered, "
+						+ "register one via EntityObjectMapper.Builder.parameter(procedureType, type)", exception.getMessage());
+		exception = assertThrows(IllegalStateException.class, () -> mapper.parameter(report));
+		assertEquals("No json parameter type for report: report registered, "
+						+ "register one via EntityObjectMapper.Builder.parameter(reportType, type)", exception.getMessage());
+		exception = assertThrows(IllegalStateException.class, () -> mapper.returnType(report));
+		assertEquals("No json return type for report: report registered, "
+						+ "register one via EntityObjectMapper.Builder.returnType(reportType, type)", exception.getMessage());
+
+		EntityObjectMapper registered = EntityObjectMapper.builder(entities)
+						.parameter(function, new TypeReference<List<String>>() {})
+						.returnType(function, Integer.class)
+						.parameter(procedure, String.class)
+						.parameter(report, Integer.class)
+						.returnType(report, byte[].class)
+						.build();
+		//the type reference's type argument, not its raw type
+		assertEquals(List.class, registered.parameter(function).getRawClass());
+		assertEquals(String.class, registered.parameter(function).containedType(0).getRawClass());
+		assertEquals(Integer.class, registered.returnType(function).getRawClass());
+		assertEquals(String.class, registered.parameter(procedure).getRawClass());
+		assertEquals(Integer.class, registered.parameter(report).getRawClass());
+		assertEquals(byte[].class, registered.returnType(report).getRawClass());
 	}
 
 	@Test

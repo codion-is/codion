@@ -67,7 +67,7 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 		IllegalStateException exception = assertThrows(IllegalStateException.class,
 						() -> createConnection().execute(TestDomain.UNREGISTERED_RETURN_FUNCTION, null));
 		assertEquals("No json return type for function: unregisteredReturnFunction registered, "
-						+ "register one via EntityObjectMapper.returnType(functionType).set(..)", exception.getMessage());
+						+ "register one via EntityObjectMapper.Builder.returnType(functionType, type)", exception.getMessage());
 	}
 
 	@Test
@@ -76,7 +76,7 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 		IllegalStateException exception = assertThrows(IllegalStateException.class,
 						() -> createConnection().execute(TestDomain.UNREGISTERED_PARAMETER_FUNCTION, "a parameter"));
 		assertEquals("No json parameter type for function: unregisteredParameterFunction registered, "
-						+ "register one via EntityObjectMapper.parameter(functionType).set(..)", exception.getMessage());
+						+ "register one via EntityObjectMapper.Builder.parameter(functionType, type)", exception.getMessage());
 	}
 
 	@Test
@@ -85,7 +85,7 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 		IllegalStateException exception = assertThrows(IllegalStateException.class,
 						() -> createConnection().report(TestDomain.UNREGISTERED_RETURN_REPORT, "a parameter"));
 		assertEquals("No json return type for report: unregisteredReturnReport registered, "
-						+ "register one via EntityObjectMapper.returnType(reportType).set(..)", exception.getMessage());
+						+ "register one via EntityObjectMapper.Builder.returnType(reportType, type)", exception.getMessage());
 	}
 
 	@Test

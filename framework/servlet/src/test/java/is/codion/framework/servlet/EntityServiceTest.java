@@ -73,6 +73,7 @@ import java.util.UUID;
 
 import static is.codion.framework.domain.entity.condition.Condition.keys;
 import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
+import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -83,7 +84,7 @@ public class EntityServiceTest {
 	private static final Entities ENTITIES = new TestDomain().entities();
 
 	private static final DatabaseObjectMapper OBJECT_MAPPER =
-					databaseObjectMapper(new TestObjectMapperFactory().entityObjectMapper(ENTITIES));
+					databaseObjectMapper(entityObjectMapper(ENTITIES));
 
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));

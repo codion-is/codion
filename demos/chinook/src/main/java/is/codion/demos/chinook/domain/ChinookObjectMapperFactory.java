@@ -25,7 +25,6 @@ import is.codion.demos.chinook.domain.api.Chinook.Playlist;
 import is.codion.demos.chinook.domain.api.Chinook.Playlist.RandomPlaylistParameters;
 import is.codion.demos.chinook.domain.api.Chinook.Track;
 import is.codion.demos.chinook.domain.api.Chinook.Track.RaisePriceParameters;
-import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
@@ -39,17 +38,14 @@ public final class ChinookObjectMapperFactory extends EntityObjectMapper.Abstrac
 	}
 
 	@Override
-	public EntityObjectMapper entityObjectMapper(Entities entities) {
-		EntityObjectMapper objectMapper = super.entityObjectMapper(entities);
-		objectMapper.parameter(Invoice.UPDATE_TOTALS).set(new TypeReference<>() {});
-		objectMapper.parameter(Track.RAISE_PRICE).set(RaisePriceParameters.class);
-		objectMapper.parameter(Playlist.RANDOM_PLAYLIST).set(RandomPlaylistParameters.class);
-		objectMapper.parameter(Customer.REPORT).set(new TypeReference<>() {});
-		objectMapper.returnType(Customer.REPORT).set(new TypeReference<>() {});
-		objectMapper.returnType(Track.RAISE_PRICE).set(new TypeReference<>() {});
-		objectMapper.returnType(Playlist.RANDOM_PLAYLIST).set(Entity.class);
-
-		return objectMapper;
+	public void configure(EntityObjectMapper.Builder builder) {
+		builder.parameter(Invoice.UPDATE_TOTALS, new TypeReference<>() {})
+						.parameter(Track.RAISE_PRICE, RaisePriceParameters.class)
+						.parameter(Playlist.RANDOM_PLAYLIST, RandomPlaylistParameters.class)
+						.parameter(Customer.REPORT, new TypeReference<>() {})
+						.returnType(Customer.REPORT, new TypeReference<>() {})
+						.returnType(Track.RAISE_PRICE, new TypeReference<>() {})
+						.returnType(Playlist.RANDOM_PLAYLIST, Entity.class);
 	}
 }
 // end::procedureFunction[]

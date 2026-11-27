@@ -19,7 +19,6 @@
 package is.codion.demos.world.ui;
 
 import is.codion.common.reactive.state.State;
-import is.codion.demos.world.domain.WorldObjectMapperFactory;
 import is.codion.demos.world.domain.api.World.Lookup;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.json.domain.EntityObjectMapper;
@@ -107,8 +106,9 @@ final class LookupTablePanel extends EntityTablePanel {
 		super(lookupModel, config -> config
 						.conditionView(SIMPLE));
 		columnSelectionPanelVisible.addConsumer(this::setColumnSelectionPanelVisible);
-		objectMapper = new WorldObjectMapperFactory().entityObjectMapper(lookupModel.entities());
-		objectMapper.includeNullValues(false);
+		objectMapper = EntityObjectMapper.builder(lookupModel.entities())
+						.includeNullValues(false)
+						.build();
 		table().setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 		configurePopupMenuAndToolBar();
 		bindEvents();

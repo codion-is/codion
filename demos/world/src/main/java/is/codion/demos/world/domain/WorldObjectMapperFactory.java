@@ -21,7 +21,6 @@ package is.codion.demos.world.domain;
 import is.codion.demos.world.domain.api.World;
 import is.codion.demos.world.domain.api.World.Country;
 import is.codion.demos.world.domain.api.World.Location;
-import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JacksonException;
@@ -46,14 +45,11 @@ public final class WorldObjectMapperFactory extends EntityObjectMapper.AbstractF
 	}
 
 	@Override
-	public EntityObjectMapper entityObjectMapper(Entities entities) {
-		EntityObjectMapper objectMapper = super.entityObjectMapper(entities);
-		objectMapper.addSerializer(Location.class, new LocationSerializer());
-		objectMapper.addDeserializer(Location.class, new LocationDeserializer());
-		objectMapper.parameter(Country.AVERAGE_CITY_POPULATION).set(String.class);
-		objectMapper.returnType(Country.AVERAGE_CITY_POPULATION).set(Double.class);
-
-		return objectMapper;
+	public void configure(EntityObjectMapper.Builder builder) {
+		builder.serializer(Location.class, new LocationSerializer())
+						.deserializer(Location.class, new LocationDeserializer())
+						.parameter(Country.AVERAGE_CITY_POPULATION, String.class)
+						.returnType(Country.AVERAGE_CITY_POPULATION, Double.class);
 	}
 
 	private static final class LocationSerializer extends StdSerializer<Location> {

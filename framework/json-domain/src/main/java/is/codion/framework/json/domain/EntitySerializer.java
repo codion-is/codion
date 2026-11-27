@@ -40,14 +40,15 @@ final class EntitySerializer extends StdSerializer<Entity> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private boolean includeForeignKeyValues = true;
-	private boolean includeNullValues = true;
-
 	private final EntityObjectMapper mapper;
+	private final boolean includeForeignKeyValues;
+	private final boolean includeNullValues;
 
-	EntitySerializer(EntityObjectMapper mapper) {
+	EntitySerializer(EntityObjectMapper mapper, boolean includeForeignKeyValues, boolean includeNullValues) {
 		super(Entity.class);
 		this.mapper = mapper;
+		this.includeForeignKeyValues = includeForeignKeyValues;
+		this.includeNullValues = includeNullValues;
 	}
 
 	@Override
@@ -65,14 +66,6 @@ final class EntitySerializer extends StdSerializer<Entity> {
 			generator.writeBooleanField("immutable", Boolean.TRUE);
 		}
 		generator.writeEndObject();
-	}
-
-	void setIncludeForeignKeyValues(boolean includeForeignKeyValues) {
-		this.includeForeignKeyValues = includeForeignKeyValues;
-	}
-
-	void setIncludeNullValues(boolean includeNullValues) {
-		this.includeNullValues = includeNullValues;
 	}
 
 	private void writeValues(Entity entity, JsonGenerator generator, Set<Map.Entry<Attribute<?>, Object>> entrySet) throws IOException {

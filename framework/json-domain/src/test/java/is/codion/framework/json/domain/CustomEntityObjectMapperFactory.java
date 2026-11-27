@@ -18,7 +18,6 @@
  */
 package is.codion.framework.json.domain;
 
-import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.json.TestDomain;
 
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -38,17 +37,15 @@ public final class CustomEntityObjectMapperFactory extends EntityObjectMapper.Ab
 	}
 
 	@Override
-	public EntityObjectMapper entityObjectMapper(Entities entities) {
-		EntityObjectMapper mapper = super.entityObjectMapper(entities);
-		mapper.addSerializer(Custom.class, new StdSerializer<Custom>(Custom.class) {
+	public void configure(EntityObjectMapper.Builder builder) {
+		builder.serializer(Custom.class, new StdSerializer<Custom>(Custom.class) {
 			@Override
 			public void serialize(Custom value, JsonGenerator gen, SerializerProvider provider) throws IOException {
 				gen.writeStartObject();
 				gen.writeStringField("value", value.value);
 				gen.writeEndObject();
 			}
-		});
-		mapper.addDeserializer(Custom.class, new StdDeserializer<Custom>(Custom.class) {
+		}).deserializer(Custom.class, new StdDeserializer<Custom>(Custom.class) {
 			@Override
 			public Custom deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
 				JsonNode node = p.getCodec().readTree(p);
@@ -56,7 +53,5 @@ public final class CustomEntityObjectMapperFactory extends EntityObjectMapper.Ab
 				return new Custom(node.get("value").asText());
 			}
 		});
-
-		return mapper;
 	}
 }
