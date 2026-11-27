@@ -33,6 +33,10 @@ import is.codion.framework.json.TestDomain.Employee;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.OptionalInt;
 import java.util.UUID;
 
@@ -151,5 +155,18 @@ public final class DatabaseObjectMapperTest {
 		String jsonString = mapper.writeValueAsString(savepoint);
 		assertEquals("{\"id\":\"" + savepoint.id() + "\"}", jsonString);
 		assertEquals(savepoint, mapper.readValue(jsonString, Savepoint.class));
+	}
+
+	@Test
+	void entityObjectMapperConfiguration() throws JsonProcessingException {
+		//function, procedure and report parameters and return values, and column values,
+		//written and read by this mapper, configured as the entity object mapper
+		LocalDate date = LocalDate.of(2026, 11, 27);
+		assertEquals("\"2026-11-27\"", mapper.writeValueAsString(date));
+		assertEquals(date, mapper.readValue("\"2026-11-27\"", LocalDate.class));
+		OffsetDateTime dateTime = OffsetDateTime.of(2026, 11, 27, 10, 15, 0, 0, ZoneOffset.ofHours(2));
+		assertEquals("\"2026-11-27T10:15:00+02:00\"", mapper.writeValueAsString(dateTime));
+		assertEquals(dateTime, mapper.readValue("\"2026-11-27T10:15:00+02:00\"", OffsetDateTime.class));
+		assertEquals(new BigDecimal("0.1"), mapper.readValue("0.1", Object.class));
 	}
 }

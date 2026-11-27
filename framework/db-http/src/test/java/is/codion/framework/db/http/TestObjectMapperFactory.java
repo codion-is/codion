@@ -25,6 +25,8 @@ import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import java.time.LocalDate;
+
 public final class TestObjectMapperFactory implements EntityObjectMapper.Factory {
 
 	@Override
@@ -51,6 +53,8 @@ public final class TestObjectMapperFactory implements EntityObjectMapper.Factory
 		entityObjectMapper.returnType(TestDomain.DTO_FUNCTION).set(new TypeReference<>() {});
 		entityObjectMapper.parameter(TestDomain.INTEGER_FUNCTION).set(Integer.class);
 		entityObjectMapper.returnType(TestDomain.INTEGER_FUNCTION).set(Integer.class);
+		entityObjectMapper.parameter(TestDomain.DATE_FUNCTION).set(LocalDate.class);
+		entityObjectMapper.returnType(TestDomain.DATE_FUNCTION).set(LocalDate.class);
 		entityObjectMapper.returnType(TestDomain.NULL_FUNCTION).set(Entity.class);
 		//UNREGISTERED_RETURN_FUNCTION has no return type and UNREGISTERED_PARAMETER_FUNCTION no parameter type, on purpose
 		entityObjectMapper.returnType(TestDomain.UNREGISTERED_PARAMETER_FUNCTION).set(Integer.class);

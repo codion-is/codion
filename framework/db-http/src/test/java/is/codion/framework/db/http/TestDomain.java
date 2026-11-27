@@ -202,6 +202,7 @@ public final class TestDomain extends DomainModel {
 	public static final FunctionType<EntityConnection, Void, List<Entity>> ENTITIES_FUNCTION = FunctionType.functionType("entitiesFunction");
 	public static final FunctionType<EntityConnection, List<Dto>, List<Dto>> DTO_FUNCTION = FunctionType.functionType("dtoFunction");
 	public static final FunctionType<EntityConnection, Integer, Integer> INTEGER_FUNCTION = FunctionType.functionType("integerFunction");
+	public static final FunctionType<EntityConnection, LocalDate, LocalDate> DATE_FUNCTION = FunctionType.functionType("dateFunction");
 	public static final FunctionType<EntityConnection, Void, Entity> NULL_FUNCTION = FunctionType.functionType("nullFunction");
 	public static final FunctionType<EntityConnection, Void, Integer> UNREGISTERED_RETURN_FUNCTION = FunctionType.functionType("unregisteredReturnFunction");
 	public static final FunctionType<EntityConnection, String, Integer> UNREGISTERED_PARAMETER_FUNCTION = FunctionType.functionType("unregisteredParameterFunction");
@@ -213,6 +214,7 @@ public final class TestDomain extends DomainModel {
 		add(ENTITIES_FUNCTION, (connection, parameter) -> connection.select(Select.all(Department.TYPE).build()));
 		add(DTO_FUNCTION, (connection, parameter) -> parameter);
 		add(INTEGER_FUNCTION, (connection, parameter) -> parameter + 1);
+		add(DATE_FUNCTION, (connection, parameter) -> parameter.plusDays(1));
 		add(NULL_FUNCTION, (connection, parameter) -> null);
 		add(UNREGISTERED_RETURN_FUNCTION, (connection, parameter) -> 42);
 		add(UNREGISTERED_PARAMETER_FUNCTION, (connection, parameter) -> 42);

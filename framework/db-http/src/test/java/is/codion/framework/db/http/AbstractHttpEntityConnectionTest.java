@@ -52,8 +52,10 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,6 +68,7 @@ import static is.codion.framework.db.EntityConnection.transaction;
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
 
 abstract class AbstractHttpEntityConnectionTest {
@@ -129,6 +132,21 @@ abstract class AbstractHttpEntityConnectionTest {
 	@Test
 	void executeFunctionReturningPrimitive() {
 		assertEquals(42, connection.execute(TestDomain.INTEGER_FUNCTION, 41));
+	}
+
+	@Test
+	void executeFunctionWithTemporalValues() {
+		assertEquals(LocalDate.of(2026, 11, 28), connection.execute(TestDomain.DATE_FUNCTION, LocalDate.of(2026, 11, 27)));
+	}
+
+	@Test
+	void selectTemporalColumnValues() {
+		List<LocalDate> hiredates = connection.select(Employee.HIREDATE, Employee.HIREDATE.isNotNull());
+		assertFalse(hiredates.isEmpty());
+		//distinct values
+		assertEquals(connection.select(Employee.HIREDATE.isNotNull()).stream()
+						.map(employee -> employee.get(Employee.HIREDATE))
+						.collect(toSet()), new HashSet<>(hiredates));
 	}
 
 	@Test

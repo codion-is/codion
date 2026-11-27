@@ -32,7 +32,8 @@ import java.io.Serial;
 import static java.util.Objects.requireNonNull;
 
 /**
- * ObjectMapper implementation for {@link Select}, {@link Update}, {@link Count} and {@link Savepoint}.
+ * ObjectMapper implementation for {@link Select}, {@link Update}, {@link Count} and {@link Savepoint},
+ * configured as the {@link EntityObjectMapper} it is based on, its modules and features included.
  * For instances use the {@link #databaseObjectMapper(EntityObjectMapper)} factory method.
  */
 public final class DatabaseObjectMapper extends ObjectMapper {
@@ -43,8 +44,10 @@ public final class DatabaseObjectMapper extends ObjectMapper {
 	private final EntityObjectMapper entityObjectMapper;
 
 	private DatabaseObjectMapper(EntityObjectMapper entityObjectMapper) {
-		this.entityObjectMapper = requireNonNull(entityObjectMapper);
-		registerModule(entityObjectMapper.module());
+		//a copy of the entity object mapper, its configuration, java.time handling and
+		//decimal reading included, which a mapper of its serializers alone lacks
+		super(requireNonNull(entityObjectMapper));
+		this.entityObjectMapper = entityObjectMapper;
 		SimpleModule module = new SimpleModule();
 		module.addSerializer(Select.class, new SelectSerializer(entityObjectMapper));
 		module.addDeserializer(Select.class, new SelectDeserializer(entityObjectMapper));
@@ -65,8 +68,8 @@ public final class DatabaseObjectMapper extends ObjectMapper {
 	}
 
 	/**
-	 * Instantiates a new {@link DatabaseObjectMapper}
-	 * @param entityObjectMapper a {@link EntityObjectMapper}
+	 * Instantiates a new {@link DatabaseObjectMapper}, configured as the given {@link EntityObjectMapper}
+	 * @param entityObjectMapper the {@link EntityObjectMapper} to base the mapper on
 	 * @return a new {@link DatabaseObjectMapper} instance
 	 */
 	public static DatabaseObjectMapper databaseObjectMapper(EntityObjectMapper entityObjectMapper) {
