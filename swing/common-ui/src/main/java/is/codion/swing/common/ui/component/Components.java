@@ -404,7 +404,7 @@ public final class Components {
 	 * @return a JLabel builder
 	 */
 	public static <T> LabelBuilder<T> label(String text) {
-		return LabelBuilder.builder(text);
+		return LabelBuilder.<T>builder().text(text);
 	}
 
 	/**

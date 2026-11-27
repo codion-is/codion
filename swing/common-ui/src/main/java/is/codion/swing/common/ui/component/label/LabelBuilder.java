@@ -109,12 +109,4 @@ public interface LabelBuilder<T> extends ComponentValueBuilder<JLabel, T, LabelB
 	static <T> LabelBuilder<T> builder() {
 		return new DefaultLabelBuilder<>();
 	}
-
-	/**
-	 * @param text the label text
-	 * @return a new builder
-	 */
-	static <T> LabelBuilder<T> builder(@Nullable String text) {
-		return new DefaultLabelBuilder<T>().text(text);
-	}
 }
