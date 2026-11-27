@@ -369,7 +369,9 @@ public class ValueCollectionTest {
 	void subtypes() {
 		List<Integer> integers = asList(1, 2);
 		ValueList<Number> numberList = ValueList.valueList(integers);
-		ValueSet<Number> numberSet = ValueSet.<Number>builder(integers).build();
+		ValueSet<Number> numberSet = ValueSet.<Number>builder()
+						.values(integers)
+						.build();
 		assertTrue(numberList.containsAll(integers));
 		assertTrue(numberSet.containsOnly(integers));
 		assertTrue(numberSet.containsNone(singletonList(3)));
@@ -397,6 +399,37 @@ public class ValueCollectionTest {
 		mutableSet.add("b");
 		assertEquals(singleton("a"), valueSet.get());
 		assertThrows(UnsupportedOperationException.class, () -> valueSet.get().add("b"));
+	}
+
+	@Test
+	void builderValues() {
+		List<String> values = new ArrayList<>(asList("a", "b", "a"));
+		ValueList<String> valueList = ValueList.<String>builder()
+						.values(values)
+						.build();
+		ValueSet<String> valueSet = ValueSet.<String>builder()
+						.values(values)
+						.build();
+		values.add("c");
+		assertEquals(asList("a", "b", "a"), valueList.get());
+		assertEquals(new LinkedHashSet<>(asList("a", "b")), valueSet.get());
+		assertThrows(UnsupportedOperationException.class, () -> valueList.get().add("c"));
+		assertThrows(UnsupportedOperationException.class, () -> valueSet.get().add("c"));
+
+		//the last of value() and values() prevails
+		assertEquals(singletonList("b"), ValueList.<String>builder()
+						.value(singletonList("a"))
+						.values(singleton("b"))
+						.build().get());
+		assertEquals(singleton("a"), ValueSet.<String>builder()
+						.values(singletonList("b"))
+						.value(singleton("a"))
+						.build().get());
+
+		assertThrows(NullPointerException.class, () -> ValueList.builder().values(null));
+		assertThrows(NullPointerException.class, () -> ValueSet.builder().values(null));
+		assertThrows(NullPointerException.class, () -> ValueList.valueList(null));
+		assertThrows(NullPointerException.class, () -> ValueSet.valueSet(null));
 	}
 
 	@Test

@@ -335,6 +335,14 @@ abstract class AbstractValueCollection<T, C extends Collection<T>> extends BaseV
 		}
 
 		@Override
+		public final B values(Collection<? extends T> values) {
+			C collection = create.get();
+			collection.addAll(requireNonNull(values));
+
+			return value(collection);
+		}
+
+		@Override
 		protected final C prepareInitialValue() {
 			//copied, as set() copies, so that the caller's collection can not change the value behind its back
 			C values = create.get();

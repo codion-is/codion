@@ -18,13 +18,9 @@
  */
 package is.codion.common.reactive.value;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-
-import static java.util.Objects.requireNonNull;
 
 /**
  * <p>An observable wrapper for a List of values.
@@ -45,7 +41,7 @@ public interface ValueList<T> extends ValueCollection<T, List<T>> {
 	 * @return a new {@link ValueList}
 	 */
 	static <T> ValueList<T> valueList() {
-		return builder(Collections.<T>emptyList()).build();
+		return ValueList.<T>builder().build();
 	}
 
 	/**
@@ -56,30 +52,18 @@ public interface ValueList<T> extends ValueCollection<T, List<T>> {
 	 * @throws NullPointerException in case {@code values} is null
 	 */
 	static <T> ValueList<T> valueList(Collection<? extends T> values) {
-		return ValueList.<T>builder(values).build();
+		return ValueList.<T>builder()
+						.values(values)
+						.build();
 	}
 
 	/**
 	 * Creates a new {@link ValueList.Builder} instance.
-	 * @param <T> the value set type
+	 * @param <T> the value type
 	 * @return a new builder
 	 */
 	static <T> Builder<T> builder() {
-		return builder(Collections.<T>emptyList());
-	}
-
-	/**
-	 * Creates a new {@link ValueList.Builder} instance.
-	 * @param values the initial values, may not be null
-	 * @param <T> the value set type
-	 * @return a new builder
-	 * @throws NullPointerException in case {@code values} is null
-	 */
-	static <T> Builder<T> builder(Collection<? extends T> values) {
-		requireNonNull(values);
-
-		return new DefaultValueList.DefaultBuilder<T>()
-						.value(new ArrayList<>(values));
+		return new DefaultValueList.DefaultBuilder<T>();
 	}
 
 	/**

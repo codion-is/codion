@@ -144,6 +144,15 @@ public interface ValueCollection<T, C extends Collection<T>> extends Value<C>, O
 	interface Builder<T, C extends Collection<T>, B extends Builder<T, C, B>> extends Value.Builder<C, B> {
 
 		/**
+		 * Sets the initial value to a copy of the given values. This is the value {@link #value(Object)} sets,
+		 * so the last call of the two prevails.
+		 * @param values the initial values
+		 * @return this builder instance
+		 * @throws NullPointerException in case {@code values} is null
+		 */
+		B values(Collection<? extends T> values);
+
+		/**
 		 * @return a new {@link ValueCollection} instance based on this builder
 		 */
 		ValueCollection<T, C> build();

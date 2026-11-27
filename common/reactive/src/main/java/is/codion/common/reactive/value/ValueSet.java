@@ -19,12 +19,8 @@
 package is.codion.common.reactive.value;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.Set;
-
-import static java.util.Objects.requireNonNull;
 
 /**
  * <p>An observable wrapper for an ordered Set of values.
@@ -49,7 +45,7 @@ public interface ValueSet<T> extends ValueCollection<T, Set<T>> {
 	 * @return a new {@link ValueSet}
 	 */
 	static <T> ValueSet<T> valueSet() {
-		return builder(Collections.<T>emptySet()).build();
+		return ValueSet.<T>builder().build();
 	}
 
 	/**
@@ -60,30 +56,18 @@ public interface ValueSet<T> extends ValueCollection<T, Set<T>> {
 	 * @throws NullPointerException in case {@code values} is null
 	 */
 	static <T> ValueSet<T> valueSet(Collection<? extends T> values) {
-		return ValueSet.<T>builder(values).build();
+		return ValueSet.<T>builder()
+						.values(values)
+						.build();
 	}
 
 	/**
 	 * Creates a new {@link ValueSet.Builder} instance.
-	 * @param <T> the value set type
+	 * @param <T> the value type
 	 * @return a new builder
 	 */
 	static <T> Builder<T> builder() {
-		return builder(Collections.<T>emptySet());
-	}
-
-	/**
-	 * Creates a new {@link ValueSet.Builder} instance.
-	 * @param values the initial values, may not be null
-	 * @param <T> the value set type
-	 * @return a new builder
-	 * @throws NullPointerException in case {@code values} is null
-	 */
-	static <T> Builder<T> builder(Collection<? extends T> values) {
-		requireNonNull(values);
-
-		return new DefaultValueSet.DefaultBuilder<T>()
-						.value(new LinkedHashSet<>(values));
+		return new DefaultValueSet.DefaultBuilder<T>();
 	}
 
 	/**
