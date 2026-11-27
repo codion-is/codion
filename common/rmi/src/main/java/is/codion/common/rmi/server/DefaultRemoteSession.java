@@ -119,12 +119,14 @@ final class DefaultRemoteSession implements RemoteSession, Serializable {
 
 	static final class DefaultBuilder implements Builder {
 
+		static final RequestStep REQUEST_STEP = new DefaultRequestStep();
+
 		private final ConnectionRequest connectionRequest;
 
 		private String clientHost = UNKNOWN_CLIENT_HOST;
 		private User databaseUser;
 
-		DefaultBuilder(ConnectionRequest connectionRequest) {
+		private DefaultBuilder(ConnectionRequest connectionRequest) {
 			this.connectionRequest = requireNonNull(connectionRequest);
 			this.databaseUser = connectionRequest.user().copy();
 		}
@@ -144,6 +146,14 @@ final class DefaultRemoteSession implements RemoteSession, Serializable {
 		@Override
 		public RemoteSession build() {
 			return new DefaultRemoteSession(this);
+		}
+
+		private static final class DefaultRequestStep implements RequestStep {
+
+			@Override
+			public Builder request(ConnectionRequest request) {
+				return new DefaultBuilder(request);
+			}
 		}
 	}
 }

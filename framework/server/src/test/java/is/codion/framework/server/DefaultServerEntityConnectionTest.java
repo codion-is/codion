@@ -51,7 +51,8 @@ public class DefaultServerEntityConnectionTest {
 
 	@Test
 	void wrongUsername() {
-		RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
 										.user(User.user("foo", "bar".toCharArray()))
 										.clientType("DefaultServerEntityConnectionTestClient")
 										.build())
@@ -61,7 +62,8 @@ public class DefaultServerEntityConnectionTest {
 
 	@Test
 	void wrongPassword() {
-		RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
 										.user(User.user(UNIT_TEST_USER.username(), "xxxxx".toCharArray()))
 										.clientType("DefaultServerEntityConnectionTestClient")
 										.build())
@@ -71,7 +73,8 @@ public class DefaultServerEntityConnectionTest {
 
 	@Test
 	void rollbackOnClose() throws Exception {
-		RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
 										.user(UNIT_TEST_USER)
 										.clientType("DefaultServerEntityConnectionTestClient")
 										.build())
@@ -93,7 +96,8 @@ public class DefaultServerEntityConnectionTest {
 		DefaultServerEntityConnection adapter = null;
 		final String serviceName = "DefaultServerEntityConnectionTest";
 		try {
-			RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+			RemoteSession session = RemoteSession.builder()
+							.request(ConnectionRequest.builder()
 											.user(UNIT_TEST_USER)
 											.clientType("DefaultServerEntityConnectionTestClient")
 											.build())

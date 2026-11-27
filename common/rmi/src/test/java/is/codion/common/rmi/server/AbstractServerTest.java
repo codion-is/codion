@@ -537,7 +537,8 @@ public class AbstractServerTest {
 			LOGIN_COUNTER.incrementAndGet();
 			if (FOREIGN_SESSION) {
 				//a session for some other connection, which the server must refuse
-				return RemoteSession.builder(ConnectionRequest.builder()
+				return RemoteSession.builder()
+								.request(ConnectionRequest.builder()
 												.user(session.request().user())
 												.clientType(session.request().clientType())
 												.build())

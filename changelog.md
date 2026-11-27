@@ -4,6 +4,8 @@ Codion Change Log
 ## 0.18.96
 ### is.codion.common.reactive
 - ValueCollection.Builder.values() added, replacing ValueList.builder(Collection) and ValueSet.builder(Collection).
+### is.codion.common.rmi
+- RemoteSession.builder() now parameterless, the connection request now specified via Builder.RequestStep.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase now turns cache spill off in a rollback journal mode only, PRAGMA cache_spill, a large transaction on a database in WAL mode writing the log as its cache fills, which readers ignore until it commits, rather than held in memory.
 ### is.codion.framework.domain.db

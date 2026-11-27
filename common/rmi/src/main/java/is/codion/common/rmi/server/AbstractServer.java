@@ -461,7 +461,8 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 	}
 
 	private SessionConnection<T> createConnection(ConnectionRequest connectionRequest) throws LoginException, RemoteException {
-		RemoteSession session = RemoteSession.builder(connectionRequest)
+		RemoteSession session = RemoteSession.builder()
+						.request(connectionRequest)
 						.clientHost(clientHost((String) connectionRequest.parameters().get(CLIENT_HOST)))
 						.build();
 		for (Authenticator authenticator : sharedAuthenticators) {

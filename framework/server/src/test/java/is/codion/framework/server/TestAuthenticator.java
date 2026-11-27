@@ -48,7 +48,8 @@ public final class TestAuthenticator implements Authenticator {
 	public RemoteSession login(RemoteSession session) throws ServerAuthenticationException {
 		authenticateUser(session.request().user());
 
-		return RemoteSession.builder(session.request())
+		return RemoteSession.builder()
+						.request(session.request())
 						.databaseUser(databaseUser)
 						.clientHost(session.clientHost())
 						.build();

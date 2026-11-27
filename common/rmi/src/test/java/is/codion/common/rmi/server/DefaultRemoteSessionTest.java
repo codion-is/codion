@@ -30,7 +30,8 @@ public final class DefaultRemoteSessionTest {
 
 	@Test
 	void copy() {
-		RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
 										.user(User.user("scott"))
 										.clientType("DefaultRemoteSessionTest")
 										.build())
@@ -46,7 +47,8 @@ public final class DefaultRemoteSessionTest {
 
 	@Test
 	void withDatabaseUser() {
-		RemoteSession session = RemoteSession.builder(ConnectionRequest.builder()
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
 										.user(User.user("scott"))
 										.clientType("DefaultRemoteSessionTest")
 										.build())

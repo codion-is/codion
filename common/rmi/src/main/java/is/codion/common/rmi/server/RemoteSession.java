@@ -29,7 +29,7 @@ import java.util.UUID;
  * <p>A session lasts exactly as long as the connection it serves and is identified by its
  * {@link ConnectionRequest#connectionId() connectionId}, see {@link #id()}. A client establishing more
  * than one connection therefore has more than one session.
- * @see #builder(ConnectionRequest)
+ * @see #builder()
  */
 public sealed interface RemoteSession permits DefaultRemoteSession {
 
@@ -80,18 +80,28 @@ public sealed interface RemoteSession permits DefaultRemoteSession {
 	RemoteSession copy();
 
 	/**
-	 * Instantiates a new {@link RemoteSession.Builder}.
-	 * @param connectionRequest the connection request
-	 * @return a new builder
+	 * @return a {@link Builder.RequestStep}
 	 */
-	static Builder builder(ConnectionRequest connectionRequest) {
-		return new DefaultRemoteSession.DefaultBuilder(connectionRequest);
+	static Builder.RequestStep builder() {
+		return DefaultRemoteSession.DefaultBuilder.REQUEST_STEP;
 	}
 
 	/**
 	 * Builds a {@link RemoteSession}
 	 */
 	interface Builder {
+
+		/**
+		 * Provides a {@link RemoteSession.Builder}
+		 */
+		interface RequestStep {
+
+			/**
+			 * @param request the initial connection request the session is based on
+			 * @return a new {@link Builder}
+			 */
+			Builder request(ConnectionRequest request);
+		}
 
 		/**
 		 * @param clientHost the client host
