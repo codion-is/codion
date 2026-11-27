@@ -23,6 +23,8 @@ Codion Change Log
 ### is.codion.framework.model
 - EntityEditor.ComponentModels.searchModel() now back to creating the search model via EntitySearchModel.Builder.entityType() instead of foreignKey(), so all attributes are included by default, for the table selector.
 - EntityExport.builder() now parameterless, the connection now specified via Builder.ConnectionStep, following the entity type.
+### is.codion.swing.framework.ui
+- EntityMergePanel.builder() now parameterless, the merge now specified via Builder.MergeStep.
 ### is.codion.tools.generator.domain
 - DomainSource bug fixed, a column or foreign key named type now has its constant prefixed by the name of its entity, PROGRESS_TYPE, where its constant TYPE collided with the entity type's own, the source not compiling.
 - DomainSource bug fixed, entities are now ordered by the longest chain of foreign keys from each, by table within the same, so that an entity follows the ones it references, where a larger domain could have an entity added before one it references, the domain failing to load.

@@ -966,7 +966,9 @@ public abstract class EntityEditPanel extends JPanel {
 	}
 
 	private void displayMerge(EntityMerge merge) {
-		EntityMergePanel mergePanel = EntityMergePanel.builder(merge).build();
+		EntityMergePanel mergePanel = EntityMergePanel.builder()
+						.merge(merge)
+						.build();
 		Runnable dispose = () -> Ancestor.window().of(mergePanel).dispose();
 		Dialogs.action()
 						.component(borderLayoutPanel()

@@ -59,7 +59,7 @@ import static javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS;
  * <p>Left takes yours for the selected attributes and Right theirs, as does clicking a value. The panel has no
  * actions of its own, whoever shows it merging once {@link EntityMerge#complete()}, and leaves Enter to the window
  * it is in, the default action of a dialog for example.
- * @see #builder(EntityMerge)
+ * @see #builder()
  */
 public final class EntityMergePanel extends JPanel {
 
@@ -142,17 +142,28 @@ public final class EntityMergePanel extends JPanel {
 	}
 
 	/**
-	 * @param merge the merge to display
-	 * @return a new {@link Builder}
+	 * @return a {@link Builder.MergeStep}
 	 */
-	public static Builder builder(EntityMerge merge) {
-		return new DefaultBuilder(requireNonNull(merge));
+	public static Builder.MergeStep builder() {
+		return DefaultBuilder.MERGE_STEP;
 	}
 
 	/**
 	 * Builds a {@link EntityMergePanel}
 	 */
 	public interface Builder {
+
+		/**
+		 * Provides a {@link EntityMergePanel.Builder}
+		 */
+		interface MergeStep {
+
+			/**
+			 * @param merge the merge to display
+			 * @return a new {@link Builder}
+			 */
+			Builder merge(EntityMerge merge);
+		}
 
 		/**
 		 * @param baseCaption the caption of the base, "Original" by default
@@ -318,6 +329,8 @@ public final class EntityMergePanel extends JPanel {
 
 	private static final class DefaultBuilder implements Builder {
 
+		private static final MergeStep MERGE_STEP = new DefaultMergeStep();
+
 		private final EntityMerge merge;
 
 		private String baseCaption = MESSAGES.getString("original");
@@ -349,6 +362,14 @@ public final class EntityMergePanel extends JPanel {
 		@Override
 		public EntityMergePanel build() {
 			return new EntityMergePanel(this);
+		}
+
+		private static final class DefaultMergeStep implements MergeStep {
+
+			@Override
+			public Builder merge(EntityMerge merge) {
+				return new DefaultBuilder(requireNonNull(merge));
+			}
 		}
 	}
 }

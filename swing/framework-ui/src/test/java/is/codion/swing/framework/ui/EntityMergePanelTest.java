@@ -64,7 +64,7 @@ public final class EntityMergePanelTest {
 						.mine(mine)
 						.theirs(theirs)
 						.build();
-		EntityMergePanel panel = EntityMergePanel.builder(merge).build();
+		EntityMergePanel panel = EntityMergePanel.builder().merge(merge).build();
 		assertSame(merge, panel.merge());
 		FilterTable<AttributeMerge<?>, MergeColumn> table = panel.table();
 		// without a base, neither who changed a value nor its original
@@ -104,7 +104,8 @@ public final class EntityMergePanelTest {
 						.theirs(theirs)
 						.base(allen)
 						.build();
-		EntityMergePanel panel = EntityMergePanel.builder(merge)
+		EntityMergePanel panel = EntityMergePanel.builder()
+						.merge(merge)
 						.baseCaption("Base")
 						.mineCaption("This device")
 						.theirsCaption("The server")

@@ -310,7 +310,8 @@ final class FrameworkUIDemo {
 		Entity merged = merge.merged();
 
 		// Or let the user choose
-		EntityMergePanel mergePanel = EntityMergePanel.builder(merge)
+		EntityMergePanel mergePanel = EntityMergePanel.builder()
+						.merge(merge)
 						.mineCaption("This device")
 						.theirsCaption("The server")
 						.build();
