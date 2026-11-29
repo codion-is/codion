@@ -8,6 +8,8 @@ Codion Change Log
 - RemoteSession.builder() now parameterless, the connection request now specified via Builder.RequestStep.
 ### is.codion.common.db
 - Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
+### is.codion.dbms.db2
+- Db2Database bug fixed, maximumParameters() now 4,000, where it reported no maximum, selecting or deleting by 40,000 keys, or selecting rows referencing as many, failing, as did 10,000 keys of two columns, the statement too complex.
 ### is.codion.dbms.oracle
 - OracleDatabase.maximumParameters() now 4,000, where it was 65,535, the number Oracle accepts, a statement of which takes it minutes to parse, selecting or deleting by 20,000 keys, or selecting rows referencing as many, taking seconds, a fraction of a second when divided between statements of 4,000.
 ### is.codion.dbms.sqlite

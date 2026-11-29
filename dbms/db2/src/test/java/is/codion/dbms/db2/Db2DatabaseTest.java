@@ -65,6 +65,12 @@ public class Db2DatabaseTest {
 	}
 
 	@Test
+	void maximumParameters() {
+		// Db2 fails on a statement of 40,000 parameters, and of 20,000 for 10,000 keys of two columns, too complex
+		assertEquals(4_000, new Db2Database(URL).maximumParameters());
+	}
+
+	@Test
 	void sequenceSQLNullSequence() {
 		assertThrows(NullPointerException.class, () -> new Db2Database(URL).sequenceQuery(null));
 	}

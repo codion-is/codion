@@ -70,6 +70,10 @@ final class Db2Database extends AbstractDatabase {
 	private static final String CLIENT_USER = "ClientUser";
 	private static final String CLIENT_HOSTNAME = "ClientHostname";
 	private static final String JDBC_URL_PREFIX = "jdbc:db2:";
+	// Db2 fails on a statement of 40,000 parameters, a protocol error, and on one far smaller where it is complex, a
+	// condition on keys of more than one column being one branch a key: 10,000 keys of two columns, SQLCODE -973,
+	// the agent's stack exhausted
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 4_000;
 
 	Db2Database(String url) {
 		super(url);
@@ -102,6 +106,11 @@ final class Db2Database extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createOffsetFetchNextClause(limit, offset);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	/**
