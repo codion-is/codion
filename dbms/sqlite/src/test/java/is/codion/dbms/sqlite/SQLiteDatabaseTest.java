@@ -83,6 +83,32 @@ public class SQLiteDatabaseTest {
 	}
 
 	@Test
+	void maximumParameters(@TempDir Path directory) throws SQLException {
+		// SQLite refuses an expression deeper than 1,000, 'Expression tree is too large', and a condition on keys of
+		// two columns is one branch a key, the most branches a statement's parameters then come to
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		int keys = database.maximumParameters() / 2;
+		assertEquals(500, keys);
+		StringBuilder query = new StringBuilder("select count(*) from area where (id = ? and part = ?)");
+		for (int i = 1; i < keys; i++) {
+			query.append(" or (id = ? and part = ?)");
+		}
+		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("create table area (id integer, part integer, primary key (id, part))");
+			statement.execute("insert into area values (1, 1)");
+			try (PreparedStatement prepared = connection.prepareStatement(query.toString())) {
+				for (int i = 1; i <= keys * 2; i++) {
+					prepared.setInt(i, 1);
+				}
+				try (ResultSet resultSet = prepared.executeQuery()) {
+					assertTrue(resultSet.next());
+					assertEquals(1, resultSet.getInt(1));
+				}
+			}
+		}
+	}
+
+	@Test
 	void selectForUpdateClause() {
 		// not supported, the database being locked as a whole when written to
 		assertEquals("", new SQLiteDatabase("jdbc:sqlite:/path/to/file.db").selectForUpdateClause(Lock.NOWAIT));

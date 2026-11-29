@@ -12,6 +12,7 @@ Codion Change Log
 - OracleDatabase.maximumParameters() now 1,000, where it was 65,535, the number Oracle accepts, a statement of which takes it minutes to parse, selecting or deleting by 20,000 keys, or selecting rows referencing as many, taking seconds, a fraction of a second when divided between statements of 1,000.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase now turns cache spill off in a rollback journal mode only, PRAGMA cache_spill, a large transaction on a database in WAL mode writing the log as its cache fills, which readers ignore until it commits, rather than held in memory.
+- SQLiteDatabase bug fixed, maximumParameters() now 1,000, where it reported no maximum, selecting or deleting by more than 1,000 keys of more than one column, or selecting rows referencing as many, failing, expression tree is too large, a condition on such keys being one branch a key, as did more than 100,000 keys of a single column.
 ### is.codion.swing.common.ui
 - LabelBuilder.builder(String) removed.
 ### is.codion.framework.domain.db

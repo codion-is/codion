@@ -69,6 +69,8 @@ final class SQLiteDatabase extends AbstractDatabase {
 	private static final InitScripts INIT_SCRIPTS = new SQLiteInitScripts(false);
 
 	private static final String AUTO_INCREMENT_QUERY = "SELECT LAST_INSERT_ROWID()";
+	// SQLite refuses an expression deeper than 1,000, a condition on keys of more than one column being one branch a key
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 1_000;
 	// SQLite's own format, as its date and time functions write it, a fraction of a second only where there is one,
 	// to the microsecond, what is past it left out
 	private static final int FRACTION_DIGITS = 6;
@@ -168,6 +170,11 @@ final class SQLiteDatabase extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createLimitOffsetClause(limit, offset, NO_LIMIT);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	/**
