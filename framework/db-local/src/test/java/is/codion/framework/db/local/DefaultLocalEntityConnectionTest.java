@@ -1070,6 +1070,18 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void selectValuesTimeout() throws Exception {
+		// a statement reports the timeout of its session, see queryTimeout()
+		try (LocalEntityConnection connection = createConnection();
+				 Statement statement = connection.connection().createStatement()) {
+			connection.select(Department.DNAME, Select.all(Department.TYPE).timeout(5).build());
+			assertEquals(5, statement.getQueryTimeout());
+			connection.select(Department.DNAME);
+			assertEquals(LocalEntityConnection.QUERY_TIMEOUT.getOrThrow(), statement.getQueryTimeout());
+		}
+	}
+
+	@Test
 	void queryTimeout() throws Exception {
 		// H2 holds the query timeout per session, a statement reporting the session's, so it is set only where it differs
 		try (LocalEntityConnection connection = createConnection();

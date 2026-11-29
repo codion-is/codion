@@ -725,7 +725,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		synchronized (session) {
 			try {
 				List<T> result;
-				try (PreparedStatement statement = prepareStatement(selectQuery);
+				try (PreparedStatement statement = prepareStatement(selectQuery, NO_GENERATED_KEYS, select.timeout().orElse(queryTimeout));
 						 ResultSet resultSet = executeQuery(statement, selectQuery, statementColumns, statementValues)) {
 					result = packResult(columnDefinition, resultSet);
 				}
