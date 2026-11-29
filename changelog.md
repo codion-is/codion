@@ -33,6 +33,7 @@ Codion Change Log
 - LocalEntityConnection, optimisticLocking(), iteratorBufferSize(), limitReferenceDepth() and queryTimeout() on a self-managing connection no longer establish an underlying connection in order to set it, nor throw on a closed one, the setting being applied to each connection as it is established, as tracing.
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
+- RemoteEntityConnection bug fixed, a connection replacing one which has gone bad no longer ends its session on the server before connecting, the server handing the session back, exempt from its connection limit, where a client on a server not accepting more connections could lose its place to another connecting in between, a transaction left open in the session being rolled back by AbstractEntityConnection.
 ### is.codion.framework.db.http
 - HttpEntityConnection bug fixed, each request now states whether the connection has a transaction open, in the transactionOpen header, the server refusing a request in a transaction it does not have open and rolling back one the connection knows nothing of.
 ### is.codion.framework.servlet

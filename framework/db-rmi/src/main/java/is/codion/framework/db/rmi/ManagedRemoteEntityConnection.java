@@ -112,12 +112,9 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 			truststoreResolved = true;
 		}
 		synchronized (lock) {
-			if (current != null) {
-				//the server hands the session it holds for an id back to a client connecting with it, so the session
-				//of the connection being replaced is ended first, along with any transaction left open in it
-				current = null;
-				disconnectSilently();
-			}
+			//the server hands the session it holds for an id back to a client connecting with it, exempt from its
+			//connection limit, so the session of a connection being replaced is not ended first, which would leave
+			//its place for another client to take. AbstractEntityConnection rolls back a transaction left open in it
 			try {
 				LOG.debug("Initializing connection for {}", user());
 				EntityConnection connection = (EntityConnection) Proxy.newProxyInstance(EntityConnection.class.getClassLoader(),
@@ -149,8 +146,8 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 
 	/**
 	 * Disconnects from the server, ending this client's session there, should the given connection hold the session,
-	 * the server knowing a client by its id alone. A connection which has been replaced does not, its session having
-	 * been ended when its replacement connected, and disconnecting would end the session of its replacement.
+	 * the server knowing a client by its id alone. A connection which has been replaced does not, the server having
+	 * handed the session to its replacement, and disconnecting would end the session of its replacement.
 	 * @param connection the connection to close
 	 */
 	@Override
@@ -174,18 +171,6 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 		return exception.getCause() instanceof AuthenticationException ?
 						(AuthenticationException) exception.getCause() :
 						new AuthenticationException(exception.getMessage());
-	}
-
-	private void disconnectSilently() {
-		Server<ServerEntityConnection, ServerAdmin> server = this.server;
-		if (server != null) {
-			try {
-				server.disconnect(id());
-			}
-			catch (Exception e) {
-				LOG.debug("Unable to disconnect the session of a replaced connection: {}", id(), e);
-			}
-		}
 	}
 
 	/**

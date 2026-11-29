@@ -307,6 +307,31 @@ public final class SessionContextTest {
 	}
 
 	@Test
+	void clientConnectingAgainKeepsItsSession() throws Exception {
+		//so that the connection is replaced the moment it has gone bad
+		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
+		EntityServer server = EntityServer.startServer(configure(false));
+		try {
+			EntityConnection connection = connection();
+			AbstractServerEntityConnection session = server.connection(connection.id());
+			//a server not accepting more connections
+			server.connectionLimit(1);
+			kill(server, connection);
+			assertFalse(connection.connected());
+
+			//connecting again, the client is handed its session back, exempt from the limit, where ending
+			//the session before connecting left its place for another client to take in between
+			connection.select(all(Employee.TYPE));
+			assertSame(session, server.connection(connection.id()));
+			connection.close();
+		}
+		finally {
+			server.shutdown();
+			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
+		}
+	}
+
+	@Test
 	void pooledConnectionFailingToRollBackNotReturned() throws Exception {
 		EntityServer server = EntityServer.startServer(configure());
 		try {

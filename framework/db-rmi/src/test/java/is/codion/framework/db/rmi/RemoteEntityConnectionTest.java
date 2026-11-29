@@ -564,13 +564,15 @@ public class RemoteEntityConnectionTest {
 		ManagedRemoteEntityConnection managed = (ManagedRemoteEntityConnection) createConnection();
 		EntityConnection replaced = managed.connect();
 		replaced.startTransaction();
-		//the server hands back the session it holds for an id, so a replacement ends the session of the one it
-		//replaces first, its transaction along with it
+		//the server hands the session it holds for an id back to a client connecting with it, the client keeping its
+		//place on the server, along with a transaction left open in it, which a self-managing connection rolls back
+		//as it establishes the connection
 		EntityConnection replacement = managed.connect();
-		assertFalse(replacement.transactionOpen());
-		replacement.startTransaction();
+		assertTrue(replacement.transactionOpen());
+		replacement.rollbackTransaction();
 		//and closing the replaced connection afterwards, as a replacement does, does not end the replacement's session
 		managed.close(replaced);
+		replacement.startTransaction();
 		assertTrue(replacement.transactionOpen());
 		managed.close(replacement);
 		managed.close();
