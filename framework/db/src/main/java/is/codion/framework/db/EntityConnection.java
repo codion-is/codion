@@ -921,6 +921,8 @@ public interface EntityConnection extends AutoCloseable {
 	 * <p><b>Local Connection Sharing:</b> A local iterator drives a live result set outside the connection
 	 * monitor, so do not perform other operations on the same connection while iterating, and on databases whose
 	 * cursors do not survive a commit (such as PostgreSQL) wrap the iteration in a transaction to keep the cursor open.
+	 * Closing a local iterator commits, once no other iterator is open on the connection, unless a transaction is open
+	 * or the select is for update.
 	 * <p>Always use try-with-resources to ensure proper cleanup:
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityConnectionSnippets" region = "iteratorCondition":
 	 * try (EntityResultIterator iterator = connection.iterator(condition)) { // @start region=iteratorCondition
@@ -949,6 +951,8 @@ public interface EntityConnection extends AutoCloseable {
 	 * <p><b>Local Connection Sharing:</b> A local iterator drives a live result set outside the connection
 	 * monitor, so do not perform other operations on the same connection while iterating, and on databases whose
 	 * cursors do not survive a commit (such as PostgreSQL) wrap the iteration in a transaction to keep the cursor open.
+	 * Closing a local iterator commits, once no other iterator is open on the connection, unless a transaction is open
+	 * or the select is for update.
 	 * <p>Always use try-with-resources to ensure proper cleanup:
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityConnectionSnippets" region = "iteratorSelect":
 	 * try (EntityResultIterator iterator = connection.iterator(select)) { // @start region=iteratorSelect

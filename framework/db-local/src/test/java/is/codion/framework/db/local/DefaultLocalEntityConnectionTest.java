@@ -1418,6 +1418,63 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void iteratorEndsItsTransaction() throws Exception {
+		// An iterator's select begins a transaction, as any statement, which an iterator left open, or aborted
+		// when failing, until the next operation: PostgreSQL then failing that operation, SQLite keeping other
+		// connections from writing meanwhile
+		Database database = Database.instance();
+		AtomicInteger commits = new AtomicInteger();
+		AtomicInteger rollbacks = new AtomicInteger();
+		try (LocalEntityConnection connection = localEntityConnection(database, DOMAIN,
+						counting(database.createConnection(UNIT_TEST_USER), commits, rollbacks))) {
+			// failing, it rolls back, as a select does
+			assertThrows(DatabaseException.class, () -> connection.iterator(Department.DEPARTMENT_CONDITION_INVALID_COLUMN_TYPE.get()));
+			assertEquals(1, rollbacks.get());
+			assertEquals(0, commits.get());
+			// closed, it commits, once
+			EntityResultIterator iterator = connection.iterator(all(Department.TYPE));
+			iterator.next();
+			assertEquals(0, commits.get());
+			iterator.close();
+			assertEquals(1, commits.get());
+			iterator.close();
+			assertEquals(1, commits.get());
+			// one populating foreign keys as well
+			try (EntityResultIterator employees = connection.iterator(all(Employee.TYPE))) {
+				employees.next();
+			}
+			assertEquals(2, commits.get());
+			// the last one of those open
+			try (EntityResultIterator departments = connection.iterator(all(Department.TYPE))) {
+				try (EntityResultIterator employees = connection.iterator(Employee.DEPARTMENT_FK.equalTo(departments.next()))) {
+					employees.hasNext();
+				}
+				assertEquals(2, commits.get());
+			}
+			assertEquals(3, commits.get());
+			// not within a transaction
+			connection.startTransaction();
+			try (EntityResultIterator departments = connection.iterator(all(Department.TYPE))) {
+				departments.next();
+			}
+			assertEquals(3, commits.get());
+			connection.rollbackTransaction();
+			// nor when selecting for update, the lock being the caller's to release
+			try (EntityResultIterator departments = connection.iterator(Select.all(Department.TYPE)
+							.forUpdate(Lock.NOWAIT)
+							.build())) {
+				departments.next();
+			}
+			assertEquals(3, commits.get());
+			assertEquals(2, rollbacks.get());
+			// one failing to be created is closed
+			connection.iteratorBufferSize(-1);
+			assertThrows(IllegalArgumentException.class, () -> connection.iterator(all(Employee.TYPE)));
+			assertEquals(4, commits.get());
+		}
+	}
+
+	@Test
 	void iterator() {
 		Condition condition = all(Employee.TYPE);
 		int rowCount = connection.count(Count.where(condition));
@@ -3113,6 +3170,25 @@ public class DefaultLocalEntityConnectionTest {
 		finally {
 			connection.rollbackTransaction();
 		}
+	}
+
+	// The given connection, its commits and rollbacks counted
+	private static Connection counting(Connection connection, AtomicInteger commits, AtomicInteger rollbacks) {
+		return (Connection) Proxy.newProxyInstance(DefaultLocalEntityConnectionTest.class.getClassLoader(),
+						new Class<?>[] {Connection.class}, (proxy, method, arguments) -> {
+							if (method.getName().equals("commit")) {
+								commits.incrementAndGet();
+							}
+							if (method.getName().equals("rollback") && arguments == null) {
+								rollbacks.incrementAndGet();
+							}
+							try {
+								return method.invoke(connection, arguments);
+							}
+							catch (InvocationTargetException e) {
+								throw e.getCause();
+							}
+						});
 	}
 
 	// The given connection, as a pool hands it out, closing it leaving it open, its rollbacks counted

@@ -23,6 +23,8 @@ import is.codion.common.db.result.ResultPacker;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.domain.entity.Entity;
 
+import org.jspecify.annotations.Nullable;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -36,15 +38,26 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 	private final ResultSet resultSet;
 	private final ResultPacker<Entity> resultPacker;
 	private final Database database;
+	private final @Nullable Runnable onClosed;
 
 	private boolean hasNext;
 	private boolean hasNextCalled;
+	private boolean closed;
 
-	DefaultEntityResultIterator(Statement statement, ResultSet resultSet, ResultPacker<Entity> resultPacker, Database database) {
+	/**
+	 * @param statement the statement
+	 * @param resultSet the result set
+	 * @param resultPacker the result packer
+	 * @param database the database
+	 * @param onClosed called once, when this iterator has been closed, null for none
+	 */
+	DefaultEntityResultIterator(Statement statement, ResultSet resultSet, ResultPacker<Entity> resultPacker,
+															Database database, @Nullable Runnable onClosed) {
 		this.statement = statement;
 		this.resultSet = resultSet;
 		this.resultPacker = resultPacker;
 		this.database = database;
+		this.onClosed = onClosed;
 	}
 
 	@Override
@@ -82,6 +95,12 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 	public void close() {
 		closeSilently(resultSet);
 		closeSilently(statement);
+		if (!closed) {
+			closed = true;
+			if (onClosed != null) {
+				onClosed.run();
+			}
+		}
 	}
 
 	private static void closeSilently(AutoCloseable closeable) {

@@ -920,14 +920,23 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	public EntityResultIterator iterator(Select select) {
 		synchronized (session) {
 			try {
-				EntityResultIterator iterator = resultIterator(select);
-				if (noForeignKeysToPopulate(select)) {
-					return iterator;
-				}
+				boolean forUpdate = requireNonNull(select, SELECT_MAY_NOT_BE_NULL).forUpdate().isPresent();
+				EntityResultIterator iterator = resultIterator(select, () -> iteratorClosed(forUpdate));
+				session.openIterators++;
+				try {
+					if (noForeignKeysToPopulate(select)) {
+						return iterator;
+					}
 
-				return new BufferedEntityResultIterator(this, iterator, select, iteratorBufferSize);
+					return new BufferedEntityResultIterator(this, iterator, select, iteratorBufferSize);
+				}
+				catch (RuntimeException e) {
+					iterator.close();
+					throw e;
+				}
 			}
 			catch (SQLException e) {
+				rollbackQuietlyIfTransactionIsNotOpen();
 				throw database.exception(e, SELECT);
 			}
 		}
@@ -1307,7 +1316,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	private List<Entity> query(Select select, int referenceDepth) throws SQLException {
 		List<Entity> result;
-		try (EntityResultIterator iterator = resultIterator(select)) {
+		try (EntityResultIterator iterator = resultIterator(select, null)) {
 			result = packResult(iterator);
 		}
 		if (!result.isEmpty()) {
@@ -1477,7 +1486,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		return keyBuilder.build();
 	}
 
-	private EntityResultIterator resultIterator(Select select) throws SQLException {
+	private EntityResultIterator resultIterator(Select select, @Nullable Runnable onClosed) throws SQLException {
 		requireNonNull(select, SELECT_MAY_NOT_BE_NULL);
 		PreparedStatement statement = null;
 		ResultSet resultSet = null;
@@ -1492,7 +1501,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			resultSet = executeQuery(statement, selectQuery, statementColumns, statementValues);
 
 			return new DefaultEntityResultIterator(statement, resultSet,
-							new EntityResultPacker(entityDefinition, queryBuilder.selectedColumns(), database), database);
+							new EntityResultPacker(entityDefinition, queryBuilder.selectedColumns(), database), database, onClosed);
 		}
 		catch (SQLException e) {
 			closeSilently(resultSet);
@@ -1742,6 +1751,34 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			}
 			finally {
 				session.tracer.exit("commit", exception);
+			}
+		}
+	}
+
+	/**
+	 * Called when an iterator has been closed. Ends the transaction its select began, as a select does, once no
+	 * iterator is open, the session otherwise left in a transaction until its next operation, holding what the
+	 * database has a read hold: on SQLite the file's read lock, which keeps other connections from writing.
+	 * Not for a select for update, the lock of which is the caller's to release, nor within a transaction.
+	 * @param forUpdate true if the iterator was based on a select for update
+	 */
+	private void iteratorClosed(boolean forUpdate) {
+		synchronized (session) {
+			if (session.openIterators > 0) {
+				session.openIterators--;
+			}
+			Connection connection = session.connection;
+			if (forUpdate || session.openIterators > 0 || session.transactionOpen || connection == null) {
+				return;
+			}
+			try {
+				if (!connection.isClosed()) {
+					commitIfTransactionIsNotOpen();
+				}
+			}
+			catch (SQLException e) {
+				LOG.warn("Exception while committing after closing an iterator", e);
+				rollbackQuietly();
 			}
 		}
 	}
@@ -2335,6 +2372,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		private MethodTracer tracer = MethodTracer.NO_OP;
 		//the number of times a connection has been attached, for the connections joined to this one to configure each
 		private long attached = 0;
+		//the number of iterators open, the last one closed ending the transaction their selects began
+		private int openIterators = 0;
 
 		private Session(Connection connection) {
 			this.connection = connection;
