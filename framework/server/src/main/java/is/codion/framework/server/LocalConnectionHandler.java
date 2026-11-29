@@ -221,9 +221,9 @@ final class LocalConnectionHandler implements InvocationHandler {
 			return;
 		}
 		closed = true;
-		rollbackIfRequired(entityConnection);
+		boolean rolledBack = rollbackIfRequired(entityConnection);
 		if (connectionPool != null) {
-			returnToPool();
+			returnToPool(!rolledBack);
 		}
 		else {
 			closeConnection();
@@ -338,7 +338,7 @@ final class LocalConnectionHandler implements InvocationHandler {
 			return;
 		}
 		try {
-			returnToPool();
+			returnToPool(false);
 		}
 		catch (Exception e) {
 			//swallowed, this runs in invoke()'s finally where throwing would mask the client's own failure
@@ -406,10 +406,14 @@ final class LocalConnectionHandler implements InvocationHandler {
 	 * Removing the session state and handing the connection back are traced apart, being separate costs:
 	 * the first is whatever the application's contexts do, the second is the pool.
 	 */
-	private void returnToPool() {
+	private void returnToPool(boolean discard) {
 		Connection connection = connectionHolder.detach();
 		if (connection != null) {
 			traced(RELEASE_CONNECTION, clientDescription, () -> release(connection));
+			if (discard) {
+				//one which could not be rolled back, the next client otherwise handed it, and what is left in it
+				discard(connection);
+			}
 			traced(RETURN_CONNECTION, userDescription, () -> closeSilently(connection));
 		}
 	}
@@ -440,16 +444,17 @@ final class LocalConnectionHandler implements InvocationHandler {
 	}
 
 	/**
-	 * Has the pool discard a connection whose session state could not be removed, rather than hand it, and
-	 * whatever is still set on it, to the next client. Marked here and destroyed by the pool as it is
-	 * returned, the close which follows handing it back for the pool to destroy rather than pool.
+	 * Has the pool discard a connection whose session state could not be removed, or whose transaction could not
+	 * be rolled back, rather than hand it, and whatever is still set on it, to the next client. Marked here and
+	 * destroyed by the pool as it is returned, the close which follows handing it back for the pool to destroy
+	 * rather than pool.
 	 */
 	private void discard(Connection connection) {
 		try {
 			connectionPool.evict(connection);
 		}
 		catch (Exception e) {
-			LOG.error("Unable to discard a connection whose session state could not be removed", e);
+			LOG.error("Unable to discard a connection which could not be rolled back, or its session state removed", e);
 		}
 	}
 
@@ -464,7 +469,10 @@ final class LocalConnectionHandler implements InvocationHandler {
 						RemoteSession.UNKNOWN_CLIENT_HOST.equals(clientHost) ? null : clientHost);
 	}
 
-	private void rollbackIfRequired(LocalEntityConnection entityConnection) {
+	/**
+	 * @return false in case an open transaction could not be rolled back
+	 */
+	private boolean rollbackIfRequired(LocalEntityConnection entityConnection) {
 		if (entityConnection.transactionOpen()) {
 			LOG.info("Rollback open transaction on disconnect: {}", session);
 			try {
@@ -472,8 +480,12 @@ final class LocalConnectionHandler implements InvocationHandler {
 			}
 			catch (DatabaseException e) {
 				LOG.error("Rollback on disconnect failed: {}", session, e);
+
+				return false;
 			}
 		}
+
+		return true;
 	}
 
 	private LocalEntityConnection initializeConnection() {

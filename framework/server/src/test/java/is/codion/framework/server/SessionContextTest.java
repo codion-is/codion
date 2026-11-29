@@ -34,6 +34,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
 
 import static is.codion.framework.domain.entity.condition.Condition.all;
 import static java.util.Arrays.asList;
@@ -301,6 +303,47 @@ public final class SessionContextTest {
 		}
 		finally {
 			server.shutdown();
+		}
+	}
+
+	@Test
+	void pooledConnectionFailingToRollBackNotReturned() throws Exception {
+		EntityServer server = EntityServer.startServer(configure());
+		try {
+			EntityConnection connection = connection();
+			connection.startTransaction();
+			insertDepartment(connection, 52);
+
+			//the database ends the session of the transaction, the pooled connection it is held on gone bad
+			abortTransactionSession();
+			assertThrows(DatabaseException.class, () -> insertDepartment(connection, 53));
+			//the rollback fails, ending the client's session, the rollback on disconnect failing as well
+			connection.rollbackTransaction();
+
+			//a connection which could not be rolled back is not returned to the pool for the next session to be
+			//handed, this one failing to connect on it
+			assertEquals(0, connection.count(Count.where(Department.ID.in(52, 53))));
+			connection.close();
+		}
+		finally {
+			server.shutdown();
+		}
+	}
+
+	/**
+	 * Has the database end the session holding uncommitted work, as an administrator ending one blocking others.
+	 */
+	private static void abortTransactionSession() throws Exception {
+		try (Connection connection = Database.instance().createConnection(UNIT_TEST_USER);
+				 Statement statement = connection.createStatement()) {
+			int sessionId;
+			try (ResultSet resultSet = statement.executeQuery(
+							"select session_id from information_schema.sessions where contains_uncommitted and session_id <> session_id()")) {
+				assertTrue(resultSet.next());
+				sessionId = resultSet.getInt(1);
+				assertFalse(resultSet.next());
+			}
+			statement.execute("call abort_session(" + sessionId + ")");
 		}
 	}
 
