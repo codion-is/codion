@@ -44,6 +44,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -640,6 +641,50 @@ public final class AbstractEntityConnectionTest {
 			unrelated.join();
 		}
 
+		@Test
+		@DisplayName("close() does not wait for a connect in progress")
+		void close_connectInProgress_doesNotWait() throws InterruptedException {
+			CountDownLatch connecting = new CountDownLatch(1);
+			CountDownLatch releaseConnect = new CountDownLatch(1);
+			SlowConnectConnection connection = new SlowConnectConnectionBuilder(connecting, releaseConnect)
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.killUnderlying();
+
+			//an operation re-establishing the connection, for as long as the connect takes, an unreachable server say
+			AtomicReference<Throwable> failure = new AtomicReference<>();
+			Thread operation = new Thread(() -> {
+				try {
+					connection.cacheQueries();
+				}
+				catch (Throwable e) {
+					failure.set(e);
+				}
+			});
+			operation.start();
+			assertTrue(connecting.await(10, SECONDS));
+
+			//the application exiting meanwhile, on the UI thread
+			CountDownLatch closed = new CountDownLatch(1);
+			Thread closer = new Thread(() -> {
+				connection.close();
+				closed.countDown();
+			});
+			closer.start();
+			assertTrue(closed.await(10, SECONDS), "close() must not wait for a connect in progress");
+
+			releaseConnect.countDown();
+			operation.join();
+			closer.join();
+
+			//the connection established after the close is closed, not left behind, and its operation refused
+			assertInstanceOf(IllegalStateException.class, failure.get());
+			assertEquals(2, connection.connections.get());
+			assertEquals(2, connection.closed.get());
+			assertFalse(connection.connected());
+		}
+
 		private boolean blocked(Thread thread) throws InterruptedException {
 			for (int i = 0; i < 500; i++) {
 				if (thread.getState() == Thread.State.BLOCKED) {
@@ -735,6 +780,72 @@ public final class AbstractEntityConnectionTest {
 		@Override
 		protected CountingConnection createConnection() {
 			return new CountingConnection(this);
+		}
+	}
+
+	private static final class SlowConnectConnection extends AbstractEntityConnection {
+
+		private final AtomicInteger connections = new AtomicInteger();
+		private final AtomicInteger closed = new AtomicInteger();
+		private final CountDownLatch connecting;
+		private final CountDownLatch releaseConnect;
+
+		private volatile State alive = State.state(true);
+
+		private SlowConnectConnection(SlowConnectConnectionBuilder builder) {
+			super(builder);
+			this.connecting = builder.connecting;
+			this.releaseConnect = builder.releaseConnect;
+		}
+
+		private void killUnderlying() {
+			alive.set(false);
+		}
+
+		@Override
+		protected EntityConnection connect() {
+			//the first one right away, the ones re-establishing it when released
+			if (connections.incrementAndGet() > 1) {
+				connecting.countDown();
+				try {
+					releaseConnect.await();
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			State connected = State.state(true);
+			alive = connected;
+
+			return ProxyBuilder.of(EntityConnection.class)
+							.method("entities", parameters -> ENTITIES)
+							.method("transactionOpen", parameters -> false)
+							.method("cacheQueries", parameters -> (QueryCache) () -> {})
+							.method("connected", parameters -> connected.is())
+							.method("close", parameters -> {
+								closed.incrementAndGet();
+								connected.set(false);
+
+								return null;
+							})
+							.build();
+		}
+	}
+
+	private static final class SlowConnectConnectionBuilder extends AbstractBuilder<SlowConnectConnection, SlowConnectConnectionBuilder> {
+
+		private final CountDownLatch connecting;
+		private final CountDownLatch releaseConnect;
+
+		private SlowConnectConnectionBuilder(CountDownLatch connecting, CountDownLatch releaseConnect) {
+			super(EntityConnection.CONNECTION_TYPE_LOCAL);
+			this.connecting = connecting;
+			this.releaseConnect = releaseConnect;
+		}
+
+		@Override
+		protected SlowConnectConnection createConnection() {
+			return new SlowConnectConnection(this);
 		}
 	}
 

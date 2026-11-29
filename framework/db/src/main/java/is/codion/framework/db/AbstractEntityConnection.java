@@ -148,17 +148,19 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	 * <p>Closes this connection, rolling back any open transaction with it. Closing is terminal:
 	 * subsequent operations throw {@link IllegalStateException}. It is a connection <i>going bad</i>
 	 * that is healed by re-establishment, not one explicitly closed.
+	 * <p>Closing does not wait for an underlying connection being established by another thread,
+	 * an attempt which may take as long as an unreachable server takes to time out. One established
+	 * after the close is closed in turn, and the operation which established it refused.
 	 * <p>Closing an already closed connection has no effect.
 	 */
 	@Override
 	public final void close() {
-		EntityConnection connection;
-		synchronized (lock) {
-			closed = true;
-			connection = this.connection;
-			this.connection = null;
-			this.transactionConnection = null;
-		}
+		//without the lock, which a thread establishing a connection holds for as long as that takes,
+		//doConnect() closing a connection it establishes after this
+		closed = true;
+		EntityConnection connection = this.connection;
+		this.connection = null;
+		this.transactionConnection = null;
 		//validate and close without holding the lock
 		if (connection != null && valid(connection)) {
 			close(connection);
@@ -478,17 +480,18 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 			synchronized (lock) {
 				//so a close while we were validating can not be followed by a re-establishment
 				verifyOpen();
-				if (this.connection != null && this.connection != connection) {
-					return this.connection; //re-established by another thread while we were validating
+				//read once, close() clearing it without the lock
+				EntityConnection current = this.connection;
+				if (current != null && current != connection) {
+					return current; //re-established by another thread while we were validating
 				}
-				if (this.connection != null) {
+				if (current != null) {
 					LOG.info("Previous connection invalid, reconnecting");
-					invalid = this.connection;
+					invalid = current;
 					this.connection = null;
 				}
-				doConnect();
 
-				return this.connection;
+				return doConnect();
 			}
 		}
 		finally {
@@ -599,7 +602,7 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		}
 	}
 
-	private void doConnect() {
+	private EntityConnection doConnect() {
 		EntityConnection connection = connect();
 		try {
 			if (connection.transactionOpen()) {
@@ -611,6 +614,14 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 			entities = connection.entities();
 			this.connection = connection;
 			validated = System.nanoTime();
+			//after publishing the connection, close() setting the flag before taking it, so either it has
+			//the connection, or the flag is seen here, and the connection closed below
+			if (closed) {
+				this.connection = null;
+				verifyOpen();
+			}
+
+			return connection;
 		}
 		catch (Exception e) {
 			closeSilently(connection);
