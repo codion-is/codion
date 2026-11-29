@@ -722,6 +722,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			throw new IllegalArgumentException("Condition entity type " + select.where().entityType() +
 							" does not match Column entity type " + column.entityType());
 		}
+		if (select.forUpdate().isPresent()) {
+			throw new IllegalArgumentException("Column values can not be selected for update");
+		}
 		ColumnDefinition<T> columnDefinition = entityDefinition.columns().definition(column);
 		if (columnDefinition.aggregate()) {
 			throw new UnsupportedOperationException("Selecting column values is not implemented for aggregate function values");

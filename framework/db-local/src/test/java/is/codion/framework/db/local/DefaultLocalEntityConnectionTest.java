@@ -1105,6 +1105,14 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void selectValuesForUpdate() {
+		// distinct values are no rows to lock, most databases refusing the statement, the others locking nothing
+		assertThrows(IllegalArgumentException.class, () -> connection.select(Department.DNAME, Select.all(Department.TYPE)
+						.forUpdate(Lock.WAIT)
+						.build()));
+	}
+
+	@Test
 	void selectValuesTimeout() throws Exception {
 		// a statement reports the timeout of its session, see queryTimeout()
 		try (LocalEntityConnection connection = createConnection();
