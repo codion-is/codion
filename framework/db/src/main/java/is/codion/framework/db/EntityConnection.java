@@ -718,7 +718,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * @return the values of the given column
 	 * @throws DatabaseException in case of a database exception
 	 * @throws IllegalArgumentException in case the given column is not associated with a table column
-	 * @throws UnsupportedOperationException in case the entity uses a custom column clause or if the column represents an aggregate value
+	 * @throws UnsupportedOperationException in case the column represents an aggregate value
 	 */
 	<T> List<T> select(Column<T> column);
 
@@ -730,7 +730,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * @return the values of the given column
 	 * @throws DatabaseException in case of a database exception
 	 * @throws IllegalArgumentException in case the given column is not associated with a table column
-	 * @throws UnsupportedOperationException in case the entity uses a custom column clause or if the column represents an aggregate value
+	 * @throws UnsupportedOperationException in case the column represents an aggregate value
 	 */
 	<T> List<T> select(Column<T> column, Condition condition);
 
@@ -743,7 +743,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * @return the values of the given column
 	 * @throws DatabaseException in case of a database exception
 	 * @throws IllegalArgumentException in case the column and select condition entity types don't match, or the select is for update
-	 * @throws UnsupportedOperationException in case the entity uses a custom column clause or if the column represents an aggregate value
+	 * @throws UnsupportedOperationException in case the column represents an aggregate value
 	 */
 	<T> List<T> select(Column<T> column, Select select);
 

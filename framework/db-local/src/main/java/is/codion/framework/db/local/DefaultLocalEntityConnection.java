@@ -1987,10 +1987,6 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	}
 
 	/**
-	 * @return the parent, for a transaction or savepoint method of a joined connection
-	 * @throws DatabaseException in case this joined connection is not {@link #joined()}
-	 */
-	/**
 	 * The parent, for ending a transaction through a joined connection, which it may do even after the parent has
 	 * moved to another connection, see {@link #joined()}, since a caller recovering from the failure that follows
 	 * needs to roll back, {@link EntityConnection#transaction(EntityConnection, Transactional)} for example.
