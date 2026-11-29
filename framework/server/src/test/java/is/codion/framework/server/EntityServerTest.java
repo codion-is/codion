@@ -20,6 +20,7 @@ package is.codion.framework.server;
 
 import is.codion.common.db.database.Database;
 import is.codion.common.db.exception.AuthenticationException;
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.exception.ErrorType;
 import is.codion.common.rmi.client.Clients;
 import is.codion.common.rmi.client.ConnectionRequest;
@@ -51,6 +52,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.util.Collection;
 import java.util.List;
@@ -317,6 +319,32 @@ public class EntityServerTest {
 		assertTrue(exception.getMessage().contains("unknownDomainType"), exception.getMessage());
 		//the domains hosted here not told, the client not yet authenticated
 		assertFalse(exception.getMessage().contains(TestDomain.DOMAIN.name()), exception.getMessage());
+	}
+
+	@Test
+	void sessionLostInATransaction() throws Exception {
+		EntityConnection connection =
+						RemoteEntityConnection.builder()
+										.hostname("localhost")
+										.port(CONFIGURATION.port())
+										.registryPort(CONFIGURATION.registryPort())
+										.domain(TestDomain.DOMAIN)
+										.clientType("TestClient")
+										.user(UNIT_TEST_USER)
+										.build();
+		try {
+			connection.startTransaction();
+			admin.disconnect(connection.id());
+			//the connection is not replaced during a transaction, its operations failing on the session lost
+			DatabaseException exception = assertThrows(DatabaseException.class, () -> connection.select(all(Employee.TYPE)));
+			assertInstanceOf(RemoteException.class, exception.getCause());
+			connection.rollbackTransaction();
+			//replaced once the transaction has ended
+			connection.select(all(Employee.TYPE));
+		}
+		finally {
+			connection.close();
+		}
 	}
 
 	@Test

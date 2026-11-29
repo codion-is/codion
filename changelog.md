@@ -27,6 +27,8 @@ Codion Change Log
 ### is.codion.framework.db
 - AbstractEntityConnection bug fixed, a transaction found open on a connection just established is now rolled back, a server handing a client connecting again the session it holds for it, along with a transaction left open in it should ending the session have failed, a network failure during a transaction for example, as is one started by a call to startTransaction() failing on its way back, where operations outside a transaction then went uncommitted while reporting success, and each transaction failed, one being open already.
 - AbstractEntityConnection bug fixed, close() no longer waits for an underlying connection being established by another thread, an application exiting while its server is unreachable no longer freezing until the attempt to reconnect in progress has timed out, a connection established after the close now being closed in turn.
+### is.codion.framework.db.rmi
+- RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
 ### is.codion.framework.db.http
 - HttpEntityConnection bug fixed, each request now states whether the connection has a transaction open, in the transactionOpen header, the server refusing a request in a transaction it does not have open and rolling back one the connection knows nothing of.
 ### is.codion.framework.servlet

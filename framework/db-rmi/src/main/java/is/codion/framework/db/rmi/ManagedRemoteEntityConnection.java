@@ -270,6 +270,17 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 
 		@Override
 		public synchronized Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+			try {
+				return handle(proxy, method, args);
+			}
+			catch (RemoteException e) {
+				//checked, and declared by no EntityConnection method, so the proxy would throw it
+				//wrapped in an UndeclaredThrowableException, which has no message
+				throw remoteCallFailed(e);
+			}
+		}
+
+		private Object handle(Object proxy, Method method, Object[] args) throws Throwable {
 			String methodName = method.getName();
 			if (methodName.equals(CONNECTED)) {
 				return connected();
@@ -430,6 +441,14 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 			}
 
 			return entities;
+		}
+
+		private static DatabaseException remoteCallFailed(RemoteException exception) {
+			DatabaseException databaseException = new DatabaseException("Remote call failed");
+			//DatabaseException only chains a SQLException cause, without this the client side trace dead-ends here
+			databaseException.initCause(exception);
+
+			return databaseException;
 		}
 
 		private static Method remoteMethod(Method method) {
