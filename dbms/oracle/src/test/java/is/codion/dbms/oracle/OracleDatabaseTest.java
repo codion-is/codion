@@ -107,7 +107,7 @@ public class OracleDatabaseTest {
 
 	@Test
 	void maximumParameters() {
-		assertEquals(65_535, new OracleDatabase(URL).maximumParameters());
+		assertEquals(1_000, new OracleDatabase(URL).maximumParameters());
 	}
 
 	@Test

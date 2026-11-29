@@ -6,6 +6,10 @@ Codion Change Log
 - ValueCollection.Builder.values() added, replacing ValueList.builder(Collection) and ValueSet.builder(Collection).
 ### is.codion.common.rmi
 - RemoteSession.builder() now parameterless, the connection request now specified via Builder.RequestStep.
+### is.codion.common.db
+- Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
+### is.codion.dbms.oracle
+- OracleDatabase.maximumParameters() now 1,000, where it was 65,535, the number Oracle accepts, a statement of which takes it minutes to parse, selecting or deleting by 20,000 keys, or selecting rows referencing as many, taking seconds, a fraction of a second when divided between statements of 1,000.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase now turns cache spill off in a rollback journal mode only, PRAGMA cache_spill, a large transaction on a database in WAL mode writing the log as its cache fills, which readers ignore until it commits, rather than held in memory.
 ### is.codion.swing.common.ui

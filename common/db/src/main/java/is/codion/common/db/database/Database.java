@@ -266,9 +266,10 @@ public interface Database extends ConnectionFactory {
 	boolean releasesSavepoints();
 
 	/**
-	 * Returns the maximum number of prepared statement parameters supported by this database,
-	 * {@link Integer#MAX_VALUE} indicating no limit.
-	 * @return the maximum number of prepared statement parameters, supported by this database.
+	 * Returns the maximum number of parameters to use in a prepared statement on this database, {@link Integer#MAX_VALUE}
+	 * indicating no maximum. An operation on more keys than a statement then takes is divided between statements.
+	 * Note that this is not necessarily the number the database accepts, which may be more than it handles well.
+	 * @return the maximum number of parameters to use in a prepared statement on this database
 	 */
 	int maximumParameters();
 

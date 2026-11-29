@@ -46,7 +46,9 @@ final class OracleDatabase extends AbstractDatabase {
 	private static final Pattern DESCRIPTOR_NAME = Pattern.compile("\\(\\s*(?:SERVICE_NAME|SID)\\s*=\\s*([^)\\s]+)", Pattern.CASE_INSENSITIVE);
 
 	private static final String DOCUMENTATION_LINK = "https://docs.oracle.com/error-help";
-	private static final int MAXIMUM_STATEMENT_PARAMETERS = 65_535;
+	// Oracle accepts 65,535, the time it takes to parse a statement growing with the square of their number
+	// past a few thousand, to minutes at that limit, while statements with the same number share a parsed one
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 1_000;
 	private static final SetValue<Boolean> SET_BOOLEAN = new SetBoolean();
 
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
