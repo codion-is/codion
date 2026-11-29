@@ -179,6 +179,20 @@ public final class AbstractEntityConnectionTest {
 		}
 
 		@Test
+		@DisplayName("entities() on a connection closed without having been established does not establish one")
+		void entities_closedNeverEstablished_doesNotConnect() {
+			FailingEntitiesConnectionBuilder builder = new FailingEntitiesConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN);
+			//constructed directly, build() establishing the connection
+			FailingEntitiesConnection connection = new FailingEntitiesConnection(builder);
+			connection.close();
+
+			assertThrows(IllegalStateException.class, connection::entities);
+			assertEquals(0, connection.connections.get());
+		}
+
+		@Test
 		@DisplayName("closing closes an underlying connection which has gone bad as well")
 		void close_connectionDead_closed() {
 			FailingEntitiesConnectionBuilder builder = new FailingEntitiesConnectionBuilder();

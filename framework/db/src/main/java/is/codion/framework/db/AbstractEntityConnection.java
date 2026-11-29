@@ -103,6 +103,7 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		if (entities == null) {
 			synchronized (lock) {
 				if (this.entities == null) {
+					verifyOpen();
 					doConnect();
 				}
 				entities = this.entities;
