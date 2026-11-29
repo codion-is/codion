@@ -1418,6 +1418,66 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void maximumParameters() throws Exception {
+		// Each operation taking keys divides them between statements, according to the maximum number of parameters
+		// to use in one, SQL Server refusing more than 2,100 and Oracle slowing down long before its 65,535
+		Database database = maximumParameters(Database.instance(), 10);
+		List<Integer> parameters = new ArrayList<>();
+		try (LocalEntityConnection connection = localEntityConnection(database, DOMAIN,
+						parameters(database.createConnection(UNIT_TEST_USER), parameters))) {
+			connection.startTransaction();
+			try {
+				List<Entity> departments = new ArrayList<>();
+				for (int i = 0; i < 25; i++) {
+					departments.add(ENTITIES.entity(Department.TYPE)
+									.with(Department.DEPTNO, -100 - i)
+									.with(Department.DNAME, "dept" + i)
+									.build());
+				}
+				List<Entity> inserted = new ArrayList<>(connection.insertSelect(departments));
+				assertEquals(25, inserted.size());
+				// the select following the inserts
+				assertEquals(asList(10, 10, 5), parameters.subList(25, parameters.size()));
+				parameters.clear();
+
+				Collection<Entity.Key> keys = Entity.primaryKeys(inserted);
+				assertEquals(25, connection.select(keys).size());
+				assertEquals(asList(10, 10, 5), parameters);
+				parameters.clear();
+
+				inserted.forEach(department -> department.set(Department.LOC, "loc"));
+				connection.update(inserted);
+				// the select for update of the optimistic locking
+				assertEquals(asList(10, 10, 5), parameters.subList(0, 3));
+				assertEquals(28, parameters.size());
+				parameters.clear();
+
+				List<Entity> selected = new ArrayList<>(connection.select(keys));
+				parameters.clear();
+				selected.forEach(department -> department.set(Department.LOC, "new"));
+				connection.optimisticLocking(false);
+				Collection<Entity> updated = connection.updateSelect(selected);
+				assertEquals(25, updated.size());
+				updated.forEach(department -> assertEquals("new", department.get(Department.LOC)));
+				// the select following the updates
+				assertEquals(asList(10, 10, 5), parameters.subList(25, parameters.size()));
+				parameters.clear();
+
+				connection.dependencies(selected);
+				assertFalse(parameters.isEmpty());
+				parameters.forEach(count -> assertTrue(count <= 10));
+				parameters.clear();
+
+				connection.delete(keys);
+				assertEquals(asList(10, 10, 5), parameters);
+			}
+			finally {
+				connection.rollbackTransaction();
+			}
+		}
+	}
+
+	@Test
 	void iteratorEndsItsTransaction() throws Exception {
 		// An iterator's select begins a transaction, as any statement, which an iterator left open, or aborted
 		// when failing, until the next operation: PostgreSQL then failing that operation, SQLite keeping other
@@ -3170,6 +3230,38 @@ public class DefaultLocalEntityConnectionTest {
 		finally {
 			connection.rollbackTransaction();
 		}
+	}
+
+	// The given database, with the given maximum number of parameters to use in a statement
+	private static Database maximumParameters(Database database, int maximumParameters) {
+		return (Database) Proxy.newProxyInstance(DefaultLocalEntityConnectionTest.class.getClassLoader(),
+						new Class<?>[] {Database.class}, (proxy, method, arguments) -> {
+							if (method.getName().equals("maximumParameters")) {
+								return maximumParameters;
+							}
+							try {
+								return method.invoke(database, arguments);
+							}
+							catch (InvocationTargetException e) {
+								throw e.getCause();
+							}
+						});
+	}
+
+	// The given connection, the number of parameters of each statement it prepares added to the given list
+	private static Connection parameters(Connection connection, List<Integer> parameters) {
+		return (Connection) Proxy.newProxyInstance(DefaultLocalEntityConnectionTest.class.getClassLoader(),
+						new Class<?>[] {Connection.class}, (proxy, method, arguments) -> {
+							if (method.getName().equals("prepareStatement")) {
+								parameters.add((int) ((String) arguments[0]).chars().filter(character -> character == '?').count());
+							}
+							try {
+								return method.invoke(connection, arguments);
+							}
+							catch (InvocationTargetException e) {
+								throw e.getCause();
+							}
+						});
 	}
 
 	// The given connection, its commits and rollbacks counted

@@ -78,6 +78,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BinaryOperator;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -1102,9 +1103,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				}
 				if (insertedEntities != null) {
 					for (Map.Entry<EntityType, List<Key>> entry : groupByType(insertedKeys).entrySet()) {
-						List<Entity> selected = query(where(keys(entry.getValue()))
-										.include(lazyColumns.get(entry.getKey()))
-										.build(), 0);
+						Set<Column<?>> include = lazyColumns.get(entry.getKey());
+						List<Entity> selected = queryByKeys(entry.getValue(), select -> select.include(include));
 						if (selected.size() != entry.getValue().size()) {
 							throw new InsertEntityException(entry.getValue().size() + " inserted rows expected, query returned " +
 											selected.size() + ", entityType: " + entry.getKey());
@@ -1221,9 +1221,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 						statementValues.clear();
 					}
 					if (updatedEntities != null) {
-						List<Entity> selected = query(where(keys(primaryKeys(entitiesToUpdate)))
-										.include(lazyColumns(entitiesToUpdate, entityDefinition))
-										.build(), 0);//bypass caching
+						Set<Column<?>> include = lazyColumns(entitiesToUpdate, entityDefinition);
+						List<Entity> selected = queryByKeys(primaryKeys(entitiesToUpdate), select -> select.include(include));
 						if (selected.size() != entitiesToUpdate.size()) {
 							throw new UpdateEntityException(entitiesToUpdate.size() + " updated rows expected, query returned " +
 											selected.size() + ", entityType: " + entityTypeEntities.getKey());
@@ -1267,13 +1266,12 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	}
 
 	private void checkIfMissingOrModified(EntityType entityType, List<Entity> entities) throws SQLException, EntityModifiedException {
-		Collection<Key> originalKeys = originalPrimaryKeys(entities);
-		Select selectForUpdate = where(keys(originalKeys))
-						.attributes(primaryKeyAndWritableSelectedColumns(entityType))
-						.include(lazyColumns(entities, entities().definition(entityType)))
-						.forUpdate(Lock.NOWAIT)// a row locked elsewhere may well be held by a person, the update failing at once rather than waiting
-						.build();
-		Map<Key, Entity> currentEntitiesByKey = primaryKeyMap(query(selectForUpdate));
+		List<Attribute<?>> attributes = primaryKeyAndWritableSelectedColumns(entityType);
+		Set<Column<?>> include = lazyColumns(entities, entities().definition(entityType));
+		Map<Key, Entity> currentEntitiesByKey = primaryKeyMap(queryByKeys(originalPrimaryKeys(entities), select -> select
+						.attributes(attributes)
+						.include(include)
+						.forUpdate(Lock.NOWAIT)));// a row locked elsewhere may well be held by a person, the update failing at once rather than waiting
 		for (Entity entity : entities) {
 			Entity current = currentEntitiesByKey.get(entity.originalPrimaryKey());
 			if (current == null) {
@@ -1312,6 +1310,28 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		}
 
 		return cacheResult(select, query(select, 0));
+	}
+
+	/**
+	 * Selects the entities with the given keys, bypassing the query cache, the keys divided between statements
+	 * according to the maximum number of parameters to use in one, see {@link Database#maximumParameters()}.
+	 * @param keys the keys, of a single entity type, not empty
+	 * @param select configures the select of each statement
+	 * @return the entities found, in no particular order
+	 * @throws SQLException in case of a database exception
+	 */
+	private List<Entity> queryByKeys(Collection<Key> keys, Consumer<Select.Builder> select) throws SQLException {
+		// distinct, a key in two statements otherwise returning its row twice
+		List<Key> distinctKeys = new ArrayList<>(keys instanceof Set ? keys : new LinkedHashSet<>(keys));
+		List<Entity> result = new ArrayList<>(distinctKeys.size());
+		int keysPerStatement = keysPerStatement(distinctKeys.get(0));
+		for (int i = 0; i < distinctKeys.size(); i += keysPerStatement) {
+			Select.Builder builder = where(keys(distinctKeys.subList(i, Math.min(i + keysPerStatement, distinctKeys.size()))));
+			select.accept(builder);
+			result.addAll(query(builder.build(), 0));
+		}
+
+		return result;
 	}
 
 	private List<Entity> query(Select select, int referenceDepth) throws SQLException {
