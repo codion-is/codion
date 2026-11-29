@@ -44,6 +44,7 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.report.Report;
+import is.codion.framework.server.AbstractServerEntityConnection;
 import is.codion.framework.server.EntityServer;
 import is.codion.framework.server.EntityServerConfiguration;
 import is.codion.framework.servlet.EntityService;
@@ -441,10 +442,12 @@ abstract class AbstractHttpEntityConnectionTest {
 	void replacedConnection() {
 		ManagedHttpEntityConnection managed = (ManagedHttpEntityConnection) builder.build();
 		EntityConnection replaced = managed.connect();
+		AbstractServerEntityConnection session = server.connection(managed.id());
 		replaced.startTransaction();
-		//the server hands back the session it holds for an id, so a replacement ends the session of the one it
-		//replaces first, its transaction along with it
+		//the server hands the session it holds for an id back, the client keeping its place on the server, a transaction
+		//left open in it rolled back by the server, the replacement stating that it has none with its first request
 		EntityConnection replacement = managed.connect();
+		assertSame(session, server.connection(managed.id()));
 		assertFalse(replacement.transactionOpen());
 		replacement.startTransaction();
 		//and closing the replaced connection afterwards, as a replacement does, does not end the replacement's session

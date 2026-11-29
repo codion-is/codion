@@ -72,13 +72,10 @@ final class ManagedHttpEntityConnection extends AbstractEntityConnection
 	@Override
 	protected EntityConnection connect() {
 		synchronized (lock) {
-			EntityConnection previous = current;
-			if (previous != null) {
-				//the server hands the session it holds for an id back to a client connecting with it, so the session
-				//of the connection being replaced is ended first, along with any transaction left open in it
-				current = null;
-				closeSilently(previous);
-			}
+			//the server hands the session it holds for an id back to a client connecting with it, exempt from its
+			//connection limit, so the session of a connection being replaced is not ended first, which would leave
+			//its place for another client to take. The server rolls back a transaction left open in it, the new
+			//connection stating that it has none with its first request
 			try {
 				LOG.debug("Initializing connection for {}", user());
 				AbstractHttpEntityConnection.DefaultBuilder builder =
@@ -109,8 +106,8 @@ final class ManagedHttpEntityConnection extends AbstractEntityConnection
 
 	/**
 	 * Closes the given connection, ending this client's session on the server, should it hold the session, the
-	 * server knowing a client by its id alone. A connection which has been replaced does not, its session having
-	 * been ended when its replacement connected, and closing it would end the session of its replacement.
+	 * server knowing a client by its id alone. A connection which has been replaced does not, the server having
+	 * handed the session to its replacement, and closing it would end the session of its replacement.
 	 * @param connection the connection to close
 	 */
 	@Override
@@ -120,15 +117,6 @@ final class ManagedHttpEntityConnection extends AbstractEntityConnection
 				current = null;
 				connection.close();
 			}
-		}
-	}
-
-	private static void closeSilently(EntityConnection connection) {
-		try {
-			connection.close();
-		}
-		catch (Exception e) {
-			LOG.debug("Unable to close a replaced connection", e);
 		}
 	}
 
