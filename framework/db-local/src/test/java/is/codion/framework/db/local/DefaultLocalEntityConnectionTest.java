@@ -1131,6 +1131,21 @@ public class DefaultLocalEntityConnectionTest {
 			// and a connection closed unused, its state unknown
 			localEntityConnection(database, DOMAIN, unclosable(pooled, rollbacks)).close();
 			assertEquals(4, rollbacks.get());
+			// and work done on a connection handed out, after a commit, which this connection never sees,
+			// Oracle committing it on close, Derby refusing to close
+			try (LocalEntityConnection connection = localEntityConnection(database, DOMAIN, unclosable(pooled, rollbacks))) {
+				Connection handedOut = connection.connection();
+				connection.select(all(Department.TYPE));
+				try (Statement statement = handedOut.createStatement()) {
+					statement.executeUpdate("insert into employees.department(deptno, dname) values (-10, 'handed out')");
+				}
+			}
+			assertEquals(5, rollbacks.get());
+			try (Statement statement = pooled.createStatement();
+					 ResultSet resultSet = statement.executeQuery("select count(*) from employees.department where deptno = -10")) {
+				resultSet.next();
+				assertEquals(0, resultSet.getInt(1));
+			}
 		}
 	}
 

@@ -937,7 +937,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	public Connection connection() {
 		synchronized (session) {
 			try {
-				return verifyOpenConnection();
+				Connection connection = verifyOpenConnection();
+				session.handedOut = true;
+
+				return connection;
 			}
 			catch (SQLException e) {
 				throw new DatabaseException(e);
@@ -1879,7 +1882,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	private void closeConnection() {
 		Connection connection = session.connection;
 		try {
-			if (connection != null && session.uncommitted && !connection.isClosed()) {
+			if (connection != null && (session.uncommitted || session.handedOut) && !connection.isClosed()) {
 				connection.rollback();
 			}
 		}
@@ -2326,6 +2329,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		//whether the connection may hold work neither committed nor rolled back, set on each use and on arrival, its
 		//state unknown, so that closing rolls back only then, a rollback clearing H2's statement cache for the session
 		private boolean uncommitted = true;
+		//whether the connection has been handed out, see connection(), work done on it since being unseen here, so that
+		//closing always rolls back, Oracle otherwise committing such work on close and Derby refusing to close
+		private boolean handedOut = false;
 		private MethodTracer tracer = MethodTracer.NO_OP;
 		//the number of times a connection has been attached, for the connections joined to this one to configure each
 		private long attached = 0;

@@ -128,6 +128,8 @@ public interface LocalEntityConnection extends EntityConnection {
 	 * Returns the underlying connection, throwing in case it is closed.
 	 * <p>Statements executed on the returned connection are not guarded by this connection's monitor,
 	 * so they may interleave with operations performed by other threads, see {@link EntityConnection}.
+	 * <p>Work left uncommitted on the returned connection is committed, or rolled back, along with the next
+	 * operation performed via this connection outside a transaction, and rolled back when this connection is closed.
 	 * @return the underlying connection
 	 * @throws DatabaseException in case this connection is closed
 	 */
