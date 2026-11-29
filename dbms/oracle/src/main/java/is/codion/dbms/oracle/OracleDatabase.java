@@ -47,8 +47,10 @@ final class OracleDatabase extends AbstractDatabase {
 
 	private static final String DOCUMENTATION_LINK = "https://docs.oracle.com/error-help";
 	// Oracle accepts 65,535, the time it takes to parse a statement growing with the square of their number
-	// past a few thousand, to minutes at that limit, while statements with the same number share a parsed one
-	private static final int MAXIMUM_STATEMENT_PARAMETERS = 1_000;
+	// past a few thousand, to minutes at that limit, while statements with the same number share a parsed one.
+	// Not fewer either: a condition on keys of two columns is one branch a key, and between a hundred and a
+	// thousand branches Oracle reads the table rather than its index, which 2,000 keys a statement stay clear of
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 4_000;
 	private static final SetValue<Boolean> SET_BOOLEAN = new SetBoolean();
 
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
