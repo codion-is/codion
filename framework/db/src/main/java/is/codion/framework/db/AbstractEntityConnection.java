@@ -219,24 +219,15 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	}
 
 	/**
-	 * <p>Commits the open transaction. Should the commit call fail on a connection which is no longer
-	 * valid, the connection is discarded - the transaction died with it - and the next operation
-	 * establishes a fresh one. A failed commit on a valid connection leaves the transaction open,
-	 * the caller decides whether to retry or roll back.
+	 * <p>Commits the open transaction. A failed commit leaves the transaction open, whether or not the connection
+	 * is still valid, the caller deciding whether to retry or roll back, {@link #rollbackTransaction()} being
+	 * what ends a transaction on a connection which has gone bad, by discarding the connection.
 	 */
 	@Override
 	public final void commitTransaction() {
 		EntityConnection connection = transactionConnection();
-		try {
-			connection.commitTransaction();
-			transactionConnection = null;
-		}
-		catch (Exception e) {
-			if (!valid(connection)) {
-				discard(connection);
-			}
-			throw e;
-		}
+		connection.commitTransaction();
+		transactionConnection = null;
 	}
 
 	/**

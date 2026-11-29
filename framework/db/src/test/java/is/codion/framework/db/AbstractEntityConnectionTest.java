@@ -372,8 +372,8 @@ public final class AbstractEntityConnectionTest {
 		}
 
 		@Test
-		@DisplayName("a commit failing on a dead connection throws and discards")
-		void commitTransaction_connectionDead_throwsAndDiscards() {
+		@DisplayName("a commit failing on a dead connection leaves the transaction open, the rollback discarding")
+		void commitTransaction_connectionDead_transactionStaysOpen() {
 			TransactionConnection connection = new TransactionConnectionBuilder()
 							.user(UNIT_TEST_USER)
 							.domain(TestDomain.DOMAIN)
@@ -382,8 +382,16 @@ public final class AbstractEntityConnectionTest {
 			connection.startTransaction();
 			connection.killUnderlying();
 
+			//as a commit failing on a live connection, ending the transaction is the rollback's
 			assertThrows(RuntimeException.class, connection::commitTransaction);
-			assertFalse(connection.transactionOpen(), "the transaction died with the connection");
+			assertTrue(connection.transactionOpen());
+			assertThrows(RuntimeException.class, connection::cacheQueries);
+			assertEquals(1, connection.connections(), "a connection must never be replaced during a transaction");
+
+			//what a caller answers a failed commit with, in a catch block, where an exception
+			//thrown would replace the one of the commit
+			assertDoesNotThrow(connection::rollbackTransaction);
+			assertFalse(connection.transactionOpen());
 
 			connection.cacheQueries();
 			assertEquals(2, connection.connections());
