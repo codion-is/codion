@@ -156,7 +156,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	 * @throws is.codion.common.db.exception.AuthenticationException in case of an authentication error
 	 */
 	DefaultLocalEntityConnection(Database database, Domain domain, User user) {
-		this(requireNonNull(domain), configureDatabase(requireNonNull(database), domain), database.createConnection(requireNonNull(user)), user);
+		this(requireNonNull(domain), configureDatabase(requireNonNull(database), domain), database.createConnection(requireNonNull(user)), user, true);
 	}
 
 	/**
@@ -166,16 +166,29 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	 * @param connection the Connection object to base this EntityConnection on, it is assumed to be in a valid state
 	 */
 	DefaultLocalEntityConnection(Database database, Domain domain, Connection connection) {
-		this(requireNonNull(domain), configureDatabase(requireNonNull(database), domain), requireNonNull(connection), user(connection));
+		this(requireNonNull(domain), configureDatabase(requireNonNull(database), domain), requireNonNull(connection), user(connection), false);
 	}
 
-	private DefaultLocalEntityConnection(Domain domain, Database database, Connection connection, User user) {
+	/**
+	 * @param created true if the connection was created for this instance, which then closes it should it fail
+	 * to be constructed, false if it is the caller's
+	 */
+	private DefaultLocalEntityConnection(Domain domain, Database database, Connection connection, User user, boolean created) {
 		this.domain = domain;
 		this.database = database;
-		this.session = new Session(disableAutoCommit(connection));
+		try {
+			disableAutoCommit(connection);
+			domain.configure(connection);
+		}
+		catch (RuntimeException e) {
+			if (created) {
+				closeSilently(connection);
+			}
+			throw e;
+		}
+		this.session = new Session(connection);
 		this.parent = null;
 		this.user = user;
-		this.domain.configure(connection);
 		this.selectQueries = new SelectQueries(database);
 	}
 

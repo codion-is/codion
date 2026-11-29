@@ -40,6 +40,9 @@ import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.exception.UpdateEntityException;
 import is.codion.framework.db.local.ConfigureDb.Configured;
 import is.codion.framework.db.local.tracer.MethodTracer;
+import is.codion.framework.domain.Domain;
+import is.codion.framework.domain.DomainModel;
+import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -126,6 +129,29 @@ public class DefaultLocalEntityConnectionTest {
 		try (LocalEntityConnection connection = new DefaultLocalEntityConnection(Database.instance(), new ConfigureDb(), UNIT_TEST_USER)) {
 			//throws exception if table does not exist, which is created during connection configuration
 			connection.select(all(Configured.TYPE));
+		}
+	}
+
+	@Test
+	void constructionFailing() throws Exception {
+		// a connection creating its own JDBC connection closes it when failing to be constructed,
+		// a self-managing connection otherwise leaving one open for each attempt
+		Connection[] configured = new Connection[1];
+		Domain failing = new DomainModel(DomainType.domainType("constructionFailing")) {
+			@Override
+			public void configure(Connection connection) {
+				configured[0] = connection;
+				throw new IllegalStateException("configure");
+			}
+		};
+		Database database = Database.instance();
+		assertThrows(IllegalStateException.class, () -> localEntityConnection(database, failing, UNIT_TEST_USER));
+		assertTrue(configured[0].isClosed());
+		// one it is given is the caller's to close
+		try (Connection connection = database.createConnection(UNIT_TEST_USER)) {
+			assertThrows(IllegalStateException.class, () -> localEntityConnection(database, failing, connection));
+			assertSame(connection, configured[0]);
+			assertFalse(connection.isClosed());
 		}
 	}
 
