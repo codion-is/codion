@@ -540,10 +540,11 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 				return updatedRows;
 			}
-			catch (SQLException e) {
+			catch (Exception e) {
 				rollbackQuietlyIfTransactionIsNotOpen();
 				logFailure(updateQuery, statementValues, statementColumns, e, UPDATE);
-				throw database.exception(e, UPDATE);
+				throwDatabaseException(e, UPDATE);
+				throw Exceptions.runtime(e);
 			}
 		}
 	}
@@ -564,10 +565,11 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 				return deleteCount;
 			}
-			catch (SQLException e) {
+			catch (Exception e) {
 				rollbackQuietlyIfTransactionIsNotOpen();
 				logFailure(deleteQuery, statementValues, statementColumns, e, DELETE);
-				throw database.exception(e, DELETE);
+				throwDatabaseException(e, DELETE);
+				throw Exceptions.runtime(e);
 			}
 		}
 	}

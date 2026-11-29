@@ -1578,6 +1578,49 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void runtimeExceptionRollsBack() throws Exception {
+		// update(Update) and delete(Condition) roll back on any exception, as the other operations do, one not from
+		// the database, a converter refusing a value, otherwise leaving what the statement holds, SQLite's write lock
+		DomainType domainType = DomainType.domainType("runtimeExceptionRollsBack");
+		EntityType type = domainType.entityType("employees.department");
+		Column<Integer> deptno = type.integerColumn("deptno");
+		Column<String> dname = type.stringColumn("dname");
+		Domain refusing = new DomainModel(domainType) {
+			{
+				add(type.as()
+								.attributes(
+												deptno.as()
+																.primaryKey(),
+												dname.as()
+																.column()
+																.converter(String.class, new Column.Converter<String, String>() {
+																	@Override
+																	public String toColumn(String value, Statement statement) {
+																		throw new IllegalArgumentException("refused");
+																	}
+
+																	@Override
+																	public String fromColumn(String columnValue) {
+																		return columnValue;
+																	}
+																}))
+								.build());
+			}
+		};
+		Database database = Database.instance();
+		AtomicInteger rollbacks = new AtomicInteger();
+		try (LocalEntityConnection connection = localEntityConnection(database, refusing,
+						counting(database.createConnection(UNIT_TEST_USER), new AtomicInteger(), rollbacks))) {
+			assertThrows(IllegalArgumentException.class, () -> connection.update(Update.where(deptno.equalTo(10))
+							.set(dname, "refused")
+							.build()));
+			assertEquals(1, rollbacks.get());
+			assertThrows(IllegalArgumentException.class, () -> connection.delete(dname.equalTo("refused")));
+			assertEquals(2, rollbacks.get());
+		}
+	}
+
+	@Test
 	void iteratorBufferSize() throws Exception {
 		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(0));
 		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(-1));
