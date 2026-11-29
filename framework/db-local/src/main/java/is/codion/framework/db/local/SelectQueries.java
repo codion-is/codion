@@ -171,13 +171,16 @@ final class SelectQueries {
 			// and count over it, which respects WHERE and HAVING and yields correct counts for aggregate entities.
 			// The rows are unique by construction (primary key / GROUP BY), there is no explicit DISTINCT.
 			// The subquery is aliased, as MySQL, MariaDB, Derby, PostgreSQL and SQL Server require, without AS, which Oracle
-			// rejects before a table alias.
-			return columns(COUNT).from("(" + builder(definition)
+			// rejects before a table alias. It is not ordered, the order of a select query having no place in a count,
+			// and SQL Server refusing one in a subquery.
+			Builder subquery = builder(definition)
 							.select(Select.where(count.where())
 											.having(count.having())
 											.attributes(definition.primaryKey().columns())
-											.build())
-							.build() + ") row_count");
+											.build());
+			subquery.orderBy = null;
+
+			return columns(COUNT).from("(" + subquery.build() + ") row_count");
 		}
 
 		Builder from(String from) {

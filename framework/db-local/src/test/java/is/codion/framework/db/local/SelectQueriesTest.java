@@ -327,6 +327,18 @@ public final class SelectQueriesTest {
 	}
 
 	@Test
+	void countQueryNotOrdered() {
+		// the order of a select query has no place in a count, and SQL Server refuses one in a subquery
+		EntityDefinition queryDefinition = testDomain.entities().definition(Query.TYPE);
+		assertTrue(queries.builder(queryDefinition)
+						.select(Select.all(Query.TYPE).build())
+						.build().contains("ORDER BY"));
+		assertFalse(queries.builder(queryDefinition)
+						.count(Count.all(Query.TYPE).build())
+						.build().contains("ORDER BY"));
+	}
+
+	@Test
 	void testMultipleWhereConditions() {
 		SelectQueries.Builder builder = queries.builder(employeeDefinition);
 		builder.where("deptno = 10")
