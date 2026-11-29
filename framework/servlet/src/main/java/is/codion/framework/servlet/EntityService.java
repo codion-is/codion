@@ -111,6 +111,7 @@ import static is.codion.framework.domain.report.ReportType.reportType;
 import static is.codion.framework.json.db.ErrorEnvelope.*;
 import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
 import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
+import static java.lang.Boolean.parseBoolean;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -217,6 +218,7 @@ public final class EntityService implements AuxiliaryServer {
 	static final String CLIENT_VERSION = "clientVersion";
 	static final String CLIENT_LOCALE = "clientLocale";
 	static final String CLIENT_TIME_ZONE = "clientTimeZone";
+	static final String TRANSACTION_OPEN = "transactionOpen";
 
 	private static final String AUTHORIZATION = "Authorization";
 	private static final String BASIC_PREFIX = "basic ";
@@ -227,6 +229,7 @@ public final class EntityService implements AuxiliaryServer {
 	private static final String URL_JSON = "entities/json/";
 	private static final String PARAMETER = "parameter";
 	private static final String INTERNAL_ERROR = "Internal server error";
+	private static final String TRANSACTION_LOST = "The transaction has been rolled back, the session it was open in having been lost";
 
 	private final EntitiesHandler entitiesHandler = new EntitiesHandler();
 	private final CloseHandler closeHandler = new CloseHandler();
@@ -314,7 +317,8 @@ public final class EntityService implements AuxiliaryServer {
 
 		private void handle(Context context) {
 			try {
-				authenticate(context).close();
+				//not a transaction's operation, closed whatever the client believes of it
+				connect(context).close();
 				context.req().getSession().invalidate();
 				context.status(HttpStatus.OK_200);
 			}
@@ -976,7 +980,40 @@ public final class EntityService implements AuxiliaryServer {
 		}
 	}
 
+	/**
+	 * Returns the connection of the client making the request, see {@link #connect(Context)}, its transaction state
+	 * the one the client states, in the {@value #TRANSACTION_OPEN} header, should it state one.
+	 * <p>The server creates the session a request does not find, and a session outlives a request it failed to answer,
+	 * so the two may disagree:
+	 * <ul>
+	 * <li>A client in a transaction the connection does not have open has lost its session, to the idle timeout
+	 * or a restarted server, and the transaction with it. The request is refused, since it would otherwise run outside
+	 * a transaction and be committed, what came before it having been rolled back.
+	 * <li>A connection with a transaction open the client knows nothing of, the response to its start or the request
+	 * ending it lost, has the transaction rolled back, since the client's operations would otherwise go uncommitted.
+	 * </ul>
+	 * @param context the request context
+	 * @return the connection
+	 * @throws DatabaseException in case the client is in a transaction which the connection does not have open
+	 */
 	private ServerEntityConnection authenticate(Context context) throws RemoteException, ServerException {
+		ServerEntityConnection connection = connect(context);
+		String transactionOpen = context.header(TRANSACTION_OPEN);
+		if (!nullOrEmpty(transactionOpen)) {
+			boolean open = connection.transactionOpen();
+			if (parseBoolean(transactionOpen) && !open) {
+				throw new DatabaseException(TRANSACTION_LOST);
+			}
+			if (!parseBoolean(transactionOpen) && open) {
+				LOG.warn("Rolling back a transaction unknown to the client: {}", connection.id());
+				connection.rollbackTransaction();
+			}
+		}
+
+		return connection;
+	}
+
+	private ServerEntityConnection connect(Context context) throws RemoteException, ServerException {
 		if (server == null) {
 			throw new IllegalStateException("EntityServer has not been set for EntityService");
 		}

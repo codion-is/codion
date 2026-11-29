@@ -38,6 +38,7 @@ import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.http.TestDomain.Department;
 import is.codion.framework.db.http.TestDomain.Employee;
+import is.codion.framework.db.rmi.ServerEntityConnection;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -398,6 +399,45 @@ abstract class AbstractHttpEntityConnectionTest {
 	}
 
 	@Test
+	void sessionLostInATransaction() {
+		EntityConnection lost = builder.build();
+		try {
+			lost.startTransaction();
+			insertDepartment(lost, 70);
+			//as the server does for a session idle for too long
+			server.disconnect(lost.id());
+			//a request creates the session it does not find, the transaction not open in it, where this insert
+			//would be committed, the one before it having been rolled back along with its session
+			assertThrows(DatabaseException.class, () -> insertDepartment(lost, 71));
+			assertThrows(DatabaseException.class, lost::commitTransaction);
+			lost.rollbackTransaction();
+			assertFalse(lost.transactionOpen());
+			assertEquals(0, lost.count(where(Department.ID.in(70L, 71L))));
+		}
+		finally {
+			lost.close();
+		}
+	}
+
+	@Test
+	void transactionUnknownToTheClient() throws Exception {
+		EntityConnection unknowing = builder.build();
+		EntityConnection other = builder.build();
+		try {
+			//a transaction started on the server without the client knowing, as by a request failing on its way back,
+			//in which every operation of the client's would go uncommitted
+			((ServerEntityConnection) server.connection(unknowing.id())).startTransaction();
+			insertDepartment(unknowing, 72);
+			assertEquals(1, other.count(where(Department.ID.equalTo(72L))));
+			unknowing.delete(Department.ID.equalTo(72L));
+		}
+		finally {
+			other.close();
+			unknowing.close();
+		}
+	}
+
+	@Test
 	void replacedConnection() {
 		ManagedHttpEntityConnection managed = (ManagedHttpEntityConnection) builder.build();
 		EntityConnection replaced = managed.connect();
@@ -667,6 +707,10 @@ abstract class AbstractHttpEntityConnectionTest {
 	}
 
 	private void insertDepartment(long deptno) {
+		insertDepartment(connection, deptno);
+	}
+
+	private static void insertDepartment(EntityConnection connection, long deptno) {
 		connection.insert(connection.entities().entity(Department.TYPE)
 						.with(Department.ID, deptno)
 						.with(Department.NAME, "SAVEPOINT" + deptno)

@@ -54,6 +54,7 @@ import static is.codion.common.utilities.Serializer.serialize;
 import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.util.Arrays.asList;
+import static java.util.Arrays.copyOf;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
@@ -71,6 +72,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	private static final String CLIENT_VERSION = "clientVersion";
 	private static final String CLIENT_LOCALE = "clientLocale";
 	private static final String CLIENT_TIME_ZONE = "clientTimeZone";
+	private static final String TRANSACTION_OPEN = "transactionOpen";
 	private static final String HTTP = "http://";
 	private static final String HTTPS = "https://";
 	private static final int HTTP_STATUS_OK = 200;
@@ -84,6 +86,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	protected final String[] headers;
 
 	private boolean closed;
+	//whether this connection has a transaction open, as far as it knows, sent with each request, the server
+	//creating the session a request does not find, and handing back one it holds, guarded by the transport lock
+	private boolean transactionOpen;
 	private @Nullable HttpQueryCache queryCache;
 
 	/**
@@ -155,6 +160,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		synchronized (transport) {
 			try {
 				throwIfError(execute(createRequest("startTransaction")));
+				transactionOpen = true;
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -167,6 +173,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		synchronized (transport) {
 			try {
 				throwIfError(execute(createRequest("rollbackTransaction")));
+				transactionOpen = false;
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -179,6 +186,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		synchronized (transport) {
 			try {
 				throwIfError(execute(createRequest("commitTransaction")));
+				transactionOpen = false;
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -387,8 +395,18 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		}
 	}
 
+	/**
+	 * Must be called while holding the transport lock.
+	 * @param request the request
+	 * @return the response
+	 * @throws IOException in case of an exception
+	 */
 	protected final HttpTransport.Response execute(Request request) throws IOException {
-		return transport.post(request.url, headers, request.body);
+		String[] requestHeaders = copyOf(headers, headers.length + 2);
+		requestHeaders[headers.length] = TRANSACTION_OPEN;
+		requestHeaders[headers.length + 1] = String.valueOf(transactionOpen);
+
+		return transport.post(request.url, requestHeaders, request.body);
 	}
 
 	protected final Request createRequest(String path) {

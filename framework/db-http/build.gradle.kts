@@ -7,6 +7,7 @@ dependencies {
     implementation(libs.slf4j.api)
 
     testImplementation(project(":codion-common-rmi"))
+    testImplementation(project(":codion-framework-db-rmi"))
     testImplementation(project(":codion-framework-server"))
     testImplementation(project(":codion-framework-servlet"))
 
