@@ -51,6 +51,10 @@ final class BufferedEntityResultIterator implements EntityResultIterator {
 	private int bufferIndex = 0;
 
 	BufferedEntityResultIterator(DefaultLocalEntityConnection connection, EntityResultIterator iterator, Select select, int bufferSize) {
+		if (bufferSize < 1) {
+			//one from the configuration, the connection refusing one being set
+			throw new IllegalArgumentException("iteratorBufferSize must be >= 1");
+		}
 		this.iterator = iterator;
 		this.connection = connection;
 		this.select = select;

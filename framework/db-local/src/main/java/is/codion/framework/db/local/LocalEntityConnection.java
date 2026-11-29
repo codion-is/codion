@@ -162,6 +162,7 @@ public interface LocalEntityConnection extends EntityConnection {
 	/**
 	 * Sets the buffer size to use when iterating over entities with foreign keys to populate.
 	 * @param iteratorBufferSize the buffer size
+	 * @throws IllegalArgumentException in case the buffer size is less than one
 	 * @see #ITERATOR_BUFFER_SIZE
 	 * @see EntityConnection#iterator(Select)
 	 * @see EntityConnection#iterator(Condition)

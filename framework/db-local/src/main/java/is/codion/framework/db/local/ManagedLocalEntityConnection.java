@@ -102,6 +102,10 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 
 	@Override
 	public void iteratorBufferSize(int iteratorBufferSize) {
+		//before it is kept, see queryTimeout()
+		if (iteratorBufferSize < 1) {
+			throw new IllegalArgumentException("iteratorBufferSize must be >= 1");
+		}
 		this.iteratorBufferSize = iteratorBufferSize;
 		establishedLocal().ifPresent(connection -> connection.iteratorBufferSize(iteratorBufferSize));
 	}

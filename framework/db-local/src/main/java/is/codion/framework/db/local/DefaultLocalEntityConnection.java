@@ -1001,6 +1001,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	@Override
 	public void iteratorBufferSize(int iteratorBufferSize) {
+		if (iteratorBufferSize < 1) {
+			throw new IllegalArgumentException("iteratorBufferSize must be >= 1");
+		}
 		synchronized (session) {
 			this.iteratorBufferSize = iteratorBufferSize;
 		}

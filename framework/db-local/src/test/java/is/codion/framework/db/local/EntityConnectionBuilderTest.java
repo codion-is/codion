@@ -65,6 +65,8 @@ public final class EntityConnectionBuilderTest {
 						.build()) {
 			assertThrows(IllegalArgumentException.class, () -> connection.queryTimeout(-1));
 			assertEquals(30, connection.queryTimeout());
+			assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(0));
+			assertEquals(LocalEntityConnection.ITERATOR_BUFFER_SIZE.getOrThrow(), connection.iteratorBufferSize());
 			//re-applied to each underlying connection, which a refused value kept would fail to establish
 			connection.connection().close();
 			assertFalse(connection.select(all(Department.TYPE)).isEmpty());

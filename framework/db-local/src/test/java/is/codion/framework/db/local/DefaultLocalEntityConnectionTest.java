@@ -1574,10 +1574,28 @@ public class DefaultLocalEntityConnectionTest {
 			}
 			assertEquals(3, commits.get());
 			assertEquals(2, rollbacks.get());
-			// one failing to be created is closed
-			connection.iteratorBufferSize(-1);
-			assertThrows(IllegalArgumentException.class, () -> connection.iterator(all(Employee.TYPE)));
-			assertEquals(4, commits.get());
+		}
+	}
+
+	@Test
+	void iteratorBufferSize() throws Exception {
+		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(0));
+		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(-1));
+		assertEquals(LocalEntityConnection.ITERATOR_BUFFER_SIZE.getOrThrow(), connection.iteratorBufferSize());
+		// one from the configuration is refused by an iterator which buffers, its statement closed and committed
+		Database database = Database.instance();
+		AtomicInteger commits = new AtomicInteger();
+		LocalEntityConnection.ITERATOR_BUFFER_SIZE.set(0);
+		try (LocalEntityConnection configured = localEntityConnection(database, DOMAIN,
+						counting(database.createConnection(UNIT_TEST_USER), commits, new AtomicInteger()))) {
+			assertThrows(IllegalArgumentException.class, () -> configured.iterator(all(Employee.TYPE)));
+			assertEquals(1, commits.get());
+			try (EntityResultIterator iterator = configured.iterator(all(Department.TYPE))) {
+				assertTrue(iterator.hasNext());
+			}
+		}
+		finally {
+			LocalEntityConnection.ITERATOR_BUFFER_SIZE.remove();
 		}
 	}
 
