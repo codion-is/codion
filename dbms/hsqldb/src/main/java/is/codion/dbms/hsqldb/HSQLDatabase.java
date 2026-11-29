@@ -35,6 +35,9 @@ import static java.util.Objects.requireNonNull;
  */
 final class HSQLDatabase extends AbstractDatabase {
 
+	// HSQLDB fails on a statement of 20,000 for 10,000 keys of two columns, a condition on such keys being one
+	// branch a key, and is faster with fewer
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 1_000;
 	private static final String JDBC_URL_PREFIX = "jdbc:hsqldb:";
 	private static final String JDBC_URL_PREFIX_MEM = "jdbc:hsqldb:mem:";
 	private static final String JDBC_URL_PREFIX_FILE = "jdbc:hsqldb:file:";
@@ -70,6 +73,11 @@ final class HSQLDatabase extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createLimitOffsetClause(limit, offset);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	@Override

@@ -53,6 +53,11 @@ public class DerbyDatabaseTest {
 	private static final String URL = "jdbc:derby://host:1234/sid";
 
 	@Test
+	void maximumParameters() {
+		assertEquals(100, new DerbyDatabase(URL).maximumParameters());
+	}
+
+	@Test
 	void name() {
 		DerbyDatabase database = new DerbyDatabase("jdbc:derby:C:/data/sample;option=true;option2=false");
 		assertEquals("C:/data/sample", database.name());

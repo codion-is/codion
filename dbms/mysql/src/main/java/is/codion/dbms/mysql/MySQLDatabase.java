@@ -60,6 +60,9 @@ final class MySQLDatabase extends AbstractDatabase {
 		ERROR_TYPES.put(1146, ErrorType.TABLE_NOT_FOUND);
 	}
 
+	// A condition on keys of more than one column is one branch a key, tens of thousands of which take close to a
+	// minute. Not fewer either, each statement being a trip to the server
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 2_000;
 	private static final String DUPLICATE_ENTRY = "Duplicate entry ";
 	private static final String FOR_KEY = " for key";
 	private static final String CONSTRAINT = "CONSTRAINT `";
@@ -95,6 +98,11 @@ final class MySQLDatabase extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createLimitOffsetClause(limit, offset, NO_LIMIT);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	@Override

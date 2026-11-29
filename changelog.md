@@ -10,6 +10,16 @@ Codion Change Log
 - Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, maximumParameters() now 4,000, where it reported no maximum, selecting or deleting by 40,000 keys, or selecting rows referencing as many, failing, as did 10,000 keys of two columns, the statement too complex.
+### is.codion.dbms.derby
+- DerbyDatabase bug fixed, maximumParameters() now 100, where it reported no maximum, selecting or deleting by 500 keys of two columns, or selecting rows referencing as many, failing, the statement too complex, 20,000 keys of a single column taking over a minute, a fraction of a second when divided between statements of 100.
+### is.codion.dbms.h2
+- H2Database bug fixed, maximumParameters() now 100,000, where it reported no maximum, selecting or deleting by more keys, or selecting rows referencing as many, failing.
+### is.codion.dbms.hsqldb
+- HSQLDatabase bug fixed, maximumParameters() now 1,000, where it reported no maximum, selecting or deleting by 10,000 keys of two columns, or selecting rows referencing as many, failing.
+### is.codion.dbms.mariadb
+- MariaDBDatabase.maximumParameters() now 2,000, where it reported no maximum, selecting or deleting by 10,000 keys of two columns, or selecting rows referencing as many, taking over half a minute, a fraction of a second when divided between statements of 2,000.
+### is.codion.dbms.mysql
+- MySQLDatabase.maximumParameters() now 2,000, where it reported no maximum, selecting or deleting by 40,000 keys of two columns, or selecting rows referencing as many, taking close to a minute, a second when divided between statements of 2,000.
 ### is.codion.dbms.oracle
 - OracleDatabase.maximumParameters() now 4,000, where it was 65,535, the number Oracle accepts, a statement of which takes it minutes to parse, selecting or deleting by 20,000 keys, or selecting rows referencing as many, taking seconds, a fraction of a second when divided between statements of 4,000.
 ### is.codion.dbms.sqlite

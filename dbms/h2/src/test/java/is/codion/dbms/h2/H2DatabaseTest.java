@@ -91,6 +91,11 @@ public class H2DatabaseTest {
 	}
 
 	@Test
+	void maximumParameters() {
+		assertEquals(100_000, DATABASE.maximumParameters());
+	}
+
+	@Test
 	void databaseName() {
 		assertEquals("C:/data/sample", H2Database.databaseName("jdbc:h2:file:C:/data/sample;trace_level_file=3;trace_level_system_out=3"));
 		assertEquals("C:/data/sample", H2Database.databaseName("jdbc:h2:C:/data/sample;trace_level_file=3;trace_level_system_out=3"));

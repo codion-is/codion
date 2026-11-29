@@ -39,6 +39,11 @@ public class MariaDBDatabaseTest {
 	private static final String URL = "jdbc:mariadb://host:1234/sid";
 
 	@Test
+	void maximumParameters() {
+		assertEquals(2_000, new MariaDBDatabase(URL).maximumParameters());
+	}
+
+	@Test
 	void name() {
 		MariaDBDatabase database = new MariaDBDatabase("jdbc:mariadb://host.com:1234/dbname");
 		assertEquals("dbname", database.name());

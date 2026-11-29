@@ -54,6 +54,8 @@ final class H2Database extends AbstractDatabase {
 
 	private static final Set<String> INITIALIZED_DATABASES = new HashSet<>();
 
+	// H2 refuses more, and is no faster with fewer
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 100_000;
 	private static final String JDBC_URL_PREFIX = "jdbc:h2:";
 	private static final String JDBC_URL_PREFIX_MEM = "jdbc:h2:mem:";
 	private static final String JDBC_URL_PREFIX_TCP = "jdbc:h2:tcp://";
@@ -124,6 +126,11 @@ final class H2Database extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createLimitOffsetClause(limit, offset);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	@Override

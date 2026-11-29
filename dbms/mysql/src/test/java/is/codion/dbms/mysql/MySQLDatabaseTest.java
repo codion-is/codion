@@ -39,6 +39,11 @@ public class MySQLDatabaseTest {
 	private static final String URL = "jdbc:mysql://host:1234/sid";
 
 	@Test
+	void maximumParameters() {
+		assertEquals(2_000, new MySQLDatabase(URL).maximumParameters());
+	}
+
+	@Test
 	void name() {
 		MySQLDatabase database = new MySQLDatabase("jdbc:mysql://host.com:1234/dbname");
 		assertEquals("dbname", database.name());

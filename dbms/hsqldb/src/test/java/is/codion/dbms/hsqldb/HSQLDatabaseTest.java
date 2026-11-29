@@ -39,6 +39,11 @@ public class HSQLDatabaseTest {
 	private static final String URL = "jdbc:hsqldb:hsql//host:1234/sid";
 
 	@Test
+	void maximumParameters() {
+		assertEquals(1_000, new HSQLDatabase(URL).maximumParameters());
+	}
+
+	@Test
 	void name() {
 		HSQLDatabase database = new HSQLDatabase("jdbc:hsqldb:file:C:/data/sample;option=true;option2=false");
 		assertEquals("C:/data/sample", database.name());

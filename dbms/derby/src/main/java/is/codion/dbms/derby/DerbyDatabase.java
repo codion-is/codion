@@ -45,6 +45,10 @@ import static java.util.Objects.requireNonNull;
  */
 final class DerbyDatabase extends AbstractDatabase {
 
+	// Derby answers a single IN list, a hundred values, from the index, and lists joined by OR by reading the table,
+	// and finds a statement of 1,000 for 500 keys of two columns too complex, a condition on such keys being one
+	// branch a key
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 100;
 	private static final String SHUTDOWN = "08006";
 	private static final String STATEMENT_TIMEOUT = "XCL52";
 	private static final String LOCK_TIMEOUT = "40XL1";
@@ -95,6 +99,11 @@ final class DerbyDatabase extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createOffsetFetchNextClause(limit, offset);
+	}
+
+	@Override
+	public int maximumParameters() {
+		return MAXIMUM_STATEMENT_PARAMETERS;
 	}
 
 	@Override
