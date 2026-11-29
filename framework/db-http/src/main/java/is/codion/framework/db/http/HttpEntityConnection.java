@@ -28,6 +28,15 @@ import static is.codion.common.utilities.Configuration.*;
  * <p>
  * <b>Limitations:</b> {@code iterator(Condition)} and {@code iterator(Select)} are not
  * supported on http connections; they throw {@link UnsupportedOperationException}.
+ * <p>
+ * <b>Sessions:</b> a request is served by the session the server holds for the connection's {@link #id()}, the server
+ * creating one for a request it finds none for. A session lost, to the server's idle timeout or a restart, is thereby
+ * replaced by the next request without the client taking part, and {@link #connected()} reports whether this
+ * connection has been closed, not whether the server can be reached.
+ * <p>
+ * A transaction does not outlive its session. Each request states whether the connection has a transaction open, and
+ * one in a transaction the server no longer has is refused with a {@link is.codion.common.db.exception.DatabaseException},
+ * the transaction having been rolled back along with the session it was open in.
  * @see #HOSTNAME
  * @see #PORT
  * @see #SECURE_PORT

@@ -31,8 +31,8 @@ import java.util.Optional;
 import static java.util.Objects.requireNonNull;
 
 /**
- * A self-managing {@link HttpEntityConnection}, connecting on demand and reconnecting
- * when the underlying connection has gone bad.
+ * A self-managing {@link HttpEntityConnection}, connecting on demand. Note that the underlying connection
+ * never goes bad, it being the server which replaces a session lost, see {@link HttpEntityConnection}.
  * @see HttpEntityConnection#builder()
  */
 final class ManagedHttpEntityConnection extends AbstractEntityConnection
