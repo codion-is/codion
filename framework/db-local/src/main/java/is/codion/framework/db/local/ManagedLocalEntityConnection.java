@@ -92,7 +92,7 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 	@Override
 	public void optimisticLocking(boolean optimisticLocking) {
 		this.optimisticLocking = optimisticLocking;
-		local().optimisticLocking(optimisticLocking);
+		establishedLocal().ifPresent(connection -> connection.optimisticLocking(optimisticLocking));
 	}
 
 	@Override
@@ -103,7 +103,7 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 	@Override
 	public void iteratorBufferSize(int iteratorBufferSize) {
 		this.iteratorBufferSize = iteratorBufferSize;
-		local().iteratorBufferSize(iteratorBufferSize);
+		establishedLocal().ifPresent(connection -> connection.iteratorBufferSize(iteratorBufferSize));
 	}
 
 	@Override
@@ -114,7 +114,7 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 	@Override
 	public void limitReferenceDepth(boolean limitReferenceDepth) {
 		this.limitReferenceDepth = limitReferenceDepth;
-		local().limitReferenceDepth(limitReferenceDepth);
+		establishedLocal().ifPresent(connection -> connection.limitReferenceDepth(limitReferenceDepth));
 	}
 
 	@Override
@@ -124,8 +124,12 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 
 	@Override
 	public void queryTimeout(int queryTimeout) {
+		//before it is kept, connect() applying it to each connection, which a refused value would fail to establish
+		if (queryTimeout < 0) {
+			throw new IllegalArgumentException("queryTimeout must be >= 0");
+		}
 		this.queryTimeout = queryTimeout;
-		local().queryTimeout(queryTimeout);
+		establishedLocal().ifPresent(connection -> connection.queryTimeout(queryTimeout));
 	}
 
 	@Override
@@ -172,6 +176,14 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 	 */
 	DefaultLocalEntityConnection local() {
 		return (DefaultLocalEntityConnection) delegate();
+	}
+
+	/**
+	 * A setting configures the established connection, should one exist - connect() applies
+	 * the settings to the next one, no reason to establish a connection in order to set one.
+	 */
+	private Optional<LocalEntityConnection> establishedLocal() {
+		return established().map(LocalEntityConnection.class::cast);
 	}
 
 	private void tracingChanged(boolean trace) {

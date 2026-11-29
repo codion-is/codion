@@ -53,4 +53,62 @@ public final class EntityConnectionBuilderTest {
 			EntityConnection.CLIENT_CONNECTION_TYPE.remove();
 		}
 	}
+
+	@Test
+	void invalidQueryTimeout() throws Exception {
+		//so that the connection is re-established the moment it has gone bad
+		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
+		try (LocalEntityConnection connection = LocalEntityConnection.builder()
+						.domain(new TestDomain())
+						.user(UNIT_TEST_USER)
+						.queryTimeout(30)
+						.build()) {
+			assertThrows(IllegalArgumentException.class, () -> connection.queryTimeout(-1));
+			assertEquals(30, connection.queryTimeout());
+			//re-applied to each underlying connection, which a refused value kept would fail to establish
+			connection.connection().close();
+			assertFalse(connection.select(all(Department.TYPE)).isEmpty());
+		}
+		finally {
+			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
+		}
+	}
+
+	@Test
+	void settings() throws Exception {
+		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
+		try (LocalEntityConnection connection = LocalEntityConnection.builder()
+						.domain(new TestDomain())
+						.user(UNIT_TEST_USER)
+						.build()) {
+			//a setting is kept for the underlying connections to come, establishing one is not needed in order to set it
+			connection.connection().close();
+			connection.queryTimeout(10);
+			connection.optimisticLocking(false);
+			connection.limitReferenceDepth(false);
+			connection.iteratorBufferSize(10);
+			assertFalse(connection.connected());
+
+			//each applied to the connection established by the next operation
+			assertFalse(connection.select(all(Department.TYPE)).isEmpty());
+			assertTrue(connection.connected());
+			LocalEntityConnection underlying = ((ManagedLocalEntityConnection) connection).local();
+			assertEquals(10, underlying.queryTimeout());
+			assertFalse(underlying.optimisticLocking());
+			assertFalse(underlying.limitReferenceDepth());
+			assertEquals(10, underlying.iteratorBufferSize());
+
+			//and to the one established
+			connection.queryTimeout(20);
+			assertEquals(20, underlying.queryTimeout());
+
+			//nor does setting one on a closed connection fail
+			connection.close();
+			connection.queryTimeout(30);
+			assertEquals(30, connection.queryTimeout());
+		}
+		finally {
+			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
+		}
+	}
 }
