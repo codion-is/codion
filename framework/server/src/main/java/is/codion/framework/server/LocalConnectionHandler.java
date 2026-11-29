@@ -64,6 +64,7 @@ final class LocalConnectionHandler implements InvocationHandler {
 	private static final String RETURN_CONNECTION = "returnConnection";
 	private static final String CREATE_CONNECTION = "createConnection";
 	private static final String ENTITIES = "entities";
+	private static final String TRANSACTION_OPEN = "transactionOpen";
 
 	private final Domain domain;
 	private final RemoteSession session;
@@ -116,6 +117,9 @@ final class LocalConnectionHandler implements InvocationHandler {
 		if (methodName.equals(ENTITIES)) {
 			return entities();
 		}
+		if (methodName.equals(TRANSACTION_OPEN)) {
+			return transactionOpen();
+		}
 		active.set(true);
 		lastAccessTime = currentTimeMillis();
 		Exception exception = null;
@@ -160,6 +164,26 @@ final class LocalConnectionHandler implements InvocationHandler {
 		finally {
 			logExit(ENTITIES, null);
 			ServerMetrics.INSTANCE.record(ENTITIES, nanoTime() - startNanoseconds);
+			active.set(false);
+		}
+	}
+
+	/**
+	 * Answered from the state of the connection, without a database connection, a pooled one
+	 * otherwise being borrowed, and prepared, in order to read it.
+	 */
+	private boolean transactionOpen() {
+		active.set(true);
+		lastAccessTime = currentTimeMillis();
+		long startNanoseconds = nanoTime();
+		try {
+			logEntry(TRANSACTION_OPEN, null);
+
+			return entityConnection.transactionOpen();
+		}
+		finally {
+			logExit(TRANSACTION_OPEN, null);
+			ServerMetrics.INSTANCE.record(TRANSACTION_OPEN, nanoTime() - startNanoseconds);
 			active.set(false);
 		}
 	}

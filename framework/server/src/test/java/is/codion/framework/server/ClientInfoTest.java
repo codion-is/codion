@@ -25,6 +25,7 @@ import is.codion.common.rmi.server.ServerConfiguration;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.rmi.RemoteEntityConnection;
+import is.codion.framework.db.rmi.ServerEntityConnection;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +41,7 @@ import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.synchronizedList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class ClientInfoTest {
@@ -61,6 +63,9 @@ public final class ClientInfoTest {
 							.user(UNIT_TEST_USER)
 							.build();
 			//nothing borrowed yet, entities() is served from the domain without a connection
+			assertTrue(database.applied.isEmpty());
+			//nor is one borrowed to answer whether a transaction is open
+			assertFalse(((ServerEntityConnection) server.connection(connection.id())).transactionOpen());
 			assertTrue(database.applied.isEmpty());
 
 			connection.select(all(TestDomain.Employee.TYPE));

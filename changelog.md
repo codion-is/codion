@@ -29,6 +29,7 @@ Codion Change Log
 - EntityExport.builder() now parameterless, the connection now specified via Builder.ConnectionStep, following the entity type.
 ### is.codion.framework.server
 - EntityServer bug fixed, a database connection not from a connection pool, gone bad during a client's transaction, is no longer replaced until the transaction has ended, the operations following now failing, where each was run and committed on the replacement, the ones before it rolled back.
+- EntityServer, whether a transaction is open on a connection is now answered without a database connection, where a pooled one was borrowed and prepared in order to answer, by the request establishing an HTTP connection for example.
 ### is.codion.swing.framework.ui
 - EntityMergePanel.builder() now parameterless, the merge now specified via Builder.MergeStep.
 ### is.codion.tools.generator.domain
