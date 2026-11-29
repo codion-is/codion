@@ -145,6 +145,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	private @Nullable UUID id;
 	//a joined connection's own: the attachment it configured the JDBC connection for, see verifyOpenConnection()
 	private long configured = -1;
+	//the failure last logged, see logFailure()
+	private @Nullable Exception loggedFailure;
 	private volatile boolean closed = false;
 
 	/**
@@ -1841,8 +1843,13 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	}
 
 	// A failure is logged by what failed: what a database refuses is an outcome, not a fault, and the values, which may be
-	// anyone's data, only with DEBUG enabled, where they are asked for
-	private void logFailure(String statement, List<?> values, List<ColumnDefinition<?>> columnDefinitions, Exception exception, Operation operation) {
+	// anyone's data, only with DEBUG enabled, where they are asked for. And once, where it failed: a select failing
+	// within an insert or update is logged with its own statement, not again with theirs
+	private void logFailure(@Nullable String statement, List<?> values, List<ColumnDefinition<?>> columnDefinitions, Exception exception, Operation operation) {
+		if (exception == loggedFailure) {
+			return;
+		}
+		loggedFailure = exception;
 		String message = logMessage(user(), statement, LOG.isDebugEnabled() ? createValueString(values, columnDefinitions) : null, exception);
 		switch (failureLevel(errorType(exception, operation))) {
 			case DEBUG:
@@ -1897,13 +1904,13 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	/**
 	 * @param user the user
-	 * @param statement the statement, or the name of the function, procedure or report
+	 * @param statement the statement, or the name of the function, procedure or report, null for a failure before there was one
 	 * @param values the values, null to leave them out, cut to {@link #MAX_LOGGED_VALUES_LENGTH}
 	 * @param exception the exception, null for none
 	 * @return the log message
 	 */
-	static String logMessage(User user, String statement, @Nullable String values, @Nullable Exception exception) {
-		StringBuilder message = new StringBuilder(user.toString()).append("\n").append(statement);
+	static String logMessage(User user, @Nullable String statement, @Nullable String values, @Nullable Exception exception) {
+		StringBuilder message = new StringBuilder(user.toString()).append("\n").append(statement == null ? "no sql statement" : statement);
 		if (values != null) {
 			message.append(", [").append(values.length() > MAX_LOGGED_VALUES_LENGTH ?
 							values.substring(0, MAX_LOGGED_VALUES_LENGTH) + "... " + values.length() + " characters" : values).append("]");

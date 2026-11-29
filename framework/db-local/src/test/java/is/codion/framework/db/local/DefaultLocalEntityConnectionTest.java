@@ -2740,6 +2740,9 @@ public class DefaultLocalEntityConnectionTest {
 		assertEquals(user + "\nselect 1, ['value']\n [Exception: failed]",
 						DefaultLocalEntityConnection.logMessage(user, "select 1", "'value'", exception));
 		assertEquals(user + "\nselect 1", DefaultLocalEntityConnection.logMessage(user, "select 1", null, null));
+		// a failure before there was a statement
+		assertEquals(user + "\nno sql statement\n [Exception: failed]",
+						DefaultLocalEntityConnection.logMessage(user, null, null, exception));
 		char[] values = new char[DefaultLocalEntityConnection.MAX_LOGGED_VALUES_LENGTH * 2];
 		Arrays.fill(values, 'v');
 		String cut = DefaultLocalEntityConnection.logMessage(user, "select 1", new String(values), null);
