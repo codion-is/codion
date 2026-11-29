@@ -133,6 +133,15 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void executeOnClosedConnection() {
+		// a function or procedure not using the connection fails as one using it does, the connection being closed
+		LocalEntityConnection closed = createConnection();
+		closed.close();
+		assertEquals("Connection is closed", assertThrows(DatabaseException.class, () -> closed.execute(TestDomain.FUNCTION_ID)).getMessage());
+		assertEquals("Connection is closed", assertThrows(DatabaseException.class, () -> closed.execute(TestDomain.PROCEDURE_ID)).getMessage());
+	}
+
+	@Test
 	void constructionFailing() throws Exception {
 		// a connection creating its own JDBC connection closes it when failing to be constructed,
 		// a self-managing connection otherwise leaving one open for each attempt

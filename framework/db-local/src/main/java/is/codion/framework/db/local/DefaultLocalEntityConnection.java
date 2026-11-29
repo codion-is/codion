@@ -844,6 +844,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			synchronized (session) {
 				boolean transactionWasOpen = session.transactionOpen;
 				try {
+					verifyOpenConnection();
 					R result = domain.function(functionType).execute((C) this, parameter);
 					commitIfTransactionIsNotOpen();
 					if (!transactionWasOpen && session.transactionOpen) {
@@ -880,6 +881,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			synchronized (session) {
 				boolean transactionWasOpen = session.transactionOpen;
 				try {
+					verifyOpenConnection();
 					domain.procedure(procedureType).execute((C) this, parameter);
 					commitIfTransactionIsNotOpen();
 					if (!transactionWasOpen && session.transactionOpen) {
