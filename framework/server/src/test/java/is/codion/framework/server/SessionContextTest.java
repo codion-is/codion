@@ -332,6 +332,23 @@ public final class SessionContextTest {
 	}
 
 	@Test
+	void closingEndsASessionWhoseConnectionHasGoneBad() throws Exception {
+		EntityServer server = EntityServer.startServer(configure(false));
+		try {
+			EntityConnection connection = connection();
+			kill(server, connection);
+			assertFalse(connection.connected());
+
+			//the session is still there, holding a place on the server until idle for long enough, unless ended
+			connection.close();
+			assertEquals(0, server.connectionCount());
+		}
+		finally {
+			server.shutdown();
+		}
+	}
+
+	@Test
 	void pooledConnectionFailingToRollBackNotReturned() throws Exception {
 		EntityServer server = EntityServer.startServer(configure());
 		try {

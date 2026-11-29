@@ -179,6 +179,22 @@ public final class AbstractEntityConnectionTest {
 		}
 
 		@Test
+		@DisplayName("closing closes an underlying connection which has gone bad as well")
+		void close_connectionDead_closed() {
+			FailingEntitiesConnectionBuilder builder = new FailingEntitiesConnectionBuilder();
+			FailingEntitiesConnection connection = builder
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.killUnderlying();
+
+			//best effort, as when one is replaced or discarded, a transport releasing what it holds for it,
+			//a session on a server which is still there for example
+			connection.close();
+			assertEquals(1, connection.closed.get());
+		}
+
+		@Test
 		@DisplayName("a re-establishment failing after the connect closes the established connection")
 		void reconnect_entitiesFails_underlyingClosedAndRetried() {
 			FailingEntitiesConnectionBuilder builder = new FailingEntitiesConnectionBuilder();
