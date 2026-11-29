@@ -283,6 +283,74 @@ public final class AbstractEntityConnectionTest {
 		}
 
 		@Test
+		@DisplayName("a transaction left open in a session handed back is rolled back")
+		void connect_transactionOpen_rolledBack() {
+			TransactionConnection connection = new TransactionConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+
+			connection.startTransaction();
+			connection.killUnderlying();
+			//the rollback and the disconnect both fail, the session and its transaction living on at the server
+			connection.rollbackTransaction();
+			assertFalse(connection.transactionOpen());
+			assertTrue(connection.sessionTransactionOpen.get());
+
+			//the next operation connects again and is handed the session back, with a transaction this instance
+			//knows nothing of, in which that operation, and every one after it, would go uncommitted
+			connection.handSessionBack = true;
+			connection.cacheQueries();
+			assertEquals(2, connection.connections());
+			assertFalse(connection.sessionTransactionOpen.get());
+
+			connection.startTransaction();
+			connection.commitTransaction();
+		}
+
+		@Test
+		@DisplayName("a transaction started by a call which failed on its way back is rolled back")
+		void startTransaction_responseLost_rolledBack() {
+			TransactionConnection connection = new TransactionConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+
+			connection.loseStartResponse = true;
+			assertThrows(RuntimeException.class, connection::startTransaction);
+			assertFalse(connection.transactionOpen());
+			//started on the underlying connection none the less, and rolled back, the connection kept
+			assertFalse(connection.sessionTransactionOpen.get());
+			assertEquals(1, connection.connections());
+
+			connection.loseStartResponse = false;
+			connection.startTransaction();
+			connection.commitTransaction();
+		}
+
+		@Test
+		@DisplayName("a connection which can not tell whether a failed start opened a transaction is discarded")
+		void startTransaction_responseLost_unableToAsk_discards() {
+			//so that it is the discarding which has the next operation connect again, not a validity check
+			EntityConnection.VALIDITY_CHECK_INTERVAL.set(60_000L);
+			TransactionConnection connection = new TransactionConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+
+			connection.loseStartResponse = true;
+			connection.killOnStart = true;
+			assertThrows(RuntimeException.class, connection::startTransaction);
+			assertFalse(connection.transactionOpen());
+
+			connection.loseStartResponse = false;
+			connection.killOnStart = false;
+			connection.startTransaction();
+			assertEquals(2, connection.connections());
+			connection.rollbackTransaction();
+		}
+
+		@Test
 		@DisplayName("a failed rollback discards the connection and the next operation heals")
 		void rollbackTransaction_connectionDead_discardsAndHeals() {
 			TransactionConnection connection = new TransactionConnectionBuilder()
@@ -638,6 +706,7 @@ public final class AbstractEntityConnectionTest {
 
 			return ProxyBuilder.of(EntityConnection.class)
 							.method("entities", parameters -> ENTITIES)
+							.method("transactionOpen", parameters -> false)
 							//stands in for any operation, which is what drives validation
 							.method("cacheQueries", parameters -> (QueryCache) () -> {})
 							.method("connected", parameters -> {
@@ -682,6 +751,7 @@ public final class AbstractEntityConnectionTest {
 		protected EntityConnection connect() {
 			return ProxyBuilder.of(EntityConnection.class)
 							.method("entities", parameters -> ENTITIES)
+							.method("transactionOpen", parameters -> false)
 							//stands in for any operation, which is what drives validation
 							.method("cacheQueries", parameters -> (QueryCache) () -> {})
 							.method("connected", parameters -> {
@@ -720,6 +790,13 @@ public final class AbstractEntityConnectionTest {
 
 		private volatile State alive = State.state(true);
 		private volatile boolean failCommit = false;
+		//the server handing the session it holds back to a client connecting again, its transaction with it
+		private volatile boolean handSessionBack = false;
+		//the call starting the transaction and failing on its way back
+		private volatile boolean loseStartResponse = false;
+		//the connection gone along with the response
+		private volatile boolean killOnStart = false;
+		private volatile AtomicBoolean sessionTransactionOpen = new AtomicBoolean();
 
 		private TransactionConnection(TransactionConnectionBuilder builder) {
 			super(builder);
@@ -752,7 +829,8 @@ public final class AbstractEntityConnectionTest {
 			connections.incrementAndGet();
 			State connected = State.state(true);
 			alive = connected;
-			AtomicBoolean transactionOpen = new AtomicBoolean();
+			AtomicBoolean transactionOpen = handSessionBack ? sessionTransactionOpen : new AtomicBoolean();
+			sessionTransactionOpen = transactionOpen;
 
 			return ProxyBuilder.of(EntityConnection.class)
 							.method("entities", parameters -> ENTITIES)
@@ -767,11 +845,22 @@ public final class AbstractEntityConnectionTest {
 
 								return (QueryCache) () -> {};
 							})
-							.method("transactionOpen", parameters -> transactionOpen.get())
+							//like a remote connection, a dead one can not answer
+							.method("transactionOpen", parameters -> {
+								verifyConnected(connected);
+
+								return transactionOpen.get();
+							})
 							.method("startTransaction", parameters -> {
 								verifyConnected(connected);
 								if (!transactionOpen.compareAndSet(false, true)) {
 									throw new IllegalStateException("Transaction already open");
+								}
+								if (loseStartResponse) {
+									if (killOnStart) {
+										connected.set(false);
+									}
+									throw new RuntimeException("Response lost");
 								}
 
 								return null;
@@ -872,6 +961,7 @@ public final class AbstractEntityConnectionTest {
 
 								return ENTITIES;
 							})
+							.method("transactionOpen", parameters -> false)
 							.method("connected", parameters -> connected.is())
 							//stands in for any operation
 							.method("cacheQueries", parameters -> {
@@ -1030,6 +1120,7 @@ public final class AbstractEntityConnectionTest {
 
 			return ProxyBuilder.of(EntityConnection.class)
 							.method("entities", parameters -> ENTITIES)
+							.method("transactionOpen", parameters -> false)
 							//stands in for any operation, which is what drives validation
 							.method("cacheQueries", parameters -> (QueryCache) () -> {})
 							.method("connected", parameters -> connected.is())

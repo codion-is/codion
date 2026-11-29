@@ -56,6 +56,9 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
  * silently discarded, and {@link #transactionOpen()} answers without a round trip. See
  * {@link #commitTransaction()} and {@link #rollbackTransaction()} for how ending a transaction on a
  * connection which has gone bad behaves.
+ * <p>A transaction this instance did not start is not one its caller knows of, and is rolled back where found:
+ * on a connection just established, a server handing a client the session it holds for it back, along with a
+ * transaction left open in it, and after a failed {@link #startTransaction()}.
  * <p>Subclasses supply the transport by implementing {@link #connect()}, and reach the current underlying
  * connection via {@link #delegate()} should they need to serve methods of their own.
  * @see EntityConnection#builder()
@@ -172,13 +175,25 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		return transactionConnection != null;
 	}
 
+	/**
+	 * <p>Starts a transaction on the underlying connection. Should the call fail, the underlying connection is asked
+	 * whether a transaction is open, and one found is rolled back: a call failing on its way back from a server
+	 * has started the transaction, without this instance knowing, in which subsequent operations would go uncommitted.
+	 * A connection which can not be asked is discarded, and the next operation establishes a fresh one.
+	 */
 	@Override
 	public final void startTransaction() {
 		if (transactionConnection != null) {
 			throw new IllegalStateException("Transaction already open");
 		}
 		EntityConnection connection = delegate();
-		connection.startTransaction();
+		try {
+			connection.startTransaction();
+		}
+		catch (Exception e) {
+			rollbackUnknownTransaction(connection);
+			throw e;
+		}
 		transactionConnection = connection;
 	}
 
@@ -559,6 +574,23 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		closeSilently(connection);
 	}
 
+	/**
+	 * Rolls back a transaction open on the given connection after a failed start, discarding the
+	 * connection in case it can not tell whether one is, or roll it back.
+	 */
+	private void rollbackUnknownTransaction(EntityConnection connection) {
+		try {
+			if (connection.transactionOpen()) {
+				LOG.warn("Transaction started by a call which failed, rolling back");
+				connection.rollbackTransaction();
+			}
+		}
+		catch (Exception e) {
+			LOG.warn("Unable to tell whether a failed call started a transaction, discarding the connection", e);
+			discard(connection);
+		}
+	}
+
 	private void establish() {
 		synchronized (lock) {
 			if (connection == null) {
@@ -570,6 +602,12 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	private void doConnect() {
 		EntityConnection connection = connect();
 		try {
+			if (connection.transactionOpen()) {
+				//a server hands a client connecting with a known id the session it holds for it, along with a transaction
+				//left open in it should ending the session have failed, in which operations would go uncommitted
+				LOG.warn("Transaction open on a newly established connection, rolling back");
+				connection.rollbackTransaction();
+			}
 			entities = connection.entities();
 			this.connection = connection;
 			validated = System.nanoTime();

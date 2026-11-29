@@ -24,6 +24,8 @@ Codion Change Log
 - EntityObjectMapper.Factory renamed Configurer, AbstractFactory AbstractConfigurer, supports() replaced by domainType(), EntityObjectMapper.builder() now parameterless, starting with Builder.EntitiesStep, whose entities() throws IllegalStateException in case more than one Configurer is registered for the domain, where the first one found was used.
 ### is.codion.framework.json.db
 - DatabaseObjectMapper bug fixed, it is now configured as the EntityObjectMapper it is based on, where it had only its serializers and deserializers, a java.time value failing over a JSON connection as a function, procedure or report parameter or return value, or in the values of select(Column, Select), and a decimal read as a Double where no type was declared.
+### is.codion.framework.db
+- AbstractEntityConnection bug fixed, a transaction found open on a connection just established is now rolled back, a server handing a client connecting again the session it holds for it, along with a transaction left open in it should ending the session have failed, a network failure during a transaction for example, as is one started by a call to startTransaction() failing on its way back, where operations outside a transaction then went uncommitted while reporting success, and each transaction failed, one being open already.
 ### is.codion.framework.model
 - EntityEditor.ComponentModels.searchModel() now back to creating the search model via EntitySearchModel.Builder.entityType() instead of foreignKey(), so all attributes are included by default, for the table selector.
 - EntityExport.builder() now parameterless, the connection now specified via Builder.ConnectionStep, following the entity type.
