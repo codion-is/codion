@@ -1381,6 +1381,25 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void iteratorReferenceDepthNotLimited() {
+		// without the limit a reference depth of zero is fetched as well, by an iterator as by a select
+		try (LocalEntityConnection connection = createConnection()) {
+			connection.limitReferenceDepth(false);
+			Select select = Select.all(Employee.TYPE)
+							.referenceDepth(0)
+							.build();
+			connection.select(select).forEach(employee ->
+							assertTrue(employee.get(Employee.DEPARTMENT_FK).contains(Department.DNAME)));
+			try (EntityResultIterator iterator = connection.iterator(select)) {
+				assertInstanceOf(BufferedEntityResultIterator.class, iterator);
+				while (iterator.hasNext()) {
+					assertTrue(iterator.next().get(Employee.DEPARTMENT_FK).contains(Department.DNAME));
+				}
+			}
+		}
+	}
+
+	@Test
 	void iteratorForeignKeys() {
 		try (LocalEntityConnection connection = createConnection()) {
 			connection.iteratorBufferSize(2);

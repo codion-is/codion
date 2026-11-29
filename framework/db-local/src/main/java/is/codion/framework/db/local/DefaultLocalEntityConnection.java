@@ -1431,7 +1431,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		Set<Attribute<?>> attributes = new HashSet<>(SelectQueries.attributes(select, entityDefinition));
 		Set<ForeignKeyDefinition> foreignKeys = new HashSet<>(foreignKeysToPopulate(select, entityDefinition));
 		foreignKeys.removeIf(foreignKeyDefinition ->
-						referenceDepthZero(foreignKeyDefinition, select) ||
+						!withinReferenceDepthLimit(0, referenceDepthLimit(foreignKeyDefinition, select)) ||
 										missingReferenceColumn(foreignKeyDefinition, attributes));
 
 		return foreignKeys.isEmpty();
@@ -2284,10 +2284,6 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		return references.stream()
 						.map(Reference::column)
 						.allMatch(entity::contains);
-	}
-
-	private static boolean referenceDepthZero(ForeignKeyDefinition foreignKeyDefinition, Select select) {
-		return referenceDepthLimit(foreignKeyDefinition, select) == 0;
 	}
 
 	private static boolean missingReferenceColumn(ForeignKeyDefinition foreignKeyDefinition, Set<Attribute<?>> attributes) {
