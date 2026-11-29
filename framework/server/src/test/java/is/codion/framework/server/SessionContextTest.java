@@ -19,12 +19,15 @@
 package is.codion.framework.server;
 
 import is.codion.common.db.database.Database;
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.rmi.client.Clients;
 import is.codion.common.rmi.server.ServerConfiguration;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
+import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.local.ConnectionHolder;
 import is.codion.framework.db.rmi.RemoteEntityConnection;
+import is.codion.framework.server.TestDomain.Department;
 import is.codion.framework.server.TestDomain.Employee;
 
 import org.junit.jupiter.api.AfterEach;
@@ -276,6 +279,36 @@ public final class SessionContextTest {
 						.clientType(clientType)
 						.user(UNIT_TEST_USER)
 						.build();
+	}
+
+	@Test
+	void dedicatedConnectionNotReplacedInATransaction() throws Exception {
+		EntityServer server = EntityServer.startServer(configure(false));
+		try {
+			EntityConnection connection = connection();
+			connection.startTransaction();
+			insertDepartment(connection, 50);
+
+			//the connection goes bad in a transaction, which a replacement would know nothing of,
+			//the operations following committing one by one
+			kill(server, connection);
+			assertThrows(DatabaseException.class, () -> insertDepartment(connection, 51));
+			connection.rollbackTransaction();
+
+			//replaced once the transaction has ended, neither insert committed
+			assertEquals(0, connection.count(Count.where(Department.ID.in(50, 51))));
+			connection.close();
+		}
+		finally {
+			server.shutdown();
+		}
+	}
+
+	private static void insertDepartment(EntityConnection connection, int deptno) {
+		connection.insert(connection.entities().entity(Department.TYPE)
+						.with(Department.ID, deptno)
+						.with(Department.NAME, "name" + deptno)
+						.build());
 	}
 
 	private static EntityServerConfiguration configure() {

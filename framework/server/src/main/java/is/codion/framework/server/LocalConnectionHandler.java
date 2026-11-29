@@ -263,6 +263,11 @@ final class LocalConnectionHandler implements InvocationHandler {
 	}
 
 	private void prepareLocalConnection() {
+		if (entityConnection.transactionOpen()) {
+			//as with a pooled connection, one which has gone bad fails the transaction's operations rather than
+			//being replaced, the replacement knowing nothing of the transaction, each operation then committing
+			return;
+		}
 		if (!entityConnection.connected()) {
 			//the state applied to the old connection died with it, as does the count of it
 			sessionContexts.reset();

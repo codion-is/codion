@@ -27,6 +27,8 @@ Codion Change Log
 ### is.codion.framework.model
 - EntityEditor.ComponentModels.searchModel() now back to creating the search model via EntitySearchModel.Builder.entityType() instead of foreignKey(), so all attributes are included by default, for the table selector.
 - EntityExport.builder() now parameterless, the connection now specified via Builder.ConnectionStep, following the entity type.
+### is.codion.framework.server
+- EntityServer bug fixed, a database connection not from a connection pool, gone bad during a client's transaction, is no longer replaced until the transaction has ended, the operations following now failing, where each was run and committed on the replacement, the ones before it rolled back.
 ### is.codion.swing.framework.ui
 - EntityMergePanel.builder() now parameterless, the merge now specified via Builder.MergeStep.
 ### is.codion.tools.generator.domain
