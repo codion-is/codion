@@ -20,6 +20,7 @@ package is.codion.framework.server;
 
 import is.codion.common.db.database.Database;
 import is.codion.common.db.exception.DatabaseException;
+import is.codion.common.db.pool.ConnectionPoolWrapper;
 import is.codion.common.rmi.client.Clients;
 import is.codion.common.rmi.server.ServerConfiguration;
 import is.codion.common.utilities.user.User;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 
 import static is.codion.framework.domain.entity.condition.Condition.all;
@@ -342,6 +344,43 @@ public final class SessionContextTest {
 			//the session is still there, holding a place on the server until idle for long enough, unless ended
 			connection.close();
 			assertEquals(0, server.connectionCount());
+		}
+		finally {
+			server.shutdown();
+		}
+	}
+
+	@Test
+	void pooledConnectionGoneBadAsAClientConnects() throws Exception {
+		EntityServer server = EntityServer.startServer(configure());
+		try {
+			ConnectionPoolWrapper pool = Database.instance().connectionPool(UNIT_TEST_USER.username());
+			//a connection gone bad returned to the pool, as after an operation failing on it
+			Connection pooled = pool.connection(UNIT_TEST_USER);
+			int sessionId;
+			try (Statement statement = pooled.createStatement();
+					 ResultSet resultSet = statement.executeQuery("select session_id()")) {
+				assertTrue(resultSet.next());
+				sessionId = resultSet.getInt(1);
+			}
+			pooled.rollback();
+			try (Connection connection = Database.instance().createConnection(UNIT_TEST_USER);
+					 Statement statement = connection.createStatement()) {
+				statement.execute("call abort_session(" + sessionId + ")");
+			}
+			try {
+				pooled.close();
+			}
+			catch (SQLException e) {
+				//returned none the less
+			}
+
+			//the next client connecting is handed it, its session then created on another,
+			//and the one gone bad discarded, rather than left borrowed
+			EntityConnection connection = connection();
+			assertEquals(0, pool.statistics(System.currentTimeMillis()).inUse());
+			assertFalse(connection.select(all(Employee.TYPE)).isEmpty());
+			connection.close();
 		}
 		finally {
 			server.shutdown();

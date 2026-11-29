@@ -489,9 +489,9 @@ final class LocalConnectionHandler implements InvocationHandler {
 	}
 
 	private LocalEntityConnection initializeConnection() {
-		LocalEntityConnection connection = localEntityConnection(database, domain, connectionPool == null ?
-						database.createConnection(session.databaseUser()) :
-						connectionPool.connection(session.databaseUser()));
+		LocalEntityConnection connection = connectionPool == null ?
+						entityConnection(database.createConnection(session.databaseUser())) :
+						pooledEntityConnection();
 		((Traceable) connection).tracer(tracer);
 		if (connectionPool != null) {
 			Connection jdbcConnection = ((ConnectionHolder) connection).detach();
@@ -500,6 +500,39 @@ final class LocalConnectionHandler implements InvocationHandler {
 		}
 
 		return connection;
+	}
+
+	/**
+	 * A connection the entity connection could not be based on is held by nothing, so it is closed here,
+	 * a pooled one discarded by the pool rather than left borrowed, the pool otherwise one short.
+	 */
+	private LocalEntityConnection entityConnection(Connection connection) {
+		try {
+			return localEntityConnection(database, domain, connection);
+		}
+		catch (RuntimeException e) {
+			if (connectionPool != null) {
+				discard(connection);
+			}
+			closeSilently(connection);
+			throw e;
+		}
+	}
+
+	/**
+	 * A pool may hand out a connection which has gone bad, one returned to it a moment ago, before the pool
+	 * finds out, in which case another is tried, once, rather than have the client fail to connect.
+	 */
+	private LocalEntityConnection pooledEntityConnection() {
+		Connection connection = connectionPool.connection(session.databaseUser());
+		try {
+			return entityConnection(connection);
+		}
+		catch (DatabaseException e) {
+			LOG.debug("Unable to use a pooled connection, trying another: {}", session, e);
+		}
+
+		return entityConnection(connectionPool.connection(session.databaseUser()));
 	}
 
 	private static void rollbackSilently(Connection connection) {
