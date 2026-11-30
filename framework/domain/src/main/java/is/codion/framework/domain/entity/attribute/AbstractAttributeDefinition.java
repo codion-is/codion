@@ -72,6 +72,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 	private final @Nullable String dateTimePattern;
 	private final @Nullable LocaleDateTimePattern localeDateTimePattern;
 	private final RoundingMode roundingMode;
+	// The comparator as given, part of a definition a client receives from a server
+	private final @Nullable Comparator<T> comparator;
 	private transient @Nullable String resourceCaption;
 	private transient @Nullable Character resourceMnemonic;
 	private transient @Nullable String resourceDescription;
@@ -79,7 +81,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 	// this definition, a client's for a definition received from a server, hence transient
 	private transient @Nullable String resolvedDateTimePattern;
 	private transient @Nullable DateTimeFormatter dateTimeFormatter;
-	private @Nullable Comparator<T> comparator;
+	// The default one as resolved, by the locale and configuration of the JVM using this definition, hence transient
+	private transient @Nullable Comparator<T> defaultComparator;
 
 	protected AbstractAttributeDefinition(AbstractAttributeDefinitionBuilder<T, ?> builder) {
 		requireNonNull(builder);
@@ -189,11 +192,14 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 
 	@Override
 	public final Comparator<T> comparator() {
-		if (comparator == null) {
-			comparator = defaultComparator(attribute);
+		if (comparator != null) {
+			return comparator;
+		}
+		if (defaultComparator == null) {
+			defaultComparator = defaultComparator(attribute);
 		}
 
-		return comparator;
+		return defaultComparator;
 	}
 
 	@Override

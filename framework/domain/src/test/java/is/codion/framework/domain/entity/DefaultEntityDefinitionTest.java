@@ -19,6 +19,7 @@
 package is.codion.framework.domain.entity;
 
 import is.codion.common.utilities.Serializer;
+import is.codion.common.utilities.Text;
 import is.codion.framework.domain.Domain;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
@@ -634,6 +635,35 @@ public class DefaultEntityDefinitionTest {
 						.attributes(entityType.integerColumn("attribute").as().primaryKey())
 						.descriptionResource("test.description")
 						.description("Explicit"));
+	}
+
+	@Test
+	void comparatorSerialized() throws IOException, ClassNotFoundException {
+		EntityType entityType = DOMAIN_TYPE.entityType("comparator");
+		// The default comparator is the one of the JVM using the definition, a client's, collating by its locale,
+		// and not one received with the definition, the server having asked for it or not
+		EntityDefinition defaultComparator = entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.build();
+		assertSame(Text.collator(), defaultComparator.comparator());
+		defaultComparator = Serializer.deserialize(Serializer.serialize(defaultComparator));
+		assertSame(Text.collator(), defaultComparator.comparator());
+		// A comparator given is received with the definition
+		EntityDefinition givenComparator = entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.comparator(new ByKey())
+						.build();
+		assertInstanceOf(ByKey.class, givenComparator.comparator());
+		givenComparator = Serializer.deserialize(Serializer.serialize(givenComparator));
+		assertInstanceOf(ByKey.class, givenComparator.comparator());
+	}
+
+	private static final class ByKey implements Comparator<Entity>, java.io.Serializable {
+
+		@Override
+		public int compare(Entity entity1, Entity entity2) {
+			return Integer.compare(entity1.primaryKey().hashCode(), entity2.primaryKey().hashCode());
+		}
 	}
 
 	@Test

@@ -86,6 +86,8 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 	private final boolean cacheToString;
 	private final EntityValidator validator;
 	private final Predicate<Entity> exists;
+	// The comparator as given, part of a definition a client receives from a server
+	private final @Nullable Comparator<Entity> comparator;
 	// Transient, and thereby false in a definition a client receives from a server,
 	// the transient fields below staying on the server, null or false in such a definition
 	private final transient boolean local;
@@ -94,13 +96,14 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 	private final transient boolean optimisticLocking;
 	private final transient @Nullable EntitySelectQuery selectQuery;
 	private final transient @Nullable Map<ConditionType, ConditionString> conditionStrings;
+	// The default one as resolved, by the collator locale of the JVM using this definition, hence transient
+	private transient @Nullable Comparator<Entity> defaultComparator;
 	private final Map<ForeignKey, EntityDefinition> referencedEntities = new HashMap<>();
 	private final EntityAttributes entityAttributes;
 	private final PrimaryKey primaryKey = new DefaultPrimaryKey();
 	private final Attributes attributes = new DefaultAttributes();
 	private final Columns columns = new DefaultColumns();
 	private final ForeignKeys foreignKeys = new DefaultForeignKeys();
-	private @Nullable Comparator<Entity> comparator;
 
 	private DefaultEntityDefinition(DefaultBuilder builder) {
 		this.entityType = builder.attributes.entityType;
@@ -246,11 +249,14 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 	@Override
 	public Comparator<Entity> comparator() {
-		if (comparator == null) {
-			comparator = Text.collator();
+		if (comparator != null) {
+			return comparator;
+		}
+		if (defaultComparator == null) {
+			defaultComparator = Text.collator();
 		}
 
-		return comparator;
+		return defaultComparator;
 	}
 
 	@Override

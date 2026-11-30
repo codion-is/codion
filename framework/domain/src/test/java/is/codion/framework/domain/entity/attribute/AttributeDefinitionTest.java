@@ -19,6 +19,7 @@
 package is.codion.framework.domain.entity.attribute;
 
 import is.codion.common.utilities.Serializer;
+import is.codion.common.utilities.Text;
 import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.DomainType;
@@ -399,6 +400,31 @@ public final class AttributeDefinitionTest {
 						.mnemonicResource("test.mnemonic")
 						.mnemonic((char) 0)
 						.build().mnemonic());
+	}
+
+	@Test
+	void comparatorSerialized() throws IOException, ClassNotFoundException {
+		// The default comparator is the one of the JVM using the definition, a client's, collating by its locale,
+		// and not one received with the definition, the server having asked for it or not
+		AttributeDefinition<String> defaultComparator = ENTITY_TYPE.stringColumn("default").as().column().build();
+		assertSame(Text.collator(), defaultComparator.comparator());
+		defaultComparator = Serializer.deserialize(Serializer.serialize(defaultComparator));
+		assertSame(Text.collator(), defaultComparator.comparator());
+		// A comparator given is received with the definition
+		AttributeDefinition<String> givenComparator = ENTITY_TYPE.stringColumn("given").as().column()
+						.comparator(new ByLength())
+						.build();
+		assertInstanceOf(ByLength.class, givenComparator.comparator());
+		givenComparator = Serializer.deserialize(Serializer.serialize(givenComparator));
+		assertInstanceOf(ByLength.class, givenComparator.comparator());
+	}
+
+	private static final class ByLength implements java.util.Comparator<String>, java.io.Serializable {
+
+		@Override
+		public int compare(String string1, String string2) {
+			return Integer.compare(string1.length(), string2.length());
+		}
 	}
 
 	@Test
