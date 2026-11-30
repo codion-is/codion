@@ -1501,8 +1501,17 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			return primaryKeyMap(referencedEntities);
 		}
 
-		return referencedEntities.stream()
-						.collect(toMap(entity -> createKey(entity, keyColumns), identity()));
+		Map<Key, Entity> referencedEntitiesByKey = new HashMap<>(referencedEntities.size());
+		for (Entity referencedEntity : referencedEntities) {
+			Key key = createKey(referencedEntity, keyColumns);
+			if (referencedEntitiesByKey.put(key, referencedEntity) != null) {
+				// The foreign key references columns which are not the primary key, and not unique either
+				throw new IllegalStateException("Foreign key " + foreignKeyDefinition.attribute() + " references a key which is not unique in "
+								+ referencedEntity.type() + ", " + key);
+			}
+		}
+
+		return referencedEntitiesByKey;
 	}
 
 	private int keysPerStatement(Key key) {

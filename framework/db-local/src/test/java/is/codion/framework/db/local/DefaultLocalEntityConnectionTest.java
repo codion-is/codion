@@ -2625,7 +2625,10 @@ public class DefaultLocalEntityConnectionTest {
 						.with(MasterFk.ID, 2)
 						.with(MasterFk.NAME, "name")
 						.build());
-		assertThrows(IllegalStateException.class, () -> connection.selectSingle(all(DetailFk.TYPE)));
+		// two rows by the name the foreign key references, the exception saying which foreign key and name
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> connection.selectSingle(all(DetailFk.TYPE)));
+		assertTrue(exception.getMessage().contains(DetailFk.MASTER_FK.toString()));
+		assertTrue(exception.getMessage().contains(MasterFk.TYPE.name()));
 	}
 
 	@Test
