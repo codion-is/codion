@@ -216,6 +216,15 @@ public final class ColumnDefinitionTest {
 	}
 
 	@Test
+	void primaryKeyColumnNotSelected() {
+		// a key column not selected leaves every entity without a key
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("id").as().primaryKey().selected(false));
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("id").as().primaryKey(1).selected(false));
+		assertTrue(column(ENTITY_TYPE.integerColumn("id").as().primaryKey().selected(true)).selected());
+		assertFalse(column(ENTITY_TYPE.integerColumn("lazy").as().column().selected(false)).selected());
+	}
+
+	@Test
 	void setColumnName() {
 		assertEquals("hello", ((ColumnDefinition<?>) ENTITY_TYPE.integerColumn("attribute").as().column().name("hello").build()).name());
 	}

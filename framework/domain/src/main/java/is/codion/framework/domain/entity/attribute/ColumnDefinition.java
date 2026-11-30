@@ -341,9 +341,10 @@ public sealed interface ColumnDefinition<T> extends ValueAttributeDefinition<T> 
 
 		/**
 		 * <p>Specifies whether this column should be included by default when selecting.
-		 * <p>Default true.
+		 * <p>Default true. A primary key column is always selected, an entity without it having no key.
 		 * @param selected false if this column should not be selected by default
 		 * @return this instance
+		 * @throws IllegalStateException in case this is a primary key column and {@code selected} is false
 		 */
 		B selected(boolean selected);
 

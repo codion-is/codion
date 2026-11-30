@@ -512,6 +512,9 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 
 		@Override
 		public final B selected(boolean selected) {
+			if (!selected && keyIndex >= 0) {
+				throw new IllegalStateException("A primary key column is always selected: " + super.attribute());
+			}
 			this.selected = selected;
 			return self();
 		}

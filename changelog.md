@@ -45,6 +45,7 @@ Codion Change Log
 - AttributeDefinition.comparator() and EntityDefinition.comparator() bug fixed, the default comparator is no longer part of a definition a client receives from a server, where it was once the server had asked the definition for it, the client then collating by the locale of the server.
 - DomainModel.validateForeignKeys() bug fixed, a foreign key defined before the entity it references, validation being off, now has the columns it references validated when that entity is added, where they were never validated, the first select failing.
 - ForeignKeyDefinition.Builder.include() bug fixed, an attribute the referenced entity does not define is now refused when the entity is added, where the first select failed.
+- ColumnDefinition.Builder.selected() now throws an IllegalStateException for false on a primary key column, where it was accepted, every entity selected then being without a key.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.
