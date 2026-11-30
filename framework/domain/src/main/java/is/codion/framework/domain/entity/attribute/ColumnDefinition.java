@@ -322,16 +322,18 @@ public sealed interface ColumnDefinition<T> extends ValueAttributeDefinition<T> 
 		B withDefault(boolean withDefault);
 
 		/**
-		 * Specifies that this column should be grouped by.
-		 * Also specifies that this column is not an aggregate function column.
+		 * Specifies whether this column should be grouped by.
+		 * A column grouped by is not an aggregate function column, so true also specifies
+		 * that this is not one, false leaving that as it is.
 		 * @param groupBy true if this is a grouping column
 		 * @return this instance
 		 */
 		B groupBy(boolean groupBy);
 
 		/**
-		 * Specifies that this column is an aggregate function column.
-		 * Also specifies that this column should not be grouped by.
+		 * Specifies whether this column is an aggregate function column.
+		 * An aggregate function column is not grouped by, so true also specifies
+		 * that this one is not, false leaving that as it is.
 		 * @param aggregate true if this is an aggregate function column
 		 * @return this instance
 		 */

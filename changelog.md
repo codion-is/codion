@@ -36,6 +36,7 @@ Codion Change Log
 - Entities.STRICT_DESERIALIZATION is now read when an unknown attribute is encountered during deserialization, where it was read when an Entities instance was constructed or deserialized.
 - AttributeDefinition.Builder.dateTimePattern(String) bug fixed, the pattern is now part of a definition a client receives from a server, where it was left behind, in a transient field, the client presenting and parsing by the default pattern.
 - AttributeDefinition.Builder.dateTimePattern(LocaleDateTimePattern) bug fixed, calling it again now replaces the pattern, where it threw, a pattern having already been set.
+- ColumnDefinition.Builder.groupBy() and aggregate() bug fixed, false now leaves the other one as it is, where groupBy(false) made the column an aggregate function column and aggregate(false) a group by column, every select of the entity then failing on the group by clause.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

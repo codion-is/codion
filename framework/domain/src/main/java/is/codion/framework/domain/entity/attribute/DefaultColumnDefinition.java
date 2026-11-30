@@ -495,14 +495,18 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 		@Override
 		public final B groupBy(boolean groupBy) {
 			this.groupBy = groupBy;
-			this.aggregate = !groupBy;
+			if (groupBy) {
+				this.aggregate = false;
+			}
 			return self();
 		}
 
 		@Override
 		public final B aggregate(boolean aggregate) {
 			this.aggregate = aggregate;
-			this.groupBy = !aggregate;
+			if (aggregate) {
+				this.groupBy = false;
+			}
 			return self();
 		}
 

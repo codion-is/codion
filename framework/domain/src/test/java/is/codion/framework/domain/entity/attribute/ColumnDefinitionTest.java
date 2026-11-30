@@ -39,8 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class ColumnDefinitionTest {
 
@@ -182,6 +181,38 @@ public final class ColumnDefinitionTest {
 							return (GetValue<String>) ResultSet::getString;
 						})
 						.build();
+	}
+
+	@Test
+	void groupByAndAggregate() {
+		ColumnDefinition<Integer> column = column(ENTITY_TYPE.integerColumn("neither").as().column());
+		assertFalse(column.groupBy());
+		assertFalse(column.aggregate());
+		// false is neither, not the other one
+		column = column(ENTITY_TYPE.integerColumn("neither").as().column().groupBy(false));
+		assertFalse(column.groupBy());
+		assertFalse(column.aggregate());
+		column = column(ENTITY_TYPE.integerColumn("neither").as().column().aggregate(false));
+		assertFalse(column.groupBy());
+		assertFalse(column.aggregate());
+		// a column is one or the other, the last one set
+		column = column(ENTITY_TYPE.integerColumn("group_by").as().column().aggregate(true).groupBy(true));
+		assertTrue(column.groupBy());
+		assertFalse(column.aggregate());
+		column = column(ENTITY_TYPE.integerColumn("aggregate").as().column().groupBy(true).aggregate(true));
+		assertFalse(column.groupBy());
+		assertTrue(column.aggregate());
+		// false leaves the other one as it is
+		column = column(ENTITY_TYPE.integerColumn("group_by").as().column().groupBy(true).aggregate(false));
+		assertTrue(column.groupBy());
+		assertFalse(column.aggregate());
+		column = column(ENTITY_TYPE.integerColumn("aggregate").as().column().aggregate(true).groupBy(false));
+		assertFalse(column.groupBy());
+		assertTrue(column.aggregate());
+	}
+
+	private static <T> ColumnDefinition<T> column(ColumnDefinition.Builder<T, ?> builder) {
+		return (ColumnDefinition<T>) builder.build();
 	}
 
 	@Test
