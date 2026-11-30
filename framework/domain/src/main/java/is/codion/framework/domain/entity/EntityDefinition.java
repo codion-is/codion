@@ -469,6 +469,7 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		 * when it differs from the one used to update/insert, such as a view.
 		 * @param selectTable the name of the table
 		 * @return this {@link Builder} instance
+		 * @throws IllegalArgumentException in case the name is empty
 		 */
 		Builder selectTable(String selectTable);
 

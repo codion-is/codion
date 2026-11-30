@@ -34,8 +34,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 import static is.codion.framework.domain.entity.attribute.AbstractValueAttributeDefinition.createNullValidationException;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 
 final class DefaultForeignKeyDefinition extends AbstractAttributeDefinition<Entity> implements ForeignKeyDefinition {
@@ -50,7 +49,7 @@ final class DefaultForeignKeyDefinition extends AbstractAttributeDefinition<Enti
 
 	private DefaultForeignKeyDefinition(DefaultForeignKeyDefinitionBuilder builder) {
 		super(builder);
-		this.readOnlyColumns = builder.readOnlyColumns;
+		this.readOnlyColumns = unmodifiableSet(new HashSet<>(builder.readOnlyColumns));
 		this.include = builder.include;
 		this.referenceDepth = builder.referenceDepth;
 		this.soft = builder.soft;
@@ -121,9 +120,8 @@ final class DefaultForeignKeyDefinition extends AbstractAttributeDefinition<Enti
 
 		@Override
 		public ForeignKeyDefinition.Builder readOnly(Column<?> column) {
-			if (((ForeignKey) super.attribute()).reference(column) == null) {
-				throw new IllegalArgumentException("Column " + column + " is not part of foreign key: " + super.attribute());
-			}
+			// throws in case the column is not part of the foreign key
+			((ForeignKey) super.attribute()).reference(column);
 			this.readOnlyColumns.add(column);
 			return this;
 		}

@@ -50,6 +50,10 @@ Codion Change Log
 - EntityDefinition.Builder.formatter(Attribute) now throws an IllegalArgumentException for an attribute which is not part of the entity, where it was accepted, toString() then throwing.
 - DomainType.entityType(String, String) and entityType(String, Class) bug fixed, an entity type already defined with another resource bundle, or without one, is now refused, where the one defined was returned and the bundle given dropped, the captions depending on which was defined first.
 - The exceptions thrown for a misdefined attribute, foreign key or entity now name the attribute, foreign key and entity involved, where several named none, and the one for a foreign key referencing an entity not yet defined now says what to do. An item list with duplicates now lists the duplicate values, where it listed the captions of all items.
+- AttributeDefinition.Builder bug fixed, a definition built now has a format of its own, where it shared the one of its builder, fractionDigits() and numberGrouping() on a builder used further changing the definition already built, and format() now copies the format given, where the two changed the caller's.
+- ForeignKeyDefinition.Builder bug fixed, a definition built no longer shares its read-only columns with its builder.
+- ValueAttributeDefinition.Builder.range() bug fixed, integers and BigDecimal are now compared exactly, where every value was compared as a double, a long past 2^53 or a decimal past the precision of a double passing as within the range.
+- EntityDefinition.Builder.selectTable() now throws an IllegalArgumentException for an empty name, as table() does.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

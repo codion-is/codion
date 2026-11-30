@@ -23,11 +23,16 @@ import is.codion.common.utilities.Text;
 import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.DomainType;
+import is.codion.framework.domain.entity.Entities;
+import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
+import is.codion.framework.domain.entity.exception.AttributeValidationException;
 
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
@@ -425,6 +430,61 @@ public final class AttributeDefinitionTest {
 		public int compare(String string1, String string2) {
 			return Integer.compare(string1.length(), string2.length());
 		}
+	}
+
+	@Test
+	void builtDefinitionIndependentOfBuilder() {
+		ValueAttributeDefinition.Builder<Double, ?> builder = ENTITY_TYPE.doubleColumn("decimal").as().column()
+						.fractionDigits(2);
+		AttributeDefinition<Double> definition = builder.build();
+		assertEquals(2, definition.fractionDigits());
+		// the builder used further, for another definition
+		builder.fractionDigits(4).numberGrouping(true);
+		assertEquals(2, definition.fractionDigits());
+		assertEquals(4, builder.build().fractionDigits());
+		// a format given is the definition's own
+		NumberFormat format = NumberFormat.getNumberInstance();
+		format.setMaximumFractionDigits(3);
+		definition = ENTITY_TYPE.doubleColumn("decimal").as().column()
+						.format(format)
+						.build();
+		format.setMaximumFractionDigits(1);
+		assertEquals(3, definition.fractionDigits());
+	}
+
+	@Test
+	void rangeExact() {
+		// one past what a double holds exactly, and a decimal a double rounds to the maximum
+		long maximum = 9_007_199_254_740_992L;
+		EntityType entityType = DOMAIN_TYPE.entityType("rangeExact");
+		Column<Long> longRange = entityType.longColumn("long_range");
+		Column<BigDecimal> decimalRange = entityType.bigDecimalColumn("decimal_range");
+		Column<Double> doubleRange = entityType.doubleColumn("double_range");
+		Entities.Configurable configurable = Entities.configurable(DOMAIN_TYPE);
+		configurable.add(entityType.as()
+						.attributes(
+										entityType.integerColumn("id").as().primaryKey(),
+										longRange.as().column().range(0, maximum),
+										decimalRange.as().column().range(0, new BigDecimal("0.1")).fractionDigits(25),
+										doubleRange.as().column().range(0.5, 1.5))
+						.build());
+		EntityDefinition definition = configurable.entities().definition(entityType);
+		Entity entity = definition.entity();
+		entity.set(longRange, maximum);
+		entity.set(decimalRange, new BigDecimal("0.1"));
+		entity.set(doubleRange, 1.5);
+		assertDoesNotThrow(() -> definition.validator().validate(entity, longRange));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, decimalRange));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, doubleRange));
+		entity.set(longRange, maximum + 1);
+		entity.set(decimalRange, new BigDecimal("0.10000000000000000001"));
+		entity.set(doubleRange, 1.6);
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, longRange));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, decimalRange));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, doubleRange));
+		// the minimum above the maximum, by one a double does not see
+		assertThrows(IllegalArgumentException.class, () -> entityType.longColumn("long_range").as().column()
+						.range(maximum + 1, maximum));
 	}
 
 	@Test

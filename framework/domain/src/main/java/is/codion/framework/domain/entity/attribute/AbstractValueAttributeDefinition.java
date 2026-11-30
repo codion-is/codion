@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -259,6 +261,31 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		}
 	}
 
+	// Exactly where both are exact, a long past 2^53 and a decimal past the digits of a double being equal as doubles
+	private static boolean lessThan(Number number, Number other) {
+		if (exact(number) && exact(other)) {
+			return toBigDecimal(number).compareTo(toBigDecimal(other)) < 0;
+		}
+
+		return number.doubleValue() < other.doubleValue();
+	}
+
+	private static boolean exact(Number number) {
+		return number instanceof Long || number instanceof Integer || number instanceof Short
+						|| number instanceof BigDecimal || number instanceof BigInteger;
+	}
+
+	private static BigDecimal toBigDecimal(Number number) {
+		if (number instanceof BigDecimal) {
+			return (BigDecimal) number;
+		}
+		if (number instanceof BigInteger) {
+			return new BigDecimal((BigInteger) number);
+		}
+
+		return BigDecimal.valueOf(number.longValue());
+	}
+
 	private final class RangeValidator implements AttributeValidator<T> {
 
 		@Serial
@@ -267,10 +294,10 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		@Override
 		public void validate(T value) {
 			Number number = (Number) value;
-			if (minimum != null && number.doubleValue() < minimum.doubleValue()) {
+			if (minimum != null && lessThan(number, minimum)) {
 				throw new IllegalArgumentException(MESSAGES.getString("value_too_small") + " " + minimum);
 			}
-			if (maximum != null && number.doubleValue() > maximum.doubleValue()) {
+			if (maximum != null && lessThan(maximum, number)) {
 				throw new IllegalArgumentException(MESSAGES.getString("value_too_large") + " " + maximum);
 			}
 		}
@@ -374,7 +401,7 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 			if (!attribute().type().isNumeric()) {
 				throw new IllegalStateException("range is only applicable to numerical attributes: " + attribute());
 			}
-			if (maximum != null && minimum != null && maximum.doubleValue() < minimum.doubleValue()) {
+			if (maximum != null && minimum != null && lessThan(maximum, minimum)) {
 				throw new IllegalArgumentException("minimum value must be smaller than maximum value: " + attribute());
 			}
 			this.minimum = minimum;

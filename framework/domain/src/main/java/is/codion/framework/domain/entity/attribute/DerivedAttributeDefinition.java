@@ -138,7 +138,6 @@ public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinitio
 		 * Note that cached attribute values are included when an entity is serialized.
 		 * @param cached true if the value of this derived attribute should be cached, false if it should be computed on each access
 		 * @return this builder instance
-		 * @throws IllegalArgumentException in case this is a denormalized attribute
 		 */
 		B cached(boolean cached);
 

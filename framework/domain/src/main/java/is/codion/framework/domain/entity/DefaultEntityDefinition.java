@@ -596,7 +596,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 			Map<Attribute<?>, AttributeDefinition<?>> attributes = new HashMap<>(attributeDefinitions.size());
 			for (AttributeDefinition<?> attributeDefinition : attributeDefinitions) {
 				if (!(attributeDefinition instanceof ForeignKeyDefinition)) {
-					validateAndAddAttribute(attributeDefinition, attributes, entityType);
+					attributes.put(attributeDefinition.attribute(), attributeDefinition);
 				}
 			}
 			validatePrimaryKeyAttributes(attributes, entityType);
@@ -607,7 +607,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.collect(toList()), attributes);
 			for (AttributeDefinition<?> attributeDefinition : attributeDefinitions) {
 				if (attributeDefinition instanceof ForeignKeyDefinition) {
-					validateAndAddAttribute(attributeDefinition, attributes, entityType);
+					attributes.put(attributeDefinition.attribute(), attributeDefinition);
 				}
 			}
 			Map<Attribute<?>, AttributeDefinition<?>> ordereredMap = new LinkedHashMap<>(attributeDefinitions.size());
@@ -768,12 +768,6 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.collect(toMap(Attribute::name, Function.identity()));
 		}
 
-		private static void validateAndAddAttribute(AttributeDefinition<?> definition, Map<Attribute<?>,
-						AttributeDefinition<?>> attributeDefinitions, EntityType entityType) {
-			validate(definition, attributeDefinitions, entityType);
-			attributeDefinitions.put(definition.attribute(), definition);
-		}
-
 		private static void validatePrimaryKeyAttributes(Map<Attribute<?>, AttributeDefinition<?>> attributeDefinitions, EntityType entityType) {
 			Set<Integer> usedPrimaryKeyIndexes = new LinkedHashSet<>();
 			for (AttributeDefinition<?> definition : attributeDefinitions.values()) {
@@ -804,18 +798,6 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 													+ usedPrimaryKeyIndexes.stream().sorted().collect(toList()));
 								}
 							});
-		}
-
-		private static void validate(AttributeDefinition<?> definition, Map<Attribute<?>, AttributeDefinition<?>> attributeDefinitions, EntityType entityType) {
-			if (!entityType.equals(definition.entityType())) {
-				throw new IllegalArgumentException("Attribute entityType (" +
-								definition.entityType() + ") in attribute " + definition.attribute() +
-								" does not match the definition entityType: " + entityType);
-			}
-			if (attributeDefinitions.containsKey(definition.attribute())) {
-				throw new IllegalArgumentException("Attribute " + definition.attribute() + " (" + definition.caption() + ")"
-								+ " has already been defined as: " + attributeDefinitions.get(definition.attribute()) + " in entity: " + entityType);
-			}
 		}
 
 		private Map<ForeignKey, ForeignKeyDefinition> foreignKeyDefinitionMap() {
@@ -991,7 +973,10 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 		@Override
 		public Builder selectTable(String selectTable) {
-			this.selectTable = requireNonNull(selectTable);
+			if (nullOrEmpty(selectTable)) {
+				throw new IllegalArgumentException("Select table name must be non-empty");
+			}
+			this.selectTable = selectTable;
 			return this;
 		}
 

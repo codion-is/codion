@@ -33,6 +33,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
 import org.junit.jupiter.api.Test;
@@ -710,6 +711,34 @@ public class DefaultEntityDefinitionTest {
 		public int compare(Entity entity1, Entity entity2) {
 			return Integer.compare(entity1.primaryKey().hashCode(), entity2.primaryKey().hashCode());
 		}
+	}
+
+	@Test
+	void selectTableEmpty() {
+		EntityType entityType = DOMAIN_TYPE.entityType("selectTableEmpty");
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.selectTable(""));
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.table(""));
+	}
+
+	@Test
+	void foreignKeyDefinitionIndependentOfBuilder() {
+		EntityType entityType = DOMAIN_TYPE.entityType("independentOfBuilder");
+		EntityType referencedType = DOMAIN_TYPE.entityType("independentOfBuilderReferenced");
+		Column<Integer> first = entityType.integerColumn("first");
+		Column<Integer> second = entityType.integerColumn("second");
+		ForeignKey foreignKey = entityType.foreignKey("fk",
+						first, referencedType.integerColumn("first"),
+						second, referencedType.integerColumn("second"));
+		ForeignKeyDefinition.Builder builder = foreignKey.as().foreignKey().readOnly(first);
+		ForeignKeyDefinition definition = (ForeignKeyDefinition) builder.build();
+		// the builder used further, for another definition
+		builder.readOnly(second);
+		assertTrue(definition.readOnly(first));
+		assertFalse(definition.readOnly(second));
 	}
 
 	@Test

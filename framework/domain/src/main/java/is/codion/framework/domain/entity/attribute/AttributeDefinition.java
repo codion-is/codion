@@ -335,7 +335,7 @@ public sealed interface AttributeDefinition<T>
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the caption has already been set
 		 * @throws IllegalStateException in case no resource bundle is specified for the entity
-		 * @throws IllegalStateException in case the caption resource is not found in the entity resource bundle
+		 * @throws IllegalArgumentException in case the caption resource is not found in the entity resource bundle
 		 * @see EntityType#resourceBundleName()
 		 * @see #caption(String)
 		 */
@@ -348,7 +348,7 @@ public sealed interface AttributeDefinition<T>
 		 * @param captionResourceKey the caption resource bundle key
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the caption has already been set
-		 * @throws IllegalStateException in case the caption resource is not found in the given resource bundle
+		 * @throws IllegalArgumentException in case the caption resource is not found in the given resource bundle
 		 * @see #caption(String)
 		 */
 		B captionResource(String resourceBundleName, String captionResourceKey);
@@ -361,7 +361,7 @@ public sealed interface AttributeDefinition<T>
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the mnemonic has already been set
 		 * @throws IllegalStateException in case no resource bundle is specified for the entity
-		 * @throws IllegalStateException in case the mnemonic resource is not found in the entity resource bundle
+		 * @throws IllegalArgumentException in case the mnemonic resource is not found in the entity resource bundle
 		 * @see EntityType#resourceBundleName()
 		 */
 		B mnemonicResource(String mnemonicResourceKey);
@@ -372,7 +372,7 @@ public sealed interface AttributeDefinition<T>
 		 * @param mnemonicResourceKey the mnemonic resource bundle key
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the mnemonic has already been set
-		 * @throws IllegalStateException in case the mnemonic resource is not found in the given resource bundle
+		 * @throws IllegalArgumentException in case the mnemonic resource is not found in the given resource bundle
 		 */
 		B mnemonicResource(String resourceBundleName, String mnemonicResourceKey);
 
@@ -475,7 +475,7 @@ public sealed interface AttributeDefinition<T>
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the description has already been set
 		 * @throws IllegalStateException in case no resource bundle is specified for the entity
-		 * @throws IllegalStateException in case the description resource is not found in the entity resource bundle
+		 * @throws IllegalArgumentException in case the description resource is not found in the entity resource bundle
 		 * @see EntityType#resourceBundleName()
 		 */
 		B descriptionResource(String descriptionResourceKey);
@@ -488,7 +488,7 @@ public sealed interface AttributeDefinition<T>
 		 * @param descriptionResourceKey the description resource bundle key
 		 * @return this builder instance
 		 * @throws IllegalStateException in case the description has already been set
-		 * @throws IllegalStateException in case the description resource is not found in the given resource bundle
+		 * @throws IllegalArgumentException in case the description resource is not found in the given resource bundle
 		 */
 		B descriptionResource(String resourceBundleName, String descriptionResourceKey);
 

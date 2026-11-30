@@ -98,7 +98,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		this.description = builder.description;
 		this.mnemonic = builder.mnemonic;
 		this.comparator = builder.comparator;
-		this.format = builder.format;
+		// its own, the builder's being changed by the builder used further, and no format being thread safe to share
+		this.format = builder.format == null ? null : (Format) builder.format.clone();
 		this.dateTimePattern = builder.dateTimePattern;
 		this.localeDateTimePattern = builder.localeDateTimePattern;
 		this.roundingMode = builder.roundingMode;
@@ -472,7 +473,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			if (attribute().type().isTemporal()) {
 				throw new IllegalStateException("Use dateTimePattern() or localeDateTimePattern() for temporal attributes: " + attribute());
 			}
-			this.format = format;
+			// a copy, fractionDigits() and numberGrouping() changing the format of this builder
+			this.format = (Format) format.clone();
 			return self();
 		}
 
