@@ -133,6 +133,31 @@ public final class EntityValidationEnhancementTest {
 		Column<String> NAME = TYPE.stringColumn("name");
 	}
 
+	interface Draft {
+		EntityType TYPE = DOMAIN_TYPE.entityType("draft");
+
+		// a key entered, not generated
+		Column<String> CODE = TYPE.stringColumn("code");
+		// required, each, and given a value on insert by the database
+		Column<String> STATUS = TYPE.stringColumn("status");
+		Column<LocalDate> CREATED = TYPE.localDateColumn("created");
+		Column<Integer> VERSION = TYPE.integerColumn("version");
+		// required, and given a value by the database alone
+		Column<Integer> OWNER_ID = TYPE.integerColumn("owner_id");
+		ForeignKey OWNER_FK = TYPE.foreignKey("owner_fk", OWNER_ID, Customer.ID);
+		// required, and given a value by no one but the user
+		Attribute<String> NOTE = TYPE.stringAttribute("note");
+	}
+
+	// As Draft, existing once it has a version, not once it has a key
+	interface Versioned {
+		EntityType TYPE = DOMAIN_TYPE.entityType("versioned");
+
+		Column<String> CODE = TYPE.stringColumn("code");
+		Column<LocalDate> CREATED = TYPE.localDateColumn("created");
+		Column<Integer> VERSION = TYPE.integerColumn("version");
+	}
+
 	private static final class TestDomain extends DomainModel {
 
 		private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@(.+)$");
@@ -312,6 +337,53 @@ public final class EntityValidationEnhancementTest {
 															.column()
 															.nullable(false))
 							.build());
+
+			add(Draft.TYPE.as()
+							.attributes(
+											Draft.CODE.as()
+															.primaryKey(),
+											Draft.STATUS.as()
+															.column()
+															.items(asList(item("A", "Active"), item("I", "Inactive")))
+															.nullable(false)
+															.withDefault(true),
+											Draft.CREATED.as()
+															.column()
+															.nullable(false)
+															.withDefault(true),
+											Draft.VERSION.as()
+															.column(),
+											Draft.OWNER_ID.as()
+															.column()
+															.nullable(false)
+															.readOnly(true),
+											Draft.OWNER_FK.as()
+															.foreignKey(),
+											Draft.NOTE.as()
+															.attribute()
+															.nullable(false))
+							.build());
+
+			add(Versioned.TYPE.as()
+							.attributes(
+											Versioned.CODE.as()
+															.primaryKey(),
+											Versioned.CREATED.as()
+															.column()
+															.nullable(false)
+															.withDefault(true),
+											Versioned.VERSION.as()
+															.column())
+							.exists(new HasVersion())
+							.build());
+		}
+
+		private static final class HasVersion implements java.util.function.Predicate<Entity>, java.io.Serializable {
+
+			@Override
+			public boolean test(Entity entity) {
+				return entity.original(Versioned.VERSION) != null;
+			}
 		}
 
 		private static class CustomerValidator implements EntityValidator {
@@ -1053,6 +1125,108 @@ public final class EntityValidationEnhancementTest {
 			ticket.save();
 			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.NUMBER));
 			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.CODE));
+		}
+
+		@Test
+		@DisplayName("a required transient attribute is required when inserting, no one else giving it a value")
+		void requiredTransientAttribute_nullValue_throwsWhenInserting() {
+			EntityValidator validator = new EntityValidator() {};
+			Entity draft = entities.entity(Draft.TYPE).build();
+			draft.set(Draft.CODE, "A1");
+			assertFalse(draft.exists());
+			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.NOTE));
+			draft.set(Draft.NOTE, "note");
+			assertDoesNotThrow(() -> validator.validate(draft));
+		}
+
+		@Test
+		@DisplayName("an entity is being inserted when it does not exist, by the predicate of its definition")
+		void requiredColumnWithDefault_existsPredicate_passesWhenInserting() {
+			EntityValidator validator = new EntityValidator() {};
+			// The key present from the start, and not existing, having no version
+			Entity versioned = entities.entity(Versioned.TYPE)
+							.with(Versioned.CODE, "A1")
+							.build();
+			assertFalse(versioned.exists());
+			assertDoesNotThrow(() -> validator.validate(versioned));
+
+			// required once it exists
+			versioned.set(Versioned.VERSION, 1);
+			versioned.save();
+			assertTrue(versioned.exists());
+			assertThrows(NullValueException.class, () -> validator.validate(versioned, Versioned.CREATED));
+		}
+
+		@Test
+		@DisplayName("a row copied with its key set to null is being inserted, having no row to update")
+		void requiredColumnGivenAValueOnInsert_keySetToNull_passesWhenInserting() {
+			EntityValidator validator = new EntityValidator() {};
+			Entity ticket = entities.entity(Ticket.TYPE)
+							.with(Ticket.ID, 1)
+							.with(Ticket.NUMBER, "1")
+							.with(Ticket.CODE, "code")
+							.with(Ticket.NAME, "Ticket")
+							.build();
+			assertTrue(ticket.exists());
+			Entity copy = ticket.copy().mutable();
+			copy.set(Ticket.ID, null);
+			copy.set(Ticket.NUMBER, null);
+			copy.set(Ticket.CODE, null);
+			// exists still, by its original key
+			assertTrue(copy.exists());
+			assertDoesNotThrow(() -> validator.validate(copy));
+			copy.set(Ticket.NAME, null);
+			assertThrows(NullValueException.class, () -> validator.validate(copy, Ticket.NAME));
+		}
+
+		@Test
+		@DisplayName("a required item column given a value on insert by the database may be null until then")
+		void requiredItemColumnWithDefault_nullValue_passesWhenInserting() {
+			EntityValidator validator = new EntityValidator() {};
+			Entity draft = entities.entity(Draft.TYPE).build();
+			draft.set(Draft.CODE, "A1");
+			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS));
+			// a value which is no item is still invalid, the message naming the attribute, set() refusing such a value
+			Map<Attribute<?>, Object> values = new HashMap<>();
+			values.put(Draft.STATUS, "X");
+			Entity invalid = entities.definition(Draft.TYPE).entity(values);
+			InvalidItemException exception = assertThrows(InvalidItemException.class, () -> validator.validate(invalid, Draft.STATUS));
+			assertTrue(exception.getMessage().startsWith(entities.definition(Draft.TYPE).attributes().definition(Draft.STATUS).caption()));
+
+			// required as any other once the row exists, and not as an invalid item
+			draft.save();
+			assertTrue(draft.exists());
+			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.STATUS));
+		}
+
+		@Test
+		@DisplayName("an item column is nullable when the validator says so")
+		void itemColumn_nullableByValidator_passes() {
+			EntityValidator validator = new EntityValidator() {
+				@Override
+				public boolean nullable(Entity entity, Attribute<?> attribute) {
+					return attribute.equals(Draft.STATUS) || EntityValidator.super.nullable(entity, attribute);
+				}
+			};
+			Entity draft = entities.entity(Draft.TYPE)
+							.with(Draft.CODE, "A1")
+							.with(Draft.STATUS, "A")
+							.build();
+			assertTrue(draft.exists());
+			draft.set(Draft.STATUS, null);
+			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS));
+		}
+
+		@Test
+		@DisplayName("a foreign key on read-only columns is not validated, as the columns are not")
+		void foreignKeyOnReadOnlyColumns_notValidated() {
+			EntityValidator validator = new EntityValidator() {};
+			Entity draft = entities.entity(Draft.TYPE).build();
+			assertFalse(validator.validated(draft, Draft.OWNER_ID));
+			assertFalse(validator.validated(draft, Draft.OWNER_FK));
+			draft.set(Draft.CODE, "A1");
+			draft.set(Draft.NOTE, "note");
+			assertDoesNotThrow(() -> validator.validate(draft));
 		}
 	}
 

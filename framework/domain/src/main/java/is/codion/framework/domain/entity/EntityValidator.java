@@ -268,7 +268,10 @@ public interface EntityValidator {
 	}
 
 	/**
-	 * Specifies whether the given attribute should be validated
+	 * Specifies whether the given attribute should be validated. A derived attribute is not, nor is a read-only column
+	 * or a foreign key all of whose columns are read-only, none of them being set by the one editing the entity.
+	 * Of the others, all are validated when the entity does not exist, see {@link Entity#exists()}, and the
+	 * modified ones when it does, or all of them, see {@link #strict()}.
 	 * @param entity the entity
 	 * @param attribute the attribute
 	 * @return true if the value of the given attribute should be validated
@@ -280,6 +283,11 @@ public interface EntityValidator {
 			return false;
 		}
 		if (definition instanceof ColumnDefinition && ((ColumnDefinition<?>) definition).readOnly()) {
+			return false;
+		}
+		if (definition instanceof ForeignKeyDefinition && ((ForeignKeyDefinition) definition).references().stream()
+						.map(reference -> entity.definition().columns().definition(reference.column()))
+						.allMatch(ColumnDefinition::readOnly)) {
 			return false;
 		}
 		if (!entity.exists()) {

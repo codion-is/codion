@@ -173,19 +173,15 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 	}
 
 	private void validateNull(Entity entity, boolean nullable) throws AttributeValidationException {
-		if (!nullable && !entity.present(attribute())) {
-			if ((!entity.primaryKey().present() || !entity.originalPrimaryKey().present()) && !(attribute() instanceof ForeignKey)) {
-				//a new entity being inserted, allow null for columns with default values and generated values
-				boolean nonKeyColumnWithoutDefaultValue = isNonGeneratedNonKeyColumnWithoutDefaultValue();
-				boolean primaryKeyColumnWithoutAutoGenerate = isNonGeneratedPrimaryKeyColumn();
-				if (nonKeyColumnWithoutDefaultValue || primaryKeyColumnWithoutAutoGenerate) {
-					throw createNullValidationException(attribute(), caption());
-				}
-			}
-			else {
-				throw createNullValidationException(attribute(), caption());
-			}
+		//an entity being inserted may leave a value null which it is given on insert
+		if (!nullable && !entity.present(attribute()) && !(inserting(entity) && valueGivenOnInsert())) {
+			throw createNullValidationException(attribute(), caption());
 		}
+	}
+
+	// An entity which does not exist, or one without a primary key, such as a copy of a row with its key set to null
+	private static boolean inserting(Entity entity) {
+		return !entity.exists() || !entity.primaryKey().present();
 	}
 
 	private <T> Collection<AttributeValidator<T>> initializeValidators(AbstractValueAttributeDefinitionBuilder<T, ?> builder) {
@@ -205,26 +201,22 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		return new NullValueException(attribute, MessageFormat.format(MESSAGES.getString("value_is_required"), caption));
 	}
 
-	private boolean isNonGeneratedPrimaryKeyColumn() {
-		return (this instanceof ColumnDefinition
-						&& ((ColumnDefinition<?>) this).primaryKey()
-						&& !((ColumnDefinition<?>) this).generated());
-	}
-
-	private boolean isNonGeneratedNonKeyColumnWithoutDefaultValue() {
-		return this instanceof ColumnDefinition
-						&& !((ColumnDefinition<?>) this).primaryKey()
-						&& !((ColumnDefinition<?>) this).withDefault()
-						&& !((ColumnDefinition<?>) this).generated();
-	}
-
-	private void validateItem(@Nullable T value) throws AttributeValidationException {
-		if (value == null && nullable()) {
-			return;
+	// A column given a value when a row is inserted, by a generator, or by the database for a column with a default
+	// which is not a key column. No one gives a value to an attribute which is not a column.
+	private boolean valueGivenOnInsert() {
+		if (!(this instanceof ColumnDefinition)) {
+			return false;
 		}
-		if (!validItem(value)) {
+		ColumnDefinition<?> column = (ColumnDefinition<?>) this;
+
+		return column.generated() || (!column.primaryKey() && column.withDefault());
+	}
+
+	// A null value is not an invalid item, whether it is allowed being the null validation's to say
+	private void validateItem(@Nullable T value) throws AttributeValidationException {
+		if (value != null && !validItem(value)) {
 			throw new InvalidItemException(attribute(), value,
-							MESSAGES.getString("invalid_item_value") + ": " + value);
+							caption() + ": " + MESSAGES.getString("invalid_item_value") + ": " + value);
 		}
 	}
 

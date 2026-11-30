@@ -116,11 +116,13 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 	/**
 	 * Validates the value of this attribute as found in the given entity.
 	 * <p>Note: When validating non-nullable attributes during entity insertion
-	 * (when the entity does not exist), null values are allowed for:
+	 * (when the entity does not exist, see {@link Entity#exists()}, or has no primary key), null values are allowed for:
 	 * <ul>
-	 * <li>Columns with default values - the database will provide the default value
+	 * <li>Columns with default values, primary key columns aside - the database will provide the default value
 	 * <li>Generated columns, primary key or not - the {@link Column.Generator} will provide the value
 	 * </ul>
+	 * and for no others, an attribute which is not a column being given a value by no one else.
+	 * <p>A null value is never an invalid item, see {@link #items()}, only a missing value where null is not allowed.
 	 * @param entity the entity containing the value to validate
 	 * @param nullable true if null values are allowed in this validation context,
 	 * false if null should trigger a null validation exception
