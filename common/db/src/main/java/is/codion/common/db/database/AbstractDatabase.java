@@ -280,6 +280,11 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	@Override
+	public int maximumCompositeKeys() {
+		return Integer.MAX_VALUE;
+	}
+
+	@Override
 	public String sequenceQuery(String sequenceName) {
 		throw new UnsupportedOperationException("Sequence support is not implemented for database type: " + getClass().getSimpleName() +
 						". Use auto-increment columns or implement sequenceQuery() method.");

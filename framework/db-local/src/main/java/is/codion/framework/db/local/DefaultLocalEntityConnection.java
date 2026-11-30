@@ -1514,14 +1514,19 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	}
 
 	private int valuesPerStatement(int columnsPerValue) {
-		if (database.maximumParameters() == Integer.MAX_VALUE) {
-			return Integer.MAX_VALUE;
+		int valuesPerStatement = Integer.MAX_VALUE;
+		if (database.maximumParameters() != Integer.MAX_VALUE) {
+			if (columnsPerValue == 0) {
+				throw new IllegalArgumentException("Can not batch statements for a keyless entity");
+			}
+			valuesPerStatement = Math.max(1, database.maximumParameters() / columnsPerValue);
 		}
-		if (columnsPerValue == 0) {
-			throw new IllegalArgumentException("Can not batch statements for a keyless entity");
+		if (columnsPerValue > 1) {
+			// a condition on composite keys is one branch a key, of which a database may handle fewer than parameters
+			valuesPerStatement = Math.min(valuesPerStatement, Math.max(1, database.maximumCompositeKeys()));
 		}
 
-		return Math.max(1, database.maximumParameters() / columnsPerValue);
+		return valuesPerStatement;
 	}
 
 	private Key createKey(Entity entity, Collection<Column<?>> keyColumns) {

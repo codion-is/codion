@@ -1552,6 +1552,40 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void maximumCompositeKeys() throws Exception {
+		// Composite keys are a condition of one branch a key, of which a database may handle fewer than it does
+		// parameters: SQL Server a hundred, where it takes 2,098 parameters
+		List<Entity.Key> keys = new ArrayList<>();
+		for (int i = 0; i < 7; i++) {
+			keys.add(ENTITIES.key(MixedGenerated.TYPE)
+							.with(MixedGenerated.ID, -i)
+							.with(MixedGenerated.MANUAL_PK, -i)
+							.build());
+		}
+		List<Integer> parameters = new ArrayList<>();
+		// by the parameters alone, five keys of two columns
+		Database database = maximumParameters(Database.instance(), 10);
+		try (LocalEntityConnection connection = localEntityConnection(database, DOMAIN,
+						parameters(database.createConnection(UNIT_TEST_USER), parameters))) {
+			connection.select(keys);
+			assertEquals(asList(10, 4), parameters);
+		}
+		parameters.clear();
+		// by the composite keys as well, two keys
+		database = maximumParameters(Database.instance(), 10, 2);
+		try (LocalEntityConnection connection = localEntityConnection(database, DOMAIN,
+						parameters(database.createConnection(UNIT_TEST_USER), parameters))) {
+			connection.select(keys);
+			assertEquals(asList(4, 4, 4, 2), parameters);
+			parameters.clear();
+			// which keys of a single column are not subject to
+			connection.select(asList(ENTITIES.primaryKey(Department.TYPE, 10), ENTITIES.primaryKey(Department.TYPE, 20),
+							ENTITIES.primaryKey(Department.TYPE, 30), ENTITIES.primaryKey(Department.TYPE, 40)));
+			assertEquals(asList(4), parameters);
+		}
+	}
+
+	@Test
 	void iteratorEndsItsTransaction() throws Exception {
 		// An iterator's select begins a transaction, as any statement, which an iterator left open, or aborted
 		// when failing, until the next operation: PostgreSQL then failing that operation, SQLite keeping other
@@ -3372,10 +3406,18 @@ public class DefaultLocalEntityConnectionTest {
 
 	// The given database, with the given maximum number of parameters to use in a statement
 	private static Database maximumParameters(Database database, int maximumParameters) {
+		return maximumParameters(database, maximumParameters, Integer.MAX_VALUE);
+	}
+
+	// The given database, with the given maximum number of parameters and of composite keys to use in a statement
+	private static Database maximumParameters(Database database, int maximumParameters, int maximumCompositeKeys) {
 		return (Database) Proxy.newProxyInstance(DefaultLocalEntityConnectionTest.class.getClassLoader(),
 						new Class<?>[] {Database.class}, (proxy, method, arguments) -> {
 							if (method.getName().equals("maximumParameters")) {
 								return maximumParameters;
+							}
+							if (method.getName().equals("maximumCompositeKeys")) {
+								return maximumCompositeKeys;
 							}
 							try {
 								return method.invoke(database, arguments);

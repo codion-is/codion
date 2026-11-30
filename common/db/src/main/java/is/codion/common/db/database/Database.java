@@ -270,8 +270,19 @@ public interface Database extends ConnectionFactory {
 	 * indicating no maximum. An operation on more keys than a statement then takes is divided between statements.
 	 * Note that this is not necessarily the number the database accepts, which may be more than it handles well.
 	 * @return the maximum number of parameters to use in a prepared statement on this database
+	 * @see #maximumCompositeKeys()
 	 */
 	int maximumParameters();
+
+	/**
+	 * Returns the maximum number of composite keys, keys of more than one column, to use in a statement on this database,
+	 * {@link Integer#MAX_VALUE} indicating no maximum beyond the one {@link #maximumParameters()} amounts to.
+	 * A condition on such keys is one branch for each key, where keys of a single column are a list of values, and a
+	 * database may handle far fewer branches well than it does parameters.
+	 * @return the maximum number of composite keys to use in a statement on this database
+	 * @see #maximumParameters()
+	 */
+	int maximumCompositeKeys();
 
 	/**
 	 * Wraps the given SQLException in a relevant {@link DatabaseException}, with a user-friendly

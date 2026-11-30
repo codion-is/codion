@@ -79,6 +79,11 @@ final class SQLServerDatabase extends AbstractDatabase {
 	 * The server accepts 2100 parameters per request, the driver using two of those for the statement itself
 	 */
 	private static final int MAXIMUM_STATEMENT_PARAMETERS = 2098;
+	/**
+	 * A condition on composite keys is one branch a key, and past a hundred or so branches the server takes
+	 * seconds where it took a fraction of one: 40,000 keys of two columns ten seconds a thousand a statement
+	 */
+	private static final int MAXIMUM_COMPOSITE_KEYS = 100;
 
 	SQLServerDatabase(String url) {
 		super(url);
@@ -163,6 +168,11 @@ final class SQLServerDatabase extends AbstractDatabase {
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;
+	}
+
+	@Override
+	public int maximumCompositeKeys() {
+		return MAXIMUM_COMPOSITE_KEYS;
 	}
 
 	/**

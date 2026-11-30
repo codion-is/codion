@@ -78,6 +78,11 @@ public class SQLServerDatabaseTest {
 	}
 
 	@Test
+	void maximumCompositeKeys() {
+		assertEquals(100, new SQLServerDatabase(URL).maximumCompositeKeys());
+	}
+
+	@Test
 	void releasesSavepoints() {
 		assertFalse(new SQLServerDatabase(URL).releasesSavepoints());
 	}

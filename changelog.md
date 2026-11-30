@@ -8,6 +8,7 @@ Codion Change Log
 - RemoteSession.builder() now parameterless, the connection request now specified via Builder.RequestStep.
 ### is.codion.common.db
 - Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
+- Database.maximumCompositeKeys() added, the maximum number of keys of more than one column to use in a statement, a condition on such keys being one branch a key, of which a database may handle far fewer than it does parameters.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, maximumParameters() now 4,000, where it reported no maximum, selecting or deleting by 40,000 keys, or selecting rows referencing as many, failing, as did 10,000 keys of two columns, the statement too complex.
 ### is.codion.dbms.derby
@@ -25,6 +26,8 @@ Codion Change Log
 ### is.codion.dbms.sqlite
 - SQLiteDatabase now turns cache spill off in a rollback journal mode only, PRAGMA cache_spill, a large transaction on a database in WAL mode writing the log as its cache fills, which readers ignore until it commits, rather than held in memory.
 - SQLiteDatabase bug fixed, maximumParameters() now 1,000, where it reported no maximum, selecting or deleting by more than 1,000 keys of more than one column, or selecting rows referencing as many, failing, expression tree is too large, a condition on such keys being one branch a key, as did more than 100,000 keys of a single column.
+### is.codion.dbms.sqlserver
+- SQLServerDatabase.maximumCompositeKeys() implemented, 100, selecting or deleting by 40,000 keys of two columns, or selecting rows referencing as many, taking ten seconds as statements of a thousand keys, a fraction of a second as statements of a hundred.
 ### is.codion.swing.common.ui
 - LabelBuilder.builder(String) removed.
 ### is.codion.framework.domain.db
@@ -63,6 +66,7 @@ Codion Change Log
 - LocalEntityConnection, a failure is now logged once, with the statement which failed, where a select failing within an insert or update, a row locked for one, was logged again with theirs, or with null where there was none yet, a failure before any statement now logged as having no sql statement.
 - LocalEntityConnection bug fixed, iterator() with the reference depth limit disabled now fetches foreign keys with a reference depth of zero as well, as select() does, where it left them out.
 - LocalEntityConnection, select(Column, Select) now refuses a select for update, distinct values being no rows to lock, where H2, PostgreSQL, Oracle and Derby refused the statement and SQL Server, HSQLDB and SQLite ran it, locking nothing.
+- LocalEntityConnection, composite keys are now divided between statements according to Database.maximumCompositeKeys() as well.
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
 - RemoteEntityConnection bug fixed, a connection replacing one which has gone bad no longer ends its session on the server before connecting, the server handing the session back, exempt from its connection limit, where a client on a server not accepting more connections could lose its place to another connecting in between, a transaction left open in the session being rolled back by AbstractEntityConnection.
