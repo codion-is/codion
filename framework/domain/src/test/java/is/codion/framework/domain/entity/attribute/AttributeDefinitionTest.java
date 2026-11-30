@@ -356,6 +356,52 @@ public final class AttributeDefinitionTest {
 	}
 
 	@Test
+	void descriptionAndMnemonicPrecedence() {
+		Locale.setDefault(new Locale("en", "EN"));
+		// A description and a mnemonic given win over the entity resource bundle,
+		// even when matching bundle keys ("test.description", "test.mnemonic") are available, as a caption does
+		AttributeDefinition<Integer> explicit = ENTITY_TYPE.integerColumn("test").as().column()
+						.description("Explicit")
+						.mnemonic('X')
+						.build();
+		assertEquals("Explicit", explicit.description().orElse(null));
+		assertEquals('X', explicit.mnemonic());
+
+		// None given falls back to the bundle
+		AttributeDefinition<Integer> bundle = ENTITY_TYPE.integerColumn("test").as().column().build();
+		assertEquals("Description", bundle.description().orElse(null));
+		assertEquals('T', bundle.mnemonic());
+
+		// None given and no matching bundle key
+		AttributeDefinition<Integer> noResource = ENTITY_TYPE.integerColumn("noResource").as().column().build();
+		assertFalse(noResource.description().isPresent());
+		assertEquals(0, noResource.mnemonic());
+
+		// each is mutually exclusive with its resource, in both directions
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("test").as().column()
+						.description("Explicit")
+						.descriptionResource("test.description"));
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("test").as().column()
+						.descriptionResource("test.description")
+						.description("Explicit"));
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("test").as().column()
+						.mnemonic('X')
+						.mnemonicResource("test.mnemonic"));
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.integerColumn("test").as().column()
+						.mnemonicResource("test.mnemonic")
+						.mnemonic('X'));
+		// no description and no mnemonic are none given
+		assertEquals("Description", ENTITY_TYPE.integerColumn("test").as().column()
+						.descriptionResource("test.description")
+						.description(null)
+						.build().description().orElse(null));
+		assertEquals('T', ENTITY_TYPE.integerColumn("test").as().column()
+						.mnemonicResource("test.mnemonic")
+						.mnemonic((char) 0)
+						.build().mnemonic());
+	}
+
+	@Test
 	void itemAttribute() {
 		List<Item<Integer>> itemsDuplicate = Arrays.asList(Item.item(null), Item.item(1), Item.item(2), Item.item(1));
 		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.integerColumn("item").as().column().items(itemsDuplicate));

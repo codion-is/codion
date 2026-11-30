@@ -607,6 +607,36 @@ public class DefaultEntityDefinitionTest {
 	}
 
 	@Test
+	void descriptionPrecedence() {
+		EntityType entityType = DOMAIN_TYPE.entityType("test", DefaultEntityDefinitionTest.class.getName());
+
+		Locale.setDefault(new Locale("en", "EN"));
+		// A description given wins over the entity resource bundle,
+		// even when a matching bundle key ("test.description") is available, as a caption does
+		EntityDefinition explicitDescription = entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.description("Explicit")
+						.build();
+		assertEquals("Explicit", explicitDescription.description().orElse(null));
+
+		// None given falls back to the bundle
+		EntityDefinition bundleDescription = entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.build();
+		assertEquals("Description", bundleDescription.description().orElse(null));
+
+		// description and descriptionResource are mutually exclusive, in both directions
+		assertThrows(IllegalStateException.class, () -> entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.description("Explicit")
+						.descriptionResource("test.description"));
+		assertThrows(IllegalStateException.class, () -> entityType.as()
+						.attributes(entityType.integerColumn("attribute").as().primaryKey())
+						.descriptionResource("test.description")
+						.description("Explicit"));
+	}
+
+	@Test
 	void entityTypeMismatch() {
 		EntityType entityType1 = DOMAIN_TYPE.entityType("mismatch1");
 		EntityType entityType2 = DOMAIN_TYPE.entityType("mismatch2");

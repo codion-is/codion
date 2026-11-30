@@ -173,6 +173,9 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 	@Override
 	public Optional<String> description() {
+		if (description != null) {
+			return Optional.of(description);
+		}
 		String resourceBundleName = entityType.resourceBundleName().orElse(null);
 		if (resourceBundleName != null) {
 			if (resourceDescription == null) {
@@ -185,7 +188,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 			}
 		}
 
-		return Optional.ofNullable(description);
+		return Optional.empty();
 	}
 
 	@Override
@@ -867,6 +870,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 		private boolean captionResourceRequested;
 		private @Nullable String description;
 		private String descriptionResource;
+		private boolean descriptionResourceRequested;
 		private boolean smallDataset;
 		private boolean readOnly;
 		private boolean optimisticLocking = OPTIMISTIC_LOCKING.getOrThrow();
@@ -934,11 +938,15 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 				throw new IllegalStateException("Description has already been set for entity: " + attributes.entityType);
 			}
 			this.descriptionResource = requireNonNull(descriptionResource);
+			this.descriptionResourceRequested = true;
 			return this;
 		}
 
 		@Override
-		public Builder description(String description) {
+		public Builder description(@Nullable String description) {
+			if (description != null && descriptionResourceRequested) {
+				throw new IllegalStateException("Description resource key has already been set for entity: " + attributes.entityType);
+			}
 			this.description = description;
 			return this;
 		}

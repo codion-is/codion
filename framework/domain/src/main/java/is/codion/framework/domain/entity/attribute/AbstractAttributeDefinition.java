@@ -170,6 +170,9 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 
 	@Override
 	public final Optional<String> description() {
+		if (description != null) {
+			return Optional.of(description);
+		}
 		if (descriptionResourceBundleName != null) {
 			if (resourceDescription == null) {
 				ResourceBundle bundle = getBundle(descriptionResourceBundleName);
@@ -181,7 +184,7 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			}
 		}
 
-		return Optional.ofNullable(description);
+		return Optional.empty();
 	}
 
 	@Override
@@ -214,6 +217,9 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 
 	@Override
 	public final char mnemonic() {
+		if (mnemonic != 0) {
+			return mnemonic;
+		}
 		if (mnemonicResourceBundleName != null) {
 			if (resourceMnemonic == null) {
 				ResourceBundle bundle = getBundle(mnemonicResourceBundleName);
@@ -231,7 +237,7 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			}
 		}
 
-		return mnemonic;
+		return 0;
 	}
 
 	@Override
@@ -356,7 +362,9 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		private @Nullable String captionResourceBundleName;
 		private boolean captionResourceRequested;
 		private @Nullable String mnemonicResourceBundleName;
+		private boolean mnemonicResourceRequested;
 		private @Nullable String descriptionResourceBundleName;
+		private boolean descriptionResourceRequested;
 		private String captionResourceKey;
 		private String mnemonicResourceKey;
 		private String descriptionResourceKey;
@@ -430,12 +438,12 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			if (mnemonic != 0) {
 				throw new IllegalStateException("Mnemonic has already been set for attribute: " + attribute);
 			}
-			requireNonNull(captionResourceKey);
 			if (resourceNotFound(requireNonNull(resourceBundleName), requireNonNull(mnemonicResourceKey))) {
 				throw new IllegalArgumentException(RESOURCE + mnemonicResourceKey + NOT_FOUND_IN_BUNDLE + resourceBundleName);
 			}
 			this.mnemonicResourceBundleName = resourceBundleName;
 			this.mnemonicResourceKey = mnemonicResourceKey;
+			this.mnemonicResourceRequested = true;
 			return self();
 		}
 
@@ -516,7 +524,10 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		}
 
 		@Override
-		public final B description(String description) {
+		public final B description(@Nullable String description) {
+			if (description != null && descriptionResourceRequested) {
+				throw new IllegalStateException("Description resource has already been set for attribute: " + attribute);
+			}
 			this.description = description;
 			return self();
 		}
@@ -538,11 +549,15 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			}
 			this.descriptionResourceBundleName = resourceBundleName;
 			this.descriptionResourceKey = descriptionResourceKey;
+			this.descriptionResourceRequested = true;
 			return self();
 		}
 
 		@Override
 		public final B mnemonic(char mnemonic) {
+			if (mnemonic != 0 && mnemonicResourceRequested) {
+				throw new IllegalStateException("Mnemonic resource has already been set for attribute: " + attribute);
+			}
 			this.mnemonic = mnemonic;
 			return self();
 		}

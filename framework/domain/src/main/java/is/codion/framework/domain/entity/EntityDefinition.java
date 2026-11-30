@@ -154,7 +154,14 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 	String caption();
 
 	/**
-	 * @return the entity description
+	 * Returns the description, resolved in the following order of precedence:
+	 * <ol>
+	 *   <li>the description specified via {@link Builder#description(String)}, if any
+	 *   <li>the description from the entity resource bundle, if a matching key is available
+	 * </ol>
+	 * @return the entity description, an empty Optional if none is available
+	 * @see Builder#description(String)
+	 * @see Builder#descriptionResource(String)
 	 */
 	Optional<String> description();
 
@@ -404,19 +411,26 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 
 		/**
 		 * Specifies the resource bundle key associated with the description.
-		 * Defaults to {@code entityType.name() + ".description"}
+		 * Defaults to {@code entityType.name() + ".description"}. Mutually exclusive with {@link #description(String)}.
 		 * @param descriptionResource the name of the resource bundle key associated with the description for this entity
 		 * @return this {@link Builder} instance
+		 * @throws IllegalStateException in case the description has already been set via {@link #description(String)}
 		 * @see EntityType#resourceBundleName()
+		 * @see #description(String)
 		 */
 		Builder descriptionResource(String descriptionResource);
 
 		/**
-		 * Specifies a description for this entity.
-		 * @param description the description
+		 * Specifies a description for this entity. A description specified via this method takes precedence
+		 * over any description available from the entity resource bundle, and is mutually exclusive with
+		 * {@link #descriptionResource(String)}.
+		 * @param description the description, null for none
 		 * @return this {@link Builder} instance
+		 * @throws IllegalStateException in case a non-null description is specified after a description resource key
+		 * has been specified via {@link #descriptionResource(String)}
+		 * @see #descriptionResource(String)
 		 */
-		Builder description(String description);
+		Builder description(@Nullable String description);
 
 		/**
 		 * Specifies whether this entity should be regarded as being based on a small dataset,

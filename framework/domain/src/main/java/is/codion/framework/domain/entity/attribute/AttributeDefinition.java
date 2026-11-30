@@ -206,7 +206,14 @@ public sealed interface AttributeDefinition<T>
 	String caption();
 
 	/**
+	 * Returns the description, resolved in the following order of precedence:
+	 * <ol>
+	 *   <li>the description specified via {@link Builder#description(String)}, if any
+	 *   <li>the description from the entity resource bundle, if a matching key is available
+	 * </ol>
 	 * @return a String describing this attribute or an empty Optional if none is available
+	 * @see Builder#description(String)
+	 * @see Builder#descriptionResource(String)
 	 */
 	Optional<String> description();
 
@@ -224,8 +231,14 @@ public sealed interface AttributeDefinition<T>
 	boolean hidden();
 
 	/**
-	 * Returns the mnemonic associated with this attribute.
+	 * Returns the mnemonic associated with this attribute, resolved in the following order of precedence:
+	 * <ol>
+	 *   <li>the mnemonic specified via {@link Builder#mnemonic(char)}, if any
+	 *   <li>the mnemonic from the entity resource bundle, if a matching key is available
+	 * </ol>
 	 * @return the mnemonic to use when creating a label for this attribute, 0 meaning no mnemonic
+	 * @see Builder#mnemonic(char)
+	 * @see Builder#mnemonicResource(String)
 	 */
 	char mnemonic();
 
@@ -433,18 +446,26 @@ public sealed interface AttributeDefinition<T>
 		B hidden(boolean hidden);
 
 		/**
-		 * Sets the mnemonic to use when creating a label for this attribute
-		 * @param mnemonic the mnemonic character
+		 * Sets the mnemonic to use when creating a label for this attribute. A mnemonic specified via this method
+		 * takes precedence over any mnemonic available from the entity resource bundle, and is mutually
+		 * exclusive with {@link #mnemonicResource(String)}.
+		 * @param mnemonic the mnemonic character, 0 for none
 		 * @return this builder instance
+		 * @throws IllegalStateException in case a mnemonic is specified after a mnemonic resource has been specified via {@link #mnemonicResource(String)}
+		 * @see #mnemonicResource(String)
 		 */
 		B mnemonic(char mnemonic);
 
 		/**
-		 * Sets the description for this attribute, used for tooltips, e.g.
-		 * @param description a String describing this attribute
+		 * Sets the description for this attribute, used for tooltips, e.g. A description specified via this method
+		 * takes precedence over any description available from the entity resource bundle, and is mutually
+		 * exclusive with {@link #descriptionResource(String)}.
+		 * @param description a String describing this attribute, null for none
 		 * @return this builder instance
+		 * @throws IllegalStateException in case a non-null description is specified after a description resource has been specified via {@link #descriptionResource(String)}
+		 * @see #descriptionResource(String)
 		 */
-		B description(String description);
+		B description(@Nullable String description);
 
 		/**
 		 * Specifies the key to use when retrieving the description for this attribute from the entity resource bundle,
