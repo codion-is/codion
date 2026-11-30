@@ -270,6 +270,11 @@ public interface LocalEntityConnection extends EntityConnection {
 	/**
 	 * Constructs a new {@link LocalEntityConnection} instance.
 	 * Note that auto-commit is disabled on the given connection.
+	 * <p>Closing the returned connection closes the given one, rolling back first only where the returned connection
+	 * may itself hold uncommitted work. Work done directly on the given connection is the caller's to commit or roll
+	 * back before that: left uncommitted, what becomes of it when closing is up to the driver, Oracle's committing it,
+	 * Db2's and Derby's refusing to close. Not so for a connection handed out by {@link #connection()}, which the
+	 * returned connection then knows may hold such work, and rolls back.
 	 * @param database the Database instance
 	 * @param domain the domain model
 	 * @param connection the connection object to base the entity connection on, it is assumed to be in a valid state
