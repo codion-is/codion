@@ -132,6 +132,7 @@ final class DefaultEntities implements Entities, Serializable {
 							definition.type() + ", for table: " + definition.table());
 		}
 		validateForeignKeys(definition);
+		validateForeignKeysReferencing(definition);
 		entityDefinitions.put(definition.type().name(), (DefaultEntityDefinition) definition);
 		populateForeignDefinitions();
 		EntitySerializer.register(definition);
@@ -202,9 +203,20 @@ final class DefaultEntities implements Entities, Serializable {
 								+ foreignKey + "' has not been defined");
 			}
 			if (referencedEntity != null) {
-				foreignKey.references().stream()
-								.map(ForeignKey.Reference::referenced)
-								.forEach(referencedAttribute -> validateReference(foreignKey, referencedAttribute, referencedEntity));
+				validateReferences(definition, foreignKey, referencedEntity);
+			}
+		}
+	}
+
+	// The foreign keys already defined, referencing the given entity, which was not defined when they were,
+	// foreign key validation being off: they are linked to it when it is added, see populateForeignDefinitions()
+	private void validateForeignKeysReferencing(EntityDefinition referencedEntity) {
+		for (DefaultEntityDefinition definition : entityDefinitions.values()) {
+			for (ForeignKey foreignKey : definition.foreignKeys().get()) {
+				if (foreignKey.referencedType().name().equals(referencedEntity.type().name())
+								&& !definition.hasReferencedEntityDefinition(foreignKey)) {
+					validateReferences(definition, foreignKey, referencedEntity);
+				}
 			}
 		}
 	}
@@ -226,10 +238,18 @@ final class DefaultEntities implements Entities, Serializable {
 		entityDefinitions.values().forEach(EntitySerializer::register);
 	}
 
-	private static void validateReference(ForeignKey foreignKey, Attribute<?> referencedAttribute, EntityDefinition referencedEntity) {
-		if (!referencedEntity.attributes().contains(referencedAttribute)) {
-			throw new IllegalArgumentException("Attribute " + referencedAttribute + " referenced by foreign key "
-							+ foreignKey + " not found in referenced entity");
+	private static void validateReferences(EntityDefinition definition, ForeignKey foreignKey, EntityDefinition referencedEntity) {
+		for (ForeignKey.Reference<?> reference : foreignKey.references()) {
+			if (!referencedEntity.attributes().contains(reference.referenced())) {
+				throw new IllegalArgumentException("Attribute " + reference.referenced() + " referenced by foreign key "
+								+ foreignKey + " not found in referenced entity");
+			}
+		}
+		for (Attribute<?> included : definition.foreignKeys().definition(foreignKey).include()) {
+			if (!referencedEntity.attributes().contains(included)) {
+				throw new IllegalArgumentException("Attribute " + included + " included by foreign key "
+								+ foreignKey + " not found in referenced entity");
+			}
 		}
 	}
 }

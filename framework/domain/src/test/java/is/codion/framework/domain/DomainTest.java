@@ -156,6 +156,74 @@ public class DomainTest {
 	}
 
 	@Test
+	void foreignKeyReferencingUndefinedColumnNonStrict() {
+		domain.validateForeignKeys(false);
+		try {
+			EntityType entityType = DOMAIN.entityType("test.late_entity");
+			Column<Integer> fkId = entityType.column("fk_id", Integer.class);
+			EntityType referencedEntityType = DOMAIN.entityType("test.late_referenced_entity");
+			Column<Integer> refId = referencedEntityType.column("id", Integer.class);
+			ForeignKey foreignKey = entityType.foreignKey("fk_id_fk", fkId, refId);
+			domain.add(entityType.as()
+							.attributes(
+											entityType.column("id", Integer.class).as().primaryKey(),
+											fkId.as().column(),
+											foreignKey.as()
+															.foreignKey()
+															.caption("caption"))
+							.build());
+			// the referenced entity arriving later, without the column referenced, is where it can be said
+			assertThrows(IllegalArgumentException.class, () -> domain.add(referencedEntityType.as()
+							.attributes(
+											referencedEntityType.column("other_id", Integer.class).as().primaryKey())
+							.build()));
+			assertFalse(domain.entities().contains(referencedEntityType));
+			domain.add(referencedEntityType.as()
+							.attributes(
+											refId.as().primaryKey())
+							.build());
+			assertSame(domain.entities().definition(referencedEntityType),
+							domain.entities().definition(entityType).foreignKeys().referencedBy(foreignKey));
+		}
+		finally {
+			domain.validateForeignKeys(true);
+		}
+	}
+
+	@Test
+	void foreignKeyIncludingUndefinedAttribute() {
+		EntityType referencedEntityType = DOMAIN.entityType("test.included_entity");
+		Column<Integer> refId = referencedEntityType.column("id", Integer.class);
+		Column<String> refName = referencedEntityType.column("name", String.class);
+		Column<String> refUndefined = referencedEntityType.column("undefined", String.class);
+		domain.add(referencedEntityType.as()
+						.attributes(
+										refId.as().primaryKey(),
+										refName.as().column())
+						.build());
+		EntityType entityType = DOMAIN.entityType("test.including_entity");
+		Column<Integer> fkId = entityType.column("fk_id", Integer.class);
+		ForeignKey foreignKey = entityType.foreignKey("fk_id_fk", fkId, refId);
+		assertThrows(IllegalArgumentException.class, () -> domain.add(entityType.as()
+						.attributes(
+										entityType.column("id", Integer.class).as().primaryKey(),
+										fkId.as().column(),
+										foreignKey.as()
+														.foreignKey()
+														.include(refName, refUndefined))
+						.build()));
+		assertFalse(domain.entities().contains(entityType));
+		domain.add(entityType.as()
+						.attributes(
+										entityType.column("id", Integer.class).as().primaryKey(),
+										fkId.as().column(),
+										foreignKey.as()
+														.foreignKey()
+														.include(refName))
+						.build());
+	}
+
+	@Test
 	void defineProcedureExisting() {
 		ProcedureType<Connection, Object> procedureType = ProcedureType.procedureType("operationId");
 		DatabaseProcedure<Connection, Object> operation = (connection, parameter) -> {};
