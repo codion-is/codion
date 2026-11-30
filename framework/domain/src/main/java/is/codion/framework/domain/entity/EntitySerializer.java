@@ -35,60 +35,58 @@ import static java.util.Collections.unmodifiableList;
 import static java.util.Collections.unmodifiableMap;
 import static java.util.Objects.requireNonNull;
 
+/**
+ * The serialized form of entities and keys: the name of the domain of the entity type and the name of the entity type,
+ * then the values by attribute name. An entity or key being read finds its definition by its type, among the definitions
+ * of the entities defined or received in this JVM, the one last registered for a type being the one used. By type, and not
+ * by the domain holding the definition, an entity added from another domain being of a type of that domain.
+ */
 final class EntitySerializer {
 
-	private static final Map<String, EntitySerializer> SERIALIZERS = new ConcurrentHashMap<>();
+	// By the name of the domain of the entity type, then by the name of the entity type
+	private static final Map<String, Map<String, EntityDefinition>> DEFINITIONS = new ConcurrentHashMap<>();
 
-	private final Entities entities;
-	private final boolean strictDeserialization;
+	private EntitySerializer() {}
 
-	EntitySerializer(Entities entities, boolean strictDeserialization) {
-		this.entities = requireNonNull(entities);
-		this.strictDeserialization = strictDeserialization;
-	}
-
-	static void setSerializer(String domainName, EntitySerializer serializer) {
-		SERIALIZERS.put(domainName, serializer);
-	}
-
-	static EntitySerializer serializerForDomain(String domainName) {
-		EntitySerializer serializer = SERIALIZERS.get(domainName);
-		if (serializer == null) {
-			throw new IllegalArgumentException("No EntitySerializer found for domain: " + domainName);
-		}
-
-		return serializer;
+	/**
+	 * Registers the given definition as the one entities and keys of its type are read by, replacing a previous one.
+	 * @param definition the definition
+	 */
+	static void register(EntityDefinition definition) {
+		EntityType type = requireNonNull(definition).type();
+		DEFINITIONS.computeIfAbsent(type.domainType().name(), domainName -> new ConcurrentHashMap<>())
+						.put(type.name(), definition);
 	}
 
 	static void serialize(DefaultEntity entity, ObjectOutputStream stream) throws IOException {
-		stream.writeObject(entity.definition.type().name());
+		serializeType(entity.definition, stream);
 		serializeValues(entity, stream);
 	}
 
-	void deserialize(DefaultEntity entity, ObjectInputStream stream) throws IOException, ClassNotFoundException {
-		entity.definition = entities.definition((String) stream.readObject());
+	static void deserialize(DefaultEntity entity, ObjectInputStream stream) throws IOException, ClassNotFoundException {
+		entity.definition = deserializeDefinition(stream);
 		deserializeValues(entity, stream);
 	}
 
 	static void serialize(CompositeColumnKey key, ObjectOutputStream stream) throws IOException {
-		stream.writeObject(key.definition.type().name());
+		serializeType(key.definition, stream);
 		serializeValues(key, stream);
 	}
 
-	void deserialize(CompositeColumnKey key, ObjectInputStream stream) throws IOException, ClassNotFoundException {
-		key.definition = entities.definition((String) stream.readObject());
+	static void deserialize(CompositeColumnKey key, ObjectInputStream stream) throws IOException, ClassNotFoundException {
+		key.definition = deserializeDefinition(stream);
 		deserializeValues(key, stream);
 	}
 
 	static void serialize(SingleColumnKey key, ObjectOutputStream stream) throws IOException {
-		stream.writeObject(key.definition.type().name());
+		serializeType(key.definition, stream);
 		stream.writeObject(key.column().name());
 		stream.writeObject(key.value);
 		stream.writeBoolean(key.primaryKey);
 	}
 
-	void deserialize(SingleColumnKey key, ObjectInputStream stream) throws IOException, ClassNotFoundException {
-		key.definition = entities.definition((String) stream.readObject());
+	static void deserialize(SingleColumnKey key, ObjectInputStream stream) throws IOException, ClassNotFoundException {
+		key.definition = deserializeDefinition(stream);
 		key.column = (Column<Object>) key.definition.attributes().getOrThrow((String) stream.readObject());
 		key.value = stream.readObject();
 		key.primaryKey = stream.readBoolean();
@@ -96,14 +94,32 @@ final class EntitySerializer {
 		key.hashCode = SingleColumnKey.computeHashCode(key.value);
 	}
 
-	private void deserializeValues(DefaultEntity entity, ObjectInputStream stream) throws IOException, ClassNotFoundException {
+	private static void serializeType(EntityDefinition definition, ObjectOutputStream stream) throws IOException {
+		stream.writeObject(definition.type().domainType().name());
+		stream.writeObject(definition.type().name());
+	}
+
+	private static EntityDefinition deserializeDefinition(ObjectInputStream stream) throws IOException, ClassNotFoundException {
+		String domainName = (String) stream.readObject();
+		String entityTypeName = (String) stream.readObject();
+		Map<String, EntityDefinition> definitions = DEFINITIONS.get(domainName);
+		EntityDefinition definition = definitions == null ? null : definitions.get(entityTypeName);
+		if (definition == null) {
+			throw new IllegalArgumentException("Entity '" + entityTypeName + "' of domain '" + domainName
+							+ "' has neither been defined nor received");
+		}
+
+		return definition;
+	}
+
+	private static void deserializeValues(DefaultEntity entity, ObjectInputStream stream) throws IOException, ClassNotFoundException {
 		entity.values = deserializeValues(entity.definition, stream.readInt(), stream);
 		if (stream.readBoolean()) {
 			entity.originalValues = deserializeValues(entity.definition, stream.readInt(), stream);
 		}
 	}
 
-	private Map<Attribute<?>, Object> deserializeValues(EntityDefinition definition, int valueCount,
+	private static Map<Attribute<?>, Object> deserializeValues(EntityDefinition definition, int valueCount,
 																											ObjectInputStream stream) throws IOException, ClassNotFoundException {
 		Map<Attribute<?>, @Nullable Object> map = new HashMap<>(valueCount);
 		for (int i = 0; i < valueCount; i++) {
@@ -134,9 +150,9 @@ final class EntitySerializer {
 		key.hashCodeDirty = true;
 	}
 
-	private @Nullable Attribute<Object> attributeByName(EntityDefinition definition, String attributeName) throws IOException {
+	private static @Nullable Attribute<Object> attributeByName(EntityDefinition definition, String attributeName) throws IOException {
 		Attribute<Object> attribute = definition.attributes().get(attributeName);
-		if (attribute == null && strictDeserialization) {
+		if (attribute == null && Entities.STRICT_DESERIALIZATION.getOrThrow()) {
 			throw new IOException("Attribute '" + attributeName + "' not found in entity '" + definition.type().name() + "'");
 		}
 

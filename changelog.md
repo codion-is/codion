@@ -30,6 +30,10 @@ Codion Change Log
 - SQLServerDatabase.maximumCompositeKeys() implemented, 100, selecting or deleting by 40,000 keys of two columns, or selecting rows referencing as many, taking ten seconds as statements of a thousand keys, a fraction of a second as statements of a hundred.
 ### is.codion.swing.common.ui
 - LabelBuilder.builder(String) removed.
+### is.codion.framework.domain
+- DomainModel.add(Domain) and addEntities() bug fixed, an entity or key of a domain added to another is now deserialized by a client of the latter, where it failed with No EntitySerializer found for domain, a select failing and an insert committed and reported as failed, the serializer being registered for the domain of the entities received and looked up by the domain of the entity type. Entities and keys are now deserialized by the definition last defined or received for their type.
+- EntitySerializer no longer instantiated, one for each Entities instance, a leftover from the legacy serialization removed in 2023.
+- Entities.STRICT_DESERIALIZATION is now read when an unknown attribute is encountered during deserialization, where it was read when an Entities instance was constructed or deserialized.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

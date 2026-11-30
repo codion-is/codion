@@ -18,12 +18,14 @@
  */
 package is.codion.framework.domain.entity;
 
+import is.codion.common.utilities.Serializer;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.TestDomain;
 import is.codion.framework.domain.TestDomain.CompositeMaster;
 import is.codion.framework.domain.TestDomain.Employee;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.ForeignKey;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +44,8 @@ public final class EntitySerializerTest {
 
 	@Test
 	void defaultSerializer() throws IOException, ClassNotFoundException {
-		testSerializer(new EntitySerializer(ENTITIES, true));
+		ENTITIES.definitions().forEach(EntitySerializer::register);
+		testSerializer();
 	}
 
 	@Test
@@ -64,9 +67,10 @@ public final class EntitySerializerTest {
 														.column())
 						.build());
 
-		EntitySerializer serializer1 = new EntitySerializer(domain1.entities(), true);
-		EntitySerializer serializer2 = new EntitySerializer(domain2.entities(), true);
-		EntitySerializer serializer3 = new EntitySerializer(domain1.entities(), false);
+		// Read by the first domain, by the second, and by the first with unknown attributes dropped
+		Runnable strict1 = () -> readBy(domain1, true);
+		Runnable strict2 = () -> readBy(domain2, true);
+		Runnable lenient1 = () -> readBy(domain1, false);
 
 		DefaultEntity entity = (DefaultEntity) domain1.entities().entity(TestTable.TYPE)
 						.with(TestTable.ID, 1)
@@ -75,7 +79,7 @@ public final class EntitySerializerTest {
 		DefaultEntity deserialized = (DefaultEntity) domain2.entities().entity(TestTable.TYPE).build();
 		assertFalse(deserialized.contains(TestTable.EXTRA));
 
-		serializeDeserialize(serializer2, entity, deserialized);
+		serializeDeserialize(strict2, entity, deserialized);
 
 		entity = (DefaultEntity) domain2.entities().entity(TestTable.TYPE)
 						.with(TestTable.ID, 1)
@@ -87,17 +91,55 @@ public final class EntitySerializerTest {
 		DefaultEntity toSerialize = entity;
 		DefaultEntity toDeserialize = deserialized;
 
-		assertThrows(IOException.class, () -> serializeDeserialize(serializer1, toSerialize, toDeserialize));
+		try {
+			assertThrows(IOException.class, () -> serializeDeserialize(strict1, toSerialize, toDeserialize));
 
-		serializeDeserialize(serializer3, toSerialize, toDeserialize);
-		assertFalse(deserialized.contains(TestTable.EXTRA));
+			serializeDeserialize(lenient1, toSerialize, toDeserialize);
+			assertFalse(deserialized.contains(TestTable.EXTRA));
 
-		deserialized = (DefaultEntity) domain2.entities().entity(TestTable.TYPE).build();
-		serializeDeserialize(serializer2, entity, deserialized);
-		assertTrue(deserialized.contains(TestTable.EXTRA));
+			deserialized = (DefaultEntity) domain2.entities().entity(TestTable.TYPE).build();
+			serializeDeserialize(strict2, entity, deserialized);
+			assertTrue(deserialized.contains(TestTable.EXTRA));
+		}
+		finally {
+			Entities.STRICT_DESERIALIZATION.set(true);
+		}
 	}
 
-	private static void testSerializer(EntitySerializer serializer) throws IOException, ClassNotFoundException {
+	// Registers the definition an entity is read by, the last one registered for its type, and how strictly
+	private static void readBy(SerialDomain domain, boolean strict) {
+		EntitySerializer.register(domain.entities().definition(TestTable.TYPE));
+		Entities.STRICT_DESERIALIZATION.set(strict);
+	}
+
+	@Test
+	void composedDomain() throws IOException, ClassNotFoundException {
+		Entities entities = new ComposingDomain().entities();
+		Entity composed = entities.entity(Composed.TYPE)
+						.with(Composed.ID, 1)
+						.build();
+		Entity composing = entities.entity(Composing.TYPE)
+						.with(Composing.ID, 2)
+						.with(Composing.COMPOSED_FK, composed)
+						.build();
+		byte[] serializedKey = Serializer.serialize(composed.primaryKey());
+		byte[] serializedComposed = Serializer.serialize(composed);
+		byte[] serializedComposing = Serializer.serialize(composing);
+		// What a client has, the entities of the composing domain, received, those of the composed domain being
+		// part of them. An entity of the composed domain is of a type of that domain, and is read by the definition
+		// received, as one of the composing domain is
+		Entities received = Serializer.deserialize(Serializer.serialize(entities));
+		Entity.Key key = Serializer.deserialize(serializedKey);
+		assertSame(received.definition(Composed.TYPE), key.definition());
+		composed = Serializer.deserialize(serializedComposed);
+		assertSame(received.definition(Composed.TYPE), composed.definition());
+		composing = Serializer.deserialize(serializedComposing);
+		assertSame(received.definition(Composing.TYPE), composing.definition());
+		assertSame(received.definition(Composed.TYPE), composing.entity(Composing.COMPOSED_FK).definition());
+	}
+
+	private static void testSerializer() throws IOException, ClassNotFoundException {
+		Runnable serializer = () -> {};
 		DefaultEntity entity = createTestEntity();
 		DefaultEntity deserializedEntity = (DefaultEntity) ENTITIES.entity(Employee.TYPE).build();
 		serializeDeserialize(serializer, entity, deserializedEntity);
@@ -116,7 +158,7 @@ public final class EntitySerializerTest {
 		assertEquals(key.values, deserializedKey.values);
 	}
 
-	private static void serializeDeserialize(EntitySerializer deserializer, DefaultEntity toSerialize, DefaultEntity toDeserialize)
+	private static void serializeDeserialize(Runnable readBy, DefaultEntity toSerialize, DefaultEntity toDeserialize)
 					throws IOException, ClassNotFoundException {
 		ByteArrayOutputStream bos = new ByteArrayOutputStream();
 		try (ObjectOutputStream out = new ObjectOutputStream(bos)) {
@@ -124,11 +166,12 @@ public final class EntitySerializerTest {
 		}
 		ByteArrayInputStream bis = new ByteArrayInputStream(bos.toByteArray());
 		try (ObjectInputStream in = new ObjectInputStream(bis)) {
-			deserializer.deserialize(toDeserialize, in);
+			readBy.run();
+			EntitySerializer.deserialize(toDeserialize, in);
 		}
 	}
 
-	private static void serializeDeserialize(EntitySerializer deserializer, CompositeColumnKey toSerialize, CompositeColumnKey toDeserialize)
+	private static void serializeDeserialize(Runnable readBy, CompositeColumnKey toSerialize, CompositeColumnKey toDeserialize)
 					throws IOException, ClassNotFoundException {
 		ByteArrayOutputStream bos = new ByteArrayOutputStream();
 		try (ObjectOutputStream out = new ObjectOutputStream(bos)) {
@@ -136,7 +179,8 @@ public final class EntitySerializerTest {
 		}
 		ByteArrayInputStream bis = new ByteArrayInputStream(bos.toByteArray());
 		try (ObjectInputStream in = new ObjectInputStream(bis)) {
-			deserializer.deserialize(toDeserialize, in);
+			readBy.run();
+			EntitySerializer.deserialize(toDeserialize, in);
 		}
 	}
 
@@ -191,6 +235,52 @@ public final class EntitySerializerTest {
 		private SerialDomain(EntityDefinition definition) {
 			super(DOMAIN);
 			add(definition);
+		}
+	}
+
+	interface Composed {
+		DomainType DOMAIN = DomainType.domainType("EntitySerializerTest.composed");
+		EntityType TYPE = DOMAIN.entityType("composed");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+	}
+
+	interface Composing {
+		DomainType DOMAIN = DomainType.domainType("EntitySerializerTest.composing");
+		EntityType TYPE = DOMAIN.entityType("composing");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Integer> COMPOSED_ID = TYPE.integerColumn("composed_id");
+
+		ForeignKey COMPOSED_FK = TYPE.foreignKey("composed_fk", COMPOSED_ID, Composed.ID);
+	}
+
+	private static final class ComposedDomain extends DomainModel {
+
+		private ComposedDomain() {
+			super(Composed.DOMAIN);
+			add(Composed.TYPE.as()
+							.attributes(
+											Composed.ID.as()
+															.primaryKey())
+							.build());
+		}
+	}
+
+	private static final class ComposingDomain extends DomainModel {
+
+		private ComposingDomain() {
+			super(Composing.DOMAIN);
+			add(new ComposedDomain());
+			add(Composing.TYPE.as()
+							.attributes(
+											Composing.ID.as()
+															.primaryKey(),
+											Composing.COMPOSED_ID.as()
+															.column(),
+											Composing.COMPOSED_FK.as()
+															.foreignKey())
+							.build());
 		}
 	}
 }

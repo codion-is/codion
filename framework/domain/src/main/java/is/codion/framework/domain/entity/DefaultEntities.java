@@ -61,7 +61,6 @@ final class DefaultEntities implements Entities, Serializable {
 	 */
 	DefaultEntities(DomainType domainType) {
 		this.domainType = requireNonNull(domainType);
-		EntitySerializer.setSerializer(domainType.name(), createSerializer(this));
 	}
 
 	@Override
@@ -135,6 +134,7 @@ final class DefaultEntities implements Entities, Serializable {
 		validateForeignKeys(definition);
 		entityDefinitions.put(definition.type().name(), (DefaultEntityDefinition) definition);
 		populateForeignDefinitions();
+		EntitySerializer.register(definition);
 	}
 
 	void add(Entities entities) {
@@ -223,11 +223,7 @@ final class DefaultEntities implements Entities, Serializable {
 	@Serial
 	private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
 		stream.defaultReadObject();
-		EntitySerializer.setSerializer(domainType.name(), createSerializer(this));
-	}
-
-	private static EntitySerializer createSerializer(Entities entities) {
-		return new EntitySerializer(entities, STRICT_DESERIALIZATION.getOrThrow());
+		entityDefinitions.values().forEach(EntitySerializer::register);
 	}
 
 	private static void validateReference(ForeignKey foreignKey, Attribute<?> referencedAttribute, EntityDefinition referencedEntity) {

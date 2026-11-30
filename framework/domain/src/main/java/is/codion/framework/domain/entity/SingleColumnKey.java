@@ -30,7 +30,6 @@ import java.io.Serializable;
 import java.util.Collection;
 import java.util.Objects;
 
-import static is.codion.framework.domain.entity.EntitySerializer.serializerForDomain;
 import static java.util.Collections.singletonList;
 
 final class SingleColumnKey implements Entity.Key, Serializable {
@@ -161,12 +160,11 @@ final class SingleColumnKey implements Entity.Key, Serializable {
 
 	@Serial
 	private void writeObject(ObjectOutputStream stream) throws IOException {
-		stream.writeObject(definition.type().domainType().name());
 		EntitySerializer.serialize(this, stream);
 	}
 
 	@Serial
 	private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
-		serializerForDomain((String) stream.readObject()).deserialize(this, stream);
+		EntitySerializer.deserialize(this, stream);
 	}
 }
