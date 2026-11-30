@@ -138,6 +138,17 @@ public class H2DatabaseTest {
 				SQLException exception = assertThrows(SQLException.class, () -> statement.executeQuery(query));
 				assertEquals(ErrorType.TABLE_NOT_FOUND, DATABASE.errorType(exception), query);
 			}
+			// the table, or the schema where that is what is missing, an empty database or not
+			SQLException exception = assertThrows(SQLException.class, () -> statement.executeQuery("select * from missing_table"));
+			assertEquals(message("table_not_found") + ": MISSING_TABLE", DATABASE.exception(exception, SELECT).getMessage());
+			exception = assertThrows(SQLException.class, () -> statement.executeQuery("select * from missing_schema.missing_table"));
+			assertEquals(message("table_not_found") + ": MISSING_SCHEMA", DATABASE.exception(exception, SELECT).getMessage());
+			statement.execute("create table existing_table(id integer)");
+			exception = assertThrows(SQLException.class, () -> statement.executeQuery("select * from missing_table"));
+			assertEquals(message("table_not_found") + ": MISSING_TABLE", DATABASE.exception(exception, SELECT).getMessage());
+			exception = assertThrows(SQLException.class, () -> statement.executeQuery("select * from \"Missing Table\""));
+			assertEquals(message("table_not_found") + ": Missing Table", DATABASE.exception(exception, SELECT).getMessage());
+			assertEquals(message("table_not_found"), DATABASE.exception(new SQLException(null, "42S02", 42102), SELECT).getMessage());
 		}
 	}
 
@@ -731,7 +742,7 @@ public class H2DatabaseTest {
 							failure(connection, "update parent set name = 'abcdefghijklmnop' where id = 1"), UPDATE).getMessage());
 			assertEquals(message("value_too_large") + ": AMOUNT", database.exception(
 							failure(connection, "update parent set amount = 123456.78 where id = 1"), UPDATE).getMessage());
-			assertEquals(message("table_not_found"), database.exception(failure(connection, "select * from missing"), SELECT).getMessage());
+			assertEquals(message("table_not_found") + ": MISSING", database.exception(failure(connection, "select * from missing"), SELECT).getMessage());
 
 			// unrecognized, without the statement
 			SQLException syntax = failure(connection, "selec * from parent");

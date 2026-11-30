@@ -190,6 +190,23 @@ public class OracleDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		OracleDatabase database = new OracleDatabase(URL);
+		// named since Oracle 23, by schema and table
+		assertEquals(message("table_not_found") + ": PROBE.PROBE_MISSING", database.exception(new SQLException(
+						"ORA-00942: table or view \"PROBE\".\"PROBE_MISSING\" does not exist\n\nhttps://docs.oracle.com/error-help/db/ora-00942/",
+						"42000", 942), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": PROBE.Probe Missing", database.exception(new SQLException(
+						"ORA-00942: table or view \"PROBE\".\"Probe Missing\" does not exist\n\nhttps://docs.oracle.com/error-help/db/ora-00942/",
+						"42000", 942), SELECT).getMessage());
+		// and not before
+		assertEquals(message("table_not_found"), database.exception(new SQLException(
+						"ORA-00942: table or view does not exist\n\nhttps://docs.oracle.com/error-help/db/ora-00942/",
+						"42000", 942), SELECT).getMessage());
+		assertEquals(message("table_not_found"), database.exception(new SQLException(null, "42000", 942), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

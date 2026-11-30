@@ -117,7 +117,7 @@ public class MySQLDatabaseTest {
 						new SQLException("Data too long for column 'name' at row 1", "22001", 1406), UPDATE).getMessage());
 		assertEquals(message("value_too_large") + ": amount", database.exception(
 						new SQLException("Out of range value for column 'amount' at row 1", "22003", 1264), UPDATE).getMessage());
-		assertEquals(message("table_not_found"), database.exception(
+		assertEquals(message("table_not_found") + ": db.missing", database.exception(
 						new SQLException("Table 'db.missing' doesn't exist", "42S02", 1146), SELECT).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(
 						new SQLException("SELECT command denied to user 'scott'@'localhost' for table 'parent'", "42000", 1142), SELECT).getMessage());
@@ -151,6 +151,14 @@ public class MySQLDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		MySQLDatabase database = new MySQLDatabase(URL);
+		assertEquals(message("table_not_found") + ": probe.probe_missing", database.exception(new SQLException(
+						"Table 'probe.probe_missing' doesn't exist", "42S02", 1146), SELECT).getMessage());
+		assertEquals(message("table_not_found"), database.exception(new SQLException(null, "42S02", 1146), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

@@ -177,6 +177,10 @@ final class OracleDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// ORA-02290: check constraint (SCHEMA.CONSTRAINT) violated
 				return constraint(message);
+			case TABLE_NOT_FOUND:
+				// ORA-00942: table or view "SCHEMA"."TABLE" does not exist, since Oracle 23
+				// ORA-00942: table or view does not exist, before it
+				return quotedName(message);
 			default:
 				return null;
 		}
@@ -236,6 +240,17 @@ final class OracleDatabase extends AbstractDatabase {
 	/**
 	 * @return the quoted text ending at the given suffix, which starts with the closing quote, null if not found
 	 */
+	// "SCHEMA"."TABLE" as SCHEMA.TABLE, from the first quote to the last, null if not quoted
+	private static @Nullable String quotedName(String message) {
+		int beginIndex = message.indexOf('"');
+		int endIndex = message.lastIndexOf('"');
+		if (beginIndex == -1 || endIndex <= beginIndex) {
+			return null;
+		}
+
+		return message.substring(beginIndex + 1, endIndex).replace("\".\"", ".");
+	}
+
 	private static @Nullable String lastQuoted(String message, String suffix) {
 		int endIndex = message.indexOf(suffix);
 		if (endIndex == -1) {

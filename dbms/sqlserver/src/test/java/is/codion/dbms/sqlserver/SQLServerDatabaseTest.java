@@ -148,7 +148,7 @@ public class SQLServerDatabaseTest {
 		assertEquals(message("value_too_large"), database.exception(new SQLException("String or binary data would be truncated.", "22001", 8152), UPDATE).getMessage());
 		assertEquals(message("value_too_large"), database.exception(new SQLException(
 						"Arithmetic overflow error converting numeric to data type numeric.", "S0008", 8115), UPDATE).getMessage());
-		assertEquals(message("table_not_found"), database.exception(new SQLException("Invalid object name 'missing'.", "S0002", 208), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": missing", database.exception(new SQLException("Invalid object name 'missing'.", "S0002", 208), SELECT).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(new SQLException(
 						"The SELECT permission was denied on the object 'parent', database 'db', schema 'dbo'.", "S0005", 229), SELECT).getMessage());
 		assertEquals(message("row_locked"), database.exception(new SQLException("Lock request time out period exceeded.", "S0001", 1222), SELECT).getMessage());
@@ -176,6 +176,16 @@ public class SQLServerDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		SQLServerDatabase database = new SQLServerDatabase(URL);
+		assertEquals(message("table_not_found") + ": probe_missing", database.exception(new SQLException(
+						"Invalid object name 'probe_missing'.", "S0002", 208), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": dbo.probe_missing", database.exception(new SQLException(
+						"Invalid object name 'dbo.probe_missing'.", "S0002", 208), SELECT).getMessage());
+		assertEquals(message("table_not_found"), database.exception(new SQLException(null, "S0002", 208), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

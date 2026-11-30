@@ -55,6 +55,7 @@ final class PostgreSQLDatabase extends AbstractDatabase {
 	private static final String NOT_PRESENT = "is not present in";
 	private static final String COLUMN = "column \"";
 	private static final String CONSTRAINT = "constraint \"";
+	private static final String RELATION = "relation \"";
 	private static final String DETAIL_KEY = "Detail: Key ";
 	private static final String ALREADY_EXISTS = " already exists.";
 
@@ -164,6 +165,10 @@ final class PostgreSQLDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				//new row for relation "table_name" violates check constraint "table_name_ck"
 				return between(message, CONSTRAINT, "\"");
+			case TABLE_NOT_FOUND:
+				//relation "table_name" does not exist
+				//relation "schema_name.table_name" does not exist
+				return between(message, RELATION, "\"");
 			default:
 				return null;
 		}

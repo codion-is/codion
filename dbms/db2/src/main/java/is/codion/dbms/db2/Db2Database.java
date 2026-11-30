@@ -174,6 +174,9 @@ final class Db2Database extends AbstractDatabase {
 				String constraint = between(message, MESSAGE_TOKENS, ",");
 
 				return constraint == null ? null : constraint.substring(constraint.lastIndexOf('.') + 1);
+			case TABLE_NOT_FOUND:
+				// SQLCODE=-204, SQLSTATE=42704, SQLERRMC=SCHEMA.TABLE, DRIVER=...
+				return between(message, MESSAGE_TOKENS, ",");
 			default:
 				return null;
 		}

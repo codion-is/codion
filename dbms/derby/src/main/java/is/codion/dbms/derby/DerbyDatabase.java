@@ -176,6 +176,9 @@ final class DerbyDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// The check constraint 'PARENT_CK' was violated while performing an INSERT or UPDATE on table '"APP"."PARENT"'.
 				return between(message, "constraint '", "'");
+			case TABLE_NOT_FOUND:
+				// Table/View 'APP.NAME' does not exist.
+				return between(message, "'", "'");
 			default:
 				return null;
 		}

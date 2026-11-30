@@ -143,7 +143,7 @@ public class Db2DatabaseTest {
 		assertEquals(message("check_constraint") + ": PARENT_CK", database.exception(exception(-545, "23513", "DB2INST1.PARENT.PARENT_CK"), UPDATE).getMessage());
 		assertEquals(message("value_too_large"), database.exception(exception(-433, "22001", "abcdefghijklmnop"), UPDATE).getMessage());
 		assertEquals(message("value_too_large"), database.exception(exception(-413, "22003", "null"), UPDATE).getMessage());
-		assertEquals(message("table_not_found"), database.exception(exception(-204, "42704", "DB2INST1.MISSING"), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": DB2INST1.MISSING", database.exception(exception(-204, "42704", "DB2INST1.MISSING"), SELECT).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(exception(-551, "42501", "SCOTT;SELECT;DB2INST1.PARENT"), SELECT).getMessage());
 		// a lock timeout, reason code 68, or a deadlock, reason code 2, no longer a query timeout
 		assertSame(DatabaseException.class, database.exception(exception(-911, "40001", "68"), UPDATE).getClass());
@@ -170,6 +170,14 @@ public class Db2DatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		Db2Database database = new Db2Database(URL);
+		assertEquals(message("table_not_found") + ": DB2INST1.PROBE_MISSING",
+						database.exception(exception(-204, "42704", "DB2INST1.PROBE_MISSING"), SELECT).getMessage());
+		assertEquals(message("table_not_found"), database.exception(new SQLException(null, "42704", -204), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

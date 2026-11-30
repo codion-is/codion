@@ -322,6 +322,10 @@ final class SQLiteDatabase extends AbstractDatabase {
 			// [SQLITE_CONSTRAINT_CHECK] A CHECK constraint failed (CHECK constraint failed: parent_ck)
 			return between(message, CHECK_FAILED, ")");
 		}
+		if (errorType == ErrorType.TABLE_NOT_FOUND && message != null) {
+			// [SQLITE_ERROR] SQL error or missing database (no such table: name)
+			return between(message, NO_SUCH_TABLE, ")");
+		}
 
 		return null;
 	}

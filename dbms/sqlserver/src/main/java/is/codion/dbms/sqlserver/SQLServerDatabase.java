@@ -223,6 +223,9 @@ final class SQLServerDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// The UPDATE statement conflicted with the CHECK constraint "table_ck". The conflict occurred in ...
 				return between(message, CONSTRAINT, "\"");
+			case TABLE_NOT_FOUND:
+				// Invalid object name 'dbo.name'.
+				return between(message, "'", "'");
 			default:
 				return null;
 		}

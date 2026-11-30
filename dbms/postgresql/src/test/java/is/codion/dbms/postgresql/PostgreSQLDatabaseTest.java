@@ -164,6 +164,19 @@ public class PostgreSQLDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		PostgreSQLDatabase database = new PostgreSQLDatabase(URL);
+		// the relation, as the database names it, the schema included where it was
+		assertEquals(message("table_not_found") + ": probe_missing", database.exception(new SQLException(
+						"ERROR: relation \"probe_missing\" does not exist\n  Position: 15", "42P01"), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": public.probe_missing", database.exception(new SQLException(
+						"ERROR: relation \"public.probe_missing\" does not exist\n  Position: 15", "42P01"), SELECT).getMessage());
+		// a translated message has no detail
+		assertEquals(message("table_not_found"), database.exception(new SQLException(
+						"FEHLER: Relation \u00BBprobe_missing\u00AB existiert nicht", "42P01"), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

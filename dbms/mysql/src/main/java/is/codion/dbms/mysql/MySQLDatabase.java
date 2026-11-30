@@ -137,6 +137,9 @@ final class MySQLDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// Check constraint 'table_ck' is violated.
 				return between(message, CHECK_CONSTRAINT, "'");
+			case TABLE_NOT_FOUND:
+				// Table 'db.name' doesn't exist
+				return between(message, "'", "'");
 			default:
 				return null;
 		}

@@ -158,7 +158,7 @@ public class DerbyDatabaseTest {
 						"The check constraint 'PARENT_CK' was violated while performing an INSERT or UPDATE on table '\"APP\".\"PARENT\"'.", "23513", 30000), UPDATE).getMessage());
 		assertEquals(message("value_too_large"), database.exception(new SQLException(
 						"A truncation error was encountered trying to shrink VARCHAR 'abcdefghijklmnop' to length 10.", "22001", 30000), UPDATE).getMessage());
-		assertEquals(message("table_not_found"), database.exception(new SQLException("Table/View 'MISSING' does not exist.", "42X05", 30000), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": MISSING", database.exception(new SQLException("Table/View 'MISSING' does not exist.", "42X05", 30000), SELECT).getMessage());
 		assertEquals(message("row_locked"), database.exception(new SQLException("A lock could not be obtained within the time requested", "40XL1", 30000), UPDATE).getMessage());
 		assertEquals(message("deadlock"), database.exception(new SQLException("A lock could not be obtained due to a deadlock, cycle of locks and waiters is: "
 						+ "Lock : ROW, PARENT, (1,7) ... The selected victim is XID : 200.", "40001", 30000), UPDATE).getMessage());
@@ -171,6 +171,14 @@ public class DerbyDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		DerbyDatabase database = new DerbyDatabase(URL);
+		assertEquals(message("table_not_found") + ": APP.PROBE_MISSING", database.exception(new SQLException(
+						"Table/View 'APP.PROBE_MISSING' does not exist.", "42X05", 30000), SELECT).getMessage());
+		assertEquals(message("table_not_found"), database.exception(new SQLException(null, "42X05", 30000), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}

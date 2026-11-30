@@ -142,6 +142,9 @@ final class MariaDBDatabase extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// CONSTRAINT `table_ck` failed for `db`.`table`
 				return between(message, CONSTRAINT, "`");
+			case TABLE_NOT_FOUND:
+				// Table 'db.name' doesn't exist
+				return between(message, "'", "'");
 			default:
 				return null;
 		}

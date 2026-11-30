@@ -11,23 +11,33 @@ Codion Change Log
 - Database.maximumCompositeKeys() added, the maximum number of keys of more than one column to use in a statement, a condition on such keys being one branch a key, of which a database may handle far fewer than it does parameters.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, maximumParameters() now 4,000, where it reported no maximum, selecting or deleting by 40,000 keys, or selecting rows referencing as many, failing, as did 10,000 keys of two columns, the statement too complex.
+- Db2Database, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.derby
 - DerbyDatabase bug fixed, maximumParameters() now 100, where it reported no maximum, selecting or deleting by 500 keys of two columns, or selecting rows referencing as many, failing, the statement too complex, 20,000 keys of a single column taking over a minute, a fraction of a second when divided between statements of 100.
+- DerbyDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.h2
 - H2Database bug fixed, maximumParameters() now 100,000, where it reported no maximum, selecting or deleting by more keys, or selecting rows referencing as many, failing.
+- H2Database, a table not found is now named in the exception, its detail, or the schema where that is what is missing, where the message named no table.
 ### is.codion.dbms.hsqldb
 - HSQLDatabase bug fixed, maximumParameters() now 1,000, where it reported no maximum, selecting or deleting by 10,000 keys of two columns, or selecting rows referencing as many, failing.
 ### is.codion.dbms.mariadb
 - MariaDBDatabase.maximumParameters() now 2,000, where it reported no maximum, selecting or deleting by 10,000 keys of two columns, or selecting rows referencing as many, taking over half a minute, a fraction of a second when divided between statements of 2,000.
+- MariaDBDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.mysql
 - MySQLDatabase.maximumParameters() now 2,000, where it reported no maximum, selecting or deleting by 40,000 keys of two columns, or selecting rows referencing as many, taking close to a minute, a second when divided between statements of 2,000.
+- MySQLDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.oracle
 - OracleDatabase.maximumParameters() now 4,000, where it was 65,535, the number Oracle accepts, a statement of which takes it minutes to parse, selecting or deleting by 20,000 keys, or selecting rows referencing as many, taking seconds, a fraction of a second when divided between statements of 4,000.
+- OracleDatabase, a table not found is now named in the exception, its detail, since Oracle 23, which names it, where the message named no table.
+### is.codion.dbms.postgresql
+- PostgreSQLDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase now turns cache spill off in a rollback journal mode only, PRAGMA cache_spill, a large transaction on a database in WAL mode writing the log as its cache fills, which readers ignore until it commits, rather than held in memory.
 - SQLiteDatabase bug fixed, maximumParameters() now 1,000, where it reported no maximum, selecting or deleting by more than 1,000 keys of more than one column, or selecting rows referencing as many, failing, expression tree is too large, a condition on such keys being one branch a key, as did more than 100,000 keys of a single column.
+- SQLiteDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.dbms.sqlserver
 - SQLServerDatabase.maximumCompositeKeys() implemented, 100, selecting or deleting by 40,000 keys of two columns, or selecting rows referencing as many, taking ten seconds as statements of a thousand keys, a fraction of a second as statements of a hundred.
+- SQLServerDatabase, a table not found is now named in the exception, its detail, where the message named no table.
 ### is.codion.swing.common.ui
 - LabelBuilder.builder(String) removed.
 ### is.codion.framework.domain

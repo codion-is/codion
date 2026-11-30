@@ -172,6 +172,11 @@ final class H2Database extends AbstractDatabase {
 			case CHECK_CONSTRAINT:
 				// Check constraint violation: "TABLE_CK: "; SQL statement: ...
 				return between(message, CONSTRAINT_VIOLATION, ":");
+			case TABLE_NOT_FOUND:
+				// Table "NAME" not found; SQL statement: ...
+				// Table "NAME" not found (this database is empty); SQL statement: ...
+				// Schema "NAME" not found; SQL statement: ..., the schema being what is missing
+				return between(message, "\"", "\"");
 			default:
 				return null;
 		}

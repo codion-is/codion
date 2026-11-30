@@ -144,7 +144,7 @@ public class SQLiteDatabaseTest {
 		SQLException check = new SQLException("[SQLITE_CONSTRAINT_CHECK] A CHECK constraint failed (CHECK constraint failed: parent_ck)", null, 19);
 		assertSame(DatabaseException.class, database.exception(check, UPDATE).getClass());
 		assertEquals(message("check_constraint") + ": parent_ck", database.exception(check, UPDATE).getMessage());
-		assertEquals(message("table_not_found"), database.exception(new SQLException(
+		assertEquals(message("table_not_found") + ": missing", database.exception(new SQLException(
 						"[SQLITE_ERROR] SQL error or missing database (no such table: missing)", null, 1), SELECT).getMessage());
 		assertEquals(message("row_locked"), database.exception(new SQLException(
 						"[SQLITE_BUSY] The database file is locked (database is locked)", null, 5), UPDATE).getMessage());
@@ -156,6 +156,16 @@ public class SQLiteDatabaseTest {
 	}
 
 	// independent of the default locale
+	@Test
+	void tableNotFoundDetail() {
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:/path/to/file.db");
+		// the table, as the database names it, the schema included where it was
+		assertEquals(message("table_not_found") + ": probe_missing", database.exception(new SQLException(
+						"[SQLITE_ERROR] SQL error or missing database (no such table: probe_missing)", null, 1), SELECT).getMessage());
+		assertEquals(message("table_not_found") + ": main.probe_missing", database.exception(new SQLException(
+						"[SQLITE_ERROR] SQL error or missing database (no such table: main.probe_missing)", null, 1), SELECT).getMessage());
+	}
+
 	private static String message(String key) {
 		return ResourceBundle.getBundle(DatabaseException.class.getName()).getString(key);
 	}
