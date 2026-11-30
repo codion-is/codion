@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -262,6 +263,73 @@ public final class AttributeDefinitionTest {
 						.captionResource("invalid_key"));
 		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.integerColumn("i18n").as().column()
 						.mnemonicResource("invalid_key.mnemonic"));
+	}
+
+	@Test
+	void dateTimePatternSerialized() throws IOException, ClassNotFoundException {
+		LocalDate date = LocalDate.of(2026, 11, 30);
+		Locale locale = Locale.getDefault();
+		try {
+			Locale.setDefault(new Locale("en", "US"));
+			LocaleDateTimePattern localePattern = LocaleDateTimePattern.builder()
+							.delimiterDot()
+							.yearFourDigits()
+							.build();
+			AttributeDefinition<LocalDate> given = ENTITY_TYPE.localDateColumn("given").as().column()
+							.dateTimePattern("yyyy/MM")
+							.build();
+			AttributeDefinition<LocalDate> byLocale = ENTITY_TYPE.localDateColumn("by_locale").as().column()
+							.dateTimePattern(localePattern)
+							.build();
+			assertEquals("yyyy/MM", given.dateTimePattern().orElse(null));
+			assertEquals("2026/11", given.formatted(date));
+			assertEquals("MM.dd.yyyy", byLocale.dateTimePattern().orElse(null));
+			assertEquals("11.30.2026", byLocale.formatted(date));
+
+			byte[] serializedGiven = Serializer.serialize(given);
+			byte[] serializedByLocale = Serializer.serialize(byLocale);
+			// As received by a client of another locale
+			Locale.setDefault(new Locale("is", "IS"));
+			given = Serializer.deserialize(serializedGiven);
+			byLocale = Serializer.deserialize(serializedByLocale);
+			// A pattern given is the pattern received
+			assertEquals("yyyy/MM", given.dateTimePattern().orElse(null));
+			assertEquals("2026/11", given.formatted(date));
+			// One by locale is resolved by the locale of the one receiving it
+			assertEquals("dd.MM.yyyy", byLocale.dateTimePattern().orElse(null));
+			assertEquals("30.11.2026", byLocale.formatted(date));
+		}
+		finally {
+			Locale.setDefault(locale);
+		}
+	}
+
+	@Test
+	void dateTimePatternReplaced() {
+		LocaleDateTimePattern dots = LocaleDateTimePattern.builder()
+						.delimiterDot()
+						.build();
+		LocaleDateTimePattern dashes = LocaleDateTimePattern.builder()
+						.delimiterDash()
+						.build();
+		// Calling it again replaces
+		AttributeDefinition<LocalDate> definition = ENTITY_TYPE.localDateColumn("date").as().column()
+						.dateTimePattern(dots)
+						.dateTimePattern(dashes)
+						.build();
+		assertEquals(dashes.dateTimePattern(), definition.dateTimePattern().orElse(null));
+		definition = ENTITY_TYPE.localDateColumn("date").as().column()
+						.dateTimePattern("yyyy/MM")
+						.dateTimePattern("yyyy")
+						.build();
+		assertEquals("yyyy", definition.dateTimePattern().orElse(null));
+		// The two are mutually exclusive
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.localDateColumn("date").as().column()
+						.dateTimePattern(dots)
+						.dateTimePattern("yyyy"));
+		assertThrows(IllegalStateException.class, () -> ENTITY_TYPE.localDateColumn("date").as().column()
+						.dateTimePattern("yyyy")
+						.dateTimePattern(dots));
 	}
 
 	@Test

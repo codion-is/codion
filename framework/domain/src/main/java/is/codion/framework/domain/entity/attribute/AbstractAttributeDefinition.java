@@ -68,12 +68,16 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 	private final @Nullable String description;
 	private final char mnemonic;
 	private final @Nullable Format format;
+	// The pattern as given, part of a definition a client receives from a server
+	private final @Nullable String dateTimePattern;
 	private final @Nullable LocaleDateTimePattern localeDateTimePattern;
 	private final RoundingMode roundingMode;
 	private transient @Nullable String resourceCaption;
 	private transient @Nullable Character resourceMnemonic;
 	private transient @Nullable String resourceDescription;
-	private transient @Nullable String dateTimePattern;
+	// The locale pattern or the default one as resolved, by the locale and configuration of the JVM using
+	// this definition, a client's for a definition received from a server, hence transient
+	private transient @Nullable String resolvedDateTimePattern;
 	private transient @Nullable DateTimeFormatter dateTimeFormatter;
 	private @Nullable Comparator<T> comparator;
 
@@ -92,10 +96,9 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		this.mnemonic = builder.mnemonic;
 		this.comparator = builder.comparator;
 		this.format = builder.format;
+		this.dateTimePattern = builder.dateTimePattern;
 		this.localeDateTimePattern = builder.localeDateTimePattern;
 		this.roundingMode = builder.roundingMode;
-		this.dateTimePattern = builder.dateTimePattern;
-		this.dateTimeFormatter = builder.dateTimeFormatter;
 	}
 
 	@Override
@@ -250,11 +253,14 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 	}
 
 	private @Nullable String dateTimePatternInternal() {
-		if (dateTimePattern == null) {
-			dateTimePattern = localeDateTimePattern == null ? defaultDateTimePattern() : localeDateTimePattern.dateTimePattern();
+		if (dateTimePattern != null) {
+			return dateTimePattern;
+		}
+		if (resolvedDateTimePattern == null) {
+			resolvedDateTimePattern = localeDateTimePattern == null ? defaultDateTimePattern() : localeDateTimePattern.dateTimePattern();
 		}
 
-		return dateTimePattern;
+		return resolvedDateTimePattern;
 	}
 
 	private @Nullable DateTimeFormatter dateTimeFormatterInternal() {
@@ -361,7 +367,6 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		private @Nullable LocaleDateTimePattern localeDateTimePattern;
 		private RoundingMode roundingMode;
 		private @Nullable String dateTimePattern;
-		private @Nullable DateTimeFormatter dateTimeFormatter;
 		private @Nullable Comparator<T> comparator;
 
 		AbstractAttributeDefinitionBuilder(Attribute<T> attribute) {
@@ -466,8 +471,9 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 			if (this.localeDateTimePattern != null) {
 				throw new IllegalStateException("localeDateTimePattern has already been set for attribute: " + attribute());
 			}
+			// validates the pattern
+			ofPattern(dateTimePattern);
 			this.dateTimePattern = dateTimePattern;
-			this.dateTimeFormatter = ofPattern(dateTimePattern);
 			return self();
 		}
 
@@ -481,8 +487,6 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 				throw new IllegalStateException("dateTimePattern has already been set for attribute: " + attribute());
 			}
 			this.localeDateTimePattern = dateTimePattern;
-			this.dateTimePattern = dateTimePattern.dateTimePattern();
-			this.dateTimeFormatter = dateTimePattern.formatter();
 			return self();
 		}
 
