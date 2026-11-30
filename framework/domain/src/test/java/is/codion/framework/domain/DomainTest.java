@@ -18,8 +18,10 @@
  */
 package is.codion.framework.domain;
 
+import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.TestDomain.Detail;
 import is.codion.framework.domain.entity.EntityType;
+import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.ConditionType;
@@ -41,6 +43,7 @@ import java.util.List;
 
 import static is.codion.framework.domain.TestDomain.DOMAIN;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -240,6 +243,56 @@ public class DomainTest {
 		assertThrows(IllegalArgumentException.class, () -> domainType.entityType("without_bundle", DomainTest.class));
 		assertSame(withoutBundle, domainType.entityType("without_bundle"));
 		assertFalse(withoutBundle.resourceBundleName().isPresent());
+	}
+
+	@Test
+	void messagesNameWhatIsWrong() {
+		EntityType entityType = DOMAIN.entityType("test.messages");
+		EntityType otherType = DOMAIN.entityType("test.messages_other");
+		EntityType thirdType = DOMAIN.entityType("test.messages_third");
+		Column<Integer> id = entityType.integerColumn("id");
+		Column<String> name = entityType.stringColumn("name");
+		Column<Integer> otherId = entityType.integerColumn("other_id");
+		Column<Integer> otherTypeId = otherType.integerColumn("id");
+		Column<Integer> thirdTypeId = thirdType.integerColumn("id");
+		Attribute<String> derived = entityType.stringAttribute("derived");
+		ForeignKey foreignKey = entityType.foreignKey("other_fk", otherId, otherTypeId);
+
+		assertMessage(() -> name.as().column().range(0, 1), "test.messages.name");
+		assertMessage(() -> derived.as().derived().from(otherTypeId).with(values -> ""),
+						"test.messages.derived", "test.messages_other.id");
+		assertMessage(() -> derived.as().derived().from(derived).with(values -> ""), "test.messages.derived");
+		assertMessage(() -> derived.as().denormalized().from(otherType.entityAttribute("entity")).using(name),
+						"test.messages.derived", "test.messages_other.entity");
+		assertMessage(() -> entityType.entityAttribute("entity").as().denormalized().from(entityType.entityAttribute("entity"))
+						.using(otherType.entityAttribute("entity")), "test.messages.entity");
+		assertMessage(() -> derived.as().denormalized().from(foreignKey).using(name),
+						"test.messages.name", "entity test.messages_other");
+		assertMessage(() -> foreignKey.as().foreignKey().include(name),
+						"test.messages.name", "test.messages.other_fk", "test.messages_other");
+		assertMessage(() -> otherType.foreignKey("stray_fk", otherId, otherTypeId), "stray_fk", "test.messages.other_id");
+		assertMessage(() -> entityType.foreignKey("two_fk", asList(
+										ForeignKey.reference(id, otherTypeId),
+										ForeignKey.reference(otherId, thirdTypeId))),
+						"two_fk", "test.messages_other", "test.messages_third");
+		assertMessage(() -> ForeignKey.reference(id, id), "test.messages.id");
+		assertMessage(() -> entityType.as().attributes(id.as().primaryKey(), name.as().primaryKey()),
+						"test.messages.name", "entity test.messages");
+		assertMessage(() -> name.as().column().items(asList(Item.item("A", "One"), Item.item("B", "Two"), Item.item("A", "Three"))),
+						"test.messages.name", "[A]");
+		assertMessage(() -> entityType.as().attributes(id.as().primaryKey(),
+										derived.as().derived().from(name).with(values -> "")),
+						"test.messages.name", "test.messages.derived", "entity test.messages");
+		assertMessage(() -> domain.add(entityType.as().attributes(id.as().primaryKey(), otherId.as().column(),
+										foreignKey.as().foreignKey()).build()),
+						"test.messages_other", "validateForeignKeys");
+	}
+
+	private static void assertMessage(org.junit.jupiter.api.function.Executable executable, String... parts) {
+		String message = assertThrows(RuntimeException.class, executable).getMessage();
+		for (String part : parts) {
+			assertTrue(message.contains(part), "'" + part + "' not in: " + message);
+		}
 	}
 
 	@Test

@@ -200,7 +200,8 @@ final class DefaultEntities implements Entities, Serializable {
 			if (referencedEntity == null && validateForeignKeys) {
 				throw new IllegalArgumentException("Entity '" + referencedType
 								+ "' referenced by entity '" + entityType + "' via foreign key '"
-								+ foreignKey + "' has not been defined");
+								+ foreignKey + "' has not been defined. A referenced entity is added before the entity referencing it, "
+								+ "entities referencing each other being added with foreign key validation off, see DomainModel.validateForeignKeys()");
 			}
 			if (referencedEntity != null) {
 				validateReferences(definition, foreignKey, referencedEntity);

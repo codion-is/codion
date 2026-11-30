@@ -49,6 +49,7 @@ Codion Change Log
 - EntityDefinition.Builder.orderBy() now throws an IllegalArgumentException for a column which is not a column of the entity, where it was accepted, the first select ordered by it failing.
 - EntityDefinition.Builder.formatter(Attribute) now throws an IllegalArgumentException for an attribute which is not part of the entity, where it was accepted, toString() then throwing.
 - DomainType.entityType(String, String) and entityType(String, Class) bug fixed, an entity type already defined with another resource bundle, or without one, is now refused, where the one defined was returned and the bundle given dropped, the captions depending on which was defined first.
+- The exceptions thrown for a misdefined attribute, foreign key or entity now name the attribute, foreign key and entity involved, where several named none, and the one for a foreign key referencing an entity not yet defined now says what to do. An item list with duplicates now lists the duplicate values, where it listed the captions of all items.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

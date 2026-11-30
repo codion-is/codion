@@ -36,9 +36,12 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -369,7 +372,7 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		@Override
 		public final B range(@Nullable Number minimum, @Nullable Number maximum) {
 			if (!attribute().type().isNumeric()) {
-				throw new IllegalStateException("range is only applicable to numerical attributes");
+				throw new IllegalStateException("range is only applicable to numerical attributes: " + attribute());
 			}
 			if (maximum != null && minimum != null && maximum.doubleValue() < minimum.doubleValue()) {
 				throw new IllegalArgumentException("minimum value must be smaller than maximum value: " + attribute());
@@ -388,7 +391,7 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 
 		@Override
 		public final B items(List<Item<T>> items) {
-			this.items = validateItems(items);
+			this.items = validateItems(items, attribute());
 			return self();
 		}
 
@@ -407,11 +410,16 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 			return self();
 		}
 
-		private static <T> List<Item<T>> validateItems(List<Item<T>> items) {
-			if (requireNonNull(items).size() != items.stream()
-							.distinct()
-							.count()) {
-				throw new IllegalArgumentException("Item list contains duplicate values: " + items);
+		private static <T> List<Item<T>> validateItems(List<Item<T>> items, Attribute<T> attribute) {
+			Set<T> values = new HashSet<>();
+			Set<T> duplicates = new LinkedHashSet<>();
+			for (Item<T> item : requireNonNull(items)) {
+				if (!values.add(item.get())) {
+					duplicates.add(item.get());
+				}
+			}
+			if (!duplicates.isEmpty()) {
+				throw new IllegalArgumentException("Item list for attribute " + attribute + " contains duplicate values: " + duplicates);
 			}
 
 			return unmodifiableList(new ArrayList<>(items));

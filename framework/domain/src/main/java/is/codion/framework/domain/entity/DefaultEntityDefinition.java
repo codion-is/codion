@@ -683,7 +683,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.map(DerivedAttributeDefinition.class::cast)
 							.forEach(derived -> {
 								List<Attribute<?>> sources = derived.sources();
-								validateSourceAttributes(sources);
+								validateSourceAttributes(derived.attribute(), sources);
 								for (Attribute<?> source : sources) {
 									derivedAttributeMap.computeIfAbsent(source, attribute -> new HashSet<>()).add(derived.attribute());
 								}
@@ -707,10 +707,11 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.collect(toList());
 		}
 
-		private void validateSourceAttributes(List<Attribute<?>> sourceAttributes) {
+		private void validateSourceAttributes(Attribute<?> derivedAttribute, List<Attribute<?>> sourceAttributes) {
 			sourceAttributes.forEach(sourceAttribute -> {
 				if (!attributeMap.containsKey(sourceAttribute)) {
-					throw new IllegalArgumentException("Source attribute " + sourceAttribute + " is not part of entity");
+					throw new IllegalArgumentException("Source attribute " + sourceAttribute + " of derived attribute "
+									+ derivedAttribute + " is not part of entity " + entityType);
 				}
 			});
 		}
@@ -779,7 +780,8 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 				if (definition instanceof ColumnDefinition && ((ColumnDefinition<?>) definition).primaryKey()) {
 					Integer index = ((ColumnDefinition<?>) definition).keyIndex();
 					if (usedPrimaryKeyIndexes.contains(index)) {
-						throw new IllegalArgumentException("Primary key index " + index + " in column " + definition + " has already been used");
+						throw new IllegalArgumentException("Primary key index " + index + " of column " + definition.attribute()
+										+ " has already been used in entity " + entityType);
 					}
 					usedPrimaryKeyIndexes.add(index);
 				}

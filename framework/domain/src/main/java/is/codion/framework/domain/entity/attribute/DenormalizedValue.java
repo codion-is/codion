@@ -41,7 +41,8 @@ final class DenormalizedValue<T> implements DerivedValue<T> {
 		if (entityAttribute instanceof ForeignKey) {
 			EntityType referencedType = ((ForeignKey) entityAttribute).referencedType();
 			if (!denormalizedAttribute.entityType().equals(referencedType)) {
-				throw new IllegalArgumentException("Denormalized attribute " + denormalizedAttribute + " must be from entity" + referencedType);
+				throw new IllegalArgumentException("Denormalized attribute " + denormalizedAttribute + " must be from entity " + referencedType
+								+ ", referenced by " + entityAttribute);
 			}
 		}
 		this.entityAttribute = entityAttribute;

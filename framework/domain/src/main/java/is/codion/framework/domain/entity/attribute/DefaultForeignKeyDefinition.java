@@ -133,7 +133,8 @@ final class DefaultForeignKeyDefinition extends AbstractAttributeDefinition<Enti
 			Set<Attribute<?>> attributeSet = new HashSet<>();
 			for (Attribute<?> attribute : requireNonNull(attributes)) {
 				if (!attribute.entityType().equals(referencedType)) {
-					throw new IllegalArgumentException("Attribute must be part of the referenced entity");
+					throw new IllegalArgumentException("Attribute " + attribute + " is not part of the entity "
+									+ referencedType + ", referenced by foreign key: " + super.attribute());
 				}
 				attributeSet.add(attribute);
 			}

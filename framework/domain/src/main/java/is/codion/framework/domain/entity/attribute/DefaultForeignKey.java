@@ -167,12 +167,12 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 		List<Reference<?>> referenceList = new ArrayList<>(references.size());
 		for (Reference<?> reference : references) {
 			if (!entityType().equals(reference.column().entityType())) {
-				throw new IllegalArgumentException("Entity type " + entityType() +
-								" expected, got " + reference.column().entityType());
+				throw new IllegalArgumentException("Column " + reference.column() + " of foreign key " + name()
+								+ " is not from the entity of the foreign key: " + entityType());
 			}
 			if (!referencedEntityType.equals(reference.referenced().entityType())) {
-				throw new IllegalArgumentException("Entity type " + referencedEntityType +
-								" expected, got " + reference.referenced().entityType());
+				throw new IllegalArgumentException("Foreign key " + name() + " references more than one entity: "
+								+ referencedEntityType + " and " + reference.referenced().entityType());
 			}
 			if (referenceList.stream().anyMatch(existingReference -> existingReference.column().equals(reference.column()))) {
 				throw new IllegalArgumentException("Foreign key already contains a reference for column: " + reference.column());
@@ -194,7 +194,7 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 
 		DefaultReference(Column<T> column, Column<T> referenced) {
 			if (requireNonNull(column).equals(requireNonNull(referenced))) {
-				throw new IllegalArgumentException("column and foreign column may not be the same");
+				throw new IllegalArgumentException("A column may not reference itself: " + column);
 			}
 			this.column = column;
 			this.referenced = referenced;

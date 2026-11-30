@@ -122,10 +122,11 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 			this.derivedValue = requireNonNull(derivedValue);
 			for (Attribute<?> sourceAttribute : sources) {
 				if (!attribute.entityType().equals(sourceAttribute.entityType())) {
-					throw new IllegalArgumentException("Source attribute must be from same entity as the derived attribute");
+					throw new IllegalArgumentException("Source attribute " + sourceAttribute
+									+ " must be from the same entity as the derived attribute: " + attribute);
 				}
 				if (attribute.equals(sourceAttribute)) {
-					throw new IllegalArgumentException("Attribute can not be derived from itself");
+					throw new IllegalArgumentException("Attribute can not be derived from itself: " + attribute);
 				}
 			}
 			this.sources = unmodifiableList(new ArrayList<>(sources));
@@ -185,10 +186,11 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 																									Attribute<T> denormalized) {
 			super(attribute);
 			if (!attribute.entityType().equals(source.entityType())) {
-				throw new IllegalArgumentException("Source attribute must be from same entity as the denormalized attribute");
+				throw new IllegalArgumentException("Source attribute " + source
+								+ " must be from the same entity as the denormalized attribute: " + attribute);
 			}
 			if (attribute.equals(source)) {
-				throw new IllegalArgumentException("Attribute can not be denormalized from itself");
+				throw new IllegalArgumentException("Attribute can not be denormalized from itself: " + attribute);
 			}
 			this.source = source;
 			this.denormalizedValue = new DenormalizedValue<>(source, denormalized);
