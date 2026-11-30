@@ -460,6 +460,7 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		 * Sets the order by clause for this entity type.
 		 * @param orderBy the order by clause
 		 * @return this {@link Builder} instance
+		 * @throws IllegalArgumentException in case the order by clause is based on a column which is not a column of this entity
 		 */
 		Builder orderBy(OrderBy orderBy);
 
@@ -486,6 +487,7 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		 *         .build()); // @end}
 		 * @param attribute the attribute which value to use when formatting
 		 * @return this {@link Builder} instance
+		 * @throws IllegalArgumentException in case the attribute is not part of this entity
 		 */
 		Builder formatter(Attribute<?> attribute);
 

@@ -977,7 +977,13 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 		@Override
 		public Builder orderBy(OrderBy orderBy) {
-			this.orderBy = requireNonNull(orderBy);
+			for (OrderBy.OrderByColumn orderByColumn : requireNonNull(orderBy).columns()) {
+				if (!(attributes.attributeMap.get(orderByColumn.column()) instanceof ColumnDefinition)) {
+					throw new IllegalArgumentException("Order by column " + orderByColumn.column()
+									+ " is not a column of entity: " + attributes.entityType);
+				}
+			}
+			this.orderBy = orderBy;
 			return this;
 		}
 
@@ -1001,6 +1007,9 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 		@Override
 		public Builder formatter(Attribute<?> attribute) {
+			if (!attributes.attributeMap.containsKey(requireNonNull(attribute))) {
+				throw new IllegalArgumentException("Attribute " + attribute + " not found in entity: " + attributes.entityType);
+			}
 			return formatter(EntityFormatter.builder()
 							.value(attribute)
 							.build());

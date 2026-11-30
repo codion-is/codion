@@ -500,6 +500,52 @@ public class DefaultEntityDefinitionTest {
 	}
 
 	@Test
+	void orderByColumnNotInEntity() {
+		EntityType entityType = DOMAIN_TYPE.entityType("orderByColumn");
+		EntityType otherType = DOMAIN_TYPE.entityType("orderByColumnOther");
+		Column<Integer> id = entityType.integerColumn("id");
+		Column<String> name = entityType.stringColumn("name");
+		// a column of another entity
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(id.as().primaryKey(), name.as().column())
+						.orderBy(OrderBy.ascending(otherType.stringColumn("name"))));
+		// a column of this one, not defined
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(id.as().primaryKey())
+						.orderBy(OrderBy.ascending(name)));
+		// one defined, but not as a column
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(id.as().primaryKey(), name.as().attribute())
+						.orderBy(OrderBy.ascending(name)));
+		EntityDefinition definition = entityType.as()
+						.attributes(id.as().primaryKey(), name.as().column())
+						.orderBy(OrderBy.ascending(name))
+						.build();
+		assertEquals(name, definition.orderBy().orElseThrow(IllegalStateException::new).columns().get(0).column());
+	}
+
+	@Test
+	void formatterAttributeNotInEntity() {
+		EntityType entityType = DOMAIN_TYPE.entityType("formatterAttribute");
+		EntityType otherType = DOMAIN_TYPE.entityType("formatterAttributeOther");
+		Column<Integer> id = entityType.integerColumn("id");
+		Column<String> name = entityType.stringColumn("name");
+		// an attribute of another entity
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(id.as().primaryKey(), name.as().column())
+						.formatter(otherType.stringColumn("name")));
+		// one of this entity, not defined
+		assertThrows(IllegalArgumentException.class, () -> entityType.as()
+						.attributes(id.as().primaryKey())
+						.formatter(name));
+		EntityDefinition definition = entityType.as()
+						.attributes(id.as().primaryKey(), name.as().column())
+						.formatter(name)
+						.build();
+		assertEquals("name", definition.entity(java.util.Collections.singletonMap(name, "name")).toString());
+	}
+
+	@Test
 	void nullKeyGenerator() {
 		EntityType entityType = DOMAIN_TYPE.entityType("nullKeyGenerator");
 		class TestDomain extends DomainModel {
