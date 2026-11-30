@@ -35,7 +35,7 @@ public sealed interface DomainType permits DefaultDomainType {
 
 	/**
 	 * Instantiates a {@link EntityType} associated with this domain type.
-	 * If this entity type has been defined previously that instance is returned.
+	 * If this entity type has been defined previously that instance is returned, with its resource bundle, if any.
 	 * @param name the entity type name
 	 * @return a {@link EntityType} with the given name
 	 */
@@ -43,22 +43,26 @@ public sealed interface DomainType permits DefaultDomainType {
 
 	/**
 	 * Instantiates a {@link EntityType} associated with this domain type.
-	 * If this entity type has been defined previously that instance is returned.
+	 * If this entity type has been defined previously, with the same resource bundle, that instance is returned.
 	 * <p>The bundle's base name is the class's name, read at runtime, so in an application minified by R8 or ProGuard,
 	 * an Android release for example, the class must keep its name, by a rule of the application's own, or the bundle
 	 * is not found.
 	 * @param name the entity type name
 	 * @param resourceBundleClass the class to use as base name of the resource bundle to use for captions
 	 * @return a {@link EntityType} with the given name
+	 * @throws IllegalArgumentException in case this entity type has been defined previously, with another
+	 * resource bundle or without one
 	 */
 	EntityType entityType(String name, Class<?> resourceBundleClass);
 
 	/**
 	 * Instantiates a {@link EntityType} associated with this domain type.
-	 * If this entity type has been defined previously that instance is returned.
+	 * If this entity type has been defined previously, with the same resource bundle, that instance is returned.
 	 * @param name the entity type name
 	 * @param resourceBundleName the name of a resource bundle to use for captions
 	 * @return a {@link EntityType} with the given name
+	 * @throws IllegalArgumentException in case this entity type has been defined previously, with another
+	 * resource bundle or without one
 	 */
 	EntityType entityType(String name, String resourceBundleName);
 

@@ -65,8 +65,16 @@ final class DefaultDomainType implements DomainType, Serializable {
 
 	@Override
 	public EntityType entityType(String name, String resourceBundleName) {
-		return entityTypes().computeIfAbsent(requireNonNull(name), entityTypeName ->
+		requireNonNull(resourceBundleName);
+		EntityType entityType = entityTypes().computeIfAbsent(requireNonNull(name), entityTypeName ->
 						EntityType.entityType(entityTypeName, this, resourceBundleName));
+		String definedResourceBundleName = entityType.resourceBundleName().orElse(null);
+		if (!resourceBundleName.equals(definedResourceBundleName)) {
+			throw new IllegalArgumentException("Entity type '" + name + "' has already been defined, "
+							+ (definedResourceBundleName == null ? "without a resource bundle" : "with resource bundle: " + definedResourceBundleName));
+		}
+
+		return entityType;
 	}
 
 	@Override

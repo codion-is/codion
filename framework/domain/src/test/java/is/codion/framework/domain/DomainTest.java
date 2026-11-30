@@ -224,6 +224,25 @@ public class DomainTest {
 	}
 
 	@Test
+	void entityTypeResourceBundle() {
+		DomainType domainType = DomainType.domainType("entityTypeResourceBundle");
+		String bundle = "is.codion.framework.domain.entity.DefaultEntityDefinitionTest";
+		String otherBundle = "is.codion.framework.domain.entity.attribute.AttributeDefinitionTest";
+		EntityType withBundle = domainType.entityType("with_bundle", bundle);
+		// the type as defined, when asked for by name, or defined again the same
+		assertSame(withBundle, domainType.entityType("with_bundle"));
+		assertSame(withBundle, domainType.entityType("with_bundle", bundle));
+		assertEquals(bundle, domainType.entityType("with_bundle").resourceBundleName().orElse(null));
+		// a type defined is not defined again with another bundle, or with one where it had none
+		assertThrows(IllegalArgumentException.class, () -> domainType.entityType("with_bundle", otherBundle));
+		EntityType withoutBundle = domainType.entityType("without_bundle");
+		assertThrows(IllegalArgumentException.class, () -> domainType.entityType("without_bundle", bundle));
+		assertThrows(IllegalArgumentException.class, () -> domainType.entityType("without_bundle", DomainTest.class));
+		assertSame(withoutBundle, domainType.entityType("without_bundle"));
+		assertFalse(withoutBundle.resourceBundleName().isPresent());
+	}
+
+	@Test
 	void defineProcedureExisting() {
 		ProcedureType<Connection, Object> procedureType = ProcedureType.procedureType("operationId");
 		DatabaseProcedure<Connection, Object> operation = (connection, parameter) -> {};
