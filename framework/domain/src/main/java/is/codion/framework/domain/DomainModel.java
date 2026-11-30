@@ -170,6 +170,10 @@ public abstract class DomainModel implements Domain {
 	 * Entries that already exist are silently skipped. This means you can safely compose domains
 	 * that may have already been composed - only the first occurrence of each type is included.
 	 * Types cannot be overridden or replaced.
+	 * <p>An entity added is the definition of the domain it comes from, shared with it, its foreign keys referencing
+	 * the entities of that domain. Defining an entity type in this domain before adding a domain which defines the same
+	 * type is therefore not a way to replace it: the entities added still reference the definition of their own domain,
+	 * and an entity of that type is deserialized by whichever of the two definitions was defined last.
 	 * @param domain the domain model to copy from
 	 * @see #addEntities(Domain)
 	 * @see #addProcedures(Domain)
@@ -185,7 +189,7 @@ public abstract class DomainModel implements Domain {
 
 	/**
 	 * Adds all non-existing entities from the given domain to this domain.
-	 * Entities that already exist are silently skipped.
+	 * Entities that already exist are silently skipped, see {@link #add(Domain)} on an entity type defined in both.
 	 * @param domain the domain model which entities to add
 	 * @see EntityType#name()
 	 * @see Entities#contains(EntityType)
@@ -196,7 +200,7 @@ public abstract class DomainModel implements Domain {
 
 	/**
 	 * Adds the specified entities and their required dependencies from the given domain to this domain.
-	 * Entities that already exist are silently skipped.
+	 * Entities that already exist are silently skipped, see {@link #add(Domain)} on an entity type defined in both.
 	 * @param domain the domain model
 	 * @param entityTypes the entity types from the given domain to add
 	 * @see EntityType#name()
@@ -208,7 +212,7 @@ public abstract class DomainModel implements Domain {
 
 	/**
 	 * Adds the specified entities and their required dependencies from the given domain to this domain.
-	 * Entities that already exist are silently skipped.
+	 * Entities that already exist are silently skipped, see {@link #add(Domain)} on an entity type defined in both.
 	 * @param domain the domain model
 	 * @param entityTypes the entity types from the given domain to add
 	 * @see EntityType#name()
