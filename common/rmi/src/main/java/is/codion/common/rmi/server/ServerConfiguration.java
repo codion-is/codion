@@ -115,9 +115,8 @@ public interface ServerConfiguration {
 	PropertyValue<Boolean> RMI = booleanValue("codion.server.rmi", true);
 
 	/**
-	 * The rmi ssl keystore to use on the classpath, this will be resolved to a temporary file and set
-	 * as the javax.net.ssl.keyStore system property (JVM-wide) the first time a {@link ServerConfiguration}
-	 * builder is created
+	 * The rmi ssl keystore to use, on the classpath, read when the server starts, with the password
+	 * specified by {@link #KEYSTORE_PASSWORD}, not to be combined with {@link #KEYSTORE}
 	 * <ul>
 	 * <li>Value type: String
 	 * <li>Default value: null
@@ -126,7 +125,8 @@ public interface ServerConfiguration {
 	PropertyValue<String> CLASSPATH_KEYSTORE = stringValue("codion.server.classpathKeyStore");
 
 	/**
-	 * The rmi ssl keystore to use
+	 * The rmi ssl keystore to use, in the filesystem, read when the server starts<br>
+	 * Note that this is the standard Java property 'javax.net.ssl.keyStore'
 	 * <ul>
 	 * <li>Value type: String
 	 * <li>Default value: null
@@ -424,7 +424,9 @@ public interface ServerConfiguration {
 
 		/**
 		 * When set to true this also sets the rmi client/server socket factories, the client socket factory
-		 * creating its sockets, in the JVM of the client, with {@link is.codion.common.rmi.client.Clients#sslContext()}.
+		 * creating its sockets, in the JVM of the client, with {@link is.codion.common.rmi.client.Clients#sslContext()},
+		 * the server socket factory serving with the keystore specified by {@link #KEYSTORE} or {@link #CLASSPATH_KEYSTORE}
+		 * as the configuration is built, read when the server starts.
 		 * @param sslEnabled if true then ssl is enabled
 		 * @return this builder instance
 		 */

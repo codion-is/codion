@@ -24,13 +24,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.rmi.ssl.SslRMIServerSocketFactory;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.rmi.server.RMIClientSocketFactory;
 import java.rmi.server.RMIServerSocketFactory;
 import java.util.Collection;
@@ -39,7 +32,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import static is.codion.common.utilities.Text.nullOrEmpty;
 import static is.codion.common.utilities.Text.parseCSV;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
@@ -78,8 +70,8 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 		this.adminPort = builder.serverAdminPort;
 		this.sslEnabled = builder.sslEnabled;
 		this.serverNameSupplier = builder.serverName;
-		this.rmiClientSocketFactory = builder.rmiClientSocketFactory;
-		this.rmiServerSocketFactory = builder.rmiServerSocketFactory;
+		this.rmiClientSocketFactory = sslEnabled ? new SslClientSocketFactory() : null;
+		this.rmiServerSocketFactory = sslEnabled ? new SslServerSocketFactory() : null;
 		this.objectInputFilterFactory = builder.objectInputFilterFactory;
 		this.objectInputFilterFactoryRequired = builder.objectInputFilterFactoryRequired;
 		this.connectionMaintenanceInterval = builder.connectionMaintenanceInterval;
@@ -174,10 +166,6 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 
 	static final class DefaultBuilder implements Builder<DefaultBuilder> {
 
-		static {
-			resolveClasspathKeyStore();
-		}
-
 		private boolean rmi;
 		private int serverPort;
 		private int registryPort;
@@ -187,8 +175,6 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 		private int serverAdminPort;
 		private boolean sslEnabled = true;
 		private Supplier<String> serverName = new DefaultServerName();
-		private @Nullable RMIClientSocketFactory rmiClientSocketFactory = new SslClientSocketFactory();
-		private @Nullable RMIServerSocketFactory rmiServerSocketFactory = new SslRMIServerSocketFactory();
 		private @Nullable String objectInputFilterFactory;
 		private boolean objectInputFilterFactoryRequired;
 		private Integer connectionMaintenanceInterval = DEFAULT_CONNECTION_MAINTENANCE_INTERVAL;
@@ -285,14 +271,6 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 		@Override
 		public DefaultBuilder sslEnabled(boolean sslEnabled) {
 			this.sslEnabled = sslEnabled;
-			if (sslEnabled) {
-				rmiClientSocketFactory = new SslClientSocketFactory();
-				rmiServerSocketFactory = new SslRMIServerSocketFactory();
-			}
-			else {
-				rmiClientSocketFactory = null;
-				rmiServerSocketFactory = null;
-			}
 			return this;
 		}
 
@@ -339,46 +317,6 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 			}
 
 			return new DefaultServerConfiguration(this);
-		}
-
-		private static synchronized void resolveClasspathKeyStore() {
-			String keystore = CLASSPATH_KEYSTORE.get();
-			if (nullOrEmpty(keystore)) {
-				LOG.warn("No classpath key store specified via {}", CLASSPATH_KEYSTORE.name());
-				return;
-			}
-			if (!KEYSTORE.isNull()) {
-				throw new IllegalStateException("Classpath keystore (" + keystore + ") can not be specified when "
-								+ JAVAX_NET_KEYSTORE + " is already set to " + KEYSTORE.get());
-			}
-			try (InputStream inputStream = DefaultServerConfiguration.class.getClassLoader().getResourceAsStream(keystore)) {
-				if (inputStream == null) {
-					LOG.warn("Specified key store not found on classpath: {}", keystore);
-					return;
-				}
-				File file = File.createTempFile("serverKeyStore", "tmp");
-				Files.write(file.toPath(), readBytes(inputStream));
-				file.deleteOnExit();
-
-				KEYSTORE.set(file.getPath());
-				LOG.info("Classpath key store {} written to file {} and set as {}",
-								CLASSPATH_KEYSTORE.name(), file, JAVAX_NET_KEYSTORE);
-			}
-			catch (IOException e) {
-				throw new UncheckedIOException(e);
-			}
-		}
-
-		private static byte[] readBytes(InputStream stream) throws IOException {
-			ByteArrayOutputStream os = new ByteArrayOutputStream();
-			byte[] buffer = new byte[8192];
-			int line;
-			while ((line = stream.read(buffer)) != -1) {
-				os.write(buffer, 0, line);
-			}
-			os.flush();
-
-			return os.toByteArray();
 		}
 	}
 

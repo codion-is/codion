@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
-import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 import javax.rmi.ssl.SslRMIServerSocketFactory;
 import java.io.ByteArrayInputStream;
@@ -36,8 +35,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.ServerSocket;
 import java.rmi.registry.Registry;
 import java.rmi.server.RMIClientSocketFactory;
+import java.rmi.server.RMIServerSocketFactory;
 import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.Collection;
@@ -227,7 +228,7 @@ public class DefaultServerConfigurationTest {
 			assertTrue(config.rmiClientSocketFactory().isPresent());
 			assertTrue(config.rmiServerSocketFactory().isPresent());
 			assertInstanceOf(SslClientSocketFactory.class, config.rmiClientSocketFactory().get());
-			assertInstanceOf(SslRMIServerSocketFactory.class, config.rmiServerSocketFactory().get());
+			assertInstanceOf(SslServerSocketFactory.class, config.rmiServerSocketFactory().get());
 		}
 
 		@Test
@@ -284,6 +285,63 @@ public class DefaultServerConfigurationTest {
 			}
 		}
 
+		@Test
+		@DisplayName("Server socket factory serves with the keystore specified, whatever the default context holds")
+		void ssl_serverSocketFactoryServesKeyStore() throws Exception {
+			//ssl used and a builder created before the keystore is specified
+			SSLContext.getDefault();
+			ServerConfiguration.builder();
+			ServerConfiguration.KEYSTORE.set(TEST_KEYSTORE);
+			ServerConfiguration.KEYSTORE_PASSWORD.set(TEST_KEYSTORE_PASSWORD);
+			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
+			try {
+				RMIServerSocketFactory serverSocketFactory = ServerConfiguration.builder().port(TEST_PORT).build()
+								.rmiServerSocketFactory().orElseThrow();
+				assertDoesNotThrow(() -> handshake(serverSocketFactory, clientSocketFactory(), "localhost"));
+			}
+			finally {
+				ServerConfiguration.KEYSTORE.set(null);
+				ServerConfiguration.KEYSTORE_PASSWORD.set(null);
+				Clients.TRUSTSTORE.set(null);
+			}
+		}
+
+		@Test
+		@DisplayName("Server socket factory serves with the keystore specified on the classpath")
+		void ssl_serverSocketFactoryServesClasspathKeyStore() throws Exception {
+			//ssl used and a builder created before the keystore is specified
+			SSLContext.getDefault();
+			ServerConfiguration.builder();
+			ServerConfiguration.CLASSPATH_KEYSTORE.set("keystore.jks");
+			ServerConfiguration.KEYSTORE_PASSWORD.set(TEST_KEYSTORE_PASSWORD);
+			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
+			try {
+				RMIServerSocketFactory serverSocketFactory = ServerConfiguration.builder().port(TEST_PORT).build()
+								.rmiServerSocketFactory().orElseThrow();
+				assertDoesNotThrow(() -> handshake(serverSocketFactory, clientSocketFactory(), "localhost"));
+			}
+			finally {
+				ServerConfiguration.CLASSPATH_KEYSTORE.set(null);
+				ServerConfiguration.KEYSTORE_PASSWORD.set(null);
+				Clients.TRUSTSTORE.set(null);
+			}
+		}
+
+		@Test
+		@DisplayName("Server socket factory fails with a keystore which can not be read, naming it")
+		void ssl_serverSocketFactoryKeyStoreNotFound() throws Exception {
+			ServerConfiguration.CLASSPATH_KEYSTORE.set("no/such/keystore.jks");
+			try {
+				RMIServerSocketFactory serverSocketFactory = ServerConfiguration.builder().port(TEST_PORT).build()
+								.rmiServerSocketFactory().orElseThrow();
+				IOException exception = assertThrows(IOException.class, () -> serverSocketFactory.createServerSocket(0));
+				assertTrue(exception.getMessage().contains("no/such/keystore.jks"), exception.getMessage());
+			}
+			finally {
+				ServerConfiguration.CLASSPATH_KEYSTORE.set(null);
+			}
+		}
+
 		/**
 		 * @return the client socket factory of a configuration, serialized and deserialized, as a client receives it
 		 */
@@ -297,16 +355,21 @@ public class DefaultServerConfigurationTest {
 			}
 		}
 
-		private void handshake(RMIClientSocketFactory socketFactory, String host) throws Exception {
-			try (SSLServerSocket serverSocket = (SSLServerSocket) serverContext().getServerSocketFactory().createServerSocket(0)) {
+		private void handshake(RMIClientSocketFactory clientSocketFactory, String host) throws Exception {
+			handshake(new SslRMIServerSocketFactory(serverContext(), null, null, false), clientSocketFactory, host);
+		}
+
+		private void handshake(RMIServerSocketFactory serverSocketFactory, RMIClientSocketFactory clientSocketFactory,
+													 String host) throws Exception {
+			try (ServerSocket serverSocket = serverSocketFactory.createServerSocket(0)) {
 				Thread server = new Thread(() -> {
 					try (SSLSocket socket = (SSLSocket) serverSocket.accept()) {
 						socket.startHandshake();
 					}
-					catch (IOException e) {/*the client failing the handshake*/}
+					catch (IOException e) {/*the handshake failing*/}
 				});
 				server.start();
-				try (SSLSocket socket = (SSLSocket) socketFactory.createSocket(host, serverSocket.getLocalPort())) {
+				try (SSLSocket socket = (SSLSocket) clientSocketFactory.createSocket(host, serverSocket.getLocalPort())) {
 					socket.startHandshake();
 				}
 				server.join(10_000);
