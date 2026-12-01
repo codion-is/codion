@@ -78,7 +78,9 @@ public interface DatabaseFactory {
 			return stream(ServiceLoader.load(DatabaseFactory.class).spliterator(), false)
 							.filter(factory -> factory.supports(driver))
 							.findFirst()
-							.orElseThrow(() -> new IllegalStateException("No DatabaseFactory implementation available for driver: " + driver));
+							.orElseThrow(() -> new IllegalStateException("No DatabaseFactory implementation available for driver: " + driver
+											+ ", the codion-dbms module of the database not being on the classpath or module path,"
+											+ " codion-dbms-postgresql for PostgreSQL for example"));
 		}
 		catch (ServiceConfigurationError e) {
 			throw Exceptions.runtime(e, ServiceConfigurationError.class);

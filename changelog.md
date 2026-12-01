@@ -10,6 +10,7 @@ Codion Change Log
 - Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
 - Database.maximumCompositeKeys() added, the maximum number of keys of more than one column to use in a statement, a condition on such keys being one branch a key, of which a database may handle far fewer than it does parameters.
 - DatabaseFactory.instance(url), no driver accepting the url now names the url and the likely causes, the driver not on the classpath or the url misspelled, where the message was the driver manager's, No suitable driver.
+- DatabaseFactory.instance(url), no DatabaseFactory for the driver now names the likely cause, the codion-dbms module of the database not on the classpath or module path.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, maximumParameters() now 4,000, where it reported no maximum, selecting or deleting by 40,000 keys, or selecting rows referencing as many, failing, as did 10,000 keys of two columns, the statement too complex.
 - Db2Database, a table not found is now named in the exception, its detail, where the message named no table.
