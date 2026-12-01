@@ -26,6 +26,7 @@ import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
 import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 
@@ -347,9 +348,9 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		if (values.containsKey(requireNonNull(attribute))) {
 			return true;
 		}
-		// a derived value contained where its sources are, cached or not, the definition looked up only for an attribute
-		// which may be derived, a column or a foreign key never being
-		if (attribute instanceof Column || attribute instanceof ForeignKey || !attribute.entityType().equals(definition.type())) {
+		// a derived value contained where its sources are, cached or not, the definition looked up only for a property,
+		// the one kind of attribute which may be derived
+		if (!(attribute instanceof Property) || !attribute.entityType().equals(definition.type())) {
 			return false;
 		}
 		AttributeDefinition<?> attributeDefinition = definition.attributes().definition(attribute);

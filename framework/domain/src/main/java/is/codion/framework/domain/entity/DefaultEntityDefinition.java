@@ -437,15 +437,12 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 		@Override
 		public <T> ColumnDefinition<T> definition(Column<T> column) {
-			AttributeDefinition<T> definition = (AttributeDefinition<T>) entityAttributes.attributeMap.get(requireNonNull(column, COLUMN));
+			ColumnDefinition<T> definition = (ColumnDefinition<T>) entityAttributes.attributeMap.get(requireNonNull(column, COLUMN));
 			if (definition == null) {
 				throw new IllegalArgumentException(COLUMN_CAPITALIZED + " " + column + " not found in entity: " + entityType);
 			}
-			if (!(definition instanceof ColumnDefinition)) {
-				throw new IllegalArgumentException(COLUMN_CAPITALIZED + " " + column + " has not been defined as a column");
-			}
 
-			return (ColumnDefinition<T>) definition;
+			return definition;
 		}
 	}
 
