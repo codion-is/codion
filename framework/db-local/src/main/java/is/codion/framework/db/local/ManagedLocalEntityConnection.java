@@ -155,7 +155,10 @@ final class ManagedLocalEntityConnection extends AbstractEntityConnection
 	protected LocalEntityConnection connect() {
 		LOG.debug("Initializing connection for {}", user());
 		LocalEntityConnection connection = localEntityConnection(database, domain().orElseThrow(() ->
-						new IllegalStateException("Domain model not found in ServiceLoader: " + domainType())), user());
+						new IllegalStateException("Domain model not found for domain type: " + domainType()
+										+ ", neither supplied to the builder, domain(Domain), nor registered as a service, provides "
+										+ Domain.class.getName() + " in module-info.java, or META-INF/services/" + Domain.class.getName()
+										+ " on the classpath")), user());
 		if (tracing.is()) {
 			setMethodTracer(createMethodTracer(), (Traceable) connection);
 		}

@@ -123,6 +123,7 @@ Codion Change Log
 - LocalEntityConnection, composite keys are now divided between statements according to Database.maximumCompositeKeys() as well.
 - LocalEntityConnection, a foreign key referencing columns which are not unique now fails with an exception naming the foreign key, the referenced entity and the key found twice, where the message was that of a collector, Duplicate key, attempted merging values.
 - EntityResultPacker, the internal names of the property definitions it initializes to null now following PropertyDefinition.
+- LocalEntityConnection.Builder, no domain found for the domain type now says how to supply or register one, where the message named the ServiceLoader.
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
 - RemoteEntityConnection bug fixed, a connection replacing one which has gone bad no longer ends its session on the server before connecting, the server handing the session back, exempt from its connection limit, where a client on a server not accepting more connections could lose its place to another connecting in between, a transaction left open in the session being rolled back by AbstractEntityConnection.

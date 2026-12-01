@@ -21,6 +21,7 @@ package is.codion.framework.db.local;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.local.TestDomain.Department;
+import is.codion.framework.domain.DomainType;
 
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +53,17 @@ public final class EntityConnectionBuilderTest {
 		finally {
 			EntityConnection.CLIENT_CONNECTION_TYPE.remove();
 		}
+	}
+
+	@Test
+	void domainNotFound() {
+		// neither supplied nor registered, the domain's module not on the classpath for example
+		IllegalStateException exception = assertThrows(IllegalStateException.class, () -> LocalEntityConnection.builder()
+						.domain(DomainType.domainType("EntityConnectionBuilderTest.unregistered"))
+						.user(UNIT_TEST_USER)
+						.build());
+		assertTrue(exception.getMessage().contains("EntityConnectionBuilderTest.unregistered"), exception.getMessage());
+		assertTrue(exception.getMessage().contains("META-INF/services/is.codion.framework.domain.Domain"), exception.getMessage());
 	}
 
 	@Test
