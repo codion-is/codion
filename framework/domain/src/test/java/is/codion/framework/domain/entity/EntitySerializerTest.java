@@ -25,15 +25,21 @@ import is.codion.framework.domain.TestDomain;
 import is.codion.framework.domain.TestDomain.CompositeMaster;
 import is.codion.framework.domain.TestDomain.Employee;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
+import java.io.Serial;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -136,6 +142,39 @@ public final class EntitySerializerTest {
 		composing = Serializer.deserialize(serializedComposing);
 		assertSame(received.definition(Composing.TYPE), composing.definition());
 		assertSame(received.definition(Composed.TYPE), composing.entity(Composing.COMPOSED_FK).definition());
+	}
+
+	@Test
+	void definitionReferencingMissingClass() throws IOException {
+		// a client with the domain API only, the class defining a lambda a definition holds not on its classpath,
+		// on JDK 21 the lambda left unresolved, a ClassCastException naming neither the class nor the entity,
+		// on JDK 25 a ClassNotFoundException naming the class
+		byte[] lambda = Serializer.serialize(new LambdaDomain().entities());
+		InvalidObjectException exception = assertThrows(InvalidObjectException.class,
+						() -> deserializeWithout(lambda, LambdaDomain.class));
+		assertTrue(exception.getMessage().startsWith("Entity lambda of domain EntitySerializerTest.lambda"), exception.getMessage());
+
+		// nor a class a definition references
+		byte[] value = Serializer.serialize(new ValueDomain().entities());
+		exception = assertThrows(InvalidObjectException.class, () -> deserializeWithout(value, Shout.class));
+		assertTrue(exception.getMessage().startsWith("Entity value of domain EntitySerializerTest.value"), exception.getMessage());
+		assertTrue(exception.getMessage().endsWith(Shout.class.getName()), exception.getMessage());
+		assertInstanceOf(ClassNotFoundException.class, exception.getCause());
+	}
+
+	private static Entities deserializeWithout(byte[] bytes, Class<?> missing) throws IOException, ClassNotFoundException {
+		try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes)) {
+			@Override
+			protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+				if (desc.getName().equals(missing.getName())) {
+					throw new ClassNotFoundException(desc.getName());
+				}
+
+				return super.resolveClass(desc);
+			}
+		}) {
+			return (Entities) in.readObject();
+		}
 	}
 
 	private static void testSerializer() throws IOException, ClassNotFoundException {
@@ -281,6 +320,75 @@ public final class EntitySerializerTest {
 											Composing.COMPOSED_FK.as()
 															.foreignKey())
 							.build());
+		}
+	}
+
+	interface LambdaShout {
+		DomainType DOMAIN = DomainType.domainType("EntitySerializerTest.lambda");
+		EntityType TYPE = DOMAIN.entityType("lambda");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> NAME = TYPE.stringColumn("name");
+		Property<String> SHOUT = TYPE.stringProperty("shout");
+	}
+
+	private static final class LambdaDomain extends DomainModel {
+
+		private LambdaDomain() {
+			super(LambdaShout.DOMAIN);
+			add(LambdaShout.TYPE.as()
+							.attributes(
+											LambdaShout.ID.as()
+															.primaryKey(),
+											LambdaShout.NAME.as()
+															.column(),
+											LambdaShout.SHOUT.as()
+															.derived()
+															.from(LambdaShout.NAME)
+															.with(values -> values.optional(LambdaShout.NAME)
+																			.map(String::toUpperCase)
+																			.orElse(null)))
+							.build());
+		}
+	}
+
+	interface ValueShout {
+		DomainType DOMAIN = DomainType.domainType("EntitySerializerTest.value");
+		EntityType TYPE = DOMAIN.entityType("value");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> NAME = TYPE.stringColumn("name");
+		Property<String> SHOUT = TYPE.stringProperty("shout");
+	}
+
+	private static final class ValueDomain extends DomainModel {
+
+		private ValueDomain() {
+			super(ValueShout.DOMAIN);
+			add(ValueShout.TYPE.as()
+							.attributes(
+											ValueShout.ID.as()
+															.primaryKey(),
+											ValueShout.NAME.as()
+															.column(),
+											ValueShout.SHOUT.as()
+															.derived()
+															.from(ValueShout.NAME)
+															.with(new Shout()))
+							.build());
+		}
+	}
+
+	private static final class Shout implements DerivedValue<String> {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		@Override
+		public @Nullable String from(SourceValues values) {
+			return values.optional(ValueShout.NAME)
+							.map(String::toUpperCase)
+							.orElse(null);
 		}
 	}
 }

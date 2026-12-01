@@ -25,7 +25,9 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Collection;
@@ -51,7 +53,8 @@ final class DefaultEntities implements Entities, Serializable {
 	private static final long serialVersionUID = 1;
 
 	private final DomainType domainType;
-	private final Map<String, DefaultEntityDefinition> entityDefinitions = new LinkedHashMap<>();
+	// written by writeObject(), each definition after the name of its entity type, so one which can not be read is named
+	private transient Map<String, DefaultEntityDefinition> entityDefinitions = new LinkedHashMap<>();
 
 	private transient boolean validateForeignKeys = VALIDATE_FOREIGN_KEYS.getOrThrow();
 
@@ -234,9 +237,48 @@ final class DefaultEntities implements Entities, Serializable {
 	}
 
 	@Serial
+	private void writeObject(ObjectOutputStream stream) throws IOException {
+		stream.defaultWriteObject();
+		stream.writeInt(entityDefinitions.size());
+		for (Map.Entry<String, DefaultEntityDefinition> entry : entityDefinitions.entrySet()) {
+			stream.writeUTF(entry.getKey());
+			stream.writeObject(entry.getValue());
+		}
+	}
+
+	@Serial
 	private void readObject(ObjectInputStream stream) throws IOException, ClassNotFoundException {
 		stream.defaultReadObject();
+		int size = stream.readInt();
+		entityDefinitions = new LinkedHashMap<>();
+		for (int i = 0; i < size; i++) {
+			String entityTypeName = stream.readUTF();
+			entityDefinitions.put(entityTypeName, readDefinition(stream, entityTypeName));
+		}
 		entityDefinitions.values().forEach(EntitySerializer::register);
+	}
+
+	/**
+	 * A class the definition references not being on the classpath, a client having the domain API only, is a
+	 * {@link ClassNotFoundException} naming the class, or for the class defining a lambda, on JDK 21, a
+	 * {@link ClassCastException} naming neither, the lambda left unresolved. Either way the entity and the domain
+	 * are named here, in an {@link InvalidObjectException}, a {@link ClassNotFoundException} thrown from
+	 * {@code readObject()} being deferred by the stream, which then throws the one it already has.
+	 */
+	private DefaultEntityDefinition readDefinition(ObjectInputStream stream, String entityTypeName)
+					throws IOException, ClassNotFoundException {
+		try {
+			return (DefaultEntityDefinition) stream.readObject();
+		}
+		catch (ClassNotFoundException | ClassCastException e) {
+			InvalidObjectException exception = new InvalidObjectException("Entity " + entityTypeName + " of domain "
+							+ domainType.name() + " can not be deserialized, a class its definition references not being on the"
+							+ " classpath, or the class defining a lambda it holds, a derived value or a converter for example,"
+							+ " classes which belong in the domain API: " + e.getMessage());
+			exception.initCause(e);
+
+			throw exception;
+		}
 	}
 
 	private static void validateReferences(EntityDefinition definition, ForeignKey foreignKey, EntityDefinition referencedEntity) {

@@ -81,6 +81,7 @@ Codion Change Log
 - Entity bug fixed, NaN and the infinities can now be set on a double attribute, where they threw a NumberFormatException when rounded to its fraction digits, a row holding one loading as it is.
 - ValueAttributeDefinition, NaN now fails validation of an attribute with a minimum or a maximum, being within no range, where it passed any range, every comparison with it being false.
 - ValueAttributeDefinition.Builder.minimum(), maximum() and range() now refuse NaN, which as a bound refused nothing.
+- Entities, a definition which can not be deserialized, a class it references or the class defining a lambda it holds not on the classpath, a client having the domain API only, now fails with an InvalidObjectException naming the entity and the domain, where it failed with the ClassNotFoundException naming the class, or for a lambda on JDK 21, a ClassCastException naming neither.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.
