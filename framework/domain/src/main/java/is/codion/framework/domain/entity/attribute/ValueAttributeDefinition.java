@@ -150,7 +150,8 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		B nullable(boolean nullable);
 
 		/**
-		 * Only applicable to numerical attributes
+		 * Only applicable to numerical attributes.
+		 * <p>NaN is within no range, failing validation of an attribute with a minimum or a maximum.
 		 * @param minimum the minimum allowed value for this attribute
 		 * @return this builder instance
 		 * @throws IllegalStateException in case this is not a numerical attribute
@@ -158,7 +159,8 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		B minimum(Number minimum);
 
 		/**
-		 * Only applicable to numerical attributes
+		 * Only applicable to numerical attributes.
+		 * <p>NaN is within no range, failing validation of an attribute with a minimum or a maximum.
 		 * @param maximum the maximum allowed value for this attribute
 		 * @return this builder instance
 		 * @throws IllegalStateException in case this is not a numerical attribute
@@ -166,7 +168,8 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		B maximum(Number maximum);
 
 		/**
-		 * Only applicable to numerical attributes
+		 * Only applicable to numerical attributes.
+		 * <p>NaN is within no range, failing validation of an attribute with a minimum or a maximum.
 		 * @param minimum the minimum allowed value for this attribute
 		 * @param maximum the maximum allowed value for this attribute
 		 * @return this builder instance

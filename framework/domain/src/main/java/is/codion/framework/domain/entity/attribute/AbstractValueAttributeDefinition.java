@@ -294,6 +294,10 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		@Override
 		public void validate(T value) {
 			Number number = (Number) value;
+			// within no range, every comparison with it being false
+			if (Double.isNaN(number.doubleValue())) {
+				throw new IllegalArgumentException(MESSAGES.getString("value_not_a_number"));
+			}
 			if (minimum != null && lessThan(number, minimum)) {
 				throw new IllegalArgumentException(MESSAGES.getString("value_too_small") + " " + minimum);
 			}

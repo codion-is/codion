@@ -225,6 +225,7 @@ is/codion/framework/domain/entity/attribute/AbstractValueAttributeDefinition_is_
 |invalid_item_suffix|INVALID|ÓGILT
 |invalid_item_value|Invalid value|Ógilt gildi
 |value_is_required|Value for ''{0}'' is required|Gildi fyrir ''{0}'' vantar
+|value_not_a_number|value must be a number|gildi verður að vera tala
 |value_too_large|value must be equal to or less than|gildi verður að vera minna eða jafnt og
 |value_too_long|value exceeds allowed length|gildi má ekki vera lengra en
 |value_too_small|value must be equal to or greater than|gildi verður að vera stærra eða jafnt og

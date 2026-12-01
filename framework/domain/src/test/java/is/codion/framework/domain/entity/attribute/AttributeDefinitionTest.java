@@ -488,6 +488,37 @@ public final class AttributeDefinitionTest {
 	}
 
 	@Test
+	void rangeNotANumber() {
+		EntityType entityType = DOMAIN_TYPE.entityType("rangeNotANumber");
+		Column<Double> minimum = entityType.doubleColumn("minimum");
+		Column<Double> maximum = entityType.doubleColumn("maximum");
+		Column<Double> unbounded = entityType.doubleColumn("unbounded");
+		Entities.Configurable configurable = Entities.configurable(DOMAIN_TYPE);
+		configurable.add(entityType.as()
+						.attributes(
+										entityType.integerColumn("id").as().primaryKey(),
+										minimum.as().column().minimum(0),
+										maximum.as().column().maximum(1),
+										unbounded.as().column())
+						.build());
+		EntityDefinition definition = configurable.entities().definition(entityType);
+		Entity entity = definition.entity();
+		entity.set(minimum, Double.NaN);
+		entity.set(maximum, Double.NaN);
+		entity.set(unbounded, Double.NaN);
+		// within no range, every comparison with it being false
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, minimum));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, maximum));
+		// without one, valid
+		assertDoesNotThrow(() -> definition.validator().validate(entity, unbounded));
+		// the infinities refused by the bound on their side only
+		entity.set(minimum, Double.POSITIVE_INFINITY);
+		entity.set(maximum, Double.NEGATIVE_INFINITY);
+		assertDoesNotThrow(() -> definition.validator().validate(entity, minimum));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, maximum));
+	}
+
+	@Test
 	void itemAttribute() {
 		List<Item<Integer>> itemsDuplicate = Arrays.asList(Item.item(null), Item.item(1), Item.item(2), Item.item(1));
 		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.integerColumn("item").as().column().items(itemsDuplicate));
