@@ -1115,6 +1115,22 @@ public class DefaultEntityTest {
 
 			assertEquals(1.1234567896, detail.get(Detail.DOUBLE)); // Default 10 fraction digits
 		}
+
+		@Test
+		@DisplayName("fraction digits leave NaN and the infinities as they are")
+		void fractionDigits_notFinite() {
+			// as a row holding one is loaded
+			Entity employee = ENTITIES.entity(Employee.TYPE)
+							.with(Employee.COMMISSION, Double.NaN)
+							.build();
+			assertTrue(employee.get(Employee.COMMISSION).isNaN());
+
+			employee.set(Employee.COMMISSION, Double.POSITIVE_INFINITY);
+			assertEquals(Double.POSITIVE_INFINITY, employee.get(Employee.COMMISSION));
+
+			employee.set(Employee.COMMISSION, Double.NEGATIVE_INFINITY);
+			assertEquals(Double.NEGATIVE_INFINITY, employee.get(Employee.COMMISSION));
+		}
 	}
 
 	@Nested

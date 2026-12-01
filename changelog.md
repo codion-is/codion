@@ -78,6 +78,7 @@ Codion Change Log
 - The exceptions for setting a derived value, and for a derived value with a source not in the entity, now say derived property, where they said derived attribute.
 - EntityDefinition.Attributes.derivedFrom() bug fixed, the collection returned can no longer be modified, where it was the definition's own, a caller modifying it changing which properties the definition derives from the attribute.
 - EntityDefinition.ForeignKeys.definitions(Column) bug fixed, the collection returned can no longer be modified, where it was the definition's own, a caller modifying it changing which foreign keys the definition has the column belong to.
+- Entity bug fixed, NaN and the infinities can now be set on a double attribute, where they threw a NumberFormatException when rounded to its fraction digits, a row holding one loading as it is.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

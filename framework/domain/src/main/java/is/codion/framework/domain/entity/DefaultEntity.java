@@ -906,8 +906,12 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	private static Double round(Double value, int places, RoundingMode roundingMode) {
-		return value == null ? null : new BigDecimal(Double.toString(value))
-						.setScale(places, requireNonNull(roundingMode)).doubleValue();
+		//NaN and the infinities have no fraction digits to round, nor a BigDecimal to round them by
+		if (!Double.isFinite(value)) {
+			return value;
+		}
+
+		return new BigDecimal(Double.toString(value)).setScale(places, requireNonNull(roundingMode)).doubleValue();
 	}
 
 	private final class Unmodified implements Predicate<Map.Entry<Attribute<?>, Object>> {
