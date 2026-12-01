@@ -25,6 +25,7 @@ import is.codion.common.model.CancelException;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
+import is.codion.common.utilities.Text;
 import is.codion.common.utilities.item.Item;
 import is.codion.common.utilities.property.PropertyValue;
 import is.codion.common.utilities.resource.MessageBundle;
@@ -81,7 +82,6 @@ import java.awt.Dimension;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.ref.WeakReference;
-import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -336,7 +336,7 @@ public abstract class EntityEditPanel extends JPanel {
 		}
 		else if (!entries.isEmpty()) {
 			List<Item<ComponentEntry>> sortedItems = disambiguate(entries).stream()
-							.sorted(new EntryItemComparator())
+							.sorted(Text.collator())
 							.collect(toList());
 			Dialogs.select()
 							.list(sortedItems)
@@ -2358,26 +2358,6 @@ public abstract class EntityEditPanel extends JPanel {
 			public DeleteCommand build() {
 				return new DefaultDeleteCommand(this);
 			}
-		}
-	}
-
-	static final class EntryItemComparator implements Comparator<Item<ComponentEntry>> {
-
-		private final Collator collator = Collator.getInstance();
-
-		@Override
-		public int compare(Item<ComponentEntry> entry1, Item<ComponentEntry> entry2) {
-			return collator.compare(entry1.toString().toLowerCase(), entry2.toString().toLowerCase());
-		}
-	}
-
-	static final class AttributeDefinitionComparator implements Comparator<AttributeDefinition<?>> {
-
-		private final Collator collator = Collator.getInstance();
-
-		@Override
-		public int compare(AttributeDefinition<?> definition1, AttributeDefinition<?> definition2) {
-			return collator.compare(definition1.toString().toLowerCase(), definition2.toString().toLowerCase());
 		}
 	}
 

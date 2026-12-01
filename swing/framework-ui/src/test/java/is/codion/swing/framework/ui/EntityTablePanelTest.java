@@ -19,12 +19,17 @@
 package is.codion.swing.framework.ui;
 
 import is.codion.common.db.database.Database;
+import is.codion.common.utilities.Text;
 import is.codion.common.utilities.proxy.ProxyBuilder;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.local.LocalEntityConnection;
+import is.codion.framework.domain.DomainModel;
+import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
+import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.swing.common.ui.component.table.ColumnConditionPanel;
 import is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView;
 import is.codion.swing.common.ui.component.table.FilterTable;
@@ -55,11 +60,16 @@ import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.ActionEvent;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static is.codion.common.utilities.Operator.*;
+import static is.codion.framework.domain.DomainType.domainType;
 import static is.codion.swing.common.ui.control.ControlMap.controlMap;
 import static is.codion.swing.framework.ui.EntityTablePanel.ControlKeys.*;
 import static java.awt.event.ActionEvent.ACTION_PERFORMED;
@@ -229,6 +239,42 @@ public class EntityTablePanelTest {
 			assertFalse(attributes.contains(Detail.MASTER_CODE));
 			assertFalse(attributes.contains(Detail.INT_DERIVED));
 		}));
+	}
+
+	@Test
+	void editAttributeControlsCollated() {
+		// sorted by caption with Text.collator(), in the collator locale, not with the collator of the default locale
+		Comparator<String> collator = Text.collator();
+		List<String> captions = asList(Bird.CAPTIONS);
+		List<String> collated = captions.stream()
+						.sorted(collator)
+						.collect(toList());
+		// a default locale collating the captions differently
+		Locale defaultLocale = Stream.of("en", "is")
+						.map(Locale::forLanguageTag)
+						.filter(locale -> !captions.stream()
+										.sorted(Collator.getInstance(locale))
+										.collect(toList())
+										.equals(collated))
+						.findFirst()
+						.orElseThrow();
+		Locale locale = Locale.getDefault();
+		Locale.setDefault(defaultLocale);
+		try {
+			EntityConnection connection = LocalEntityConnection.builder()
+							.domain(new BirdDomain())
+							.user(UNIT_TEST_USER)
+							.build();
+			EntityTablePanel tablePanel = new EntityTablePanel(new SwingEntityTableModel(Bird.TYPE, connection),
+							config -> config.editable(attributes -> attributes.remove(Bird.ID)));
+			tablePanel.initialize();
+			assertEquals(collated, tablePanel.control(EDIT_ATTRIBUTE_CONTROLS).getOrThrow().actions().stream()
+							.map(action -> action.getValue(Action.NAME))
+							.collect(toList()));
+		}
+		finally {
+			Locale.setDefault(locale);
+		}
 	}
 
 	@Test
@@ -489,5 +535,47 @@ public class EntityTablePanelTest {
 		Object actionKey = component.getInputMap(condition).get(keyStroke);
 
 		return actionKey != null && component.getActionMap().get(actionKey) == control;
+	}
+
+	private static final class BirdDomain extends DomainModel {
+
+		private static final DomainType DOMAIN = domainType("bird_domain");
+
+		private BirdDomain() {
+			super(DOMAIN);
+			add(Bird.TYPE.as()
+							.attributes(
+											Bird.ID.as()
+															.primaryKey(),
+											Bird.ORN.as()
+															.column()
+															.caption(Bird.CAPTIONS[0]),
+											Bird.AEDUR.as()
+															.column()
+															.caption(Bird.CAPTIONS[1]),
+											Bird.ZEBRA.as()
+															.column()
+															.caption(Bird.CAPTIONS[2]),
+											Bird.ALKA.as()
+															.column()
+															.caption(Bird.CAPTIONS[3]),
+											Bird.ANDARNEFJA.as()
+															.column()
+															.caption(Bird.CAPTIONS[4]))
+							.build());
+		}
+	}
+
+	interface Bird {
+		EntityType TYPE = BirdDomain.DOMAIN.entityType("bird");
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> ORN = TYPE.stringColumn("orn");
+		Column<String> AEDUR = TYPE.stringColumn("aedur");
+		Column<String> ZEBRA = TYPE.stringColumn("zebra");
+		Column<String> ALKA = TYPE.stringColumn("alka");
+		Column<String> ANDARNEFJA = TYPE.stringColumn("andarnefja");
+
+		// Icelandic collates Þ, Æ and Ö after Z, English Æ as AE
+		String[] CAPTIONS = {"Örn", "Æður", "Zebra", "Álka", "Andarnefja"};
 	}
 }

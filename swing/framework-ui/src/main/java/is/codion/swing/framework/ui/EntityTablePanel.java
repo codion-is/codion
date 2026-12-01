@@ -27,6 +27,7 @@ import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.reactive.value.ValueSet;
+import is.codion.common.utilities.Text;
 import is.codion.common.utilities.property.PropertyValue;
 import is.codion.common.utilities.resource.MessageBundle;
 import is.codion.framework.db.EntityQueries;
@@ -77,7 +78,6 @@ import is.codion.swing.common.ui.control.ToggleControl;
 import is.codion.swing.common.ui.dialog.Dialogs;
 import is.codion.swing.common.ui.key.KeyEvents;
 import is.codion.swing.framework.model.SwingEntityTableModel;
-import is.codion.swing.framework.ui.EntityEditPanel.AttributeDefinitionComparator;
 import is.codion.swing.framework.ui.EntityEditPanel.Confirmer;
 import is.codion.swing.framework.ui.EntityTableCellRenderers.ConditionIndicator;
 import is.codion.swing.framework.ui.component.EditComponent;
@@ -653,7 +653,7 @@ public class EntityTablePanel extends JPanel {
 	public final void editAttribute() {
 		List<AttributeDefinition<?>> sortedDefinitions = configuration.editable.get().stream()
 						.map(attribute -> model.entityDefinition().attributes().definition(attribute))
-						.sorted(new AttributeDefinitionComparator())
+						.sorted(Text.collator())
 						.collect(toList());
 		Dialogs.select()
 						.list(sortedDefinitions)
@@ -1036,7 +1036,7 @@ public class EntityTablePanel extends JPanel {
 						.description(FrameworkMessages.editAttributeTip());
 		configuration.editable.get().stream()
 						.map(attribute -> model.entityDefinition().attributes().definition(attribute))
-						.sorted(new AttributeDefinitionComparator())
+						.sorted(Text.collator())
 						.forEach(definition ->
 										builder.control(createEditAttributeControl(definition, enabled)));
 		Controls editControls = builder.build();

@@ -148,6 +148,7 @@ Codion Change Log
 - EntityServerConfiguration.builder() now returns Builder.DatabaseStep, the database required up front, Builder.database() removed, where a configuration without one failed to start the server, saying the database must be set before initializing the server name.
 ### is.codion.swing.framework.ui
 - EntityMergePanel.builder() now parameterless, the merge now specified via Builder.MergeStep.
+- EntityEditPanel and EntityTablePanel bug fixed, the input fields to select and the attributes to edit are now sorted by caption with Text.collator(), in the locale specified by Text.COLLATOR_LOCALE, where the collator of the default locale was used.
 ### is.codion.tools.generator.domain
 - DomainSource bug fixed, a column or foreign key named type now has its constant prefixed by the name of its entity, PROGRESS_TYPE, where its constant TYPE collided with the entity type's own, the source not compiling.
 - DomainSource bug fixed, entities are now ordered by the longest chain of foreign keys from each, by table within the same, so that an entity follows the ones it references, where a larger domain could have an entity added before one it references, the domain failing to load.
