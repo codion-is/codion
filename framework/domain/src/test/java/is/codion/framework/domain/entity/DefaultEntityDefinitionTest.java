@@ -296,7 +296,7 @@ public class DefaultEntityDefinitionTest {
 										lineFk.as().foreignKey().readOnly(parentId))
 						.build();
 		// neither setting it, the column set on its own
-		entityType.as()
+		EntityDefinition definition = entityType.as()
 						.attributes(
 										id.as().primaryKey(),
 										parentId.as().column(),
@@ -304,6 +304,13 @@ public class DefaultEntityDefinitionTest {
 										parentFk.as().foreignKey().readOnly(parentId),
 										lineFk.as().foreignKey().readOnly(parentId))
 						.build();
+		// the foreign keys each column belongs to, the collection the definition's own, so it can not be modified
+		Collection<ForeignKeyDefinition> parentIdForeignKeys = definition.foreignKeys().definitions(parentId);
+		assertEquals(2, parentIdForeignKeys.size());
+		assertThrows(UnsupportedOperationException.class, parentIdForeignKeys::clear);
+		assertEquals(2, definition.foreignKeys().definitions(parentId).size());
+		assertEquals(1, definition.foreignKeys().definitions(lineNo).size());
+		assertTrue(definition.foreignKeys().definitions(id).isEmpty());
 	}
 
 	@Test

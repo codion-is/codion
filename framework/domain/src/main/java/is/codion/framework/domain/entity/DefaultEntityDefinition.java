@@ -623,6 +623,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							foreignKeyDefinition.references().forEach(reference ->
 											foreignKeyMap.computeIfAbsent(reference.column(),
 															columnAttribute -> new ArrayList<>()).add(foreignKeyDefinition)));
+			foreignKeyMap.replaceAll((column, foreignKeys) -> unmodifiableCollection(foreignKeys));
 
 			return foreignKeyMap;
 		}
