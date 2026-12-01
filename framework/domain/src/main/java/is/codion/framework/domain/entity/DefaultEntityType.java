@@ -20,9 +20,9 @@ package is.codion.framework.domain.entity;
 
 import is.codion.common.utilities.TypeReference;
 import is.codion.framework.domain.DomainType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 
 import org.jspecify.annotations.Nullable;
@@ -90,88 +90,88 @@ final class DefaultEntityType implements EntityType, Serializable {
 	}
 
 	@Override
-	public <T> Attribute<T> attribute(String name, Class<T> type) {
-		return Attribute.attribute(this, name, type);
+	public <T> Property<T> property(String name, Class<T> type) {
+		return Property.property(this, name, type);
 	}
 
 	@Override
-	public <T> Attribute<T> attribute(String name, TypeReference<T> typeReference) {
-		return Attribute.attribute(this, name, requireNonNull(typeReference).rawType());
+	public <T> Property<T> property(String name, TypeReference<T> typeReference) {
+		return Property.property(this, name, requireNonNull(typeReference).rawType());
 	}
 
 	@Override
-	public Attribute<Long> longAttribute(String name) {
-		return attribute(name, Long.class);
+	public Property<Long> longProperty(String name) {
+		return property(name, Long.class);
 	}
 
 	@Override
-	public Attribute<Integer> integerAttribute(String name) {
-		return attribute(name, Integer.class);
+	public Property<Integer> integerProperty(String name) {
+		return property(name, Integer.class);
 	}
 
 	@Override
-	public Attribute<BigInteger> bigIntegerAttribute(String name) {
-		return attribute(name, BigInteger.class);
+	public Property<BigInteger> bigIntegerProperty(String name) {
+		return property(name, BigInteger.class);
 	}
 
 	@Override
-	public Attribute<Short> shortAttribute(String name) {
-		return attribute(name, Short.class);
+	public Property<Short> shortProperty(String name) {
+		return property(name, Short.class);
 	}
 
 	@Override
-	public Attribute<Double> doubleAttribute(String name) {
-		return attribute(name, Double.class);
+	public Property<Double> doubleProperty(String name) {
+		return property(name, Double.class);
 	}
 
 	@Override
-	public Attribute<BigDecimal> bigDecimalAttribute(String name) {
-		return attribute(name, BigDecimal.class);
+	public Property<BigDecimal> bigDecimalProperty(String name) {
+		return property(name, BigDecimal.class);
 	}
 
 	@Override
-	public Attribute<LocalDate> localDateAttribute(String name) {
-		return attribute(name, LocalDate.class);
+	public Property<LocalDate> localDateProperty(String name) {
+		return property(name, LocalDate.class);
 	}
 
 	@Override
-	public Attribute<LocalTime> localTimeAttribute(String name) {
-		return attribute(name, LocalTime.class);
+	public Property<LocalTime> localTimeProperty(String name) {
+		return property(name, LocalTime.class);
 	}
 
 	@Override
-	public Attribute<LocalDateTime> localDateTimeAttribute(String name) {
-		return attribute(name, LocalDateTime.class);
+	public Property<LocalDateTime> localDateTimeProperty(String name) {
+		return property(name, LocalDateTime.class);
 	}
 
 	@Override
-	public Attribute<OffsetDateTime> offsetDateTimeAttribute(String name) {
-		return attribute(name, OffsetDateTime.class);
+	public Property<OffsetDateTime> offsetDateTimeProperty(String name) {
+		return property(name, OffsetDateTime.class);
 	}
 
 	@Override
-	public Attribute<String> stringAttribute(String name) {
-		return attribute(name, String.class);
+	public Property<String> stringProperty(String name) {
+		return property(name, String.class);
 	}
 
 	@Override
-	public Attribute<Character> characterAttribute(String name) {
-		return attribute(name, Character.class);
+	public Property<Character> characterProperty(String name) {
+		return property(name, Character.class);
 	}
 
 	@Override
-	public Attribute<Boolean> booleanAttribute(String name) {
-		return attribute(name, Boolean.class);
+	public Property<Boolean> booleanProperty(String name) {
+		return property(name, Boolean.class);
 	}
 
 	@Override
-	public Attribute<Entity> entityAttribute(String name) {
-		return attribute(name, Entity.class);
+	public Property<Entity> entityProperty(String name) {
+		return property(name, Entity.class);
 	}
 
 	@Override
-	public Attribute<byte[]> byteArrayAttribute(String name) {
-		return attribute(name, byte[].class);
+	public Property<byte[]> byteArrayProperty(String name) {
+		return property(name, byte[].class);
 	}
 
 	@Override

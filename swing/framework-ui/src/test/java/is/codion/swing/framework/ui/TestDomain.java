@@ -22,9 +22,9 @@ import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -92,10 +92,10 @@ public final class TestDomain extends DomainModel {
 		ForeignKey MASTER_FK = TYPE.foreignKey("master_fk", MASTER_ID, Master.ID);
 		Column<Long> DETAIL_ID = TYPE.longColumn("detail_id");
 		ForeignKey DETAIL_FK = TYPE.foreignKey("detail_fk", DETAIL_ID, ID);
-		Column<String> MASTER_NAME = TYPE.stringColumn("master_name");
-		Column<Integer> MASTER_CODE = TYPE.integerColumn("master_code");
+		Property<String> MASTER_NAME = TYPE.stringProperty("master_name");
+		Property<Integer> MASTER_CODE = TYPE.integerProperty("master_code");
 		Column<Integer> INT_ITEMS = TYPE.integerColumn("int_items");
-		Attribute<Integer> INT_DERIVED = TYPE.integerAttribute("int_derived");
+		Property<Integer> INT_DERIVED = TYPE.integerProperty("int_derived");
 		Column<EnumType> ENUM_TYPE = TYPE.column("enum_type", EnumType.class);
 
 		enum EnumType {
@@ -240,7 +240,7 @@ public final class TestDomain extends DomainModel {
 		Column<Double> SALARY = TYPE.doubleColumn("sal");
 		Column<Double> COMMISSION = TYPE.doubleColumn("comm");
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
-		Column<String> DEPARTMENT_LOCATION = TYPE.stringColumn("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);
 		ForeignKey MGR_FK = TYPE.foreignKey("mgr_fk", MGR, ID);

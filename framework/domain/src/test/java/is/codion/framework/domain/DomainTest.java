@@ -21,9 +21,9 @@ package is.codion.framework.domain;
 import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.TestDomain.Detail;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.operation.DatabaseFunction;
 import is.codion.framework.domain.operation.DatabaseProcedure;
@@ -255,17 +255,17 @@ public class DomainTest {
 		Column<Integer> otherId = entityType.integerColumn("other_id");
 		Column<Integer> otherTypeId = otherType.integerColumn("id");
 		Column<Integer> thirdTypeId = thirdType.integerColumn("id");
-		Attribute<String> derived = entityType.stringAttribute("derived");
+		Property<String> derived = entityType.stringProperty("derived");
 		ForeignKey foreignKey = entityType.foreignKey("other_fk", otherId, otherTypeId);
 
 		assertMessage(() -> name.as().column().range(0, 1), "test.messages.name");
 		assertMessage(() -> derived.as().derived().from(otherTypeId).with(values -> ""),
 						"test.messages.derived", "test.messages_other.id");
 		assertMessage(() -> derived.as().derived().from(derived).with(values -> ""), "test.messages.derived");
-		assertMessage(() -> derived.as().denormalized().from(otherType.entityAttribute("entity")).using(name),
+		assertMessage(() -> derived.as().denormalized().from(otherType.entityProperty("entity")).using(name),
 						"test.messages.derived", "test.messages_other.entity");
-		assertMessage(() -> entityType.entityAttribute("entity").as().denormalized().from(entityType.entityAttribute("entity"))
-						.using(otherType.entityAttribute("entity")), "test.messages.entity");
+		assertMessage(() -> entityType.entityProperty("entity").as().denormalized().from(entityType.entityProperty("entity"))
+						.using(otherType.entityProperty("entity")), "test.messages.entity");
 		assertMessage(() -> derived.as().denormalized().from(foreignKey).using(name),
 						"test.messages.name", "entity test.messages_other");
 		assertMessage(() -> foreignKey.as().foreignKey().include(name),

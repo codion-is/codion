@@ -42,6 +42,7 @@ import is.codion.framework.domain.entity.ForeignKeyDomain.Otolith;
 import is.codion.framework.domain.entity.ForeignKeyDomain.Species;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -150,7 +151,7 @@ public class DefaultEntityTest {
 		void constructor_withUndefinedAttribute_throwsException() {
 			EntityDefinition masterDefinition = ENTITIES.definition(Master.TYPE);
 			EntityType entityType = TestDomain.DOMAIN.entityType("entityType");
-			Attribute<?> invalid = entityType.integerAttribute("invalid");
+			Property<?> invalid = entityType.integerProperty("invalid");
 
 			Map<Attribute<?>, Object> invalidAttributeValues = new HashMap<>();
 			invalidAttributeValues.put(invalid, 1);
@@ -1290,10 +1291,10 @@ public class DefaultEntityTest {
 		void cachedDerived_worksCorrectly() {
 			DomainType domainType = DomainType.domainType("cached_derived");
 			EntityType type = domainType.entityType("derived");
-			Attribute<String> stringAttribute = type.stringAttribute("string");
-			Attribute<String> derivedAttributeNonCached = type.stringAttribute("derived_non_cached");
-			Attribute<String> derivedAttributeCached = type.stringAttribute("derived_cached");
-			Attribute<UUID> derivedAttributeNoSource = type.attribute("derived_no_source", UUID.class);
+			Property<String> stringAttribute = type.stringProperty("string");
+			Property<String> derivedAttributeNonCached = type.stringProperty("derived_non_cached");
+			Property<String> derivedAttributeCached = type.stringProperty("derived_cached");
+			Property<UUID> derivedAttributeNoSource = type.property("derived_no_source", UUID.class);
 
 			class DerivedDomain extends DomainModel {
 				DerivedDomain() {
@@ -1301,7 +1302,7 @@ public class DefaultEntityTest {
 					add(type.as()
 									.attributes(
 													stringAttribute.as()
-																	.attribute(),
+																	.property(),
 													derivedAttributeCached.as()
 																	.derived()
 																	.from(stringAttribute)
@@ -1348,10 +1349,10 @@ public class DefaultEntityTest {
 		void derivedAttribute_sourceMissing_null() {
 			DomainType domainType = DomainType.domainType("missing_source");
 			EntityType type = domainType.entityType("derived");
-			Attribute<String> first = type.stringAttribute("first");
-			Attribute<String> second = type.stringAttribute("second");
-			Attribute<String> both = type.stringAttribute("both");
-			Attribute<Integer> length = type.integerAttribute("length");
+			Property<String> first = type.stringProperty("first");
+			Property<String> second = type.stringProperty("second");
+			Property<String> both = type.stringProperty("both");
+			Property<Integer> length = type.integerProperty("length");
 			AtomicInteger calls = new AtomicInteger();
 
 			class DerivedDomain extends DomainModel {
@@ -1360,9 +1361,9 @@ public class DefaultEntityTest {
 					add(type.as()
 									.attributes(
 													first.as()
-																	.attribute(),
+																	.property(),
 													second.as()
-																	.attribute(),
+																	.property(),
 													both.as()
 																	.derived()
 																	.from(first, second)
@@ -1403,12 +1404,12 @@ public class DefaultEntityTest {
 		void derivedAttribute_contains() {
 			DomainType domainType = DomainType.domainType("contains_derived");
 			EntityType type = domainType.entityType("derived");
-			Attribute<String> first = type.stringAttribute("first");
-			Attribute<String> second = type.stringAttribute("second");
-			Attribute<String> both = type.stringAttribute("both");
-			Attribute<Integer> length = type.integerAttribute("length");
-			Attribute<String> nonCached = type.stringAttribute("non_cached");
-			Attribute<UUID> noSource = type.attribute("no_source", UUID.class);
+			Property<String> first = type.stringProperty("first");
+			Property<String> second = type.stringProperty("second");
+			Property<String> both = type.stringProperty("both");
+			Property<Integer> length = type.integerProperty("length");
+			Property<String> nonCached = type.stringProperty("non_cached");
+			Property<UUID> noSource = type.property("no_source", UUID.class);
 
 			class DerivedDomain extends DomainModel {
 				DerivedDomain() {
@@ -1416,9 +1417,9 @@ public class DefaultEntityTest {
 					add(type.as()
 									.attributes(
 													first.as()
-																	.attribute(),
+																	.property(),
 													second.as()
-																	.attribute(),
+																	.property(),
 													both.as()
 																	.derived()
 																	.from(first, second)

@@ -20,7 +20,6 @@ package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.DefaultAttribute.DefaultAttributeDefiner;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import org.jspecify.annotations.Nullable;
@@ -40,27 +39,27 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final Attribute<Entity> attribute;
+	private final AttributeIdentity<Entity> identity;
 	private final List<Reference<?>> references;
 
 	DefaultForeignKey(String name, EntityType entityType, List<Reference<?>> references) {
-		this.attribute = new DefaultAttribute<>(name, Entity.class, entityType);
+		this.identity = new AttributeIdentity<>(name, Entity.class, entityType);
 		this.references = validate(requireNonNull(references));
 	}
 
 	@Override
 	public DataType<Entity> type() {
-		return attribute.type();
+		return identity.type();
 	}
 
 	@Override
 	public String name() {
-		return attribute.name();
+		return identity.name();
 	}
 
 	@Override
 	public EntityType entityType() {
-		return attribute.entityType();
+		return identity.entityType();
 	}
 
 	@Override
@@ -73,27 +72,22 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 		}
 		DefaultForeignKey that = (DefaultForeignKey) object;
 
-		return attribute.equals(that.attribute);
+		return identity.equals(that.identity);
 	}
 
 	@Override
 	public int hashCode() {
-		return attribute.hashCode();
+		return identity.hashCode();
 	}
 
 	@Override
 	public String toString() {
-		return attribute.toString();
+		return identity.toString();
 	}
 
 	@Override
 	public ForeignKeyDefiner as() {
 		return new DefaultForeignKeyDefiner(this);
-	}
-
-	@Override
-	public AttributeDefinition.Builder<Entity, ?> as(AttributeTemplate<Entity> template) {
-		return requireNonNull(template).apply(this);
 	}
 
 	@Override
@@ -211,12 +205,11 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 		}
 	}
 
-	static final class DefaultForeignKeyDefiner extends DefaultAttributeDefiner<Entity> implements ForeignKeyDefiner {
+	static final class DefaultForeignKeyDefiner implements ForeignKeyDefiner {
 
 		private final ForeignKey foreignKey;
 
 		private DefaultForeignKeyDefiner(ForeignKey foreignKey) {
-			super(foreignKey);
 			this.foreignKey = foreignKey;
 		}
 

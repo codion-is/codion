@@ -24,6 +24,7 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.AbstractReport;
@@ -107,7 +108,7 @@ public final class TestDomain extends DomainModel {
 		Column<Double> SALARY = TYPE.doubleColumn("sal");
 		Column<Double> COMMISSION = TYPE.doubleColumn("comm");
 		Column<Long> DEPARTMENT = TYPE.longColumn("deptno");
-		Column<String> DEPARTMENT_LOCATION = TYPE.stringColumn("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 		Column<byte[]> DATA = TYPE.byteArrayColumn("data");
 
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);

@@ -20,28 +20,27 @@ package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Column.ColumnDefiner;
-import is.codion.framework.domain.entity.attribute.DefaultAttribute.DefaultAttributeDefiner;
-import is.codion.framework.domain.entity.attribute.DefaultAttribute.DefaultDataType;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder;
-import is.codion.framework.domain.entity.attribute.ForeignKey.ForeignKeyDefiner;
+import is.codion.framework.domain.entity.attribute.AttributeIdentity.DefaultDataType;
 
 import org.jspecify.annotations.Nullable;
 
 
 /**
- * Typed {@link Attribute} representing a named, typed property of an entity.
+ * A named, typed value of an entity, of one of three kinds:
+ * <ul>
+ * <li>a {@link Column}, mapped to a table column
+ * <li>a {@link ForeignKey}, referencing another entity
+ * <li>a {@link Property}, a value the entity holds which its table does not
+ * </ul>
  * <p>
- * Attributes are the building blocks of entity definitions, representing columns, foreign keys,
- * derived values, or transient properties. Each attribute has a name, type, and is associated
+ * Attributes are the building blocks of entity definitions. Each attribute has a name, type, and is associated
  * with a specific entity type.
  * <p>
- * Note that attribute names are case-sensitive and Attributes are equal if their
+ * Note that attribute names are case-sensitive and attributes of one kind are equal if their
  * names and entityTypes are equal, the attribute value type does not factor into equality.
  * <p>
- * Attributes are typically created through entity type factory methods and then configured
- * using the {@link #as()} method to create attribute definitions:
+ * Attributes are created through the entity type factory methods and then configured
+ * using the {@code as()} method of their kind to create attribute definitions:
  * {@snippet class = "is.codion.demos.chinook.javadoc.AttributeSnippets" region = "usage":
  * interface InvoiceLine { // @start region=usage
  *   EntityType TYPE = DOMAIN.entityType("chinook.invoiceline");
@@ -51,8 +50,8 @@ import org.jspecify.annotations.Nullable;
  *   Column<BigDecimal> UNITPRICE = TYPE.bigDecimalColumn("unitprice");
  *   Column<Integer> QUANTITY = TYPE.integerColumn("quantity");
  *
- *   // An attribute not mapped to a column, here a derived one
- *   Attribute<BigDecimal> TOTAL = TYPE.bigDecimalAttribute("total");
+ *   // A property, not mapped to a column, here a derived one
+ *   Property<BigDecimal> TOTAL = TYPE.bigDecimalProperty("total");
  * }
  *
  * EntityDefinition invoiceLine() {
@@ -95,26 +94,13 @@ import org.jspecify.annotations.Nullable;
  *   boolean decimal = InvoiceLine.UNITPRICE.type().isDecimal();     // true
  * } // @end}
  * @param <T> the attribute type
- * @see #as()
+ * @see Column#as()
+ * @see ForeignKey#as()
+ * @see Property#as()
  * @see #type()
  * @see EntityType
  */
-public sealed interface Attribute<T> permits Column, DefaultAttribute, ForeignKey {
-
-	/**
-	 * @return a {@link AttributeDefiner} for this attribute
-	 */
-	AttributeDefiner<T> as();
-
-	/**
-	 * Returns an {@link AttributeDefinition.Builder} for this attribute, configured by the given template.
-	 * <p>The template is applied first, any subsequent configuration overriding it.
-	 * <p>Note that a {@link Column} has {@link Column#as(ColumnTemplate)} as well, so a template handed
-	 * to a column must be typed, an inline lambda being ambiguous between the two.
-	 * @param template the attribute template
-	 * @return a {@link AttributeDefinition.Builder} configured by the given template
-	 */
-	AttributeDefinition.Builder<T, ?> as(AttributeTemplate<T> template);
+public sealed interface Attribute<T> permits Column, ForeignKey, Property {
 
 	/**
 	 * @return the attribute type
@@ -130,19 +116,6 @@ public sealed interface Attribute<T> permits Column, DefaultAttribute, ForeignKe
 	 * @return the entity type this Attribute is associated with
 	 */
 	EntityType entityType();
-
-	/**
-	 * Creates a new {@link Attribute}, associated with the given entityType.
-	 * <p>Used by {@link EntityType}, applications use {@link EntityType#attribute(String, Class)}.
-	 * @param entityType the entityType owning this attribute
-	 * @param name the attribute name
-	 * @param type the class representing the attribute value type
-	 * @param <T> the attribute type
-	 * @return a new {@link Attribute}
-	 */
-	static <T> Attribute<T> attribute(EntityType entityType, String name, Class<T> type) {
-		return new DefaultAttribute<>(name, type, entityType);
-	}
 
 	/**
 	 * Defines the data-type of an Attribute
@@ -257,34 +230,5 @@ public sealed interface Attribute<T> permits Column, DefaultAttribute, ForeignKe
 		 * @return true if this attribute represents a {@link Entity} value.
 		 */
 		boolean isEntity();
-	}
-
-	/**
-	 * Provides {@link AttributeDefinition.Builder} instances.
-	 * @param <T> the attribute type
-	 */
-	sealed interface AttributeDefiner<T> permits ColumnDefiner, DefaultAttributeDefiner, ForeignKeyDefiner {
-
-		/**
-		 * Creates a new {@link TransientAttributeDefinition.Builder} instance, which does not map to an underlying table column.
-		 * @param <B> the builder type
-		 * @return a new {@link TransientAttributeDefinition.Builder}
-		 */
-		<B extends TransientAttributeDefinition.Builder<T, B>> TransientAttributeDefinition.Builder<T, B> attribute();
-
-		/**
-		 * Instantiates a {@link DenormalizedBuilder.DenormalizedFromStep} instance, for displaying a value from a referenced entity attribute.
-		 * @param <B> the builder type
-		 * @return a new {@link DenormalizedBuilder.DenormalizedFromStep}
-		 */
-		<B extends DenormalizedBuilder<T, B>> DenormalizedBuilder.DenormalizedFromStep<T, B> denormalized();
-
-		/**
-		 * Instantiates a {@link DerivedBuilder.DerivedFromStep} instance, for building an attribute which
-		 * value is derived from zero or more source attributes.
-		 * @param <B> the builder type
-		 * @return a new {@link DerivedBuilder.DerivedFromStep}
-		 */
-		<B extends DerivedBuilder<T, B>> DerivedBuilder.DerivedFromStep<T, B> derived();
 	}
 }

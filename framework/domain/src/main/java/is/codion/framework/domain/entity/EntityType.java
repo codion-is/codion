@@ -23,6 +23,7 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 
 import java.math.BigDecimal;
@@ -40,7 +41,7 @@ import static java.util.Objects.requireNonNull;
  * Defines an Entity type and serves as a Factory for {@link Attribute} instances associated with this entity type.
  * <p>
  * EntityType instances are the foundation of the domain model, representing database tables or queries.
- * They serve as factories for creating typed attributes (columns, foreign keys, derived attributes)
+ * They serve as factories for creating typed attributes: columns, foreign keys and properties,
  * and provide the starting point for defining entity structure.
  * <p>
  * {@snippet class = "is.codion.demos.chinook.javadoc.EntityTypeSnippets" region = "usage":
@@ -98,127 +99,127 @@ public sealed interface EntityType permits DefaultEntityType {
 	EntityDefinition.Builder.AttributesStep as();
 
 	/**
-	 * Creates a new {@link Attribute}, associated with this EntityType.
-	 * @param name the attribute name
-	 * @param type the class representing the attribute value type
-	 * @param <T> the attribute type
-	 * @return a new {@link Attribute}
+	 * Creates a new {@link Property}, associated with this EntityType.
+	 * @param name the property name
+	 * @param type the class representing the property value type
+	 * @param <T> the property type
+	 * @return a new {@link Property}
 	 */
-	<T> Attribute<T> attribute(String name, Class<T> type);
+	<T> Property<T> property(String name, Class<T> type);
 
 	/**
-	 * Creates a new {@link Attribute}, associated with this EntityType.
-	 * @param name the attribute name
-	 * @param typeReference the {@link TypeReference} representing the attribute value type
-	 * @param <T> the attribute type
-	 * @return a new {@link Attribute}
+	 * Creates a new {@link Property}, associated with this EntityType.
+	 * @param name the property name
+	 * @param typeReference the {@link TypeReference} representing the property value type
+	 * @param <T> the property type
+	 * @return a new {@link Property}
 	 */
-	<T> Attribute<T> attribute(String name, TypeReference<T> typeReference);
+	<T> Property<T> property(String name, TypeReference<T> typeReference);
 
 	/**
-	 * Creates a new Long based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Long based attribute.
+	 * Creates a new Long based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Long based property.
 	 */
-	Attribute<Long> longAttribute(String name);
+	Property<Long> longProperty(String name);
 
 	/**
-	 * Creates a new Integer based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Integer based attribute.
+	 * Creates a new Integer based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Integer based property.
 	 */
-	Attribute<Integer> integerAttribute(String name);
+	Property<Integer> integerProperty(String name);
 
 	/**
-	 * Creates a new BigInteger based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new BigInteger based attribute.
+	 * Creates a new BigInteger based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new BigInteger based property.
 	 */
-	Attribute<BigInteger> bigIntegerAttribute(String name);
+	Property<BigInteger> bigIntegerProperty(String name);
 
 	/**
-	 * Creates a new Short based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Short based attribute.
+	 * Creates a new Short based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Short based property.
 	 */
-	Attribute<Short> shortAttribute(String name);
+	Property<Short> shortProperty(String name);
 
 	/**
-	 * Creates a new Double based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Double based attribute.
+	 * Creates a new Double based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Double based property.
 	 */
-	Attribute<Double> doubleAttribute(String name);
+	Property<Double> doubleProperty(String name);
 
 	/**
-	 * Creates a new BigDecimal based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new BigDecimal based attribute.
+	 * Creates a new BigDecimal based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new BigDecimal based property.
 	 */
-	Attribute<BigDecimal> bigDecimalAttribute(String name);
+	Property<BigDecimal> bigDecimalProperty(String name);
 
 	/**
-	 * Creates a new LocalDate based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new LocalDate based attribute.
+	 * Creates a new LocalDate based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new LocalDate based property.
 	 */
-	Attribute<LocalDate> localDateAttribute(String name);
+	Property<LocalDate> localDateProperty(String name);
 
 	/**
-	 * Creates a new LocalTime based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new LocalTime based attribute.
+	 * Creates a new LocalTime based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new LocalTime based property.
 	 */
-	Attribute<LocalTime> localTimeAttribute(String name);
+	Property<LocalTime> localTimeProperty(String name);
 
 	/**
-	 * Creates a new LocalDateTime based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new LocalDateTime based attribute.
+	 * Creates a new LocalDateTime based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new LocalDateTime based property.
 	 */
-	Attribute<LocalDateTime> localDateTimeAttribute(String name);
+	Property<LocalDateTime> localDateTimeProperty(String name);
 
 	/**
-	 * Creates a new OffsetDateTime based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new OffsetDateTime based attribute.
+	 * Creates a new OffsetDateTime based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new OffsetDateTime based property.
 	 */
-	Attribute<OffsetDateTime> offsetDateTimeAttribute(String name);
+	Property<OffsetDateTime> offsetDateTimeProperty(String name);
 
 	/**
-	 * Creates a new String based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new String based attribute.
+	 * Creates a new String based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new String based property.
 	 */
-	Attribute<String> stringAttribute(String name);
+	Property<String> stringProperty(String name);
 
 	/**
-	 * Creates a new Character based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Character based attribute.
+	 * Creates a new Character based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Character based property.
 	 */
-	Attribute<Character> characterAttribute(String name);
+	Property<Character> characterProperty(String name);
 
 	/**
-	 * Creates a new Boolean based attribute, associated with this EntityType.
-	 * @param name the attribute name.
-	 * @return a new Boolean based attribute.
+	 * Creates a new Boolean based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Boolean based property.
 	 */
-	Attribute<Boolean> booleanAttribute(String name);
+	Property<Boolean> booleanProperty(String name);
 
 	/**
-	 * Creates a new {@link Attribute}, associated with this EntityType.
-	 * @param name the attribute name
-	 * @return a new {@link Attribute}
+	 * Creates a new {@link Property}, associated with this EntityType.
+	 * @param name the property name
+	 * @return a new {@link Property}
 	 */
-	Attribute<Entity> entityAttribute(String name);
+	Property<Entity> entityProperty(String name);
 
 	/**
-	 * Creates a new {@link Attribute}, associated with this EntityType.
-	 * @param name the attribute name
-	 * @return a new {@link Attribute}
+	 * Creates a new {@link Property}, associated with this EntityType.
+	 * @param name the property name
+	 * @return a new {@link Property}
 	 */
-	Attribute<byte[]> byteArrayAttribute(String name);
+	Property<byte[]> byteArrayProperty(String name);
 
 	/**
 	 * Creates a new {@link Column}, associated with this EntityType.

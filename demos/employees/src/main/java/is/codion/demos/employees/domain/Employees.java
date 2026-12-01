@@ -29,6 +29,7 @@ import is.codion.framework.domain.entity.EntityValidator;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.report.ReportType;
 
 import net.sf.jasperreports.engine.JasperPrint;
@@ -86,7 +87,7 @@ public final class Employees extends DomainModel {
 		// Foreign key attribute for the MGR column in the table employees.employee
 		ForeignKey MANAGER_FK = TYPE.foreignKey("manager_fk", MANAGER_ID, Employee.ID);
 		// Attribute for the denormalized department location property
-		Attribute<String> DEPARTMENT_LOCATION = TYPE.stringAttribute("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 
 		ReportType<Map<String, ?>, JasperPrint> EMPLOYEE_REPORT = reportType("employee_report");
 

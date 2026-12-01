@@ -123,8 +123,6 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 	 * Customer.LASTNAME.as(REQUIRED_SEARCHABLE) // @start region=template
 	 *         .maximumLength(20); // @end}
 	 * <p>The template is applied first, any subsequent configuration overriding it.
-	 * <p>Note that a column has {@link Attribute#as(AttributeTemplate)} as well, so the template
-	 * must be typed, an inline lambda being ambiguous between the two.
 	 * @param template the column template
 	 * @return a {@link ColumnDefinition.Builder} configured by the given template
 	 */
@@ -147,7 +145,7 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 	 * Provides {@link ColumnDefinition.Builder} instances.
 	 * @param <T> the column type
 	 */
-	sealed interface ColumnDefiner<T> extends AttributeDefiner<T> permits DefaultColumnDefiner {
+	sealed interface ColumnDefiner<T> permits DefaultColumnDefiner {
 
 		/**
 		 * Creates a new {@link ColumnDefinition.Builder} instance.

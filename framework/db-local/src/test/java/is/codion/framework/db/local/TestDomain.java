@@ -25,10 +25,10 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 import is.codion.framework.domain.operation.FunctionType;
@@ -144,8 +144,8 @@ public final class TestDomain extends DomainModel {
 		Column<Integer> DEPTNO = TYPE.integerColumn("deptno");
 		Column<String> DNAME = TYPE.stringColumn("dname");
 		Column<String> LOC = TYPE.stringColumn("loc");
-		Attribute<Boolean> ACTIVE = TYPE.booleanAttribute("active");
-		Attribute<byte[]> DATA = TYPE.byteArrayAttribute("data");
+		Property<Boolean> ACTIVE = TYPE.booleanProperty("active");
+		Property<byte[]> DATA = TYPE.byteArrayProperty("data");
 
 		ConditionType DEPARTMENT_CONDITION_TYPE = TYPE.conditionType("condition");
 		ConditionType DEPARTMENT_CONDITION_SALES_TYPE = TYPE.conditionType("conditionSalesId");
@@ -171,9 +171,9 @@ public final class TestDomain extends DomainModel {
 														.caption(Department.LOC.name())
 														.maximumLength(13),
 										Department.ACTIVE.as()
-														.attribute(),
+														.property(),
 										Department.DATA.as()
-														.attribute())
+														.property())
 						.smallDataset(true)
 						.formatter(Department.DNAME)
 						.condition(Department.DEPARTMENT_CONDITION_TYPE, (attributes, values) -> {
@@ -201,7 +201,7 @@ public final class TestDomain extends DomainModel {
 		Column<Double> SALARY = TYPE.doubleColumn("sal");
 		Column<Double> COMMISSION = TYPE.doubleColumn("comm");
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
-		Column<String> DEPARTMENT_LOCATION = TYPE.stringColumn("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 		Column<byte[]> DATA_LAZY = TYPE.byteArrayColumn("data_lazy");
 		Column<byte[]> DATA_LAZY2 = TYPE.byteArrayColumn("data_lazy2");
 		Column<byte[]> DATA = TYPE.byteArrayColumn("data");

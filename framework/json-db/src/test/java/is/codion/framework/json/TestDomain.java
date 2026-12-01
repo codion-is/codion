@@ -22,9 +22,9 @@ import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 
 import java.math.BigDecimal;
@@ -57,7 +57,7 @@ public final class TestDomain extends DomainModel {
 		Column<String> READ_ONLY = TYPE.stringColumn("read_only");
 		Column<Boolean> BOOLEAN = TYPE.booleanColumn("boolean");
 		Column<LocalTime> TIME = TYPE.localTimeColumn("time");
-		Attribute<Entity> ENTITY = TYPE.entityAttribute("entity");
+		Property<Entity> ENTITY = TYPE.entityProperty("entity");
 		ConditionType CONDITION_TYPE = TYPE.conditionType("entityConditionType");
 	}
 
@@ -80,7 +80,7 @@ public final class TestDomain extends DomainModel {
 										TestEntity.TIME.as()
 														.column(),
 										TestEntity.ENTITY.as()
-														.attribute())
+														.property())
 						.condition(TestEntity.CONDITION_TYPE, (attributes, values) -> "1 = 2")
 						.build());
 	}
@@ -126,7 +126,7 @@ public final class TestDomain extends DomainModel {
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.DEPTNO);
 		ForeignKey MGR_FK = TYPE.foreignKey("mgr_fk", MGR, EMPNO);
-		Column<String> EMP_DEPARTMENT_LOCATION = TYPE.stringColumn("location");
+		Property<String> EMP_DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 	}
 
 	void employee() {

@@ -77,15 +77,15 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 	static final class DefaultDerivedFromStep<T, B extends DerivedBuilder<T, B>> implements DerivedFromStep<T, B> {
 
-		private final Attribute<T> attribute;
+		private final Property<T> property;
 
-		DefaultDerivedFromStep(Attribute<T> attribute) {
-			this.attribute = requireNonNull(attribute);
+		DefaultDerivedFromStep(Property<T> property) {
+			this.property = requireNonNull(property);
 		}
 
 		@Override
 		public DerivedBuilder.DerivedWithStep<T, B> from(Attribute<?>... attributes) {
-			return new DefaultDerivedWithStep<>(attribute, asList(attributes));
+			return new DefaultDerivedWithStep<>(property, asList(attributes));
 		}
 	}
 
@@ -147,15 +147,15 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 	static final class DefaultDenormalizedFromStep<T, B extends DenormalizedBuilder<T, B>> implements DenormalizedFromStep<T, B> {
 
-		private final Attribute<T> attribute;
+		private final Property<T> property;
 
-		DefaultDenormalizedFromStep(Attribute<T> attribute) {
-			this.attribute = requireNonNull(attribute);
+		DefaultDenormalizedFromStep(Property<T> property) {
+			this.property = requireNonNull(property);
 		}
 
 		@Override
 		public DenormalizedUsingStep<T, B> from(Attribute<Entity> source) {
-			return new DefaultDenormalizedUsingStep<>(attribute, source);
+			return new DefaultDenormalizedUsingStep<>(property, source);
 		}
 	}
 

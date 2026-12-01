@@ -23,9 +23,9 @@ import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
@@ -94,10 +94,10 @@ public final class TestDomain extends DomainModel {
 		Column<Boolean> BOOLEAN = TYPE.booleanColumn("boolean");
 		Column<Boolean> BOOLEAN_NULLABLE = TYPE.booleanColumn("boolean_nullable");
 		Column<Long> MASTER_ID = TYPE.longColumn("master_id");
-		Attribute<String> MASTER_NAME = TYPE.stringAttribute("master_name");
-		Attribute<Integer> MASTER_CODE = TYPE.integerAttribute("master_code");
+		Property<String> MASTER_NAME = TYPE.stringProperty("master_name");
+		Property<Integer> MASTER_CODE = TYPE.integerProperty("master_code");
 		Column<Integer> INT_VALUE_LIST = TYPE.integerColumn("int_value_list");
-		Attribute<Integer> INT_DERIVED = TYPE.integerAttribute("int_derived");
+		Property<Integer> INT_DERIVED = TYPE.integerProperty("int_derived");
 
 		ForeignKey MASTER_FK = TYPE.foreignKey("master_fk", MASTER_ID, Master.ID);
 	}
@@ -220,7 +220,7 @@ public final class TestDomain extends DomainModel {
 		Column<Double> SALARY = TYPE.doubleColumn("sal");
 		Column<Double> COMMISSION = TYPE.doubleColumn("comm");
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
-		Attribute<String> DEPARTMENT_LOCATION = TYPE.stringAttribute("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 		Column<String> DATA = TYPE.stringColumn("data");
 
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);
@@ -319,9 +319,9 @@ public final class TestDomain extends DomainModel {
 		EntityType TYPE = DOMAIN.entityType("derived");
 
 		Column<Integer> INT1 = TYPE.integerColumn("int1");
-		Column<Integer> INT2 = TYPE.integerColumn("int2");
-		Column<Integer> INT3 = TYPE.integerColumn("int3");
-		Column<Integer> INT4 = TYPE.integerColumn("int4");
+		Property<Integer> INT2 = TYPE.integerProperty("int2");
+		Property<Integer> INT3 = TYPE.integerProperty("int3");
+		Property<Integer> INT4 = TYPE.integerProperty("int4");
 	}
 
 	EntityDefinition derived() {

@@ -22,8 +22,8 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
 
 import static is.codion.demos.chinook.domain.api.Chinook.DOMAIN;
@@ -43,8 +43,8 @@ final class TransientAttributeDefinitionSnippets {
     Column<String> LASTNAME = TYPE.stringColumn("lastname");
 
     // Transient attributes
-    Attribute<Boolean> SELECTED = TYPE.booleanAttribute("selected");
-    Attribute<String> NOTES = TYPE.stringAttribute("notes");
+    Property<Boolean> SELECTED = TYPE.booleanProperty("selected");
+    Property<String> NOTES = TYPE.stringProperty("notes");
   }
 
   EntityDefinition customer() {
@@ -62,13 +62,13 @@ final class TransientAttributeDefinitionSnippets {
 
                     // UI state, not marking the entity modified
                     Customer.SELECTED.as()
-                            .attribute()
+                            .property()
                             .defaultValue(false)
                             .caption("Selected"),
 
                     // Notes a custom persistence stores elsewhere
                     Customer.NOTES.as()
-                            .attribute()
+                            .property()
                             .modifies(true) // Marks the entity as modified
                             .caption("Notes"))
             .build();

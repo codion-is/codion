@@ -21,7 +21,8 @@ package is.codion.framework.domain.entity.attribute;
 import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefinition.DefaultTransientAttributeDefinitionBuilder;
 
 /**
- * An attribute that does not map to an underlying database column.
+ * A {@link Property} that does not map to an underlying database column, defined via
+ * {@link Property.PropertyDefiner#property()}.
  * <p>
  * TransientAttributeDefinition extends {@link ValueAttributeDefinition} for attributes
  * used for temporary data, UI state, calculated values, or any other data that should
@@ -47,8 +48,8 @@ import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefi
  *   Column<String> LASTNAME = TYPE.stringColumn("lastname");
  *
  *   // Transient attributes
- *   Attribute<Boolean> SELECTED = TYPE.booleanAttribute("selected");
- *   Attribute<String> NOTES = TYPE.stringAttribute("notes");
+ *   Property<Boolean> SELECTED = TYPE.booleanProperty("selected");
+ *   Property<String> NOTES = TYPE.stringProperty("notes");
  * }
  *
  * EntityDefinition customer() {
@@ -66,13 +67,13 @@ import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefi
  *
  *                   // UI state, not marking the entity modified
  *                   Customer.SELECTED.as()
- *                           .attribute()
+ *                           .property()
  *                           .defaultValue(false)
  *                           .caption("Selected"),
  *
  *                   // Notes a custom persistence stores elsewhere
  *                   Customer.NOTES.as()
- *                           .attribute()
+ *                           .property()
  *                           .modifies(true) // Marks the entity as modified
  *                           .caption("Notes"))
  *           .build();

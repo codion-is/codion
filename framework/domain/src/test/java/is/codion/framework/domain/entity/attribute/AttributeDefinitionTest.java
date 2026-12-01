@@ -74,7 +74,7 @@ public final class AttributeDefinitionTest {
 						.build();
 		assertEquals(1, number.defaultValue());
 		DerivedValue<Integer> two = values -> 2;
-		Attribute<Number> derived = ENTITY_TYPE.attribute("derived", Number.class);
+		Property<Number> derived = ENTITY_TYPE.property("derived", Number.class);
 		DerivedAttributeDefinition<Number> definition = (DerivedAttributeDefinition<Number>) derived.as()
 						.derived()
 						.from()
@@ -493,7 +493,7 @@ public final class AttributeDefinitionTest {
 		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.integerColumn("item").as().column().items(itemsDuplicate));
 
 		List<Item<Integer>> items = Arrays.asList(Item.item(null), Item.item(1), Item.item(2), Item.item(3));
-		ValueAttributeDefinition<Integer> attribute = ENTITY_TYPE.integerAttribute("item").as().attribute().items(items).build();
+		ValueAttributeDefinition<Integer> attribute = ENTITY_TYPE.integerProperty("item").as().property().items(items).build();
 		assertFalse(attribute.validItem(4));
 		assertTrue(attribute.validItem(null));
 		assertTrue(attribute.validItem(2));
@@ -501,18 +501,18 @@ public final class AttributeDefinitionTest {
 
 	@Test
 	void booleanAttribute() {
-		Attribute<Boolean> attribute = ENTITY_TYPE.booleanAttribute("booleanAttribute");
+		Property<Boolean> attribute = ENTITY_TYPE.booleanProperty("booleanAttribute");
 		ValueAttributeDefinition<Boolean> definition = attribute.as()
-						.attribute()
+						.property()
 						.build();
 		assertNull(definition.defaultValue());
 		definition = attribute.as()
-						.attribute()
+						.property()
 						.nullable(false)
 						.build();
 		assertFalse(definition.defaultValue());
 		definition = attribute.as()
-						.attribute()
+						.property()
 						.nullable(false)
 						.defaultValue(true)
 						.build();

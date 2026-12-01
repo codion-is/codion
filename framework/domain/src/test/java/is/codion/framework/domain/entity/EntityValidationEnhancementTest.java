@@ -25,6 +25,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
 import is.codion.framework.domain.entity.exception.InvalidItemException;
@@ -75,7 +76,7 @@ public final class EntityValidationEnhancementTest {
 		Column<Integer> LOYALTY_POINTS = TYPE.integerColumn("loyalty_points");
 
 		// Derived attribute for validation
-		Attribute<Integer> AGE = TYPE.integerAttribute("age");
+		Property<Integer> AGE = TYPE.integerProperty("age");
 	}
 
 	interface Product {
@@ -120,7 +121,7 @@ public final class EntityValidationEnhancementTest {
 		ForeignKey PRODUCT_FK = TYPE.foreignKey("product_fk", PRODUCT_ID, Product.ID);
 
 		// Derived for cross-entity validation
-		Attribute<BigDecimal> LINE_TOTAL = TYPE.bigDecimalAttribute("line_total");
+		Property<BigDecimal> LINE_TOTAL = TYPE.bigDecimalProperty("line_total");
 	}
 
 	interface Ticket {
@@ -146,7 +147,7 @@ public final class EntityValidationEnhancementTest {
 		Column<Integer> OWNER_ID = TYPE.integerColumn("owner_id");
 		ForeignKey OWNER_FK = TYPE.foreignKey("owner_fk", OWNER_ID, Customer.ID);
 		// required, and given a value by no one but the user
-		Attribute<String> NOTE = TYPE.stringAttribute("note");
+		Property<String> NOTE = TYPE.stringProperty("note");
 	}
 
 	// As Draft, existing once it has a version, not once it has a key
@@ -360,7 +361,7 @@ public final class EntityValidationEnhancementTest {
 											Draft.OWNER_FK.as()
 															.foreignKey(),
 											Draft.NOTE.as()
-															.attribute()
+															.property()
 															.nullable(false))
 							.build());
 

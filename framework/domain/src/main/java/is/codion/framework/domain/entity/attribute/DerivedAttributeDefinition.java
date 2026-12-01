@@ -29,7 +29,9 @@ import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefini
 import java.util.List;
 
 /**
- * A definition for attributes which value is derived from the values of one or more attributes.
+ * A definition for a {@link Property} which value is derived from the values of one or more attributes,
+ * defined via {@link Property.PropertyDefiner#derived()}, or taken from a referenced entity, via
+ * {@link Property.PropertyDefiner#denormalized()}.
  * <p>
  * DerivedAttributeDefinition extends {@link AttributeDefinition} and configures attributes
  * that compute their values from other attributes within the same entity or from related entities.
@@ -46,8 +48,8 @@ import java.util.List;
  *   Column<LocalDate> HIREDATE = TYPE.localDateColumn("hiredate");
  *
  *   // Derived attributes
- *   Attribute<String> NAME = TYPE.stringAttribute("name");
- *   Attribute<Integer> YEARS_EMPLOYED = TYPE.integerAttribute("years_employed");
+ *   Property<String> NAME = TYPE.stringProperty("name");
+ *   Property<Integer> YEARS_EMPLOYED = TYPE.integerProperty("years_employed");
  * }
  *
  * EntityDefinition employee() {

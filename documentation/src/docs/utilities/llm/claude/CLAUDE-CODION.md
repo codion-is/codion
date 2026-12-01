@@ -52,6 +52,7 @@ Type-safe entity modeling with:
 - `Attribute<T>`: Type-safe attribute references
 - `Column<T>`: Database column definitions
 - `ForeignKey`: Foreign key definitions
+- `Property<T>`: Values the table does not hold: transient, derived or denormalized
 - `EntityType`: The entity type identifier
 
 ### 3. Domain Modeling
@@ -263,7 +264,7 @@ LOCATION.as()
 Calculate values dynamically:
 
 ```java
-Attribute<Integer> NO_OF_SPEAKERS = TYPE.integerAttribute("noOfSpeakers");
+Property<Integer> NO_OF_SPEAKERS = TYPE.integerProperty("noOfSpeakers");
 
 NO_OF_SPEAKERS.as()
     .derived()

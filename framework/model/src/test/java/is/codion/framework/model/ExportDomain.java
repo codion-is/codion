@@ -22,9 +22,9 @@ import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import java.time.LocalDate;
 
@@ -86,10 +86,10 @@ public final class ExportDomain extends DomainModel {
 		Column<Double> SALARY = TYPE.doubleColumn("sal");
 		Column<Double> COMMISSION = TYPE.doubleColumn("comm");
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
-		Attribute<String> DEPARTMENT_LOCATION = TYPE.stringAttribute("location");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
 		Column<String> DATA = TYPE.stringColumn("data");
-		Attribute<Character> INITIAL = TYPE.characterAttribute("initial");
-		Attribute<Character> INITIAL_LOWER = TYPE.characterAttribute("initial_lower");
+		Property<Character> INITIAL = TYPE.characterProperty("initial");
+		Property<Character> INITIAL_LOWER = TYPE.characterProperty("initial_lower");
 
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);
 		ForeignKey MGR_FK = TYPE.foreignKey("mgr_fk", MGR, ID);

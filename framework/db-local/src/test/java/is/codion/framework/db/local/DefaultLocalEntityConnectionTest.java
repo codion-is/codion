@@ -977,11 +977,6 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void selectValuesNonColumn() {
-		assertThrows(IllegalArgumentException.class, () -> connection.select(Employee.DEPARTMENT_LOCATION));
-	}
-
-	@Test
 	void selectValues() {
 		List<String> result = connection.select(Department.DNAME);
 		assertEquals("ACCOUNTING", result.get(0));

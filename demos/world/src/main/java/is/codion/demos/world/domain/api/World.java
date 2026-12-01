@@ -28,6 +28,7 @@ import is.codion.framework.domain.entity.attribute.AttributeValidator;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.operation.FunctionType;
 
@@ -78,7 +79,7 @@ public interface World {
 		Column<String> HEADOFSTATE = TYPE.stringColumn("headofstate");
 		Column<Integer> CAPITAL = TYPE.integerColumn("capital");
 		Column<String> CODE_2 = TYPE.stringColumn("code2");
-		Column<Integer> CAPITAL_POPULATION = TYPE.integerColumn("capital_population");
+		Property<Integer> CAPITAL_POPULATION = TYPE.integerProperty("capital_population");
 		Column<Integer> NO_OF_CITIES = TYPE.integerColumn("no_of_cities");
 		Column<Integer> NO_OF_LANGUAGES = TYPE.integerColumn("no_of_languages");
 		Column<byte[]> FLAG = TYPE.byteArrayColumn("flag");
@@ -97,7 +98,7 @@ public interface World {
 		Column<String> LANGUAGE = TYPE.stringColumn("language");
 		Column<Boolean> IS_OFFICIAL = TYPE.booleanColumn("isofficial");
 		Column<Double> PERCENTAGE = TYPE.doubleColumn("percentage");
-		Attribute<Integer> NO_OF_SPEAKERS = TYPE.integerAttribute("noOfSpeakers");
+		Property<Integer> NO_OF_SPEAKERS = TYPE.integerProperty("noOfSpeakers");
 
 		ForeignKey COUNTRY_FK = TYPE.foreignKey("country_fk", COUNTRY_CODE, Country.CODE);
 	}

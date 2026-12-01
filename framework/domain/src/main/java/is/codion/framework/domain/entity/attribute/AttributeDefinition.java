@@ -109,7 +109,9 @@ import static is.codion.common.utilities.Configuration.*;
  *           .build();
  * } // @end}
  * @param <T> the underlying type
- * @see Attribute#as()
+ * @see Column#as()
+ * @see ForeignKey#as()
+ * @see Property#as()
  * @see Builder
  */
 public sealed interface AttributeDefinition<T>

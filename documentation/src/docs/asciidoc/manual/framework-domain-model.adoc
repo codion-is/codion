@@ -34,7 +34,7 @@ A unique identifier for a domain model and a factory for *EntityType* instances 
 A unique identifier for an entity type and a factory for *Attribute* instances associated with that entity type.
 
 *{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/Attribute.html[Attribute]*::
-A typed identifier for a column, foreign key or transient attribute, usually a *Column* or *ForeignKey*, allowing for type safe access to the associated value.
+A typed identifier for a column, foreign key or property, a *Column*, *ForeignKey* or *Property*, allowing for type safe access to the associated value.
 Attributes are usually wrapped in an interface, serving as a convenient namespace.
 
 [plantuml,attribute-diagram,svg,align=center]
@@ -49,8 +49,11 @@ interface Column<T> {}
 
 interface ForeignKey {}
 
+interface Property<T> {}
+
 Attribute --> Column
 Attribute --> ForeignKey
+Attribute --> Property
 -------------------------------------------
 
 *{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/Column.html[Column]*::
@@ -58,6 +61,9 @@ An Attribute subclass representing a table column.
 
 *{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/ForeignKey.html[ForeignKey]*::
 An attribute subclass representing a foreign key relationship.
+
+*{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/Property.html[Property]*::
+An attribute subclass representing a value the entity holds which its table does not: one it carries along, one derived from other attributes, or one taken from a referenced entity.
 
 *{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/EntityDefinition.html[EntityDefinition]*::
 Encapsulates the meta-data required for presenting and persisting an entity.
@@ -233,13 +239,13 @@ The foreign key the column belongs with sets it, the visit's in the example, the
 For the framework to know how to present and persist values, *Attributes* need further configuration.
 Each attribute is represented by the {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/AttributeDefinition.html[AttributeDefinition] class or one of its subclasses, which encapsulates the required metadata.
 
-The *Attribute*, *Column* and *ForeignKey* classes provide methods for creating *AttributeDefinition.Builder* instances, which can be used to configure the attributes.
+The *Column*, *ForeignKey* and *Property* classes provide methods for creating *AttributeDefinition.Builder* instances, which can be used to configure the attributes.
 
-An *Attribute* can be configured three ways, as transient, derived or denormalized.
+A *Property* can be configured three ways, as transient, derived or denormalized.
 
 === Transient
 
-Transient attributes are nullable by default and behave like regular fields, but do not map to any underlying column. Transient attributes are always initialized with a null value. Changing the value of a transient attribute renders the Entity instance modified by default, but can be configured to not do so.
+A transient property, defined via `as().property()`, is nullable by default and behaves like a regular field, but does not map to any underlying column. It is always initialized with a null value. Changing its value does not render the Entity instance modified by default, but can be configured to do so.
 
 Behaving like regular fields means they are editable ones: wherever the framework builds a component from an attribute definition it builds one for a transient attribute too, so a transient attribute is how an entity carries a value with no column behind it -- a flag a validator reads, a value the edit model computes, an answer the user gives about the record that is not persisted. This is unlike a *derived* attribute, whose value is computed from others and is presented read-only.
 
@@ -563,22 +569,22 @@ These templates demonstrate how column templates can:
 * **Reduce boilerplate** - Complex type configuration is defined once and reused everywhere
 * **Improve maintainability** - Changes to geometry handling are centralized in the template definitions
 
-==== Attribute templates
+==== Property templates
 
-Attributes that are not columns, transient, derived and denormalized ones, are templated the same way through the {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/AttributeTemplate.html[AttributeTemplate] functional interface, applied via {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/Attribute.html#as(is.codion.framework.domain.entity.attribute.AttributeTemplate)[Attribute.as(AttributeTemplate)]. The same production domain derives the latitude and longitude of a point column, the template taking the column it derives from:
+Properties, transient, derived and denormalized ones, are templated the same way through the {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/PropertyTemplate.html[PropertyTemplate] functional interface, applied via {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/attribute/Property.html#as(is.codion.framework.domain.entity.attribute.PropertyTemplate)[Property.as(PropertyTemplate)]. The same production domain derives the latitude and longitude of a point column, the template taking the column it derives from:
 
 [source,java]
 ----
-public static AttributeTemplate<Double> latitude(Attribute<Point> coordinates) {
-    return attribute -> attribute.as()
+public static PropertyTemplate<Double> latitude(Attribute<Point> coordinates) {
+    return property -> property.as()
             .derived()
             .from(coordinates)
             .with(new DerivedLatitude(coordinates))
             .caption("Latitude");
 }
 
-public static AttributeTemplate<Double> longitude(Attribute<Point> coordinates) {
-    return attribute -> attribute.as()
+public static PropertyTemplate<Double> longitude(Attribute<Point> coordinates) {
+    return property -> property.as()
             .derived()
             .from(coordinates)
             .with(new DerivedLongitude(coordinates))
@@ -590,8 +596,6 @@ Location.COORDINATES.as(GeospatialTemplates.POINT),
 Location.LATITUDE.as(latitude(Location.COORDINATES)),
 Location.LONGITUDE.as(longitude(Location.COORDINATES))
 ----
-
-Note that a column has both `as(ColumnTemplate)` and `as(AttributeTemplate)`, so a template handed to a column must be typed: a constant or a method returning one, as in the examples above, rather than an inline lambda, which is ambiguous between the two.
 
 == Domain
 

@@ -25,6 +25,7 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import java.math.BigDecimal;
 
@@ -44,8 +45,8 @@ final class AttributeSnippets {
     Column<BigDecimal> UNITPRICE = TYPE.bigDecimalColumn("unitprice");
     Column<Integer> QUANTITY = TYPE.integerColumn("quantity");
 
-    // An attribute not mapped to a column, here a derived one
-    Attribute<BigDecimal> TOTAL = TYPE.bigDecimalAttribute("total");
+    // A property, not mapped to a column, here a derived one
+    Property<BigDecimal> TOTAL = TYPE.bigDecimalProperty("total");
   }
 
   EntityDefinition invoiceLine() {

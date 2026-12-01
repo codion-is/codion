@@ -53,7 +53,7 @@ import static is.codion.common.utilities.Configuration.booleanValue;
  * An EntityDefinition contains all information about an entity's structure including:
  * <ul>
  *   <li>The underlying table name and database mapping
- *   <li>All attributes (columns, foreign keys, derived attributes)
+ *   <li>All attributes (columns, foreign keys and properties)
  *   <li>Primary key definition
  *   <li>Validation rules and behavior settings
  *   <li>Display properties (caption, description, ordering)

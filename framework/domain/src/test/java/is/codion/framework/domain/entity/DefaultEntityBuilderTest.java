@@ -23,8 +23,8 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.TestDomain;
 import is.codion.framework.domain.TestDomain.Department;
 import is.codion.framework.domain.TestDomain.Employee;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import org.junit.jupiter.api.Test;
 
@@ -69,7 +69,7 @@ public final class DefaultEntityBuilderTest {
 		Column<Integer> id = entityType.integerColumn("id");
 		Column<String> name = entityType.stringColumn("name");
 		Column<Integer> value = entityType.integerColumn("value");
-		Attribute<Integer> derivedValue = entityType.integerAttribute("derivedValue");
+		Property<Integer> derivedValue = entityType.integerProperty("derivedValue");
 
 		class TestDomain extends DomainModel {
 			public TestDomain() {

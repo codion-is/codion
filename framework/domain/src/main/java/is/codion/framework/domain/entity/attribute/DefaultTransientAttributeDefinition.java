@@ -42,8 +42,8 @@ final class DefaultTransientAttributeDefinition<T> extends AbstractValueAttribut
 
 		private boolean modifies = false;
 
-		DefaultTransientAttributeDefinitionBuilder(Attribute<T> attribute) {
-			super(attribute, true);
+		DefaultTransientAttributeDefinitionBuilder(Property<T> property) {
+			super(property, true);
 		}
 
 		@Override

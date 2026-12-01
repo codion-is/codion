@@ -22,10 +22,10 @@ import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.item.Item;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
@@ -195,10 +195,10 @@ public final class TestDomain extends DomainModel {
 		Column<Boolean> BOOLEAN_NULLABLE = TYPE.booleanColumn("boolean_nullable");
 		Column<Integer> MASTER_ID_1 = TYPE.integerColumn("master_id");
 		Column<Integer> MASTER_ID_2 = TYPE.integerColumn("master_id_2");
-		Column<String> MASTER_NAME = TYPE.stringColumn("master_name");
+		Property<String> MASTER_NAME = TYPE.stringProperty("master_name");
 		Column<Integer> MASTER_CODE = TYPE.integerColumn("master_code");
 		Column<Integer> INT_ITEMS = TYPE.integerColumn("int_value_list");
-		Attribute<Integer> INT_DERIVED = TYPE.integerAttribute("int_derived");
+		Property<Integer> INT_DERIVED = TYPE.integerProperty("int_derived");
 
 		ForeignKey MASTER_FK = TYPE.foreignKey("master_fk",
 						MASTER_ID_1, Master2.ID_1,
@@ -306,12 +306,12 @@ public final class TestDomain extends DomainModel {
 		Column<Boolean> BOOLEAN_NULLABLE = TYPE.booleanColumn("boolean_nullable");
 		Column<Long> MASTER_ID = TYPE.longColumn("master_id");
 		ForeignKey MASTER_FK = TYPE.foreignKey("master2_fk", MASTER_ID, Master.ID);
-		Column<String> MASTER_NAME = TYPE.stringColumn("master_name");
-		Column<Integer> MASTER_CODE = TYPE.integerColumn("master_code");
+		Property<String> MASTER_NAME = TYPE.stringProperty("master_name");
+		Property<Integer> MASTER_CODE = TYPE.integerProperty("master_code");
 		Column<Integer> MASTER_CODE_NON_DENORM = TYPE.integerColumn("master_code_non_denorm");
 		ForeignKey MASTER_VIA_CODE_FK = TYPE.foreignKey("master_via_code_fk", MASTER_CODE_NON_DENORM, Master.CODE);
 		Column<Integer> INT_ITEMS = TYPE.integerColumn("int_value_list");
-		Attribute<Integer> INT_DERIVED = TYPE.integerAttribute("int_derived");
+		Property<Integer> INT_DERIVED = TYPE.integerProperty("int_derived");
 		Column<byte[]> BYTES = TYPE.byteArrayColumn("bytes");
 	}
 
@@ -467,8 +467,8 @@ public final class TestDomain extends DomainModel {
 		Column<Integer> DEPARTMENT_NO = TYPE.integerColumn("deptno");
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT_NO, Department.ID);
 		ForeignKey MANAGER_FK = TYPE.foreignKey("mgr_fk", MGR, Employee.ID);
-		Column<String> DEPARTMENT_LOCATION = TYPE.stringColumn("location");
-		Attribute<String> DEPARTMENT_NAME = TYPE.stringAttribute("department_name");
+		Property<String> DEPARTMENT_LOCATION = TYPE.stringProperty("location");
+		Property<String> DEPARTMENT_NAME = TYPE.stringProperty("department_name");
 		Column<byte[]> DATA = TYPE.byteArrayColumn("data");
 
 		ConditionType CONDITION = TYPE.conditionType("condition");
@@ -608,7 +608,7 @@ public final class TestDomain extends DomainModel {
 		EntityType TYPE = DOMAIN.entityType("trans_modifies");
 
 		Column<Integer> ID = TYPE.integerColumn("id");
-		Attribute<Integer> TRANS = TYPE.integerAttribute("trans");
+		Property<Integer> TRANS = TYPE.integerProperty("trans");
 	}
 
 	void transientModifies() {
@@ -617,7 +617,7 @@ public final class TestDomain extends DomainModel {
 										TransModifies.ID.as()
 														.primaryKey(),
 										TransModifies.TRANS.as()
-														.attribute()
+														.property()
 														.modifies(true))
 						.build());
 	}
@@ -626,7 +626,7 @@ public final class TestDomain extends DomainModel {
 		EntityType TYPE = DOMAIN.entityType("trans_modifies_not");
 
 		Column<Integer> ID = TYPE.integerColumn("id");
-		Attribute<Integer> TRANS = TYPE.integerAttribute("trans");
+		Property<Integer> TRANS = TYPE.integerProperty("trans");
 	}
 
 	void transientModifiesNot() {
@@ -635,7 +635,7 @@ public final class TestDomain extends DomainModel {
 										TransModifiesNot.ID.as()
 														.primaryKey(),
 										TransModifiesNot.TRANS.as()
-														.attribute())
+														.property())
 						.build());
 	}
 
@@ -683,7 +683,7 @@ public final class TestDomain extends DomainModel {
 
 		Column<Integer> ID = TYPE.integerColumn("id");
 		Column<Integer> INT = TYPE.integerColumn("int");
-		Attribute<Integer> INVALID_DERIVED = TYPE.integerAttribute("invalid_derived");
+		Property<Integer> INVALID_DERIVED = TYPE.integerProperty("invalid_derived");
 	}
 
 	void invalidDerived() {

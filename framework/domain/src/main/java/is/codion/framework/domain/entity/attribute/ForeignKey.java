@@ -163,7 +163,7 @@ public sealed interface ForeignKey extends Attribute<Entity>, ForeignKeyConditio
 	/**
 	 * Provides {@link ForeignKeyDefinition.Builder} instances.
 	 */
-	sealed interface ForeignKeyDefiner extends AttributeDefiner<Entity> permits DefaultForeignKeyDefiner {
+	sealed interface ForeignKeyDefiner permits DefaultForeignKeyDefiner {
 
 		/**
 		 * Instantiates a {@link ForeignKeyDefinition.Builder} instance, using the reference depth

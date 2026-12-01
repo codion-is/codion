@@ -160,7 +160,7 @@ public final class EntitiesTest {
 		void definitionInvalid_unknownAttribute_throwsException() {
 			assertThrows(IllegalArgumentException.class,
 							() -> entities.definition(Master.TYPE)
-											.attributes().definition(Master.TYPE.attribute("unknown attribute", Integer.class)),
+											.attributes().definition(Master.TYPE.property("unknown attribute", Integer.class)),
 							"Should reject unknown attribute");
 		}
 

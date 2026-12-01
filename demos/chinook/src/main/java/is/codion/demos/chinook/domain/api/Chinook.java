@@ -30,6 +30,7 @@ import is.codion.framework.domain.entity.attribute.AttributeDefinition.DefaultVa
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.operation.FunctionType;
@@ -254,7 +255,7 @@ public interface Chinook {
 		Column<Long> TRACK_ID = TYPE.longColumn("track_id");
 		Column<BigDecimal> UNITPRICE = TYPE.bigDecimalColumn("unitprice");
 		Column<Integer> QUANTITY = TYPE.integerColumn("quantity");
-		Attribute<BigDecimal> TOTAL = TYPE.bigDecimalAttribute("total");
+		Property<BigDecimal> TOTAL = TYPE.bigDecimalProperty("total");
 
 		Column<LocalDateTime> INSERT_TIME = TYPE.localDateTimeColumn("insert_time");
 		Column<String> INSERT_USER = TYPE.stringColumn("insert_user");
@@ -282,8 +283,8 @@ public interface Chinook {
 		Column<Long> ID = TYPE.longColumn("id");
 		Column<Long> PLAYLIST_ID = TYPE.longColumn("playlist_id");
 		Column<Long> TRACK_ID = TYPE.longColumn("track_id");
-		Attribute<Entity> ALBUM = TYPE.entityAttribute("album");
-		Attribute<Entity> ARTIST = TYPE.entityAttribute("artist");
+		Property<Entity> ALBUM = TYPE.entityProperty("album");
+		Property<Entity> ARTIST = TYPE.entityProperty("artist");
 
 		ForeignKey PLAYLIST_FK = TYPE.foreignKey("playlist_fk", PLAYLIST_ID, Playlist.ID);
 		ForeignKey TRACK_FK = TYPE.foreignKey("track_fk", TRACK_ID, Track.ID);

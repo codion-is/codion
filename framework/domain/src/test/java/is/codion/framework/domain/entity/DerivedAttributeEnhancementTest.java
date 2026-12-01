@@ -24,6 +24,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -63,11 +64,11 @@ public final class DerivedAttributeEnhancementTest {
 		Column<LocalDate> PURCHASE_DATE = TYPE.localDateColumn("purchase_date");
 
 		// Derived attributes
-		Attribute<BigDecimal> TOTAL_VALUE = TYPE.bigDecimalAttribute("total_value");
-		Attribute<BigDecimal> TAX_AMOUNT = TYPE.bigDecimalAttribute("tax_amount");
-		Attribute<BigDecimal> TOTAL_WITH_TAX = TYPE.bigDecimalAttribute("total_with_tax");
-		Attribute<Integer> DAYS_SINCE_PURCHASE = TYPE.integerAttribute("days_since_purchase");
-		Attribute<String> DISPLAY_NAME = TYPE.stringAttribute("display_name");
+		Property<BigDecimal> TOTAL_VALUE = TYPE.bigDecimalProperty("total_value");
+		Property<BigDecimal> TAX_AMOUNT = TYPE.bigDecimalProperty("tax_amount");
+		Property<BigDecimal> TOTAL_WITH_TAX = TYPE.bigDecimalProperty("total_with_tax");
+		Property<Integer> DAYS_SINCE_PURCHASE = TYPE.integerProperty("days_since_purchase");
+		Property<String> DISPLAY_NAME = TYPE.stringProperty("display_name");
 	}
 
 	interface Order {
@@ -91,10 +92,10 @@ public final class DerivedAttributeEnhancementTest {
 		ForeignKey PRODUCT_FK = TYPE.foreignKey("product_fk", PRODUCT_ID, Product.ID);
 
 		// Derived from foreign keys
-		Attribute<String> PRODUCT_NAME = TYPE.stringAttribute("product_name");
-		Attribute<BigDecimal> LINE_TOTAL = TYPE.bigDecimalAttribute("line_total");
-		Attribute<String> ORDER_STATUS = TYPE.stringAttribute("order_status");
-		Attribute<LocalDateTime> ORDER_DATE = TYPE.localDateTimeAttribute("order_date");
+		Property<String> PRODUCT_NAME = TYPE.stringProperty("product_name");
+		Property<BigDecimal> LINE_TOTAL = TYPE.bigDecimalProperty("line_total");
+		Property<String> ORDER_STATUS = TYPE.stringProperty("order_status");
+		Property<LocalDateTime> ORDER_DATE = TYPE.localDateTimeProperty("order_date");
 	}
 
 	interface ComplexEntity {
@@ -107,9 +108,9 @@ public final class DerivedAttributeEnhancementTest {
 		Column<Integer> NUMBER2 = TYPE.integerColumn("number2");
 
 		// Multiple level derived
-		Attribute<String> CONCAT_VALUES = TYPE.stringAttribute("concat_values");
-		Attribute<Integer> SUM_NUMBERS = TYPE.integerAttribute("sum_numbers");
-		Attribute<String> COMPLEX_DERIVED = TYPE.stringAttribute("complex_derived");
+		Property<String> CONCAT_VALUES = TYPE.stringProperty("concat_values");
+		Property<Integer> SUM_NUMBERS = TYPE.integerProperty("sum_numbers");
+		Property<String> COMPLEX_DERIVED = TYPE.stringProperty("complex_derived");
 	}
 
 	private static final class TestDomain extends DomainModel {
@@ -597,7 +598,7 @@ public final class DerivedAttributeEnhancementTest {
 					super(domainType("counting"));
 					EntityType type = type().entityType("counting_entity");
 					Column<Integer> value = type.integerColumn("value");
-					Attribute<Integer> doubled = type.integerAttribute("doubled");
+					Property<Integer> doubled = type.integerProperty("doubled");
 
 					add(type.as()
 									.attributes(
@@ -618,7 +619,7 @@ public final class DerivedAttributeEnhancementTest {
 			Entities countingEntities = countingDomain.entities();
 			EntityType type = countingDomain.type().entityType("counting_entity");
 			Column<Integer> value = type.integerColumn("value");
-			Attribute<Integer> doubled = type.integerAttribute("doubled");
+			Property<Integer> doubled = type.integerProperty("doubled");
 
 			Entity entity = countingEntities.entity(type)
 							.with(value, 5)
@@ -648,9 +649,9 @@ public final class DerivedAttributeEnhancementTest {
 				CircularDomain() {
 					super(domainType("circular"));
 					EntityType type = type().entityType("circular_entity");
-					Attribute<Integer> attr1 = type.integerAttribute("attr1");
-					Attribute<Integer> attr2 = type.integerAttribute("attr2");
-					Attribute<Integer> attr3 = type.integerAttribute("attr3");
+					Property<Integer> attr1 = type.integerProperty("attr1");
+					Property<Integer> attr2 = type.integerProperty("attr2");
+					Property<Integer> attr3 = type.integerProperty("attr3");
 
 					add(type.as()
 									.attributes(
@@ -681,7 +682,7 @@ public final class DerivedAttributeEnhancementTest {
 					super(domainType("exception"));
 					EntityType type = type().entityType("exception_entity");
 					Column<Integer> value = type.integerColumn("value");
-					Attribute<Integer> problematic = type.integerAttribute("problematic");
+					Property<Integer> problematic = type.integerProperty("problematic");
 
 					add(type.as()
 									.attributes(
@@ -704,7 +705,7 @@ public final class DerivedAttributeEnhancementTest {
 			Entities exceptionEntities = exceptionDomain.entities();
 			EntityType type = exceptionDomain.type().entityType("exception_entity");
 			Column<Integer> value = type.integerColumn("value");
-			Attribute<Integer> problematic = type.integerAttribute("problematic");
+			Property<Integer> problematic = type.integerProperty("problematic");
 
 			Entity entity = exceptionEntities.entity(type)
 							.with(value, 5)
@@ -740,7 +741,7 @@ public final class DerivedAttributeEnhancementTest {
 									type.integerColumn("val10")
 					);
 
-					Attribute<Integer> sum = type.integerAttribute("sum");
+					Property<Integer> sum = type.integerProperty("sum");
 
 
 					List<AttributeDefinition.Builder<?, ?>> definitions = new ArrayList<>();
@@ -769,7 +770,7 @@ public final class DerivedAttributeEnhancementTest {
 			ManySourceDomain manySourceDomain = new ManySourceDomain();
 			Entities manySourceEntities = manySourceDomain.entities();
 			EntityType type = manySourceDomain.type().entityType("many_source_entity");
-			Attribute<Integer> sum = type.integerAttribute("sum");
+			Property<Integer> sum = type.integerProperty("sum");
 
 			Entity.Builder entityBuilder = manySourceEntities.entity(type);
 			for (int i = 1; i <= 10; i++) {

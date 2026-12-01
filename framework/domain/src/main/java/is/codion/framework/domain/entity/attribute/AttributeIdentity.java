@@ -20,13 +20,7 @@ package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.DefaultColumn.DefaultColumnDefiner;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultForeignKey.DefaultForeignKeyDefiner;
-import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefinition.DefaultTransientAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder;
+import is.codion.framework.domain.entity.attribute.Attribute.DataType;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,7 +38,12 @@ import java.util.Objects;
 import static is.codion.common.utilities.Text.nullOrEmpty;
 import static java.util.Objects.requireNonNull;
 
-final class DefaultAttribute<T> implements Attribute<T>, Serializable {
+/**
+ * The identity shared by the three kinds of attribute: the name, the entity type and the {@link DataType},
+ * equal by name and entity type.
+ * @param <T> the attribute value type
+ */
+final class AttributeIdentity<T> implements Serializable {
 
 	@Serial
 	private static final long serialVersionUID = 1;
@@ -53,7 +52,7 @@ final class DefaultAttribute<T> implements Attribute<T>, Serializable {
 	private final DefaultDataType<T> type;
 	private final int hashCode;
 
-	DefaultAttribute(String name, Class<T> type, EntityType entityType) {
+	AttributeIdentity(String name, Class<T> type, EntityType entityType) {
 		if (nullOrEmpty(name)) {
 			throw new IllegalArgumentException("name must be a non-empty string");
 		}
@@ -62,28 +61,15 @@ final class DefaultAttribute<T> implements Attribute<T>, Serializable {
 		this.hashCode = Objects.hash(name, entityType);
 	}
 
-	@Override
-	public AttributeDefiner<T> as() {
-		return new DefaultAttributeDefiner<>(this);
-	}
-
-	@Override
-	public AttributeDefinition.Builder<T, ?> as(AttributeTemplate<T> template) {
-		return requireNonNull(template).apply(this);
-	}
-
-	@Override
-	public DataType<T> type() {
+	DataType<T> type() {
 		return type;
 	}
 
-	@Override
-	public String name() {
+	String name() {
 		return name;
 	}
 
-	@Override
-	public EntityType entityType() {
+	EntityType entityType() {
 		return type.entityType;
 	}
 
@@ -92,10 +78,10 @@ final class DefaultAttribute<T> implements Attribute<T>, Serializable {
 		if (this == object) {
 			return true;
 		}
-		if (!(object instanceof DefaultAttribute)) {
+		if (!(object instanceof AttributeIdentity)) {
 			return false;
 		}
-		DefaultAttribute<?> that = (DefaultAttribute<?>) object;
+		AttributeIdentity<?> that = (AttributeIdentity<?>) object;
 
 		return hashCode == that.hashCode && name.equals(that.name) && type.entityType.equals(that.type.entityType);
 	}
@@ -132,7 +118,7 @@ final class DefaultAttribute<T> implements Attribute<T>, Serializable {
 		public @Nullable T validate(@Nullable T value) {
 			if (value != null && type != value.getClass() && !type.isAssignableFrom(value.getClass())) {
 				throw new IllegalArgumentException("Value of type " + type +
-								" expected for attribute " + DefaultAttribute.this + ", got: " + value.getClass());
+								" expected for attribute " + AttributeIdentity.this + ", got: " + value.getClass());
 			}
 
 			return value;
@@ -235,31 +221,6 @@ final class DefaultAttribute<T> implements Attribute<T>, Serializable {
 
 		private boolean isType(Class<?> type) {
 			return this.type.equals(type);
-		}
-	}
-
-	static sealed class DefaultAttributeDefiner<T> implements AttributeDefiner<T>
-					permits DefaultColumnDefiner, DefaultForeignKeyDefiner {
-
-		private final Attribute<T> attribute;
-
-		DefaultAttributeDefiner(Attribute<T> attribute) {
-			this.attribute = attribute;
-		}
-
-		@Override
-		public final <B extends TransientAttributeDefinition.Builder<T, B>> TransientAttributeDefinition.Builder<T, B> attribute() {
-			return new DefaultTransientAttributeDefinitionBuilder<>(attribute);
-		}
-
-		@Override
-		public final <B extends DenormalizedBuilder<T, B>> DenormalizedBuilder.DenormalizedFromStep<T, B> denormalized() {
-			return new DefaultDenormalizedFromStep<>(attribute);
-		}
-
-		@Override
-		public final <B extends DerivedBuilder<T, B>> DerivedBuilder.DerivedFromStep<T, B> derived() {
-			return new DefaultDerivedFromStep<>(attribute);
 		}
 	}
 }

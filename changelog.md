@@ -64,6 +64,12 @@ Codion Change Log
 - ForeignKeyDefinition.Builder bug fixed, a definition built no longer shares its read-only columns with its builder.
 - ValueAttributeDefinition.Builder.range() bug fixed, integers and BigDecimal are now compared exactly, where every value was compared as a double, a long past 2^53 or a decimal past the precision of a double passing as within the range.
 - EntityDefinition.Builder.selectTable() now throws an IllegalArgumentException for an empty name, as table() does.
+- Property added, an attribute which is neither a column nor a foreign key, Attribute now permitting Column, ForeignKey and Property, so a column can no longer be defined as a transient, derived or denormalized attribute, nor a foreign key.
+- EntityType.attribute() and the typed attribute factories renamed property(), longProperty(), stringProperty() and so on, returning Property.
+- Attribute.as(), as(AttributeTemplate) and attribute() removed, Property.as(), as(PropertyTemplate) and property() taking their place.
+- Attribute.AttributeDefiner renamed Property.PropertyDefiner, attribute() renamed property(), Column.ColumnDefiner and ForeignKey.ForeignKeyDefiner no longer extending it.
+- AttributeTemplate renamed PropertyTemplate.
+- DefaultAttribute split into AttributeIdentity, the name, type and entity type shared by the three kinds, and DefaultProperty.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.

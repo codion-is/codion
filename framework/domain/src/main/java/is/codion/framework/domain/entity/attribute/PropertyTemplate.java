@@ -19,19 +19,19 @@
 package is.codion.framework.domain.entity.attribute;
 
 /**
- * Specifies a reusable attribute configuration.
+ * Specifies a reusable property configuration.
  * See {@link ColumnTemplate} for template usage examples.
- * @param <T> the attribute type
- * @see Attribute#as(AttributeTemplate)
+ * @param <T> the property type
+ * @see Property#as(PropertyTemplate)
  * @see ColumnTemplate
  */
 @FunctionalInterface
-public interface AttributeTemplate<T> {
+public interface PropertyTemplate<T> {
 
 	/**
-	 * Applies this template to the given attribute
-	 * @param attribute the attribute
-	 * @return a {@link AttributeDefinition.Builder} for the given attribute
+	 * Applies this template to the given property
+	 * @param property the property
+	 * @return a {@link AttributeDefinition.Builder} for the given property
 	 */
-	AttributeDefinition.Builder<T, ?> apply(Attribute<T> attribute);
+	AttributeDefinition.Builder<T, ?> apply(Property<T> property);
 }

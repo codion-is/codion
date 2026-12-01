@@ -22,9 +22,9 @@ import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import java.time.LocalDate;
 import java.time.Period;
@@ -46,8 +46,8 @@ final class DerivedAttributeDefinitionSnippets {
     Column<LocalDate> HIREDATE = TYPE.localDateColumn("hiredate");
 
     // Derived attributes
-    Attribute<String> NAME = TYPE.stringAttribute("name");
-    Attribute<Integer> YEARS_EMPLOYED = TYPE.integerAttribute("years_employed");
+    Property<String> NAME = TYPE.stringProperty("name");
+    Property<Integer> YEARS_EMPLOYED = TYPE.integerProperty("years_employed");
   }
 
   EntityDefinition employee() {

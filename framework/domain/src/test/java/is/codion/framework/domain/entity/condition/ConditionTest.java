@@ -572,16 +572,6 @@ public final class ConditionTest {
 		}
 
 		@Test
-		@DisplayName("non-column attribute in condition throws exception")
-		void attributeCondition_withNonColumn_throwsException() {
-			EntityDefinition definition = entities.definition(Employee.TYPE);
-
-			assertThrows(IllegalArgumentException.class,
-							() -> Employee.DEPARTMENT_LOCATION.isNull().string(definition),
-							"Non-column attributes should not be used in conditions");
-		}
-
-		@Test
 		@DisplayName("null value arguments throw NullPointerException")
 		void conditionNullValues_throwNullPointerException() {
 			assertThrows(NullPointerException.class,

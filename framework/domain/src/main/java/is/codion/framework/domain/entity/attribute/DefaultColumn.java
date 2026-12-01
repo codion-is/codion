@@ -19,7 +19,6 @@
 package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.DefaultAttribute.DefaultAttributeDefiner;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
 
 import org.jspecify.annotations.Nullable;
@@ -36,25 +35,25 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final Attribute<T> attribute;
+	private final AttributeIdentity<T> identity;
 
 	DefaultColumn(String name, Class<T> type, EntityType entityType) {
-		this.attribute = new DefaultAttribute<>(name, type, entityType);
+		this.identity = new AttributeIdentity<>(name, type, entityType);
 	}
 
 	@Override
 	public DataType<T> type() {
-		return attribute.type();
+		return identity.type();
 	}
 
 	@Override
 	public String name() {
-		return attribute.name();
+		return identity.name();
 	}
 
 	@Override
 	public EntityType entityType() {
-		return attribute.entityType();
+		return identity.entityType();
 	}
 
 	@Override
@@ -67,27 +66,22 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 		}
 		DefaultColumn<?> that = (DefaultColumn<?>) object;
 
-		return attribute.equals(that.attribute);
+		return identity.equals(that.identity);
 	}
 
 	@Override
 	public int hashCode() {
-		return attribute.hashCode();
+		return identity.hashCode();
 	}
 
 	@Override
 	public String toString() {
-		return attribute.toString();
+		return identity.toString();
 	}
 
 	@Override
 	public ColumnDefiner<T> as() {
 		return new DefaultColumnDefiner<>(this);
-	}
-
-	@Override
-	public AttributeDefinition.Builder<T, ?> as(AttributeTemplate<T> template) {
-		return requireNonNull(template).apply(this);
 	}
 
 	@Override
@@ -235,12 +229,11 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 		return conditions(this).isNotNull();
 	}
 
-	final class DefaultColumnDefiner<T> extends DefaultAttributeDefiner<T> implements ColumnDefiner<T> {
+	static final class DefaultColumnDefiner<T> implements ColumnDefiner<T> {
 
 		private final Column<T> column;
 
 		private DefaultColumnDefiner(Column<T> column) {
-			super(column);
 			this.column = column;
 		}
 
@@ -257,7 +250,7 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 		@Override
 		public <B extends ColumnDefinition.Builder<T, B>> ColumnDefinition.Builder<T, B> primaryKey(int index) {
 			if (index < 0) {
-				throw new IllegalArgumentException("Primary key index must be at least 0: " + attribute);
+				throw new IllegalArgumentException("Primary key index must be at least 0: " + column);
 			}
 
 			return new DefaultColumnDefinition.DefaultColumnDefinitionBuilder<>(column, index);

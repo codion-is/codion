@@ -34,6 +34,7 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
 import org.junit.jupiter.api.Test;
@@ -189,7 +190,7 @@ public class DefaultEntityDefinitionTest {
 								.attributes(
 												entityType.integerColumn("id").as().primaryKey(),
 												entityType.stringColumn("name").as().column(),
-												entityType.integerAttribute("id").as().attribute())
+												entityType.integerProperty("id").as().property())
 								.build());
 			}
 		}
@@ -201,7 +202,7 @@ public class DefaultEntityDefinitionTest {
 		EntityType entityType = DOMAIN_TYPE.entityType("derivedAttribute");
 		Column<Integer> name = entityType.integerColumn("name");
 		Column<String> info = entityType.stringColumn("info");
-		Attribute<String> derived = entityType.stringAttribute("derived");
+		Property<String> derived = entityType.stringProperty("derived");
 		class TestDomain extends DomainModel {
 			public TestDomain() {
 				super(DOMAIN_TYPE);
@@ -234,7 +235,7 @@ public class DefaultEntityDefinitionTest {
 		EntityType entityType = DOMAIN_TYPE.entityType("invalidDerivedAttribute");
 		Column<Integer> name = entityType.integerColumn("name");
 		Column<String> info = entityType.stringColumn("info");
-		Attribute<String> derived = entityType.stringAttribute("derived");
+		Property<String> derived = entityType.stringProperty("derived");
 		assertThrows(IllegalArgumentException.class, () -> entityType.as()
 						.attributes(
 										entityType.integerColumn("id").as().primaryKey(),
@@ -304,7 +305,7 @@ public class DefaultEntityDefinitionTest {
 
 	@Test
 	void invalidDenormalizedAttribute() {
-		Attribute<String> denormalized = Employee.TYPE.stringAttribute("denormalized");
+		Property<String> denormalized = Employee.TYPE.stringProperty("denormalized");
 		assertThrows(IllegalArgumentException.class, () -> Employee.TYPE.as()
 						.attributes(
 										Employee.ID.as()
@@ -426,7 +427,7 @@ public class DefaultEntityDefinitionTest {
 		Column<Integer> pk = entityType.integerColumn("pk");
 		Column<Integer> column1 = entityType.integerColumn("1");
 		Column<Integer> column2 = entityType.integerColumn("2");
-		Attribute<Integer> der = entityType.integerAttribute("der");
+		Property<Integer> der = entityType.integerProperty("der");
 		class TestDomain extends DomainModel {
 			public TestDomain() {
 				super(DOMAIN_TYPE);
@@ -513,10 +514,6 @@ public class DefaultEntityDefinitionTest {
 		// a column of this one, not defined
 		assertThrows(IllegalArgumentException.class, () -> entityType.as()
 						.attributes(id.as().primaryKey())
-						.orderBy(OrderBy.ascending(name)));
-		// one defined, but not as a column
-		assertThrows(IllegalArgumentException.class, () -> entityType.as()
-						.attributes(id.as().primaryKey(), name.as().attribute())
 						.orderBy(OrderBy.ascending(name)));
 		EntityDefinition definition = entityType.as()
 						.attributes(id.as().primaryKey(), name.as().column())

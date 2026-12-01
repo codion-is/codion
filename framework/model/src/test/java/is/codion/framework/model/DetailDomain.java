@@ -23,9 +23,9 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 
 import java.util.UUID;
 
@@ -161,10 +161,10 @@ public final class DetailDomain extends DomainModel {
 		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);
 		ForeignKey DEPARTMENT_VIEW_FK = TYPE.foreignKey("dept_view_fk", DEPARTMENT, DepartmentView.ID);
-		Attribute<String> DEPARTMENT_NAME = TYPE.stringAttribute("dept_name");
-		Attribute<String> DEPARTMENT_CODE = TYPE.stringAttribute("dept_code");
-		Attribute<String> NOTES = TYPE.stringAttribute("notes");
-		Attribute<String> PASSWORD = TYPE.stringAttribute("password");
+		Property<String> DEPARTMENT_NAME = TYPE.stringProperty("dept_name");
+		Property<String> DEPARTMENT_CODE = TYPE.stringProperty("dept_code");
+		Property<String> NOTES = TYPE.stringProperty("notes");
+		Property<String> PASSWORD = TYPE.stringProperty("password");
 	}
 
 	EntityDefinition sharedEmployee() {
@@ -194,10 +194,10 @@ public final class DetailDomain extends DomainModel {
 														.from(SharedEmployee.DEPARTMENT)
 														.with(values -> values.get(SharedEmployee.DEPARTMENT) == null ? null : "D" + values.get(SharedEmployee.DEPARTMENT)),
 										SharedEmployee.NOTES.as()
-														.attribute(),
+														.property(),
 										// stored by a custom persistence, by other means
 										SharedEmployee.PASSWORD.as()
-														.attribute()
+														.property()
 														.modifies(true))
 						.table("employees.employee")
 						.build();
@@ -296,7 +296,7 @@ public final class DetailDomain extends DomainModel {
 		Column<byte[]> DATA = TYPE.byteArrayColumn("data");
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.ID);
 		ForeignKey MANAGER_FK = TYPE.foreignKey("manager_fk", MANAGER_ID, LazyEmployee.ID);
-		Attribute<String> NOTES = TYPE.stringAttribute("notes");
+		Property<String> NOTES = TYPE.stringProperty("notes");
 	}
 
 	EntityDefinition lazyEmployee() {
@@ -321,7 +321,7 @@ public final class DetailDomain extends DomainModel {
 														.column()
 														.selected(false),
 										LazyEmployee.NOTES.as()
-														.attribute())
+														.property())
 						.table("employees.employee")
 						.build();
 	}
