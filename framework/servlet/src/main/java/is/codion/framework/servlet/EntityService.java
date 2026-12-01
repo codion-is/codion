@@ -81,13 +81,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.rmi.RemoteException;
 import java.time.DateTimeException;
 import java.time.ZoneId;
@@ -151,8 +148,8 @@ public final class EntityService implements AuxiliaryServer {
 	public static final PropertyValue<Boolean> SECURE = booleanValue("codion.server.http.secure", true);
 
 	/**
-	 * The https keystore to use on the classpath, this will be resolved to a temporary file and set
-	 * as the codion.server.http.keyStore system property on server start
+	 * The https keystore to use, on the classpath, read when the server starts, with the password specified
+	 * by {@link #KEYSTORE_PASSWORD}, not to be combined with {@link #KEYSTORE_PATH}
 	 * <ul>
 	 * <li>Value type: String
 	 * <li>Default value: null
@@ -266,10 +263,6 @@ public final class EntityService implements AuxiliaryServer {
 
 	//keyed by the name of the domain a client connects with, the one a request names in its header
 	private final Map<String, ObjectMapper> domainObjectMappers = new ConcurrentHashMap<>();
-
-	static {
-		resolveClasspathKeyStore();
-	}
 
 	EntityService(Server<ServerEntityConnection, ? extends ServerAdmin> server) {
 		this.server = requireNonNull(server);
@@ -1116,11 +1109,34 @@ public final class EntityService implements AuxiliaryServer {
 
 		@Override
 		public void accept(SslConfig ssl) {
-			ssl.keystoreFromPath(KEYSTORE_PATH.getOrThrow(), KEYSTORE_PASSWORD.getOrThrow());
+			String classpathKeyStore = CLASSPATH_KEYSTORE.get();
+			if (nullOrEmpty(classpathKeyStore)) {
+				ssl.keystoreFromPath(KEYSTORE_PATH.getOrThrow(), KEYSTORE_PASSWORD.getOrThrow());
+			}
+			else {
+				keystoreFromClasspath(ssl, classpathKeyStore);
+			}
 			ssl.securePort = securePort;
 			//the plugin adds an insecure connector alongside the secure one by default, which served
 			//the whole api, basic authentication credentials included, in cleartext on PORT
 			ssl.insecure = false;
+		}
+
+		private void keystoreFromClasspath(SslConfig ssl, String keyStore) {
+			if (!KEYSTORE_PATH.isNull()) {
+				throw new IllegalStateException("Classpath keystore (" + keyStore + ") can not be specified when "
+								+ KEYSTORE_PATH.name() + " is already set to " + KEYSTORE_PATH.get());
+			}
+			try (InputStream inputStream = EntityService.class.getClassLoader().getResourceAsStream(keyStore)) {
+				if (inputStream == null) {
+					throw new IllegalStateException("The keystore " + keyStore + ", specified by "
+									+ CLASSPATH_KEYSTORE.name() + ", is not found on the classpath");
+				}
+				ssl.keystoreFromInputStream(inputStream, KEYSTORE_PASSWORD.getOrThrow());
+			}
+			catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
 		}
 	}
 
@@ -1524,45 +1540,5 @@ public final class EntityService implements AuxiliaryServer {
 		 * filtering configuration impossible (by default).
 		 */
 		return (T) new ObjectInputStream(request.getInputStream()).readObject();
-	}
-
-	private static synchronized void resolveClasspathKeyStore() {
-		String keystore = CLASSPATH_KEYSTORE.get();
-		if (nullOrEmpty(keystore)) {
-			LOG.debug("No classpath key store specified via {}", CLASSPATH_KEYSTORE.name());
-			return;
-		}
-		if (!KEYSTORE_PATH.isNull()) {
-			throw new IllegalStateException("Classpath keystore (" + keystore + ") can not be specified when "
-							+ KEYSTORE_PATH.name() + " is already set to " + KEYSTORE_PATH.get());
-		}
-		try (InputStream inputStream = EntityService.class.getClassLoader().getResourceAsStream(keystore)) {
-			if (inputStream == null) {
-				LOG.debug("Specified key store not found on classpath: {}", keystore);
-				return;
-			}
-			File file = File.createTempFile("serverKeyStore", "tmp");
-			Files.write(file.toPath(), readBytes(inputStream));
-			file.deleteOnExit();
-
-			KEYSTORE_PATH.set(file.getPath());
-			LOG.debug("Classpath key store {} written to file {} and set as {}",
-							CLASSPATH_KEYSTORE.name(), file, KEYSTORE_PATH.name());
-		}
-		catch (IOException e) {
-			throw new UncheckedIOException(e);
-		}
-	}
-
-	private static byte[] readBytes(InputStream stream) throws IOException {
-		ByteArrayOutputStream os = new ByteArrayOutputStream();
-		byte[] buffer = new byte[8192];
-		int line;
-		while ((line = stream.read(buffer)) != -1) {
-			os.write(buffer, 0, line);
-		}
-		os.flush();
-
-		return os.toByteArray();
 	}
 }

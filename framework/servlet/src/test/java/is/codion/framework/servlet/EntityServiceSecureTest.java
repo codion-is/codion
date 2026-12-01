@@ -117,7 +117,7 @@ public class EntityServiceSecureTest {
 	 * the default context being cached from the first use anywhere in the JVM, which another test class may
 	 * well have reached first.
 	 */
-	private static HttpClient createHttpClient() throws Exception {
+	static HttpClient createHttpClient() throws Exception {
 		KeyStore trustStore = KeyStore.getInstance("pkcs12");
 		try (InputStream inputStream = Files.newInputStream(Paths.get("../server/src/main/config/truststore.jks"))) {
 			trustStore.load(inputStream, "changeit".toCharArray());
@@ -132,7 +132,7 @@ public class EntityServiceSecureTest {
 						.build();
 	}
 
-	private static HttpRequest createRequest(String baseUrl) {
+	static HttpRequest createRequest(String baseUrl) {
 		return HttpRequest.newBuilder()
 						.uri(URI.create(baseUrl + "/entities/json/isTransactionOpen"))
 						.POST(BodyPublishers.noBody())

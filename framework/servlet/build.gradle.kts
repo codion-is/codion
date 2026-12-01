@@ -19,3 +19,10 @@ dependencies {
     testRuntimeOnly(project(":codion-dbms-h2"))
     testRuntimeOnly(libs.h2)
 }
+
+// The keystore of the https tests, on the test classpath, for a keystore specified on the classpath
+sourceSets.test.get().resources.srcDir(rootProject.file("framework/server/src/main/config"))
+
+tasks.processTestResources {
+    dependsOn(tasks.named("createServerKeystore"))
+}
