@@ -30,6 +30,11 @@ import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.AbstractReport;
 import is.codion.framework.domain.report.ReportType;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.Serial;
+import java.io.Serializable;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
@@ -175,9 +180,25 @@ public final class TestDomain extends DomainModel {
 
 	public static final FunctionType<EntityConnection, Object, List<Object>> FUNCTION_ID = FunctionType.functionType("functionId");
 	public static final ProcedureType<EntityConnection, Object> PROCEDURE_ID = ProcedureType.procedureType("procedureId");
+	public static final FunctionType<EntityConnection, Object, Unreadable> UNREADABLE_FUNCTION = FunctionType.functionType("unreadableFunction");
 
 	void operations() {
 		add(PROCEDURE_ID, (connection, objects) -> {});
 		add(FUNCTION_ID, (connection, objects) -> emptyList());
+		add(UNREADABLE_FUNCTION, (connection, object) -> new Unreadable());
+	}
+
+	/**
+	 * A result the client can not read, as one holding a class not on its classpath, the server never reading it
+	 */
+	public static final class Unreadable implements Serializable {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		@Serial
+		private void readObject(ObjectInputStream stream) throws IOException {
+			throw new InvalidObjectException("Unreadable on the client");
+		}
 	}
 }

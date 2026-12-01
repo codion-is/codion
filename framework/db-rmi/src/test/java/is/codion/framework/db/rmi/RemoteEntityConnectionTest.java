@@ -160,6 +160,14 @@ public class RemoteEntityConnectionTest {
 	}
 
 	@Test
+	void executeFunctionUnreadableResult() {
+		// the server answers, the client can not read the answer, the reason in the message, not only in the chain
+		DatabaseException exception = assertThrows(DatabaseException.class,
+						() -> connection().execute(TestDomain.UNREADABLE_FUNCTION));
+		assertTrue(exception.getMessage().contains("Unreadable on the client"), exception.getMessage());
+	}
+
+	@Test
 	void report() {
 		String result = connection().report(TestDomain.REPORT, "");
 		assertNotNull(result);

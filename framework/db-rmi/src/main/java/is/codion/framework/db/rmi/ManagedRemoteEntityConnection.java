@@ -46,6 +46,7 @@ import java.rmi.ConnectException;
 import java.rmi.NoSuchObjectException;
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
+import java.rmi.UnmarshalException;
 import java.rmi.registry.LocateRegistry;
 import java.util.HashMap;
 import java.util.List;
@@ -429,7 +430,7 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 		}
 
 		private static DatabaseException remoteCallFailed(RemoteException exception) {
-			DatabaseException databaseException = new DatabaseException("Remote call failed");
+			DatabaseException databaseException = new DatabaseException(failed("Remote call failed", exception));
 			//DatabaseException only chains a SQLException cause, without this the client side trace dead-ends here
 			databaseException.initCause(exception);
 
@@ -486,12 +487,28 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 
 		private static DatabaseException iteratorCallFailed(RemoteException exception) {
 			LOG.error(exception.getMessage(), exception);
-			DatabaseException databaseException = new DatabaseException("Remote iterator call failed");
+			DatabaseException databaseException = new DatabaseException(failed("Remote iterator call failed", exception));
 			//DatabaseException only chains a SQLException cause, without this the client side trace dead-ends here
 			databaseException.initCause(exception);
 
 			return databaseException;
 		}
+	}
+
+	/**
+	 * An answer which can not be read, a class it holds not on the classpath for example, is the server having answered,
+	 * not the call failing, so its reason goes in the message, which is what an exception dialog shows, the rest of the
+	 * chain behind its details.
+	 */
+	private static String failed(String message, RemoteException exception) {
+		if (exception instanceof UnmarshalException && exception.getCause() != null) {
+			String reason = exception.getCause().getMessage();
+			if (reason != null) {
+				return message + ", its result could not be read: " + reason;
+			}
+		}
+
+		return message;
 	}
 
 	private interface Lock {}

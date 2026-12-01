@@ -127,6 +127,7 @@ Codion Change Log
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
 - RemoteEntityConnection bug fixed, a connection replacing one which has gone bad no longer ends its session on the server before connecting, the server handing the session back, exempt from its connection limit, where a client on a server not accepting more connections could lose its place to another connecting in between, a transaction left open in the session being rolled back by AbstractEntityConnection.
+- RemoteEntityConnection, a result which can not be read, a class it holds not on the client's classpath for example, now fails with the reason in its message, where the message was Remote call failed, the reason only in the cause chain.
 ### is.codion.framework.db.http
 - HttpEntityConnection bug fixed, each request now states whether the connection has a transaction open, in the transactionOpen header, the server refusing a request in a transaction it does not have open and rolling back one the connection knows nothing of.
 - HttpEntityConnection, a connection replacing another no longer ends its session on the server before connecting, as RemoteEntityConnection, the server handing the session back and rolling back a transaction left open in it.
