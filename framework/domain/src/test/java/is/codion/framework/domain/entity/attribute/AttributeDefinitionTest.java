@@ -519,6 +519,17 @@ public final class AttributeDefinitionTest {
 	}
 
 	@Test
+	void rangeBoundNotANumber() {
+		// a NaN bound refusing nothing
+		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.doubleColumn("bound").as().column().minimum(Double.NaN));
+		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.doubleColumn("bound").as().column().maximum(Float.NaN));
+		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.doubleColumn("bound").as().column().range(Double.NaN, 1));
+		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.doubleColumn("bound").as().column().range(0, Double.NaN));
+		// the infinities bound
+		assertDoesNotThrow(() -> ENTITY_TYPE.doubleColumn("bound").as().column().range(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY));
+	}
+
+	@Test
 	void itemAttribute() {
 		List<Item<Integer>> itemsDuplicate = Arrays.asList(Item.item(null), Item.item(1), Item.item(2), Item.item(1));
 		assertThrows(IllegalArgumentException.class, () -> ENTITY_TYPE.integerColumn("item").as().column().items(itemsDuplicate));

@@ -270,6 +270,10 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		return number.doubleValue() < other.doubleValue();
 	}
 
+	private static boolean notANumber(@Nullable Number number) {
+		return number != null && Double.isNaN(number.doubleValue());
+	}
+
 	private static boolean exact(Number number) {
 		return number instanceof Long || number instanceof Integer || number instanceof Short
 						|| number instanceof BigDecimal || number instanceof BigInteger;
@@ -295,7 +299,7 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		public void validate(T value) {
 			Number number = (Number) value;
 			// within no range, every comparison with it being false
-			if (Double.isNaN(number.doubleValue())) {
+			if (notANumber(number)) {
 				throw new IllegalArgumentException(MESSAGES.getString("value_not_a_number"));
 			}
 			if (minimum != null && lessThan(number, minimum)) {
@@ -404,6 +408,10 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 		public final B range(@Nullable Number minimum, @Nullable Number maximum) {
 			if (!attribute().type().isNumeric()) {
 				throw new IllegalStateException("range is only applicable to numerical attributes: " + attribute());
+			}
+			// a NaN bound refusing nothing
+			if (notANumber(minimum) || notANumber(maximum)) {
+				throw new IllegalArgumentException("minimum and maximum values must be numbers, not NaN: " + attribute());
 			}
 			if (maximum != null && minimum != null && lessThan(maximum, minimum)) {
 				throw new IllegalArgumentException("minimum value must be smaller than maximum value: " + attribute());

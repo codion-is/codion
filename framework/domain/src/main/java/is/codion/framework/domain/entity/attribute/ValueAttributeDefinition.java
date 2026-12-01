@@ -155,6 +155,7 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		 * @param minimum the minimum allowed value for this attribute
 		 * @return this builder instance
 		 * @throws IllegalStateException in case this is not a numerical attribute
+		 * @throws IllegalArgumentException in case the minimum is NaN, or larger than a maximum already set
 		 */
 		B minimum(Number minimum);
 
@@ -164,6 +165,7 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		 * @param maximum the maximum allowed value for this attribute
 		 * @return this builder instance
 		 * @throws IllegalStateException in case this is not a numerical attribute
+		 * @throws IllegalArgumentException in case the maximum is NaN, or smaller than a minimum already set
 		 */
 		B maximum(Number maximum);
 
@@ -174,6 +176,7 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 		 * @param maximum the maximum allowed value for this attribute
 		 * @return this builder instance
 		 * @throws IllegalStateException in case this is not a numerical attribute
+		 * @throws IllegalArgumentException in case the minimum or the maximum is NaN, or the minimum is larger than the maximum
 		 */
 		B range(@Nullable Number minimum, @Nullable Number maximum);
 
