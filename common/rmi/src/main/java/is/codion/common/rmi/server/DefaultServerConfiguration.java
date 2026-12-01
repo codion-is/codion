@@ -24,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.rmi.ssl.SslRMIClientSocketFactory;
 import javax.rmi.ssl.SslRMIServerSocketFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -188,7 +187,7 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 		private int serverAdminPort;
 		private boolean sslEnabled = true;
 		private Supplier<String> serverName = new DefaultServerName();
-		private @Nullable RMIClientSocketFactory rmiClientSocketFactory = new SslRMIClientSocketFactory();
+		private @Nullable RMIClientSocketFactory rmiClientSocketFactory = new SslClientSocketFactory();
 		private @Nullable RMIServerSocketFactory rmiServerSocketFactory = new SslRMIServerSocketFactory();
 		private @Nullable String objectInputFilterFactory;
 		private boolean objectInputFilterFactoryRequired;
@@ -287,7 +286,7 @@ final class DefaultServerConfiguration implements ServerConfiguration {
 		public DefaultBuilder sslEnabled(boolean sslEnabled) {
 			this.sslEnabled = sslEnabled;
 			if (sslEnabled) {
-				rmiClientSocketFactory = new SslRMIClientSocketFactory();
+				rmiClientSocketFactory = new SslClientSocketFactory();
 				rmiServerSocketFactory = new SslRMIServerSocketFactory();
 			}
 			else {

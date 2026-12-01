@@ -18,13 +18,27 @@
  */
 package is.codion.common.rmi.server;
 
+import is.codion.common.rmi.client.Clients;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import javax.rmi.ssl.SslRMIClientSocketFactory;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 import javax.rmi.ssl.SslRMIServerSocketFactory;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.rmi.registry.Registry;
+import java.rmi.server.RMIClientSocketFactory;
+import java.security.KeyStore;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Optional;
@@ -46,6 +60,9 @@ public class DefaultServerConfigurationTest {
 	private static final String TEST_FILTER_CLASS = "com.example.FilterFactory";
 	private static final int TEST_MAINTENANCE_INTERVAL = 60000;
 	private static final int TEST_CONNECTION_LIMIT = 100;
+	private static final String TEST_TRUSTSTORE = "../../framework/server/src/main/config/truststore.jks";
+	private static final String TEST_KEYSTORE = "../../framework/server/src/main/config/keystore.jks";
+	private static final String TEST_KEYSTORE_PASSWORD = "crappypass";
 
 	@Nested
 	@DisplayName("Builder pattern tests")
@@ -209,7 +226,7 @@ public class DefaultServerConfigurationTest {
 			assertTrue(config.sslEnabled());
 			assertTrue(config.rmiClientSocketFactory().isPresent());
 			assertTrue(config.rmiServerSocketFactory().isPresent());
-			assertInstanceOf(SslRMIClientSocketFactory.class, config.rmiClientSocketFactory().get());
+			assertInstanceOf(SslClientSocketFactory.class, config.rmiClientSocketFactory().get());
 			assertInstanceOf(SslRMIServerSocketFactory.class, config.rmiServerSocketFactory().get());
 		}
 
@@ -236,6 +253,74 @@ public class DefaultServerConfigurationTest {
 			assertTrue(config.sslEnabled());
 			assertTrue(config.rmiClientSocketFactory().isPresent());
 			assertTrue(config.rmiServerSocketFactory().isPresent());
+		}
+
+		@Test
+		@DisplayName("Client socket factory trusts the truststore of the client, whatever the default context trusts")
+		void ssl_clientSocketFactoryTrustsTrustStore() throws Exception {
+			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
+			try {
+				assertDoesNotThrow(() -> handshake(clientSocketFactory(), "localhost"));
+			}
+			finally {
+				Clients.TRUSTSTORE.set(null);
+			}
+		}
+
+		@Test
+		@DisplayName("Client socket factory identifies the endpoint, the certificate naming localhost, not its address")
+		void ssl_clientSocketFactoryIdentifiesEndpoint() throws Exception {
+			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
+			try {
+				SSLHandshakeException exception = assertThrows(SSLHandshakeException.class,
+								() -> handshake(clientSocketFactory(), "127.0.0.1"));
+				assertTrue(exception.getMessage().contains("subject alternative names"), exception.getMessage());
+				System.setProperty("jdk.rmi.ssl.client.enableEndpointIdentification", "false");
+				assertDoesNotThrow(() -> handshake(clientSocketFactory(), "127.0.0.1"));
+			}
+			finally {
+				System.clearProperty("jdk.rmi.ssl.client.enableEndpointIdentification");
+				Clients.TRUSTSTORE.set(null);
+			}
+		}
+
+		/**
+		 * @return the client socket factory of a configuration, serialized and deserialized, as a client receives it
+		 */
+		private RMIClientSocketFactory clientSocketFactory() throws Exception {
+			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+			try (ObjectOutputStream outputStream = new ObjectOutputStream(bytes)) {
+				outputStream.writeObject(ServerConfiguration.builder().port(TEST_PORT).build().rmiClientSocketFactory().orElseThrow());
+			}
+			try (ObjectInputStream inputStream = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+				return (RMIClientSocketFactory) inputStream.readObject();
+			}
+		}
+
+		private void handshake(RMIClientSocketFactory socketFactory, String host) throws Exception {
+			try (SSLServerSocket serverSocket = (SSLServerSocket) serverContext().getServerSocketFactory().createServerSocket(0)) {
+				Thread server = new Thread(() -> {
+					try (SSLSocket socket = (SSLSocket) serverSocket.accept()) {
+						socket.startHandshake();
+					}
+					catch (IOException e) {/*the client failing the handshake*/}
+				});
+				server.start();
+				try (SSLSocket socket = (SSLSocket) socketFactory.createSocket(host, serverSocket.getLocalPort())) {
+					socket.startHandshake();
+				}
+				server.join(10_000);
+			}
+		}
+
+		private SSLContext serverContext() throws Exception {
+			KeyStore keyStore = KeyStore.getInstance(new File(TEST_KEYSTORE), TEST_KEYSTORE_PASSWORD.toCharArray());
+			KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+			keyManagerFactory.init(keyStore, TEST_KEYSTORE_PASSWORD.toCharArray());
+			SSLContext context = SSLContext.getInstance("TLS");
+			context.init(keyManagerFactory.getKeyManagers(), null, null);
+
+			return context;
 		}
 	}
 

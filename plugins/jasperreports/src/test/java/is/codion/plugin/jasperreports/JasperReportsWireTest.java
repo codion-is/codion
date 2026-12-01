@@ -62,8 +62,6 @@ public final class JasperReportsWireTest {
 	@BeforeAll
 	public static void setUp() throws Exception {
 		Clients.SERVER_HOSTNAME.set("localhost");
-		Clients.TRUSTSTORE.set("../../framework/server/src/main/config/truststore.jks");
-		Clients.resolveTrustStore();
 		Report.REPORT_PATH.set("build/resources/test");
 		HttpEntityConnection.SECURE.set(true);
 		EntityService.SERIALIZATION.set(true);

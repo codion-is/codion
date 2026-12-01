@@ -463,7 +463,6 @@ public class EntityServerTest {
 	private static EntityServerConfiguration configure() {
 		Clients.SERVER_HOSTNAME.set("localhost");
 		Clients.TRUSTSTORE.set("src/main/config/truststore.jks");
-		Clients.resolveTrustStore();
 		ServerConfiguration.RMI_SERVER_HOSTNAME.set("localhost");
 		ServerConfiguration.KEYSTORE.set("src/main/config/keystore.jks");
 		ServerConfiguration.KEYSTORE_PASSWORD.set("crappypass");

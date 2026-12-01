@@ -676,7 +676,6 @@ public class EntityServiceTest {
 
 	private static EntityServerConfiguration configure() {
 		Clients.SERVER_HOSTNAME.set("localhost");
-		Clients.resolveTrustStore();
 		EntityService.SERIALIZATION.set(true);
 		EntityService.SECURE.set(false);
 

@@ -44,4 +44,8 @@ tasks.test {
     // The default is no socket timeout, matching RMI - right for an application, wrong for a test run, where a
     // server that accepts the connection and never answers should fail the test rather than hang the build.
     systemProperty("codion.client.http.socketTimeout", "30000")
+    // The https tests trust the server's certificate through the default trust store, set as the JVM starts,
+    // the default ssl context being created once, on its first use anywhere in the JVM
+    systemProperty("javax.net.ssl.trustStore", rootProject.file("framework/server/src/main/config/truststore.jks").absolutePath)
+    systemProperty("javax.net.ssl.trustStorePassword", "changeit")
 }

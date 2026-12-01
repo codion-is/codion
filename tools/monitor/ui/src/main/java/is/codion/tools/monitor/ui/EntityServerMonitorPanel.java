@@ -306,7 +306,6 @@ public final class EntityServerMonitorPanel extends JPanel {
 
 	public static void main(String[] arguments) {
 		UIManagerDefaults.initialize();
-		Clients.resolveTrustStore();
 		SwingUtilities.invokeLater(() -> {
 			try {
 				FlatLookAndFeelThemes.addAll();

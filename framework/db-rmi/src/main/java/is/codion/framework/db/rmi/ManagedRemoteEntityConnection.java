@@ -75,7 +75,6 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 	//by close(EntityConnection) and description(), which are not synchronized against it
 	private volatile @Nullable Server<ServerEntityConnection, ServerAdmin> server;
 	private volatile @Nullable String serverName;
-	private boolean truststoreResolved = false;
 
 	private final Lock lock = new Lock() {};
 
@@ -108,10 +107,9 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 
 	@Override
 	protected EntityConnection connect() {
-		if (!truststoreResolved) {
-			Clients.resolveTrustStore();
-			truststoreResolved = true;
-		}
+		//a truststore which can not be read fails here, with the reason, rather than in the socket factory,
+		//the server then being reported as unreachable
+		Clients.sslContext();
 		synchronized (lock) {
 			//the server hands the session it holds for an id back to a client connecting with it, exempt from its
 			//connection limit, so the session of a connection being replaced is not ended first, which would leave

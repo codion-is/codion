@@ -713,8 +713,6 @@ abstract class AbstractHttpEntityConnectionTest {
 
 	private static EntityServerConfiguration configure() {
 		Clients.SERVER_HOSTNAME.set("localhost");
-		Clients.TRUSTSTORE.set("../../framework/server/src/main/config/truststore.jks");
-		Clients.resolveTrustStore();
 		Report.REPORT_PATH.set("report/path");
 		HttpEntityConnection.SECURE.set(true);
 		EntityService.SERIALIZATION.set(true);
@@ -746,9 +744,6 @@ abstract class AbstractHttpEntityConnectionTest {
 
 	private static void deconfigure() {
 		Clients.SERVER_HOSTNAME.set(null);
-		Clients.TRUSTSTORE.set(null);
-		System.clearProperty(Clients.JAVAX_NET_TRUSTSTORE);
-		System.clearProperty(Clients.JAVAX_NET_TRUSTSTORE_PASSWORD);
 		Report.REPORT_PATH.set(null);
 		EntityService.SERIALIZATION.set(false);
 		EntityService.KEYSTORE_PATH.set(null);

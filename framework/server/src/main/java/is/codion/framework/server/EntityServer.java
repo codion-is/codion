@@ -22,7 +22,6 @@ import is.codion.common.db.database.Database;
 import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.pool.ConnectionPoolFactory;
-import is.codion.common.rmi.client.Clients;
 import is.codion.common.rmi.server.AbstractServer;
 import is.codion.common.rmi.server.AuxiliaryServer;
 import is.codion.common.rmi.server.RemoteSession;
@@ -592,7 +591,6 @@ public class EntityServer extends AbstractServer<AbstractServerEntityConnection,
 	 * Connects to the server and shuts it down
 	 */
 	static synchronized void shutdownServer() throws ServerAuthenticationException {
-		Clients.resolveTrustStore();
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
 						.database(Database.instance()).build();
 		String serverName = configuration.serverName();

@@ -18,19 +18,18 @@
  */
 package is.codion.common.rmi.client;
 
-import is.codion.common.utilities.exceptions.Exceptions;
 import is.codion.common.utilities.property.PropertyValue;
 
 import nl.altindag.ssl.SSLFactory;
 import nl.altindag.ssl.util.KeyStoreUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jspecify.annotations.Nullable;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 import java.io.File;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.security.KeyStore;
+import java.security.GeneralSecurityException;
+import java.util.Optional;
 
 import static is.codion.common.utilities.Configuration.stringValue;
 
@@ -39,24 +38,14 @@ import static is.codion.common.utilities.Configuration.stringValue;
  */
 public final class Clients {
 
-	private static final Logger LOG = LoggerFactory.getLogger(Clients.class);
-
 	/**
-	 * The system property key for specifying a ssl truststore
-	 */
-	public static final String JAVAX_NET_TRUSTSTORE = "javax.net.ssl.trustStore";
-
-	/**
-	 * The system property key for specifying a ssl truststore password
-	 */
-	public static final String JAVAX_NET_TRUSTSTORE_PASSWORD = "javax.net.ssl.trustStorePassword";
-
-	/**
-	 * The rmi ssl truststore to use
+	 * The rmi ssl truststore to use, in the filesystem or on the classpath, its certificates trusted along with the ones
+	 * trusted by default
 	 * <ul>
 	 * <li>Value type: String
 	 * <li>Default value: null
 	 * </ul>
+	 * @see #sslContext()
 	 */
 	public static final PropertyValue<String> TRUSTSTORE = stringValue("codion.client.trustStore");
 
@@ -64,7 +53,7 @@ public final class Clients {
 	 * The rmi ssl truststore password to use
 	 * <ul>
 	 * <li>Value type: String
-	 * <li>Default value: null
+	 * <li>Default value: null, changeit being used
 	 * </ul>
 	 */
 	public static final PropertyValue<String> TRUSTSTORE_PASSWORD = stringValue("codion.client.trustStorePassword");
@@ -80,53 +69,73 @@ public final class Clients {
 
 	private static final String DEFAULT_TRUSTSTORE_PASSWORD = "changeit";
 
+	private static @Nullable TrustStoreContext trustStoreContext;
+
 	private Clients() {}
 
 	/**
-	 * Reads the trust store and password specified by the 'codion.client.trustStore' and 'codion.client.trustStorePassword'
-	 * system properties and if a truststore is specified, either in the filesystem or on the classpath, combines it with the default
-	 * system truststore, writes the combined truststore to a temporary file and sets 'javax.net.ssl.trustStore'
-	 * so that it points to that file and 'javax.net.ssl.trustStorePassword' to the given password.
-	 * If no password is provided, the default 'changeit' password is used.
-	 * If no truststore is specified this method has no effect; if one is specified but can be resolved neither
-	 * in the filesystem nor on the classpath, a {@link RuntimeException} is thrown.
-	 * @see Clients#TRUSTSTORE
-	 * @see Clients#TRUSTSTORE_PASSWORD
+	 * Returns the {@link SSLContext} trusting the certificates in the truststore specified by {@link #TRUSTSTORE},
+	 * along with the ones trusted by default, which the client socket factory of a server with ssl enabled creates
+	 * its sockets with. The context is created once for a truststore and password, the default context
+	 * and the {@code javax.net.ssl} system properties left as they are.
+	 * @return the ssl context, an empty Optional in case no truststore is specified, the default context then applying
+	 * @throws IllegalStateException in case the truststore can not be read, found neither in the filesystem
+	 * nor on the classpath, or its password incorrect
+	 * @see #TRUSTSTORE
+	 * @see #TRUSTSTORE_PASSWORD
 	 */
-	public static void resolveTrustStore() {
-		String trustStorePath = TRUSTSTORE.get();
-		if (trustStorePath == null || trustStorePath.isEmpty()) {
-			LOG.warn("No truststore specified via {}", TRUSTSTORE.name());
-			return;
+	public static synchronized Optional<SSLContext> sslContext() {
+		String trustStore = TRUSTSTORE.get();
+		if (trustStore == null || trustStore.isEmpty()) {
+			return Optional.empty();
 		}
 		String password = TRUSTSTORE_PASSWORD.optional().orElse(DEFAULT_TRUSTSTORE_PASSWORD);
-		SSLFactory.Builder sslFactoryBuilder = SSLFactory.builder()
-						.withDefaultTrustMaterial();
-		File trustStore = new File(trustStorePath);
-		if (trustStore.exists()) {
-			sslFactoryBuilder.withTrustMaterial(trustStore.toPath(), password.toCharArray());
-		}
-		else {
-			sslFactoryBuilder.withTrustMaterial(trustStorePath, password.toCharArray());
+		if (trustStoreContext == null || !trustStoreContext.trustStore.equals(trustStore) || !trustStoreContext.password.equals(password)) {
+			trustStoreContext = new TrustStoreContext(trustStore, password);
 		}
 
-		X509TrustManager trustManager = sslFactoryBuilder.build()
-						.getTrustManager()
-						.orElseThrow(() -> new RuntimeException("No TrustManager available after combining truststores"));
-		KeyStore store = KeyStoreUtils.createTrustStore(trustManager);
-		try {
-			File file = File.createTempFile("combinedTrustStore", "tmp");
-			file.deleteOnExit();
-			try (OutputStream outputStream = Files.newOutputStream(file.toPath())) {
-				store.store(outputStream, password.toCharArray());
+		return Optional.of(trustStoreContext.sslContext);
+	}
+
+	private static final class TrustStoreContext {
+
+		private final String trustStore;
+		private final String password;
+		private final SSLContext sslContext;
+
+		private TrustStoreContext(String trustStore, String password) {
+			this.trustStore = trustStore;
+			this.password = password;
+			this.sslContext = createSSLContext(trustStore, password);
+		}
+
+		private static SSLContext createSSLContext(String trustStore, String password) {
+			SSLFactory.Builder builder = SSLFactory.builder()
+							.withDefaultTrustMaterial();
+			try {
+				File file = new File(trustStore);
+				if (file.exists()) {
+					builder.withTrustMaterial(file.toPath(), password.toCharArray());
+				}
+				else {
+					builder.withTrustMaterial(trustStore, password.toCharArray());
+				}
+				X509TrustManager combined = builder.build()
+								.getTrustManager()
+								.orElseThrow(() -> new IllegalStateException("No TrustManager available after combining truststores"));
+				//combined into a single truststore, trusted by a trust manager of the JDK,
+				//whose exceptions state the reason a certificate is not trusted
+				TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+				trustManagerFactory.init(KeyStoreUtils.createTrustStore(combined));
+				SSLContext sslContext = SSLContext.getInstance("TLS");
+				sslContext.init(null, trustManagerFactory.getTrustManagers(), null);
+
+				return sslContext;
 			}
-			LOG.debug("Combined trust store written to file: {} -> {}", JAVAX_NET_TRUSTSTORE, file);
-
-			System.setProperty(JAVAX_NET_TRUSTSTORE, file.getPath());
-			System.setProperty(JAVAX_NET_TRUSTSTORE_PASSWORD, password);
-		}
-		catch (Exception e) {
-			throw Exceptions.runtime(e);
+			catch (RuntimeException | GeneralSecurityException e) {
+				throw new IllegalStateException("The truststore " + trustStore + ", specified by " + TRUSTSTORE.name()
+								+ ", can not be read: " + e.getMessage(), e);
+			}
 		}
 	}
 }

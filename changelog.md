@@ -6,6 +6,7 @@ Codion Change Log
 - ValueCollection.Builder.values() added, replacing ValueList.builder(Collection) and ValueSet.builder(Collection).
 ### is.codion.common.rmi
 - RemoteSession.builder() now parameterless, the connection request now specified via Builder.RequestStep.
+- Clients bug fixed, the truststore specified by codion.client.trustStore is now trusted by the client socket factory of a server with ssl enabled, via Clients.sslContext(), replacing resolveTrustStore(), which set it as the javax.net.ssl.trustStore of the JVM, a temporary file for each connection, effective only where nothing in the JVM had used ssl before, every connection then failing, as all could when connecting concurrently. JAVAX_NET_TRUSTSTORE and JAVAX_NET_TRUSTSTORE_PASSWORD removed.
 ### is.codion.common.db
 - Database.maximumParameters() is now the maximum number of parameters to use in a statement, not necessarily the number the database accepts.
 - Database.maximumCompositeKeys() added, the maximum number of keys of more than one column to use in a statement, a condition on such keys being one branch a key, of which a database may handle far fewer than it does parameters.

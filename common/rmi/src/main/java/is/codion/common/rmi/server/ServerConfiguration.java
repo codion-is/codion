@@ -423,7 +423,8 @@ public interface ServerConfiguration {
 		B authenticatorExemption(String clientType);
 
 		/**
-		 * When set to true this also sets the rmi client/server socket factories.
+		 * When set to true this also sets the rmi client/server socket factories, the client socket factory
+		 * creating its sockets, in the JVM of the client, with {@link is.codion.common.rmi.client.Clients#sslContext()}.
 		 * @param sslEnabled if true then ssl is enabled
 		 * @return this builder instance
 		 */
