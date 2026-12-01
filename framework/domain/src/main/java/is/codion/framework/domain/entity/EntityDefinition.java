@@ -31,6 +31,7 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionString;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
@@ -561,12 +562,12 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		Collection<AttributeDefinition<?>> definitions();
 
 		/**
-		 * Returns the attributes which values are derived from the value of the given attribute,
-		 * an empty collection if no such derived attributes exist
+		 * Returns the properties which values are derived from the value of the given attribute,
+		 * an empty collection if no such derived properties exist
 		 * @param attribute the attribute
-		 * @return a collection containing the attributes which are derived from the given attribute
+		 * @return a collection containing the properties which are derived from the given attribute
 		 */
-		Collection<Attribute<?>> derivedFrom(Attribute<?> attribute);
+		Collection<Property<?>> derivedFrom(Attribute<?> attribute);
 
 		/**
 		 * @param attribute the attribute

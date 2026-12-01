@@ -75,7 +75,7 @@ public final class AttributeDefinitionTest {
 		assertEquals(1, number.defaultValue());
 		DerivedValue<Integer> two = values -> 2;
 		Property<Number> derived = ENTITY_TYPE.property("derived", Number.class);
-		DerivedAttributeDefinition<Number> definition = (DerivedAttributeDefinition<Number>) derived.as()
+		DerivedPropertyDefinition<Number> definition = (DerivedPropertyDefinition<Number>) derived.as()
 						.derived()
 						.from()
 						.with(two)

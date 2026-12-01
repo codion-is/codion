@@ -25,7 +25,7 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
-import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,13 +44,13 @@ import static java.util.stream.Collectors.toList;
  */
 final class EntityResultPacker implements ResultPacker<Entity> {
 
-	private static final Function<EntityDefinition, List<AttributeDefinition<?>>> INIT_TRANSIENT_ATTRIBUTES =
-					EntityResultPacker::initializeTransientAttributes;
-	private static final Map<EntityDefinition, List<AttributeDefinition<?>>> TRANSIENT_ATTRIBUTES = new ConcurrentHashMap<>();
+	private static final Function<EntityDefinition, List<AttributeDefinition<?>>> INIT_PROPERTY_DEFINITIONS =
+					EntityResultPacker::initializePropertyDefinitions;
+	private static final Map<EntityDefinition, List<AttributeDefinition<?>>> PROPERTY_DEFINITIONS = new ConcurrentHashMap<>();
 
 	private final EntityDefinition entityDefinition;
 	private final List<ColumnDefinition<?>> columnDefinitions;
-	private final List<AttributeDefinition<?>> transientAttributes;
+	private final List<AttributeDefinition<?>> propertyDefinitions;
 	private final boolean customSelectColumns;
 	private final Database database;
 
@@ -63,7 +63,7 @@ final class EntityResultPacker implements ResultPacker<Entity> {
 		this.entityDefinition = entityDefinition;
 		this.columnDefinitions = columnDefinitions;
 		this.database = database;
-		this.transientAttributes = TRANSIENT_ATTRIBUTES.computeIfAbsent(entityDefinition, INIT_TRANSIENT_ATTRIBUTES);
+		this.propertyDefinitions = PROPERTY_DEFINITIONS.computeIfAbsent(entityDefinition, INIT_PROPERTY_DEFINITIONS);
 		this.customSelectColumns = entityDefinition.selectQuery()
 						.map(query -> query.columns() != null)
 						.orElse(false);
@@ -71,10 +71,10 @@ final class EntityResultPacker implements ResultPacker<Entity> {
 
 	@Override
 	public Entity get(ResultSet resultSet) throws SQLException {
-		int attributeCount = columnDefinitions.size() + transientAttributes.size();
+		int attributeCount = columnDefinitions.size() + propertyDefinitions.size();
 		Map<Attribute<?>, Object> values = new HashMap<>((int) (attributeCount / 0.75f) + 1);
 		addResultSetValues(resultSet, values);
-		addTransientNullValues(values);
+		addPropertyNullValues(values);
 
 		return entityDefinition.entity(values);
 	}
@@ -94,15 +94,15 @@ final class EntityResultPacker implements ResultPacker<Entity> {
 		}
 	}
 
-	private void addTransientNullValues(Map<Attribute<?>, @Nullable Object> values) {
-		for (int i = 0; i < transientAttributes.size(); i++) {
-			values.put(transientAttributes.get(i).attribute(), null);
+	private void addPropertyNullValues(Map<Attribute<?>, @Nullable Object> values) {
+		for (int i = 0; i < propertyDefinitions.size(); i++) {
+			values.put(propertyDefinitions.get(i).attribute(), null);
 		}
 	}
 
-	private static List<AttributeDefinition<?>> initializeTransientAttributes(EntityDefinition entityDefinition) {
+	private static List<AttributeDefinition<?>> initializePropertyDefinitions(EntityDefinition entityDefinition) {
 		return entityDefinition.attributes().definitions().stream()
-						.filter(TransientAttributeDefinition.class::isInstance)
+						.filter(PropertyDefinition.class::isInstance)
 						.collect(toList());
 	}
 }

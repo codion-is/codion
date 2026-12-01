@@ -23,7 +23,7 @@ import is.codion.common.utilities.item.Item;
 import is.codion.common.utilities.resource.MessageBundle;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.attribute.DefaultColumnDefinition.DefaultColumnDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefinition.DefaultTransientAttributeDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultPropertyDefinition.DefaultPropertyDefinitionBuilder;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.InvalidItemException;
 import is.codion.framework.domain.entity.exception.NullValueException;
@@ -54,7 +54,7 @@ import static java.util.ResourceBundle.getBundle;
 import static java.util.stream.Collectors.toMap;
 
 abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttributeDefinition<T> implements ValueAttributeDefinition<T>
-				permits DefaultColumnDefinition, DefaultTransientAttributeDefinition {
+				permits DefaultColumnDefinition, DefaultPropertyDefinition {
 
 	@Serial
 	private static final long serialVersionUID = 1;
@@ -339,7 +339,7 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 
 	abstract static sealed class AbstractValueAttributeDefinitionBuilder<T, B extends ValueAttributeDefinition.Builder<T, B>>
 					extends AbstractAttributeDefinitionBuilder<T, B> implements ValueAttributeDefinition.Builder<T, B>
-					permits DefaultColumnDefinitionBuilder, DefaultTransientAttributeDefinitionBuilder {
+					permits DefaultColumnDefinitionBuilder, DefaultPropertyDefinitionBuilder {
 
 		private final List<AttributeValidator<T>> validators = new ArrayList<>();
 

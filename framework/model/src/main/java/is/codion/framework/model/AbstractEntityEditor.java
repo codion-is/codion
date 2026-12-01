@@ -51,7 +51,7 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
-import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
@@ -1165,9 +1165,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private void addTransientValues(ValueSupplier valueSupplier, Entity newEntity) {
 			entityDefinition.attributes().definitions().stream()
-							.filter(TransientAttributeDefinition.class::isInstance)
-							.map(TransientAttributeDefinition.class::cast)
-							.map(attributeDefinition -> (TransientAttributeDefinition<Object>) attributeDefinition)
+							.filter(PropertyDefinition.class::isInstance)
+							.map(PropertyDefinition.class::cast)
+							.map(attributeDefinition -> (PropertyDefinition<Object>) attributeDefinition)
 							.forEach(attributeDefinition -> newEntity.set(attributeDefinition.attribute(), valueSupplier.get(attributeDefinition)));
 		}
 
@@ -3129,12 +3129,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		/**
-		 * @return false for a transient attribute which does not make the entity modified
+		 * @return false for a property which does not make the entity modified
 		 */
 		private boolean modifiesEntity(Attribute<?> attribute) {
 			AttributeDefinition<?> definition = entityDefinition.attributes().definition(attribute);
 
-			return !(definition instanceof TransientAttributeDefinition) || ((TransientAttributeDefinition<?>) definition).modifies();
+			return !(definition instanceof PropertyDefinition) || ((PropertyDefinition<?>) definition).modifies();
 		}
 
 		private void additionalChanged(Change<Set<ObservableState>> change) {

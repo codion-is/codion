@@ -20,16 +20,21 @@ package is.codion.framework.domain.entity.attribute;
 
 import java.io.Serial;
 
-final class DefaultTransientAttributeDefinition<T> extends AbstractValueAttributeDefinition<T> implements TransientAttributeDefinition<T> {
+final class DefaultPropertyDefinition<T> extends AbstractValueAttributeDefinition<T> implements PropertyDefinition<T> {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
 	private final boolean modifies;
 
-	private DefaultTransientAttributeDefinition(DefaultTransientAttributeDefinitionBuilder<T, ?> builder) {
+	private DefaultPropertyDefinition(DefaultPropertyDefinitionBuilder<T, ?> builder) {
 		super(builder);
 		this.modifies = builder.modifies;
+	}
+
+	@Override
+	public Property<T> attribute() {
+		return (Property<T>) super.attribute();
 	}
 
 	@Override
@@ -37,18 +42,18 @@ final class DefaultTransientAttributeDefinition<T> extends AbstractValueAttribut
 		return modifies;
 	}
 
-	static final class DefaultTransientAttributeDefinitionBuilder<T, B extends TransientAttributeDefinition.Builder<T, B>>
-					extends AbstractValueAttributeDefinition.AbstractValueAttributeDefinitionBuilder<T, B> implements TransientAttributeDefinition.Builder<T, B> {
+	static final class DefaultPropertyDefinitionBuilder<T, B extends PropertyDefinition.Builder<T, B>>
+					extends AbstractValueAttributeDefinition.AbstractValueAttributeDefinitionBuilder<T, B> implements PropertyDefinition.Builder<T, B> {
 
 		private boolean modifies = false;
 
-		DefaultTransientAttributeDefinitionBuilder(Property<T> property) {
+		DefaultPropertyDefinitionBuilder(Property<T> property) {
 			super(property, true);
 		}
 
 		@Override
 		public ValueAttributeDefinition<T> build() {
-			return new DefaultTransientAttributeDefinition<>(this);
+			return new DefaultPropertyDefinition<>(this);
 		}
 
 		@Override

@@ -44,10 +44,10 @@ import static is.codion.framework.domain.DomainType.domainType;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Comprehensive tests for derived attribute functionality
+ * Comprehensive tests for derived property functionality
  */
 @DisplayName("DerivedAttributeEnhancement")
-public final class DerivedAttributeEnhancementTest {
+public final class DerivedPropertyEnhancementTest {
 
 	private static final DomainType DOMAIN_TYPE = domainType("derived_test");
 

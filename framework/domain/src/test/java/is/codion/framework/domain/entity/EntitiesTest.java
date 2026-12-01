@@ -28,6 +28,7 @@ import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -423,14 +424,14 @@ public final class EntitiesTest {
 		void derivedAttributes_returnsCorrectAttributes() {
 			EntityDefinition definition = entities.definition(Detail.TYPE);
 
-			// BOOLEAN has no derived attributes
-			Collection<Attribute<?>> derivedAttributes = definition.attributes().derivedFrom(Detail.BOOLEAN);
-			assertTrue(derivedAttributes.isEmpty());
+			// BOOLEAN has no derived properties
+			Collection<Property<?>> derivedProperties = definition.attributes().derivedFrom(Detail.BOOLEAN);
+			assertTrue(derivedProperties.isEmpty());
 
 			// INT has INT_DERIVED
-			derivedAttributes = definition.attributes().derivedFrom(Detail.INT);
-			assertEquals(1, derivedAttributes.size());
-			assertTrue(derivedAttributes.contains(Detail.INT_DERIVED));
+			derivedProperties = definition.attributes().derivedFrom(Detail.INT);
+			assertEquals(1, derivedProperties.size());
+			assertTrue(derivedProperties.contains(Detail.INT_DERIVED));
 		}
 	}
 

@@ -43,6 +43,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
@@ -997,7 +998,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * the editor never touched is absent. A column underlying a foreign key reported as modified is absent as well,
 		 * the foreign key standing for it, even when the column has an {@link EditorValue} of its own, as is a transient
 		 * attribute which does not make the entity modified, see
-		 * {@link is.codion.framework.domain.entity.attribute.TransientAttributeDefinition#modifies()}.
+		 * {@link PropertyDefinition#modifies()}.
 		 * <p>Note that modified attributes are included, regardless of whether the entity exists, and that this
 		 * set may be empty while {@link #is()} is true, since the modified state also reflects
 		 * {@link #additional()} states.

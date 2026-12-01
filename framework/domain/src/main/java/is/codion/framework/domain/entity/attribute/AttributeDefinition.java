@@ -22,8 +22,8 @@ import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.property.PropertyValue;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.AbstractAttributeDefinition.AbstractAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DenormalizedBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DerivedBuilder;
 
 import org.jspecify.annotations.Nullable;
 
@@ -115,7 +115,7 @@ import static is.codion.common.utilities.Configuration.*;
  * @see Builder
  */
 public sealed interface AttributeDefinition<T>
-				permits AbstractAttributeDefinition, DerivedAttributeDefinition, ForeignKeyDefinition, ValueAttributeDefinition {
+				permits AbstractAttributeDefinition, DerivedPropertyDefinition, ForeignKeyDefinition, ValueAttributeDefinition {
 
 	/**
 	 * Specifies the default maximum number of fraction digits for double attribute values<br>

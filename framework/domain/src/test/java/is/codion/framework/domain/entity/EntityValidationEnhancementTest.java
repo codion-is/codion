@@ -1129,8 +1129,8 @@ public final class EntityValidationEnhancementTest {
 		}
 
 		@Test
-		@DisplayName("a required transient attribute is required when inserting, no one else giving it a value")
-		void requiredTransientAttribute_nullValue_throwsWhenInserting() {
+		@DisplayName("a required is required when inserting, no one else giving it a value")
+		void requiredProperty_nullValue_throwsWhenInserting() {
 			EntityValidator validator = new EntityValidator() {};
 			Entity draft = entities.entity(Draft.TYPE).build();
 			draft.set(Draft.CODE, "A1");

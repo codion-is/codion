@@ -22,12 +22,12 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition;
 import is.codion.framework.domain.entity.attribute.DerivedValue;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
 import is.codion.framework.domain.entity.attribute.Property;
-import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 
 import org.jspecify.annotations.Nullable;
@@ -119,8 +119,8 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 								(((ColumnDefinition<?>) attributeDefinition).updatable())) {
 					return true;
 				}
-				if (attributeDefinition instanceof TransientAttributeDefinition &&
-								((TransientAttributeDefinition<?>) attributeDefinition).modifies()) {
+				if (attributeDefinition instanceof PropertyDefinition &&
+								((PropertyDefinition<?>) attributeDefinition).modifies()) {
 					return true;
 				}
 			}
@@ -355,7 +355,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		}
 		AttributeDefinition<?> attributeDefinition = definition.attributes().definition(attribute);
 
-		return attributeDefinition.derived() && sourcesPresent((DerivedAttributeDefinition<?>) attributeDefinition);
+		return attributeDefinition.derived() && sourcesPresent((DerivedPropertyDefinition<?>) attributeDefinition);
 	}
 
 	@Override
@@ -425,15 +425,15 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 
 	private @Nullable <T> T get(AttributeDefinition<T> attributeDefinition) {
 		if (attributeDefinition.derived()) {
-			return derived((DerivedAttributeDefinition<T>) attributeDefinition);
+			return derived((DerivedPropertyDefinition<T>) attributeDefinition);
 		}
 
 		return (T) values.get(attributeDefinition.attribute());
 	}
 
 	private @Nullable <T> T cached(AttributeDefinition<T> attributeDefinition) {
-		if (attributeDefinition instanceof DerivedAttributeDefinition<T>) {
-			DerivedAttributeDefinition<T> derivedDefinition = (DerivedAttributeDefinition<T>) attributeDefinition;
+		if (attributeDefinition instanceof DerivedPropertyDefinition<T>) {
+			DerivedPropertyDefinition<T> derivedDefinition = (DerivedPropertyDefinition<T>) attributeDefinition;
 			if (derivedDefinition.cached()) {
 				return derivedCached(derivedDefinition);
 			}
@@ -452,8 +452,8 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	 */
 	final void populateCachedDerivedValues() {
 		for (AttributeDefinition<?> attributeDefinition : definition.attributes().definitions()) {
-			if (attributeDefinition instanceof DerivedAttributeDefinition
-							&& ((DerivedAttributeDefinition<?>) attributeDefinition).cached()) {
+			if (attributeDefinition instanceof DerivedPropertyDefinition
+							&& ((DerivedPropertyDefinition<?>) attributeDefinition).cached()) {
 				cached(attributeDefinition);
 			}
 		}
@@ -461,7 +461,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 
 	private @Nullable <T> T original(AttributeDefinition<T> attributeDefinition) {
 		if (attributeDefinition.derived()) {
-			return derivedOriginal((DerivedAttributeDefinition<T>) attributeDefinition);
+			return derivedOriginal((DerivedPropertyDefinition<T>) attributeDefinition);
 		}
 		if (isModified(attributeDefinition.attribute())) {
 			return (T) originalValues.get(attributeDefinition.attribute());
@@ -494,7 +494,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	private void clearDerivedCache(Attribute<? extends Object> sourceAttribute) {
-		Collection<Attribute<?>> derivedFrom = definition.attributes().derivedFrom(sourceAttribute);
+		Collection<Property<?>> derivedFrom = definition.attributes().derivedFrom(sourceAttribute);
 		if (!derivedFrom.isEmpty()) {
 			derivedFrom.forEach(values::remove);
 			derivedFrom.forEach(this::clearDerivedCache);
@@ -528,7 +528,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 
 	private @Nullable <T> T validateAndAdjustValue(AttributeDefinition<T> attributeDefinition, @Nullable T value) {
 		if (attributeDefinition.derived()) {
-			throw new IllegalArgumentException("Can not set the value of a derived attribute");
+			throw new IllegalArgumentException("Can not set the value of a derived property");
 		}
 		if (value == null) {
 			return null;
@@ -754,7 +754,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	// Cached only where the sources are present, contains() taking a cached value as present
-	private <T> @Nullable T derivedCached(DerivedAttributeDefinition<T> attributeDefinition) {
+	private <T> @Nullable T derivedCached(DerivedPropertyDefinition<T> attributeDefinition) {
 		if (values.containsKey(attributeDefinition.attribute())) {
 			return (T) values.get(attributeDefinition.attribute());
 		}
@@ -768,15 +768,15 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	// Null where a source value is missing, a missing value not being a null one, without calling the provider
-	private @Nullable <T> T derived(DerivedAttributeDefinition<T> derivedDefinition) {
+	private @Nullable <T> T derived(DerivedPropertyDefinition<T> derivedDefinition) {
 		return sourcesPresent(derivedDefinition) ? derivedDefinition.value().from(sourceValues(derivedDefinition, false)) : null;
 	}
 
-	private @Nullable <T> T derivedOriginal(DerivedAttributeDefinition<T> derivedDefinition) {
+	private @Nullable <T> T derivedOriginal(DerivedPropertyDefinition<T> derivedDefinition) {
 		return sourcesPresent(derivedDefinition) ? derivedDefinition.value().from(sourceValues(derivedDefinition, true)) : null;
 	}
 
-	private boolean sourcesPresent(DerivedAttributeDefinition<?> derivedDefinition) {
+	private boolean sourcesPresent(DerivedPropertyDefinition<?> derivedDefinition) {
 		for (Attribute<?> source : derivedDefinition.sources()) {
 			if (!contains(source)) {
 				return false;
@@ -786,7 +786,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		return true;
 	}
 
-	private DerivedValue.SourceValues sourceValues(DerivedAttributeDefinition<?> derivedDefinition,
+	private DerivedValue.SourceValues sourceValues(DerivedPropertyDefinition<?> derivedDefinition,
 																								 boolean originalValue) {
 		List<Attribute<?>> sources = derivedDefinition.sources();
 		if (sources.isEmpty()) {

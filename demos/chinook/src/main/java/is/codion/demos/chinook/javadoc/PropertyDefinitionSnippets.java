@@ -24,15 +24,15 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Property;
-import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 
 import static is.codion.demos.chinook.domain.api.Chinook.DOMAIN;
 
 /**
- * The {@link TransientAttributeDefinition} javadoc snippets, each the region of the same name.
- * <p>{@link Customer} mirrors a part of the Chinook domain API, with transient attributes added, for the usage region to declare.
+ * The {@link PropertyDefinition} javadoc snippets, each the region of the same name.
+ * <p>{@link Customer} mirrors a part of the Chinook domain API, with properties added, for the usage region to declare.
  */
-final class TransientAttributeDefinitionSnippets {
+final class PropertyDefinitionSnippets {
 
   interface Customer { // @start region=usage
     EntityType TYPE = DOMAIN.entityType("chinook.customer");
@@ -42,7 +42,7 @@ final class TransientAttributeDefinitionSnippets {
     Column<String> FIRSTNAME = TYPE.stringColumn("firstname");
     Column<String> LASTNAME = TYPE.stringColumn("lastname");
 
-    // Transient attributes
+    // Transient properties
     Property<Boolean> SELECTED = TYPE.booleanProperty("selected");
     Property<String> NOTES = TYPE.stringProperty("notes");
   }
@@ -75,7 +75,7 @@ final class TransientAttributeDefinitionSnippets {
   }
 
   void customers(EntityConnection connection) {
-    // Transient attributes are initialized to null when entities are loaded
+    // Transient properties are initialized to null when entities are loaded
     Entity customer = connection.selectSingle(Customer.ID.equalTo(1L));
 
     customer.set(Customer.SELECTED, true);
@@ -84,7 +84,7 @@ final class TransientAttributeDefinitionSnippets {
     customer.set(Customer.NOTES, "Important customer");
     customer.modified(); // true, NOTES modifies the entity
 
-    // Transient attributes are ignored by the default persistence, which
+    // Transient properties are ignored by the default persistence, which
     // throws when updating an entity with only transient values modified
   } // @end
 }

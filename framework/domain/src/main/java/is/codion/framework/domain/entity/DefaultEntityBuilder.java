@@ -69,7 +69,7 @@ final class DefaultEntityBuilder implements Entity.Builder {
 	public <T> Entity.Builder with(Attribute<T> attribute, @Nullable T value) {
 		AttributeDefinition<T> attributeDefinition = definition.attributes().definition(attribute);
 		if (attributeDefinition.derived()) {
-			throw new IllegalArgumentException("Can not set the value of a derived attribute");
+			throw new IllegalArgumentException("Can not set the value of a derived property");
 		}
 		if (nonGeneratedPrimaryKeyColumn(attributeDefinition)) {
 			values.put(attribute, value);// overwrite the default null value

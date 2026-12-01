@@ -21,8 +21,8 @@ package is.codion.framework.domain.entity.attribute;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.DefaultProperty.DefaultPropertyDefiner;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DenormalizedBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DerivedBuilder;
 
 /**
  * An {@link Attribute} which is neither a {@link Column} nor a {@link ForeignKey}: a value the entity holds
@@ -31,9 +31,9 @@ import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.De
  * A property is defined as one of three kinds:
  * <ul>
  * <li>{@link PropertyDefiner#property()}, a value the entity carries along, never selected nor written,
- * see {@link TransientAttributeDefinition}
+ * see {@link PropertyDefinition}
  * <li>{@link PropertyDefiner#derived()}, a value derived from other attributes of the entity,
- * see {@link DerivedAttributeDefinition}
+ * see {@link DerivedPropertyDefinition}
  * <li>{@link PropertyDefiner#denormalized()}, a value taken from a referenced entity
  * </ul>
  * <p>
@@ -78,12 +78,12 @@ public sealed interface Property<T> extends Attribute<T> permits DefaultProperty
 	sealed interface PropertyDefiner<T> permits DefaultPropertyDefiner {
 
 		/**
-		 * Creates a new {@link TransientAttributeDefinition.Builder} instance, for a value the entity carries along,
+		 * Creates a new {@link PropertyDefinition.Builder} instance, for a value the entity carries along,
 		 * never selected nor written.
 		 * @param <B> the builder type
-		 * @return a new {@link TransientAttributeDefinition.Builder}
+		 * @return a new {@link PropertyDefinition.Builder}
 		 */
-		<B extends TransientAttributeDefinition.Builder<T, B>> TransientAttributeDefinition.Builder<T, B> property();
+		<B extends PropertyDefinition.Builder<T, B>> PropertyDefinition.Builder<T, B> property();
 
 		/**
 		 * Instantiates a {@link DenormalizedBuilder.DenormalizedFromStep} instance, for a value taken from

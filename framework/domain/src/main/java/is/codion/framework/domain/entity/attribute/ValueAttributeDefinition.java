@@ -42,11 +42,11 @@ import static is.codion.common.utilities.Configuration.booleanValue;
  * @param <T> the value type
  * @see AttributeDefinition
  * @see ColumnDefinition
- * @see DerivedAttributeDefinition
- * @see TransientAttributeDefinition
+ * @see DerivedPropertyDefinition
+ * @see PropertyDefinition
  */
 public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<T>
-				permits AbstractValueAttributeDefinition, ColumnDefinition, TransientAttributeDefinition {
+				permits AbstractValueAttributeDefinition, ColumnDefinition, PropertyDefinition {
 
 	/**
 	 * Specifies whether String values should be trimmed by default
@@ -139,7 +139,7 @@ public sealed interface ValueAttributeDefinition<T> extends AttributeDefinition<
 	 * @param <B> the builder type
 	 */
 	sealed interface Builder<T, B extends Builder<T, B>> extends AttributeDefinition.Builder<T, B>
-					permits AbstractValueAttributeDefinitionBuilder, ColumnDefinition.Builder, TransientAttributeDefinition.Builder {
+					permits AbstractValueAttributeDefinitionBuilder, ColumnDefinition.Builder, PropertyDefinition.Builder {
 
 		/**
 		 * Specifies whether this attribute is nullable. Note that this will not prevent

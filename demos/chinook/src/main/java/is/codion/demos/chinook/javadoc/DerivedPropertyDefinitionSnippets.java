@@ -23,7 +23,7 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition;
 import is.codion.framework.domain.entity.attribute.Property;
 
 import java.time.LocalDate;
@@ -32,10 +32,10 @@ import java.time.Period;
 import static is.codion.demos.chinook.domain.api.Chinook.DOMAIN;
 
 /**
- * The {@link DerivedAttributeDefinition} javadoc snippets, each the region of the same name.
+ * The {@link DerivedPropertyDefinition} javadoc snippets, each the region of the same name.
  * <p>{@link Employee} mirrors a part of the Chinook domain API, with derived attributes added, for the usage region to declare.
  */
-final class DerivedAttributeDefinitionSnippets {
+final class DerivedPropertyDefinitionSnippets {
 
   interface Employee { // @start region=usage
     EntityType TYPE = DOMAIN.entityType("chinook.employee");

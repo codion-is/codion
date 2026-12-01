@@ -22,7 +22,7 @@ import is.codion.framework.domain.entity.DefaultEntity.DefaultCopy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
-import is.codion.framework.domain.entity.attribute.TransientAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 
 import org.jspecify.annotations.Nullable;
@@ -282,9 +282,9 @@ public sealed interface Entity extends Comparable<Entity> permits DefaultEntity 
 
 	/**
 	 * Returns true if one or more updatable columns have been modified from their initial value.
-	 * Non-updatable columns are excluded, and transient attributes are only included if they modify the entity.
+	 * Non-updatable columns are excluded, and properties are only included if they modify the entity.
 	 * @return true if one or more updatable attributes have been modified since they were first set
-	 * @see TransientAttributeDefinition#modifies()
+	 * @see PropertyDefinition#modifies()
 	 */
 	boolean modified();
 

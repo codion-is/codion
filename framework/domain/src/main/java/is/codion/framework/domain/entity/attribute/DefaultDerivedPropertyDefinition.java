@@ -19,9 +19,9 @@
 package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder.DenormalizedFromStep;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder.DenormalizedUsingStep;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder.DerivedFromStep;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DenormalizedBuilder.DenormalizedFromStep;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DenormalizedBuilder.DenormalizedUsingStep;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DerivedBuilder.DerivedFromStep;
 
 import java.io.Serial;
 import java.util.ArrayList;
@@ -32,7 +32,7 @@ import static java.util.Collections.singletonList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
-final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefinition<T> implements DerivedAttributeDefinition<T> {
+final class DefaultDerivedPropertyDefinition<T> extends AbstractAttributeDefinition<T> implements DerivedPropertyDefinition<T> {
 
 	@Serial
 	private static final long serialVersionUID = 1;
@@ -41,18 +41,23 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 	private final List<Attribute<?>> sources;
 	private final boolean cached;
 
-	private DefaultDerivedAttributeDefinition(DefaultDerivedAttributeDefinitionBuilder<T, ?> builder) {
+	private DefaultDerivedPropertyDefinition(DefaultDerivedPropertyDefinitionBuilder<T, ?> builder) {
 		super(builder);
 		this.value = builder.derivedValue;
 		this.sources = builder.sources;
 		this.cached = builder.cached;
 	}
 
-	private DefaultDerivedAttributeDefinition(DefaultDenormalizedAttributeDefinitionBuilder<T, ?> builder) {
+	private DefaultDerivedPropertyDefinition(DefaultDenormalizedPropertyDefinitionBuilder<T, ?> builder) {
 		super(builder);
 		this.sources = singletonList(builder.source);
 		this.value = builder.denormalizedValue;
 		this.cached = false;
+	}
+
+	@Override
+	public Property<T> attribute() {
+		return (Property<T>) super.attribute();
 	}
 
 	@Override
@@ -92,22 +97,22 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 	static final class DefaultDerivedWithStep<T, B extends DerivedBuilder<T, B>>
 					implements DerivedBuilder.DerivedWithStep<T, B> {
 
-		private final Attribute<T> attribute;
+		private final Property<T> property;
 		private final List<Attribute<?>> sources;
 
-		private DefaultDerivedWithStep(Attribute<T> attribute, List<Attribute<?>> sources) {
-			this.attribute = requireNonNull(attribute);
+		private DefaultDerivedWithStep(Property<T> property, List<Attribute<?>> sources) {
+			this.property = requireNonNull(property);
 			this.sources = requireNonNull(sources);
 		}
 
 		@Override
 		public DerivedBuilder<T, B> with(DerivedValue<? extends T> value) {
 			//a derived value only supplies values, so one of a subtype supplies them as well
-			return new DefaultDerivedAttributeDefinitionBuilder<>(attribute, sources, (DerivedValue<T>) requireNonNull(value));
+			return new DefaultDerivedPropertyDefinitionBuilder<>(property, sources, (DerivedValue<T>) requireNonNull(value));
 		}
 	}
 
-	static final class DefaultDerivedAttributeDefinitionBuilder<T, B extends DerivedBuilder<T, B>>
+	static final class DefaultDerivedPropertyDefinitionBuilder<T, B extends DerivedBuilder<T, B>>
 					extends AbstractAttributeDefinitionBuilder<T, B> implements DerivedBuilder<T, B> {
 
 		private final DerivedValue<T> derivedValue;
@@ -115,18 +120,18 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 		private boolean cached;
 
-		DefaultDerivedAttributeDefinitionBuilder(Attribute<T> attribute,
-																						 List<Attribute<?>> sources,
-																						 DerivedValue<T> derivedValue) {
-			super(attribute);
+		DefaultDerivedPropertyDefinitionBuilder(Property<T> property,
+																						List<Attribute<?>> sources,
+																						DerivedValue<T> derivedValue) {
+			super(property);
 			this.derivedValue = requireNonNull(derivedValue);
 			for (Attribute<?> sourceAttribute : sources) {
-				if (!attribute.entityType().equals(sourceAttribute.entityType())) {
+				if (!property.entityType().equals(sourceAttribute.entityType())) {
 					throw new IllegalArgumentException("Source attribute " + sourceAttribute
-									+ " must be from the same entity as the derived attribute: " + attribute);
+									+ " must be from the same entity as the derived property: " + property);
 				}
-				if (attribute.equals(sourceAttribute)) {
-					throw new IllegalArgumentException("Attribute can not be derived from itself: " + attribute);
+				if (property.equals(sourceAttribute)) {
+					throw new IllegalArgumentException("Property can not be derived from itself: " + property);
 				}
 			}
 			this.sources = unmodifiableList(new ArrayList<>(sources));
@@ -141,7 +146,7 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 		@Override
 		public AttributeDefinition<T> build() {
-			return new DefaultDerivedAttributeDefinition<>(this);
+			return new DefaultDerivedPropertyDefinition<>(this);
 		}
 	}
 
@@ -161,36 +166,36 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 	static final class DefaultDenormalizedUsingStep<T, B extends DenormalizedBuilder<T, B>> implements DenormalizedUsingStep<T, B> {
 
-		private final Attribute<T> attribute;
+		private final Property<T> property;
 		private final Attribute<Entity> source;
 
-		private DefaultDenormalizedUsingStep(Attribute<T> attribute, Attribute<Entity> source) {
-			this.attribute = requireNonNull(attribute);
+		private DefaultDenormalizedUsingStep(Property<T> property, Attribute<Entity> source) {
+			this.property = requireNonNull(property);
 			this.source = requireNonNull(source);
 		}
 
 		@Override
 		public DenormalizedBuilder<T, B> using(Attribute<T> denormalized) {
-			return new DefaultDenormalizedAttributeDefinitionBuilder<>(attribute, source, denormalized);
+			return new DefaultDenormalizedPropertyDefinitionBuilder<>(property, source, denormalized);
 		}
 	}
 
-	static final class DefaultDenormalizedAttributeDefinitionBuilder<T, B extends DenormalizedBuilder<T, B>>
+	static final class DefaultDenormalizedPropertyDefinitionBuilder<T, B extends DenormalizedBuilder<T, B>>
 					extends AbstractAttributeDefinitionBuilder<T, B> implements DenormalizedBuilder<T, B> {
 
 		private final Attribute<Entity> source;
 		private final DenormalizedValue<T> denormalizedValue;
 
-		DefaultDenormalizedAttributeDefinitionBuilder(Attribute<T> attribute,
-																									Attribute<Entity> source,
-																									Attribute<T> denormalized) {
-			super(attribute);
-			if (!attribute.entityType().equals(source.entityType())) {
+		DefaultDenormalizedPropertyDefinitionBuilder(Property<T> property,
+																								 Attribute<Entity> source,
+																								 Attribute<T> denormalized) {
+			super(property);
+			if (!property.entityType().equals(source.entityType())) {
 				throw new IllegalArgumentException("Source attribute " + source
-								+ " must be from the same entity as the denormalized attribute: " + attribute);
+								+ " must be from the same entity as the denormalized property: " + property);
 			}
-			if (attribute.equals(source)) {
-				throw new IllegalArgumentException("Attribute can not be denormalized from itself: " + attribute);
+			if (property.equals(source)) {
+				throw new IllegalArgumentException("Property can not be denormalized from itself: " + property);
 			}
 			this.source = source;
 			this.denormalizedValue = new DenormalizedValue<>(source, denormalized);
@@ -198,7 +203,7 @@ final class DefaultDerivedAttributeDefinition<T> extends AbstractAttributeDefini
 
 		@Override
 		public AttributeDefinition<T> build() {
-			return new DefaultDerivedAttributeDefinition<>(this);
+			return new DefaultDerivedPropertyDefinition<>(this);
 		}
 	}
 }

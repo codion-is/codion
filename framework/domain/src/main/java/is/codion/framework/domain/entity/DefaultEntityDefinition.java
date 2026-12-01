@@ -23,10 +23,11 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKey.Reference;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.condition.ConditionString;
 import is.codion.framework.domain.entity.condition.ConditionType;
@@ -372,8 +373,8 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 		}
 
 		@Override
-		public Collection<Attribute<?>> derivedFrom(Attribute<?> attribute) {
-			return entityAttributes.derivedAttributes.getOrDefault(requireNonNull(attribute, ATTRIBUTE), emptySet());
+		public Collection<Property<?>> derivedFrom(Attribute<?> attribute) {
+			return entityAttributes.derivedProperties.getOrDefault(requireNonNull(attribute, ATTRIBUTE), emptySet());
 		}
 
 		@Override
@@ -552,7 +553,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 		private final Map<ForeignKey, ForeignKeyDefinition> foreignKeyDefinitionMap;
 		private final Map<Column<?>, Collection<ForeignKeyDefinition>> columnForeignKeyDefinitions;
 		private final Set<Column<?>> foreignKeyColumns = new HashSet<>();
-		private final Map<Attribute<?>, Set<Attribute<?>>> derivedAttributes;
+		private final Map<Attribute<?>, Set<Property<?>>> derivedProperties;
 		private final List<Attribute<?>> defaultSelectAttributes;
 
 		private EntityAttributes(EntityType entityType, List<AttributeDefinition<?>> attributeDefinitions) {
@@ -584,7 +585,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 			this.foreignKeyDefinitionMap = unmodifiableMap(foreignKeyDefinitionMap());
 			this.columnForeignKeyDefinitions = unmodifiableMap(columnForeignKeyDefinitions());
 			validateSharedColumns(columnForeignKeyDefinitions, entityType);
-			this.derivedAttributes = unmodifiableMap(derivedAttributes());
+			this.derivedProperties = unmodifiableMap(derivedProperties());
 			this.defaultSelectAttributes = unmodifiableList(defaultSelectAttributes());
 		}
 
@@ -672,21 +673,21 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.collect(toSet()));
 		}
 
-		private Map<Attribute<?>, Set<Attribute<?>>> derivedAttributes() {
-			Map<Attribute<?>, Set<Attribute<?>>> derivedAttributeMap = new HashMap<>();
+		private Map<Attribute<?>, Set<Property<?>>> derivedProperties() {
+			Map<Attribute<?>, Set<Property<?>>> derivedPropertyMap = new HashMap<>();
 			preventDerivedAttributeCycle(attributeMap);
 			attributeDefinitions.stream()
-							.filter(DerivedAttributeDefinition.class::isInstance)
-							.map(DerivedAttributeDefinition.class::cast)
+							.filter(DerivedPropertyDefinition.class::isInstance)
+							.map(DerivedPropertyDefinition.class::cast)
 							.forEach(derived -> {
 								List<Attribute<?>> sources = derived.sources();
 								validateSourceAttributes(derived.attribute(), sources);
 								for (Attribute<?> source : sources) {
-									derivedAttributeMap.computeIfAbsent(source, attribute -> new HashSet<>()).add(derived.attribute());
+									derivedPropertyMap.computeIfAbsent(source, attribute -> new HashSet<>()).add(derived.attribute());
 								}
 							});
 
-			return derivedAttributeMap;
+			return derivedPropertyMap;
 		}
 
 		private List<ColumnDefinition<?>> primaryKeyColumnDefinitions() {
@@ -704,11 +705,11 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.collect(toList());
 		}
 
-		private void validateSourceAttributes(Attribute<?> derivedAttribute, List<Attribute<?>> sourceAttributes) {
+		private void validateSourceAttributes(Property<?> derivedProperty, List<Attribute<?>> sourceAttributes) {
 			sourceAttributes.forEach(sourceAttribute -> {
 				if (!attributeMap.containsKey(sourceAttribute)) {
-					throw new IllegalArgumentException("Source attribute " + sourceAttribute + " of derived attribute "
-									+ derivedAttribute + " is not part of entity " + entityType);
+					throw new IllegalArgumentException("Source attribute " + sourceAttribute + " of derived property "
+									+ derivedProperty + " is not part of entity " + entityType);
 				}
 			});
 		}
@@ -725,12 +726,12 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 
 		private static void preventDerivedAttributeCycle(Map<Attribute<?>, AttributeDefinition<?>> attributes) {
 			attributes.values().stream()
-							.filter(DerivedAttributeDefinition.class::isInstance)
-							.map(DerivedAttributeDefinition.class::cast)
+							.filter(DerivedPropertyDefinition.class::isInstance)
+							.map(DerivedPropertyDefinition.class::cast)
 							.forEach(derivedDefinition -> checkForCycle(derivedDefinition, attributes, new LinkedHashSet<>()));
 		}
 
-		private static void checkForCycle(DerivedAttributeDefinition<?> derivedDefinition,
+		private static void checkForCycle(DerivedPropertyDefinition<?> derivedDefinition,
 																			Map<Attribute<?>, AttributeDefinition<?>> attributes,
 																			Set<Attribute<?>> path) {
 			Attribute<?> attribute = derivedDefinition.attribute();
@@ -739,8 +740,8 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 			}
 			derivedDefinition.sources().stream()
 							.map(attributes::get)
-							.filter(DerivedAttributeDefinition.class::isInstance)
-							.map(DerivedAttributeDefinition.class::cast)
+							.filter(DerivedPropertyDefinition.class::isInstance)
+							.map(DerivedPropertyDefinition.class::cast)
 							.forEach(sourceDefinition -> checkForCycle(sourceDefinition, attributes, path));
 			path.remove(attribute);
 		}

@@ -19,12 +19,12 @@
 package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedUsingStep;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedWithStep;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDenormalizedFromStep;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDenormalizedPropertyDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDenormalizedUsingStep;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDerivedFromStep;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDerivedPropertyDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDerivedWithStep;
 
 import java.util.List;
 
@@ -38,7 +38,7 @@ import java.util.List;
  * These attributes provide calculated fields, formatting, aggregation, and other computed values.
  * <p>
  * Derived attributes can be cached for performance or computed on-demand:
- * {@snippet class = "is.codion.demos.chinook.javadoc.DerivedAttributeDefinitionSnippets" region = "usage":
+ * {@snippet class = "is.codion.demos.chinook.javadoc.DerivedPropertyDefinitionSnippets" region = "usage":
  * interface Employee { // @start region=usage
  *   EntityType TYPE = DOMAIN.entityType("chinook.employee");
  *
@@ -108,7 +108,10 @@ import java.util.List;
  * @see #sources()
  * @see #cached()
  */
-public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinition<T> permits DefaultDerivedAttributeDefinition {
+public sealed interface DerivedPropertyDefinition<T> extends AttributeDefinition<T> permits DefaultDerivedPropertyDefinition {
+
+	@Override
+	Property<T> attribute();
 
 	/**
 	 * @return the source attributes this attribute derives from.
@@ -133,7 +136,7 @@ public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinitio
 	 */
 	sealed interface DerivedBuilder<T, B extends DerivedBuilder<T, B>>
 					extends AttributeDefinition.Builder<T, B>
-					permits DefaultDerivedAttributeDefinitionBuilder {
+					permits DefaultDerivedPropertyDefinitionBuilder {
 
 		/**
 		 * Default true unless no source attributes are specified or this is a denormalized attribute.
@@ -144,7 +147,7 @@ public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinitio
 		B cached(boolean cached);
 
 		/**
-		 * The first step in building a {@link DerivedAttributeDefinition}
+		 * The first step in building a {@link DerivedPropertyDefinition}
 		 * @param <T> the attribute value type
 		 * @param <B> the builder type
 		 */
@@ -158,7 +161,7 @@ public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinitio
 		}
 
 		/**
-		 * The second step in building a {@link DerivedAttributeDefinition}
+		 * The second step in building a {@link DerivedPropertyDefinition}
 		 * @param <T> the attribute value type
 		 * @param <B> the builder type
 		 */
@@ -179,7 +182,7 @@ public sealed interface DerivedAttributeDefinition<T> extends AttributeDefinitio
 	 */
 	sealed interface DenormalizedBuilder<T, B extends DenormalizedBuilder<T, B>>
 					extends AttributeDefinition.Builder<T, B>
-					permits DefaultDenormalizedAttributeDefinitionBuilder {
+					permits DefaultDenormalizedPropertyDefinitionBuilder {
 
 		/**
 		 * The first step in building a denormalized attribute

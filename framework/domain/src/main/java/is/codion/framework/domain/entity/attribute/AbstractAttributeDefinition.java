@@ -22,8 +22,8 @@ import is.codion.common.utilities.Text;
 import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.AbstractValueAttributeDefinition.AbstractValueAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedAttributeDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDenormalizedPropertyDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDerivedPropertyDefinitionBuilder;
 import is.codion.framework.domain.entity.attribute.DefaultForeignKeyDefinition.DefaultForeignKeyDefinitionBuilder;
 
 import org.jspecify.annotations.Nullable;
@@ -47,7 +47,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
 
 abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinition<T>, Serializable
-				permits AbstractValueAttributeDefinition, DefaultDerivedAttributeDefinition, DefaultForeignKeyDefinition {
+				permits AbstractValueAttributeDefinition, DefaultDerivedPropertyDefinition, DefaultForeignKeyDefinition {
 
 	@Serial
 	private static final long serialVersionUID = 1;
@@ -354,8 +354,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 
 	abstract static sealed class AbstractAttributeDefinitionBuilder<T, B extends AttributeDefinition.Builder<T, B>>
 					implements AttributeDefinition.Builder<T, B>
-					permits AbstractValueAttributeDefinitionBuilder, DefaultDenormalizedAttributeDefinitionBuilder,
-					DefaultDerivedAttributeDefinitionBuilder, DefaultForeignKeyDefinitionBuilder {
+					permits AbstractValueAttributeDefinitionBuilder, DefaultDenormalizedPropertyDefinitionBuilder,
+					DefaultDerivedPropertyDefinitionBuilder, DefaultForeignKeyDefinitionBuilder {
 
 		private static final String NO_RESOURCE_BUNDLE_SPECIFIED_FOR_ENTITY = "No resource bundle specified for entity: ";
 		private static final String RESOURCE = "Resource ";

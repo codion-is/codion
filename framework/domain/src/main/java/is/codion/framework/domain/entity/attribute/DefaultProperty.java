@@ -19,11 +19,11 @@
 package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDenormalizedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultDerivedAttributeDefinition.DefaultDerivedFromStep;
-import is.codion.framework.domain.entity.attribute.DefaultTransientAttributeDefinition.DefaultTransientAttributeDefinitionBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DenormalizedBuilder;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition.DerivedBuilder;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDenormalizedFromStep;
+import is.codion.framework.domain.entity.attribute.DefaultDerivedPropertyDefinition.DefaultDerivedFromStep;
+import is.codion.framework.domain.entity.attribute.DefaultPropertyDefinition.DefaultPropertyDefinitionBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DenormalizedBuilder;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition.DerivedBuilder;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -98,8 +98,8 @@ final class DefaultProperty<T> implements Property<T>, Serializable {
 		}
 
 		@Override
-		public <B extends TransientAttributeDefinition.Builder<T, B>> TransientAttributeDefinition.Builder<T, B> property() {
-			return new DefaultTransientAttributeDefinitionBuilder<>(property);
+		public <B extends PropertyDefinition.Builder<T, B>> PropertyDefinition.Builder<T, B> property() {
+			return new DefaultPropertyDefinitionBuilder<>(property);
 		}
 
 		@Override

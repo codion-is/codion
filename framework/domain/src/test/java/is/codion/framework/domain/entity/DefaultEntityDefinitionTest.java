@@ -222,7 +222,7 @@ public class DefaultEntityDefinitionTest {
 		Domain domain = new TestDomain();
 
 		EntityDefinition definition = domain.entities().definition(entityType);
-		Collection<Attribute<?>> linked = definition.attributes().derivedFrom(name);
+		Collection<Property<?>> linked = definition.attributes().derivedFrom(name);
 		assertTrue(linked.contains(derived));
 		assertEquals(1, linked.size());
 		linked = definition.attributes().derivedFrom(info);

@@ -1130,8 +1130,8 @@ public class DefaultEntityTest {
 		}
 
 		@Test
-		@DisplayName("transient attribute modifies entity when configured")
-		void transientAttributeModifiesEntity_whenConfigured() throws IOException, ClassNotFoundException {
+		@DisplayName("property modifies entity when configured")
+		void propertyModifiesEntity_whenConfigured() throws IOException, ClassNotFoundException {
 			Entity entity = ENTITIES.entity(TransModifies.TYPE)
 							.with(TransModifies.ID, 42)
 							.with(TransModifies.TRANS, null)

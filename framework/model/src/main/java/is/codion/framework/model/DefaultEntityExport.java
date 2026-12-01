@@ -28,7 +28,7 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
-import is.codion.framework.domain.entity.attribute.DerivedAttributeDefinition;
+import is.codion.framework.domain.entity.attribute.DerivedPropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.model.EntityExport.Builder.AttributesStep;
 import is.codion.framework.model.EntityExport.Builder.ConnectionStep;
@@ -270,7 +270,7 @@ final class DefaultEntityExport implements EntityExport {
 			included.stream()
 							.map(attribute -> entityDefinition.attributes().definition(attribute))
 							.filter(AttributeDefinition::derived)
-							.map(DerivedAttributeDefinition.class::cast)
+							.map(DerivedPropertyDefinition.class::cast)
 							.forEach(definition -> sourceAttributes.addAll(definition.sources()));
 			if (!sourceAttributes.isEmpty() && !included.containsAll(sourceAttributes)) {
 				sourceAttributes.addAll(sourceAttributes(entityDefinition, sourceAttributes));

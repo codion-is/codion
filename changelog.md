@@ -71,6 +71,11 @@ Codion Change Log
 - AttributeTemplate renamed PropertyTemplate.
 - DefaultAttribute split into AttributeIdentity, the name, type and entity type shared by the three kinds, and DefaultProperty.
 - DefaultEntity, DefaultEntityBuilder and DefaultEntityDefinition, the checks for a column defined as something else removed, a property now told apart by its type.
+- TransientAttributeDefinition renamed PropertyDefinition, DerivedAttributeDefinition renamed DerivedPropertyDefinition.
+- PropertyDefinition.attribute() and DerivedPropertyDefinition.attribute() now return Property, as ColumnDefinition.attribute() returns Column.
+- EntityDefinition.Attributes.derivedFrom() now returns Collection<Property<?>>.
+- DefaultDerivedPropertyDefinition.DefaultDenormalizedAttributeDefinitionBuilder renamed DefaultDenormalizedPropertyDefinitionBuilder.
+- The exceptions for setting a derived value, and for a derived value with a source not in the entity, now say derived property, where they said derived attribute.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a foreign key on a database without schemas or catalogs, SQLite, now references a table in the schema of its own, where it failed with a NullPointerException, the driver reporting neither for the table referenced.
 - SchemaDomain, a database without schemas or catalogs, SQLite, now has its domain named after the database file, library for jdbc:sqlite:/data/library.db, where it was named after the placeholder schema, NO_SCHEMA, the generated domain class then NoSchema.
@@ -109,6 +114,7 @@ Codion Change Log
 - LocalEntityConnection, select(Column, Select) now refuses a select for update, distinct values being no rows to lock, where H2, PostgreSQL, Oracle and Derby refused the statement and SQL Server, HSQLDB and SQLite ran it, locking nothing.
 - LocalEntityConnection, composite keys are now divided between statements according to Database.maximumCompositeKeys() as well.
 - LocalEntityConnection, a foreign key referencing columns which are not unique now fails with an exception naming the foreign key, the referenced entity and the key found twice, where the message was that of a collector, Duplicate key, attempted merging values.
+- EntityResultPacker, the internal names of the property definitions it initializes to null now following PropertyDefinition.
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection bug fixed, an operation failing on the connection to the server, a session lost or a server unreachable, now throws a DatabaseException with the RemoteException as its cause, as its iterator does, where an UndeclaredThrowableException without a message was thrown.
 - RemoteEntityConnection bug fixed, a connection replacing one which has gone bad no longer ends its session on the server before connecting, the server handing the session back, exempt from its connection limit, where a client on a server not accepting more connections could lose its place to another connecting in between, a transaction left open in the session being rolled back by AbstractEntityConnection.
