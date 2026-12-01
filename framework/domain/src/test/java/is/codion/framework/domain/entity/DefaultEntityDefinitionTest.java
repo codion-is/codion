@@ -228,6 +228,9 @@ public class DefaultEntityDefinitionTest {
 		linked = definition.attributes().derivedFrom(info);
 		assertTrue(linked.contains(derived));
 		assertEquals(1, linked.size());
+		// the collection returned is the definition's own, so it can not be modified
+		assertThrows(UnsupportedOperationException.class, linked::clear);
+		assertTrue(definition.attributes().derivedFrom(info).contains(derived));
 	}
 
 	@Test

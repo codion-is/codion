@@ -686,6 +686,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 									derivedPropertyMap.computeIfAbsent(source, attribute -> new HashSet<>()).add(derived.attribute());
 								}
 							});
+			derivedPropertyMap.replaceAll((source, derived) -> unmodifiableSet(derived));
 
 			return derivedPropertyMap;
 		}
