@@ -38,6 +38,7 @@ import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.http.TestDomain.Department;
 import is.codion.framework.db.http.TestDomain.Employee;
+import is.codion.framework.db.http.TestDomain.Locations.Location;
 import is.codion.framework.db.rmi.ServerEntityConnection;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
@@ -623,6 +624,29 @@ abstract class AbstractHttpEntityConnectionTest {
 			assertEquals(department.primaryKey(), exception.entity().primaryKey());
 			assertEquals("ELSEWHERE", exception.modified().orElseThrow().get(Department.LOCATION));
 			assertEquals(singletonList(Department.LOCATION), new ArrayList<>(exception.columns()));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	void updateModifiedElsewhereComposed() {
+		//an entity of a composed domain, its type of a domain other than the one connected with
+		connection.startTransaction();
+		try {
+			Entity location = connection.selectSingle(Location.ID.equalTo(30L));
+			Entity stale = location.copy().mutable();
+
+			Entity current = location.copy().mutable();
+			current.set(Location.NAME, "ELSEWHERE");
+			connection.update(current);
+
+			stale.set(Location.NAME, "STALE");
+			EntityModifiedException exception = assertThrows(EntityModifiedException.class, () -> connection.update(stale));
+			assertEquals(location.primaryKey(), exception.entity().primaryKey());
+			assertEquals("ELSEWHERE", exception.modified().orElseThrow().get(Location.NAME));
+			assertEquals(singletonList(Location.NAME), new ArrayList<>(exception.columns()));
 		}
 		finally {
 			connection.rollbackTransaction();

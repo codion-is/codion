@@ -125,6 +125,7 @@ Codion Change Log
 - HttpEntityConnection, a connection replacing another no longer ends its session on the server before connecting, as RemoteEntityConnection, the server handing the session back and rolling back a transaction left open in it.
 ### is.codion.framework.servlet
 - EntityService bug fixed, a request from a client in a transaction, as stated in the transactionOpen header, is now refused with a DatabaseException in case its session has been lost, to the idle timeout or a restarted server, where a session was created for it and the request run and committed, what came before it having been rolled back, and a transaction open which the client states it does not have is now rolled back, the response to its start having been lost for example, where the client's operations went uncommitted while reporting success. A client not sending the header is served as before.
+- EntityService bug fixed, an update of an entity modified elsewhere, its type from a composed domain, now reaches a json client as an EntityModifiedException, where it reached it as an UpdateEntityException, its object mapper looked up by the domain of the entity's type, not the one the client connected with.
 ### is.codion.framework.model
 - EntityEditor.ComponentModels.searchModel() now back to creating the search model via EntitySearchModel.Builder.entityType() instead of foreignKey(), so all attributes are included by default, for the table selector.
 - EntityExport.builder() now parameterless, the connection now specified via Builder.ConnectionStep, following the entity type.

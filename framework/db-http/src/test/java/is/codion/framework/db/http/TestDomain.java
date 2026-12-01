@@ -56,6 +56,7 @@ public final class TestDomain extends DomainModel {
 		department();
 		employee();
 		operations();
+		add(new Locations());
 		add(REPORT, new AbstractReport<Object, String, String>("report.path", false) {
 			@Override
 			public String fill(Connection connection, String parameters) {
@@ -219,5 +220,33 @@ public final class TestDomain extends DomainModel {
 		add(NULL_FUNCTION, (connection, parameter) -> null);
 		add(UNREGISTERED_RETURN_FUNCTION, (connection, parameter) -> 42);
 		add(UNREGISTERED_PARAMETER_FUNCTION, (connection, parameter) -> 42);
+	}
+
+	/**
+	 * A domain composed into this one, its entity type of a domain other than the one a client connects with
+	 */
+	public static final class Locations extends DomainModel {
+
+		static final DomainType DOMAIN = DomainType.domainType(Locations.class);
+
+		public interface Location {
+			EntityType TYPE = DOMAIN.entityType("locations.location");
+
+			Column<Long> ID = TYPE.longColumn("deptno");
+			Column<String> NAME = TYPE.stringColumn("loc");
+		}
+
+		Locations() {
+			super(DOMAIN);
+			add(Location.TYPE.as()
+							.attributes(
+											Location.ID.as()
+															.primaryKey(),
+											Location.NAME.as()
+															.column()
+															.maximumLength(13))
+							.table("employees.department")
+							.build());
+		}
 	}
 }

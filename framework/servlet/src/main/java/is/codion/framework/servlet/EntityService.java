@@ -45,7 +45,6 @@ import is.codion.framework.db.exception.InsertEntityException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.exception.UpdateEntityException;
 import is.codion.framework.db.rmi.ServerEntityConnection;
-import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -265,7 +264,8 @@ public final class EntityService implements AuxiliaryServer {
 	private final boolean sslEnabled;
 	private final boolean virtualThreads;
 
-	private final Map<DomainType, ObjectMapper> domainObjectMappers = new ConcurrentHashMap<>();
+	//keyed by the name of the domain a client connects with, the one a request names in its header
+	private final Map<String, ObjectMapper> domainObjectMappers = new ConcurrentHashMap<>();
 
 	static {
 		resolveClasspathKeyStore();
@@ -1125,7 +1125,7 @@ public final class EntityService implements AuxiliaryServer {
 	}
 
 	private ObjectMapper objectMapper(Entities entities) {
-		return domainObjectMappers.computeIfAbsent(entities.domainType(), domainType ->
+		return domainObjectMappers.computeIfAbsent(entities.domainType().name(), domainName ->
 						DatabaseObjectMapper.databaseObjectMapper(EntityObjectMapper.entityObjectMapper(entities)));
 	}
 
@@ -1274,7 +1274,7 @@ public final class EntityService implements AuxiliaryServer {
 		context.status(kind.status());
 		if (json(context)) {
 			context.contentType(ContentType.APPLICATION_JSON)
-							.result(envelope(kind, exception, correlationId));
+							.result(envelope(kind, exception, correlationId, context.header(DOMAIN_TYPE)));
 		}
 		else {
 			context.result(exceptionResult(serial(exception)));
@@ -1370,9 +1370,9 @@ public final class EntityService implements AuxiliaryServer {
 		}
 	}
 
-	private String envelope(ErrorKind kind, Exception exception, String correlationId) {
+	private String envelope(ErrorKind kind, Exception exception, String correlationId, @Nullable String domainName) {
 		try {
-			return new ErrorEnvelope(kind.name(), message(kind, exception), correlationId, detail(kind, exception),
+			return new ErrorEnvelope(kind.name(), message(kind, exception), correlationId, detail(kind, exception, domainName),
 							errorType(exception), errorDetail(exception)).toJson();
 		}
 		catch (JsonProcessingException e) {
@@ -1427,12 +1427,12 @@ public final class EntityService implements AuxiliaryServer {
 		return Optional.empty();
 	}
 
-	private @Nullable JsonNode detail(ErrorKind kind, Exception exception) {
+	private @Nullable JsonNode detail(ErrorKind kind, Exception exception, @Nullable String domainName) {
 		if (kind == ErrorKind.CONFLICT_REFERENTIAL) {
 			return referentialDetail((ReferentialIntegrityException) exception);
 		}
 		if (kind == ErrorKind.CONFLICT_MODIFIED) {
-			return modifiedDetail((EntityModifiedException) exception);
+			return modifiedDetail((EntityModifiedException) exception, domainName);
 		}
 
 		return null;
@@ -1448,8 +1448,9 @@ public final class EntityService implements AuxiliaryServer {
 	 * Returns the entity being updated, its current state and the modified columns, without which
 	 * the client cannot reconstruct an {@link EntityModifiedException}, its entity being mandatory.
 	 */
-	private @Nullable JsonNode modifiedDetail(EntityModifiedException exception) {
-		ObjectMapper objectMapper = domainObjectMappers.get(exception.entity().type().domainType());
+	private @Nullable JsonNode modifiedDetail(EntityModifiedException exception, @Nullable String domainName) {
+		//the mapper of the domain the client connected with, the entity's type being of another domain when composed
+		ObjectMapper objectMapper = domainName == null ? null : domainObjectMappers.get(domainName);
 		if (objectMapper == null) {
 			//every json handler resolves the mapper before performing the operation, so this cannot happen,
 			//and the client falls back to an UpdateEntityException rather than failing, should it ever
