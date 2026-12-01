@@ -339,7 +339,7 @@ abstract class AbstractValueCollection<T, C extends Collection<T>> extends BaseV
 			C collection = create.get();
 			collection.addAll(requireNonNull(values));
 
-			return value(collection);
+			return super.value(collection);
 		}
 
 		@Override

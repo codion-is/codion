@@ -88,6 +88,10 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import static is.codion.common.reactive.event.Event.event;
+import static is.codion.common.reactive.signal.Signal.signal;
+import static is.codion.common.reactive.state.State.state;
+import static is.codion.common.reactive.value.ValueSet.valueSet;
 import static is.codion.common.utilities.Configuration.booleanValue;
 import static is.codion.common.utilities.Text.nullOrEmpty;
 import static is.codion.framework.db.EntityConnection.Select.where;
@@ -124,7 +128,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	private final Map<Attribute<?>, Signal<?>> editSignals = new HashMap<>();
 	private final DefaultPersistEvents persistEvents = new DefaultPersistEvents();
 	private final DefaultEditorValues values = new DefaultEditorValues();
-	private final State async = State.state(ASYNC.getOrThrow());
+	private final State async = state(ASYNC.getOrThrow());
 
 	private @Nullable ProgressWorker<Result<Entity>, ?> worker;
 	private @Nullable EditorTask<Entity> currentTask;
@@ -719,11 +723,11 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	private final class DefaultEditorEntity implements EditorEntity {
 
-		private final Event changing = Event.event();
-		private final Signal<Entity> changed = Signal.signal();
-		private final Signal<Entity> replaced = Signal.signal();
-		private final State primaryKeyPresent = State.state(false);
-		private final State valid = State.state();
+		private final Event changing = event();
+		private final Signal<Entity> changed = signal();
+		private final Signal<Entity> replaced = signal();
+		private final State primaryKeyPresent = state(false);
+		private final State valid = state();
 		private final DefaultExists exists;
 		private final DefaultModified modified;
 		private final DefaultPresent present = new DefaultPresent();
@@ -1026,7 +1030,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		/**
 		 * The editor moves on to another entity, set, replaced by one of another identity, or reset, its detail editors
-		 * along with it, so that the result of a persist task created before leaves the editor alone, see {@link Held}.
+		 * along with it, so that the result of a persist task created before leaves the editor alone, see {@link DefaultEditorTasks.Held}.
 		 */
 		private void movedOn() {
 			generation++;
@@ -2628,9 +2632,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private final class Updatable implements ObservableState {
 
-			private final State insert = State.state();
-			private final State update = State.state();
-			private final State delete = State.state();
+			private final State insert = state();
+			private final State update = state();
+			private final State delete = state();
 
 			private final ObservableState state = State.or(insert, update, delete);
 
@@ -2860,7 +2864,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	private static final class DefaultEditorValues implements EditorValues {
 
-		private final Signal<Attribute<?>> changed = Signal.signal();
+		private final Signal<Attribute<?>> changed = signal();
 
 		@Override
 		public Observer<Attribute<?>> changed() {
@@ -3025,7 +3029,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	private final class DefaultExists implements Exists {
 
-		private final State exists = State.state(false);
+		private final State exists = state(false);
 		private final Value<Predicate<Entity>> predicate;
 
 		private DefaultExists(EntityDefinition definition) {
@@ -3066,8 +3070,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	private final class DefaultModified implements Modified {
 
-		private final State modified = State.state();
-		private final ValueSet<Attribute<?>> attributes = ValueSet.valueSet();
+		private final State modified = state();
+		private final ValueSet<Attribute<?>> attributes = valueSet();
 		private final Runnable additionalListener = this::update;
 		private final ValueSet<ObservableState> additional = ValueSet.<ObservableState>builder()
 						.changeConsumer(this::additionalChanged)
@@ -3151,7 +3155,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 						.listener(this::update)
 						.build();
 
-		private final State state = State.state();
+		private final State state = state();
 
 		@Override
 		public Value<Predicate<Entity>> predicate() {
@@ -3229,19 +3233,19 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public State persist() {
-			return persistValues.computeIfAbsent(attribute, k -> State.state());
+			return persistValues.computeIfAbsent(attribute, k -> state());
 		}
 
 		@Override
 		public ObservableState valid() {
 			return attributeValid.computeIfAbsent(attribute,
-							k -> State.state(!invalidAttributes.containsKey(attribute))).observable();
+							k -> state(!invalidAttributes.containsKey(attribute))).observable();
 		}
 
 		@Override
 		public ObservableState present() {
 			return attributePresent.computeIfAbsent(attribute,
-							k -> State.state(entity.instance.present(attribute))).observable();
+							k -> state(entity.instance.present(attribute))).observable();
 		}
 
 		@Override
@@ -3256,7 +3260,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			// of them has to be refreshed.
 			return attributeWarned.computeIfAbsent(attribute, k -> {
 				Value<String> warning = warningValue();
-				State warned = State.state(warning.get() != null);
+				State warned = state(warning.get() != null);
 				warning.addConsumer(message -> warned.set(message != null));
 
 				return warned;
@@ -3276,18 +3280,18 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public ObservableState modified() {
 			return attributeModified.computeIfAbsent(attribute,
-							k -> State.state(entity.instance.modified(attribute))).observable();
+							k -> state(entity.instance.modified(attribute))).observable();
 		}
 
 		@Override
 		public Observer<T> edited() {
-			return ((Signal<T>) editSignals.computeIfAbsent(attribute, k -> Signal.signal())).observer();
+			return ((Signal<T>) editSignals.computeIfAbsent(attribute, k -> signal())).observer();
 		}
 
 		@Override
 		public State editable() {
 			return attributeEditable.computeIfAbsent(attribute,
-							k -> State.state(true));
+							k -> state(true));
 		}
 
 		@Override
@@ -3511,8 +3515,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		 * @param dependingValues the depending values, as they were before the change
 		 * @param edited true in case of an edit
 		 */
-		private <T> void notifyValues(Attribute<T> attribute, @Nullable T value, Map<Attribute<?>, Object> dependingValues,
-																	boolean edited) {
+		private <T> void notifyValues(Attribute<T> attribute, @Nullable T value, Map<Attribute<?>, Object> dependingValues, boolean edited) {
 			updateStates();
 			notifyValue(attribute, value, edited);
 			dependingValues.forEach((dependingAttribute, previousValue) -> {
@@ -3673,7 +3676,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private final DefaultBeforePersist before = new DefaultBeforePersist();
 		private final DefaultAfterPersist after = new DefaultAfterPersist();
-		private final Signal<Collection<Entity>> persisted = Signal.signal();
+		private final Signal<Collection<Entity>> persisted = signal();
 
 		@Override
 		public BeforePersist before() {
@@ -3798,9 +3801,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private static final class DefaultBeforePersist implements BeforePersist {
 
-			private final Signal<Collection<Entity>> insert = Signal.signal();
-			private final Signal<Collection<Entity>> update = Signal.signal();
-			private final Signal<Collection<Entity>> delete = Signal.signal();
+			private final Signal<Collection<Entity>> insert = signal();
+			private final Signal<Collection<Entity>> update = signal();
+			private final Signal<Collection<Entity>> delete = signal();
 
 			@Override
 			public Observer<Collection<Entity>> insert() {
@@ -3820,9 +3823,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private static final class DefaultAfterPersist implements AfterPersist {
 
-			private final Signal<Collection<Entity>> insert = Signal.signal();
-			private final Signal<Map<Entity, Entity>> update = Signal.signal();
-			private final Signal<Collection<Entity>> delete = Signal.signal();
+			private final Signal<Collection<Entity>> insert = signal();
+			private final Signal<Map<Entity, Entity>> update = signal();
+			private final Signal<Collection<Entity>> delete = signal();
 
 			@Override
 			public Observer<Collection<Entity>> insert() {
@@ -3845,15 +3848,15 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private final EntityType entityType;
 		private final State readOnly;
-		private final State insertEnabled = State.state(true);
-		private final State updateEnabled = State.state(true);
-		private final State updateMultipleEnabled = State.state(true);
-		private final State deleteEnabled = State.state(true);
-		private final State publishPersistenceEvents = State.state(PUBLISH_PERSISTENCE_EVENTS.getOrThrow());
+		private final State insertEnabled = state(true);
+		private final State updateEnabled = state(true);
+		private final State updateMultipleEnabled = state(true);
+		private final State deleteEnabled = state(true);
+		private final State publishPersistenceEvents = state(PUBLISH_PERSISTENCE_EVENTS.getOrThrow());
 
 		private DefaultSettings(EntityDefinition definition) {
 			this.entityType = definition.type();
-			this.readOnly = State.state(definition.readOnly());
+			this.readOnly = state(definition.readOnly());
 		}
 
 		@Override

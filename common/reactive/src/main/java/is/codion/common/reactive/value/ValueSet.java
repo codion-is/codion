@@ -67,7 +67,7 @@ public interface ValueSet<T> extends ValueCollection<T, Set<T>> {
 	 * @return a new builder
 	 */
 	static <T> Builder<T> builder() {
-		return new DefaultValueSet.DefaultBuilder<T>();
+		return new DefaultValueSet.DefaultBuilder<>();
 	}
 
 	/**

@@ -507,30 +507,6 @@ public final class EntityObjectMapper extends ObjectMapper {
 		}
 	}
 
-	private static Optional<Configurer> configurer(DomainType domainType) {
-		try {
-			List<Configurer> configurers = stream(ServiceLoader.load(Configurer.class).spliterator(), false)
-							.filter(configurer -> configurer.domainType().equals(domainType))
-							.collect(toList());
-			if (configurers.size() > 1) {
-				throw new IllegalStateException("More than one EntityObjectMapper.Configurer registered for domain: " + domainType + ", "
-								+ configurers.stream()
-								.map(configurer -> configurer.getClass().getName())
-								.collect(joining(", ")));
-			}
-			if (configurers.isEmpty()) {
-				LOG.debug("No EntityObjectMapper.Configurer registered for domain: {}", domainType);
-
-				return Optional.empty();
-			}
-
-			return Optional.of(configurers.get(0));
-		}
-		catch (ServiceConfigurationError e) {
-			throw Exceptions.runtime(e, ServiceConfigurationError.class);
-		}
-	}
-
 	private static IllegalStateException notRegistered(String identifier, String registration) {
 		return new IllegalStateException("No json " + identifier + " registered, register one via EntityObjectMapper.Builder." + registration);
 	}
@@ -666,6 +642,30 @@ public final class EntityObjectMapper extends ObjectMapper {
 				configurer(entities.domainType()).ifPresent(configurer -> configurer.configure(builder));
 
 				return builder;
+			}
+
+			private static Optional<Configurer> configurer(DomainType domainType) {
+				try {
+					List<Configurer> configurers = stream(ServiceLoader.load(Configurer.class).spliterator(), false)
+									.filter(configurer -> configurer.domainType().equals(domainType))
+									.collect(toList());
+					if (configurers.size() > 1) {
+						throw new IllegalStateException("More than one EntityObjectMapper.Configurer registered for domain: " + domainType + ", "
+										+ configurers.stream()
+										.map(configurer -> configurer.getClass().getName())
+										.collect(joining(", ")));
+					}
+					if (configurers.isEmpty()) {
+						LOG.debug("No EntityObjectMapper.Configurer registered for domain: {}", domainType);
+
+						return Optional.empty();
+					}
+
+					return Optional.of(configurers.get(0));
+				}
+				catch (ServiceConfigurationError e) {
+					throw Exceptions.runtime(e, ServiceConfigurationError.class);
+				}
 			}
 		}
 	}

@@ -1487,7 +1487,7 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void maximumParameters() throws Exception {
+	void maximumParameters() {
 		// Each operation taking keys divides them between statements, according to the maximum number of parameters
 		// to use in one, SQL Server refusing more than 2,100 and Oracle slowing down long before its 65,535
 		Database database = maximumParameters(Database.instance(), 10);
@@ -1547,7 +1547,7 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void maximumCompositeKeys() throws Exception {
+	void maximumCompositeKeys() {
 		// Composite keys are a condition of one branch a key, of which a database may handle fewer than it does
 		// parameters: SQL Server a hundred, where it takes 2,098 parameters
 		List<Entity.Key> keys = new ArrayList<>();
@@ -1581,7 +1581,7 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void iteratorEndsItsTransaction() throws Exception {
+	void iteratorEndsItsTransaction() {
 		// An iterator's select begins a transaction, as any statement, which an iterator left open, or aborted
 		// when failing, until the next operation: PostgreSQL then failing that operation, SQLite keeping other
 		// connections from writing meanwhile
@@ -1634,7 +1634,7 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void runtimeExceptionRollsBack() throws Exception {
+	void runtimeExceptionRollsBack() {
 		// update(Update) and delete(Condition) roll back on any exception, as the other operations do, one not from
 		// the database, a converter refusing a value, otherwise leaving what the statement holds, SQLite's write lock
 		DomainType domainType = DomainType.domainType("runtimeExceptionRollsBack");
@@ -1677,7 +1677,7 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void iteratorBufferSize() throws Exception {
+	void iteratorBufferSize() {
 		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(0));
 		assertThrows(IllegalArgumentException.class, () -> connection.iteratorBufferSize(-1));
 		assertEquals(LocalEntityConnection.ITERATOR_BUFFER_SIZE.getOrThrow(), connection.iteratorBufferSize());

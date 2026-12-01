@@ -258,7 +258,7 @@ public class DefaultServerConfigurationTest {
 
 		@Test
 		@DisplayName("Client socket factory trusts the truststore of the client, whatever the default context trusts")
-		void ssl_clientSocketFactoryTrustsTrustStore() throws Exception {
+		void ssl_clientSocketFactoryTrustsTrustStore() {
 			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
 			try {
 				assertDoesNotThrow(() -> handshake(clientSocketFactory(), "localhost"));
@@ -270,7 +270,7 @@ public class DefaultServerConfigurationTest {
 
 		@Test
 		@DisplayName("Client socket factory identifies the endpoint, the certificate naming localhost, not its address")
-		void ssl_clientSocketFactoryIdentifiesEndpoint() throws Exception {
+		void ssl_clientSocketFactoryIdentifiesEndpoint() {
 			Clients.TRUSTSTORE.set(TEST_TRUSTSTORE);
 			try {
 				SSLHandshakeException exception = assertThrows(SSLHandshakeException.class,
@@ -329,7 +329,7 @@ public class DefaultServerConfigurationTest {
 
 		@Test
 		@DisplayName("Server socket factory fails with a keystore which can not be read, naming it")
-		void ssl_serverSocketFactoryKeyStoreNotFound() throws Exception {
+		void ssl_serverSocketFactoryKeyStoreNotFound() {
 			ServerConfiguration.CLASSPATH_KEYSTORE.set("no/such/keystore.jks");
 			try {
 				RMIServerSocketFactory serverSocketFactory = ServerConfiguration.builder().port(TEST_PORT).build()

@@ -63,7 +63,7 @@ public interface ValueList<T> extends ValueCollection<T, List<T>> {
 	 * @return a new builder
 	 */
 	static <T> Builder<T> builder() {
-		return new DefaultValueList.DefaultBuilder<T>();
+		return new DefaultValueList.DefaultBuilder<>();
 	}
 
 	/**
