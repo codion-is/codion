@@ -51,7 +51,7 @@ public interface DatabaseFactory {
 	/**
 	 * @return a {@link DatabaseFactory} implementation for {@link Database#URL}
 	 * @throws java.util.NoSuchElementException in case {@link Database#URL} ('codion.db.url') is not specified.
-	 * @throws SQLException in case loading of the database driver failed
+	 * @throws SQLException in case loading of the database driver failed, or no driver accepts the url
 	 * @throws IllegalStateException in case no implementation exists for the configured jdbc url
 	 */
 	static DatabaseFactory instance() throws SQLException {
@@ -61,11 +61,19 @@ public interface DatabaseFactory {
 	/**
 	 * @param url the jdbc url
 	 * @return a {@link DatabaseFactory} implementation for the given jdbc url
-	 * @throws SQLException in case loading of database driver failed
+	 * @throws SQLException in case loading of database driver failed, or no driver accepts the url
 	 * @throws IllegalStateException in case no implementation exists for the given jdbc url
 	 */
 	static DatabaseFactory instance(String url) throws SQLException {
-		String driver = DriverManager.getDriver(requireNonNull(url)).getClass().getName();
+		String driver;
+		try {
+			driver = DriverManager.getDriver(requireNonNull(url)).getClass().getName();
+		}
+		catch (SQLException e) {
+			// the driver manager's message, 'No suitable driver', names neither the url nor why
+			throw new SQLException("No suitable driver found for url: " + url
+							+ ", its driver not being on the classpath, or the url misspelled", e.getSQLState(), e);
+		}
 		try {
 			return stream(ServiceLoader.load(DatabaseFactory.class).spliterator(), false)
 							.filter(factory -> factory.supports(driver))
