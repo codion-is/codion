@@ -138,11 +138,11 @@ public class RemoteEntityConnectionBuilderTest {
 		ServerConfiguration.KEYSTORE_PASSWORD.set("crappypass");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
 						.adminUser(User.parse("scott:tiger"))
-						.database(Database.instance())
 						.domainClasses(singletonList("is.codion.framework.db.rmi.TestDomain"))
 						.objectInputFilterFactoryRequired(false)
 						.sslEnabled(true)

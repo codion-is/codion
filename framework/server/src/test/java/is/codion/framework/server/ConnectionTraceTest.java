@@ -94,11 +94,11 @@ public final class ConnectionTraceTest {
 		ServerConfiguration.KEYSTORE_PASSWORD.set("crappypass");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3723)
 						.registryPort(3721)
 						.adminPort(3724)
 						.adminUser(UNIT_TEST_USER)
-						.database(Database.instance())
 						.connectionPoolUsers(singletonList(UNIT_TEST_USER))
 						.domainClasses(singletonList("is.codion.framework.server.TestDomain"))
 						.methodTracing(true)

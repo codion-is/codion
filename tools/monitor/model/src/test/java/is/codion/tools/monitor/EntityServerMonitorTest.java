@@ -29,11 +29,11 @@ import is.codion.framework.db.rmi.RemoteEntityConnection;
 import is.codion.framework.server.EntityServer;
 import is.codion.framework.server.EntityServerAdmin;
 import is.codion.framework.server.EntityServerConfiguration;
-import is.codion.tools.monitor.model.SessionMonitor;
-import is.codion.tools.monitor.model.SessionUserMonitor;
 import is.codion.tools.monitor.model.EntityServerMonitor;
 import is.codion.tools.monitor.model.HostMonitor;
 import is.codion.tools.monitor.model.ServerMonitor;
+import is.codion.tools.monitor.model.SessionMonitor;
+import is.codion.tools.monitor.model.SessionUserMonitor;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -110,6 +110,7 @@ public class EntityServerMonitorTest {
 		ServerConfiguration.RMI_SERVER_HOSTNAME.set("localhost");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
@@ -117,7 +118,6 @@ public class EntityServerMonitorTest {
 						.connectionPoolUsers(Collections.singletonList(UNIT_TEST_USER))
 						.domainClasses(Collections.singletonList(TestDomain.class.getName()))
 						.objectInputFilterFactoryRequired(false)
-						.database(Database.instance())
 						.sslEnabled(false)
 						.build();
 	}

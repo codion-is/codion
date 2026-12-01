@@ -18,6 +18,7 @@
  */
 package is.codion.framework.server;
 
+import is.codion.common.db.database.Database;
 import is.codion.common.rmi.server.ServerConfiguration;
 import is.codion.common.utilities.user.User;
 
@@ -49,6 +50,7 @@ public final class DefaultEntityServerConfigurationTest {
 		properties();
 		//the singular methods adding to those configured via the properties
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(1234)
 						.domainClass("c.Domain")
 						.connectionPoolUser(User.parse("john:doe"))
@@ -71,6 +73,7 @@ public final class DefaultEntityServerConfigurationTest {
 		properties();
 		//the plural methods replacing those configured via the properties
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(1234)
 						.domainClasses(singletonList("c.Domain"))
 						.connectionPoolUsers(singletonList(User.parse("john:doe")))

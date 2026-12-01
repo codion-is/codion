@@ -89,6 +89,7 @@ public class EntityServerMonitorPanelTest {
 		ServerConfiguration.RMI_SERVER_HOSTNAME.set("localhost");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
@@ -96,7 +97,6 @@ public class EntityServerMonitorPanelTest {
 						.connectionPoolUsers(Collections.singletonList(UNIT_TEST_USER))
 						.domainClasses(Collections.singletonList(TestDomain.class.getName()))
 						.objectInputFilterFactoryRequired(false)
-						.database(Database.instance())
 						.sslEnabled(false)
 						.build();
 	}

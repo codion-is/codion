@@ -55,10 +55,10 @@ public final class EmployeeServerTest {
 		ServerConfiguration.RMI_SERVER_HOSTNAME.set("localhost");
 
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(SERVER_PORT)
 						.registryPort(REGISTRY_PORT)
 						.adminPort(SERVER_ADMIN_PORT)
-						.database(Database.instance())
 						.idleConnectionTimeout(60_000)
 						.adminUser(User.parse("scott:tiger"))
 						.sslEnabled(false)
@@ -95,10 +95,10 @@ public final class EmployeeServerTest {
 	void remoteEntityConnection() throws RemoteException {
 		ServerConfiguration.RMI_SERVER_HOSTNAME.set("localhost");
 		EntityServer server = EntityServer.startServer(EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(SERVER_PORT + 10)
 						.registryPort(REGISTRY_PORT + 10)
 						.adminPort(SERVER_ADMIN_PORT + 10)
-						.database(Database.instance())
 						.adminUser(User.parse("scott:tiger"))
 						.domainClasses(List.of(Employees.class.getName()))
 						.sslEnabled(false)

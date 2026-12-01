@@ -51,11 +51,11 @@ public final class DefaultEntityServerAdminTest {
 		Report.REPORT_PATH.set("a/report/path");
 
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3224)
 						.registryPort(3222)
 						.adminPort(3225)
 						.adminUser(ADMIN_USER)
-						.database(Database.instance())
 						.domainClasses(singletonList("is.codion.framework.server.TestDomain"))
 						.connectionPoolUsers(singletonList(ADMIN_USER))
 						.objectInputFilterFactoryRequired(false)

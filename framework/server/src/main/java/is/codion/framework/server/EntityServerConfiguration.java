@@ -145,10 +145,16 @@ public interface EntityServerConfiguration extends ServerConfiguration {
 	interface Builder extends ServerConfiguration.Builder<EntityServerConfiguration.Builder> {
 
 		/**
-		 * @param database the Database implementation
-		 * @return this builder instance
+		 * The first step in building a {@link EntityServerConfiguration}
 		 */
-		Builder database(Database database);
+		interface DatabaseStep {
+
+			/**
+			 * @param database the Database implementation
+			 * @return a new {@link Builder} instance
+			 */
+			Builder database(Database database);
+		}
 
 		/**
 		 * @param adminUser the admin user
@@ -232,9 +238,9 @@ public interface EntityServerConfiguration extends ServerConfiguration {
 	}
 
 	/**
-	 * @return a default entity connection server configuration builder
+	 * @return a {@link Builder.DatabaseStep}
 	 */
-	static EntityServerConfiguration.Builder builder() {
-		return new DefaultEntityServerConfiguration.DefaultBuilder();
+	static Builder.DatabaseStep builder() {
+		return DefaultEntityServerConfiguration.DefaultBuilder.DATABASE;
 	}
 }

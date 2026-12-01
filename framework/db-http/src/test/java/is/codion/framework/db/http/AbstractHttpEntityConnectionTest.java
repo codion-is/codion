@@ -722,10 +722,10 @@ abstract class AbstractHttpEntityConnectionTest {
 		EntityService.KEYSTORE_PASSWORD.set("crappypass");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
-						.database(Database.instance())
 						.domainClasses(singletonList(TestDomain.class.getName()))
 						.sslEnabled(false)
 						.auxiliaryServerFactories(singletonList(EntityServiceFactory.class.getName()))

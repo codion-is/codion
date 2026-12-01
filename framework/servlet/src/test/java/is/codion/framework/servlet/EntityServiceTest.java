@@ -681,12 +681,12 @@ public class EntityServiceTest {
 		EntityService.SECURE.set(false);
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
 						.adminUser(User.parse("scott:tiger"))
 						.domainClasses(singletonList(TestDomain.class.getName()))
-						.database(Database.instance())
 						.sslEnabled(false)
 						.auxiliaryServerFactories(singletonList(EntityServiceFactory.class.getName()))
 						.objectInputFilterFactoryRequired(false)

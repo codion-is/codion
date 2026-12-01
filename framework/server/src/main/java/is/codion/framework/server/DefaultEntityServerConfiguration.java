@@ -192,9 +192,11 @@ final class DefaultEntityServerConfiguration implements EntityServerConfiguratio
 
 	static final class DefaultBuilder implements Builder {
 
-		private final ServerConfiguration.Builder<?> serverConfigurationBuilder;
+		static final DatabaseStep DATABASE = new DefaultDatabaseStep();
 
-		private Database database;
+		private final ServerConfiguration.Builder<?> serverConfigurationBuilder;
+		private final Database database;
+
 		private User adminUser;
 		private boolean methodTracing = METHOD_TRACING.getOrThrow();
 		private int idleConnectionTimeout = IDLE_CONNECTION_TIMEOUT.getOrThrow();
@@ -203,13 +205,10 @@ final class DefaultEntityServerConfiguration implements EntityServerConfiguratio
 		private final Set<User> connectionPoolUsers = new HashSet<>();
 		private final Map<String, Integer> clientTypeIdleConnectionTimeouts = new HashMap<>();
 
-		DefaultBuilder() {
+		private DefaultBuilder(Database database) {
+			this.database = database;
 			serverConfigurationBuilder = ServerConfiguration.builder();
 			serverConfigurationBuilder.serverName(() -> {
-				if (database == null) {
-					throw new IllegalStateException("Database must be set before initializing server name");
-				}
-
 				String serverNamePrefix = SERVER_NAME_PREFIX.getOrThrow();
 				if (serverNamePrefix.isEmpty()) {
 					throw new IllegalArgumentException("serverNamePrefix must not be empty");
@@ -218,8 +217,7 @@ final class DefaultEntityServerConfiguration implements EntityServerConfiguratio
 				return serverNamePrefix + " " +
 								Version.versionString() + "@" + database.name().toUpperCase(Locale.ROOT);
 			});
-			// Seed the remaining defaults from the corresponding system properties (the database is resolved
-			// explicitly, typically at server startup, see EntityServer)
+			// Seed the remaining defaults from the corresponding system properties, the database given by the DatabaseStep
 			connectionLimit(CONNECTION_LIMIT.getOrThrow());
 			domainClasses(Text.parseCSV(DOMAIN_CLASSES.get()));
 			connectionPoolUsers(Text.parseCSV(CONNECTION_POOL_USERS.get()).stream()
@@ -348,12 +346,6 @@ final class DefaultEntityServerConfiguration implements EntityServerConfiguratio
 		}
 
 		@Override
-		public Builder database(Database database) {
-			this.database = requireNonNull(database);
-			return this;
-		}
-
-		@Override
 		public Builder adminUser(User adminUser) {
 			this.adminUser = requireNonNull(adminUser);
 			return this;
@@ -422,6 +414,14 @@ final class DefaultEntityServerConfiguration implements EntityServerConfiguratio
 		@Override
 		public EntityServerConfiguration build() {
 			return new DefaultEntityServerConfiguration(this);
+		}
+	}
+
+	private static final class DefaultDatabaseStep implements Builder.DatabaseStep {
+
+		@Override
+		public Builder database(Database database) {
+			return new DefaultBuilder(requireNonNull(database));
 		}
 	}
 }

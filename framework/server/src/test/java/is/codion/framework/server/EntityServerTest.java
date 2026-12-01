@@ -470,11 +470,11 @@ public class EntityServerTest {
 		SerializationFilterFactory.SERIALIZATION_FILTER_PATTERN_FILE.set("classpath:serialization-whitelist-test.txt");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3223)
 						.registryPort(3221)
 						.adminPort(3223)
 						.adminUser(User.parse("scott:tiger"))
-						.database(Database.instance())
 						.connectionPoolUsers(singletonList(UNIT_TEST_USER))
 						.clientTypeIdleConnectionTimeouts(singletonMap("ClientType", 10000))
 						.domainClasses(asList("is.codion.framework.server.TestDomain", "is.codion.framework.server.ConfigureDb"))

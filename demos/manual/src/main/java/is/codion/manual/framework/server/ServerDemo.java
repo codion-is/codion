@@ -51,10 +51,10 @@ public final class ServerDemo {
 
 		EntityServerConfiguration configuration =
 						EntityServerConfiguration.builder()
+										.database(database)
 										.port(SERVER_PORT)
 										.registryPort(REGISTRY_PORT)
 										.domainClasses(List.of(Store.class.getName()))
-										.database(database)
 										.sslEnabled(false)
 										.build();
 
@@ -88,10 +88,10 @@ public final class ServerDemo {
 
 		EntityServerConfiguration configuration =
 						EntityServerConfiguration.builder()
+										.database(database)
 										.port(SERVER_PORT)
 										.registryPort(REGISTRY_PORT)
 										.domainClasses(List.of(Store.class.getName()))
-										.database(database)
 										.sslEnabled(false)
 										.auxiliaryServerFactories(List.of(EntityServiceFactory.class.getName()))
 										.build();

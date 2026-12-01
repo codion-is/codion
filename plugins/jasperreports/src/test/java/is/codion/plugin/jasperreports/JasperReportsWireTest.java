@@ -71,10 +71,10 @@ public final class JasperReportsWireTest {
 		EntityService.KEYSTORE_PASSWORD.set("crappypass");
 
 		server = EntityServer.startServer(EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3423)
 						.registryPort(3421)
 						.adminPort(3423)
-						.database(Database.instance())
 						.domainClasses(singletonList(TestDomain.class.getName()))
 						.sslEnabled(false)
 						.auxiliaryServerFactories(singletonList(EntityServiceFactory.class.getName()))

@@ -50,11 +50,11 @@ public final class MetricsMBeansTest {
 		EntityServerConfiguration.JMX.set(true);
 
 		EntityServerConfiguration configuration = EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3334)
 						.registryPort(3332)
 						.adminPort(3335)
 						.adminUser(ADMIN_USER)
-						.database(Database.instance())
 						.domainClasses(singletonList("is.codion.framework.server.TestDomain"))
 						.connectionPoolUsers(singletonList(ADMIN_USER))
 						.objectInputFilterFactoryRequired(false)

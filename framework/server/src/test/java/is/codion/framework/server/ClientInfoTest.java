@@ -37,12 +37,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static is.codion.framework.domain.entity.condition.Condition.all;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
-import static java.util.Collections.synchronizedList;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static java.util.Collections.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class ClientInfoTest {
 
@@ -192,9 +188,9 @@ public final class ClientInfoTest {
 		ServerConfiguration.KEYSTORE_PASSWORD.set("crappypass");
 
 		return EntityServerConfiguration.builder()
+						.database(database)
 						.port(3523)
 						.registryPort(3521)
-						.database(database)
 						.connectionPoolUsers(pooled ? singletonList(UNIT_TEST_USER) : emptyList())
 						.domainClasses(singletonList("is.codion.framework.server.TestDomain"))
 						//the serial filter is JVM wide and set once, another test class in this JVM owns it

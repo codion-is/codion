@@ -72,12 +72,12 @@ public class EntityServiceSecureTest {
 		EntityService.KEYSTORE_PASSWORD.set("crappypass");
 
 		server = EntityServer.startServer(EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3423)
 						.registryPort(3421)
 						.adminPort(3423)
 						.adminUser(User.parse("scott:tiger"))
 						.domainClasses(singletonList(TestDomain.class.getName()))
-						.database(Database.instance())
 						.sslEnabled(false)
 						.auxiliaryServerFactories(singletonList(EntityServiceFactory.class.getName()))
 						.objectInputFilterFactoryRequired(false)

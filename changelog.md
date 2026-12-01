@@ -142,6 +142,7 @@ Codion Change Log
 - EntityServer, whether a transaction is open on a connection is now answered without a database connection, where a pooled one was borrowed and prepared in order to answer, by the request establishing an HTTP connection for example.
 - EntityServer bug fixed, a pooled database connection whose transaction can not be rolled back as its client disconnects, the connection gone bad, is now discarded by the pool, where it was returned to it, the next client connecting possibly handed it, failing to connect.
 - EntityServer bug fixed, a pooled database connection gone bad, handed out by the pool as a client connects, is now discarded and another tried, once, where the client failed to connect and the connection was left borrowed, never returned to the pool. A database connection not from a pool is likewise closed, should the client fail to connect on it.
+- EntityServerConfiguration.builder() now returns Builder.DatabaseStep, the database required up front, Builder.database() removed, where a configuration without one failed to start the server, saying the database must be set before initializing the server name.
 ### is.codion.swing.framework.ui
 - EntityMergePanel.builder() now parameterless, the merge now specified via Builder.MergeStep.
 ### is.codion.tools.generator.domain

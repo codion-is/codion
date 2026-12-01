@@ -448,9 +448,9 @@ public final class SessionContextTest {
 		ServerConfiguration.KEYSTORE_PASSWORD.set("crappypass");
 
 		return EntityServerConfiguration.builder()
+						.database(Database.instance())
 						.port(3623)
 						.registryPort(3621)
-						.database(Database.instance())
 						.connectionPoolUsers(pooled ? singletonList(UNIT_TEST_USER) : emptyList())
 						.domainClasses(singletonList("is.codion.framework.server.TestDomain"))
 						//the serial filter is JVM wide and set once, another test class in this JVM owns it
