@@ -73,7 +73,6 @@ import java.util.UUID;
 
 import static is.codion.framework.domain.entity.condition.Condition.keys;
 import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
-import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -84,7 +83,9 @@ public class EntityServiceTest {
 	private static final Entities ENTITIES = new TestDomain().entities();
 
 	private static final DatabaseObjectMapper OBJECT_MAPPER =
-					databaseObjectMapper(entityObjectMapper(ENTITIES));
+					databaseObjectMapper(EntityObjectMapper.builder()
+									.entities(ENTITIES)
+									.build());
 
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
@@ -487,18 +488,18 @@ public class EntityServiceTest {
 	void malformedAuthenticationHeaders() throws Exception {
 		//a missing header is 401, so a malformed one must not be 500, the server blaming itself for the client's input
 		HttpResponse<byte[]> response = HTTP_CLIENT.send(createRequest(SERVER_JSON_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), "not a uuid", Version.version().toString(), createAuthorizationHeader()),
+										BodyPublishers.noBody(), "not a uuid", Version.version().toString(), createAuthorizationHeader()),
 						BodyHandlers.ofByteArray());
 		assertEquals(UNAUTHORIZED, response.statusCode());
 
 		response = HTTP_CLIENT.send(createRequest(SERVER_JSON_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), CONNECTION_ID_STRING, Version.version().toString(), "Basic not!base64"),
+										BodyPublishers.noBody(), CONNECTION_ID_STRING, Version.version().toString(), "Basic not!base64"),
 						BodyHandlers.ofByteArray());
 		assertEquals(UNAUTHORIZED, response.statusCode());
 
 		//a malformed optional version header is a bad request, not an authentication failure
 		response = HTTP_CLIENT.send(createRequest(SERVER_JSON_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), CONNECTION_ID_STRING, "not a version", createAuthorizationHeader()),
+										BodyPublishers.noBody(), CONNECTION_ID_STRING, "not a version", createAuthorizationHeader()),
 						BodyHandlers.ofByteArray());
 		assertEquals(BAD_REQUEST, response.statusCode());
 	}
@@ -508,7 +509,7 @@ public class EntityServiceTest {
 		//a new connection id and a client of its own, the connection id being tied to the http session
 		String wrongPassword = "Basic " + Base64.getEncoder().encodeToString((UNIT_TEST_USER.username() + ":wrong").getBytes());
 		HttpResponse<byte[]> response = createHttpClient().send(createRequest(SERVER_JSON_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), wrongPassword),
+										BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), wrongPassword),
 						BodyHandlers.ofByteArray());
 		assertEquals(UNAUTHORIZED, response.statusCode());
 		ErrorEnvelope envelope = ErrorEnvelope.fromJson(response.body());
@@ -518,7 +519,7 @@ public class EntityServiceTest {
 
 		//not a database error, no error type
 		response = createHttpClient().send(createRequest(SERVER_JSON_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), "Basic not!base64"),
+										BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), "Basic not!base64"),
 						BodyHandlers.ofByteArray());
 		assertNull(ErrorEnvelope.fromJson(response.body()).errorType());
 	}
@@ -572,7 +573,7 @@ public class EntityServiceTest {
 		//login travelling as the AuthenticationException a json client reconstructs, rather than the server's checked
 		//ServerAuthenticationException; the service's own refusal of a malformed header carrying no error type
 		HttpResponse<byte[]> response = HTTP_CLIENT.send(createRequest(SERVER_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), CONNECTION_ID_STRING, Version.version().toString(), "Basic not!base64"),
+										BodyPublishers.noBody(), CONNECTION_ID_STRING, Version.version().toString(), "Basic not!base64"),
 						BodyHandlers.ofByteArray());
 		assertEquals(UNAUTHORIZED, response.statusCode());
 		AuthenticationException exception = assertInstanceOf(AuthenticationException.class, Serializer.deserialize(response.body()));
@@ -588,7 +589,7 @@ public class EntityServiceTest {
 		server.connectionLimit(0);
 		try {
 			HttpResponse<byte[]> response = createHttpClient().send(createRequest(SERVER_BASEURL, "isTransactionOpen",
-							BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), createAuthorizationHeader()),
+											BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), createAuthorizationHeader()),
 							BodyHandlers.ofByteArray());
 			assertEquals(SERVICE_UNAVAILABLE, response.statusCode());
 			DatabaseException exception = assertInstanceOf(DatabaseException.class, Serializer.deserialize(response.body()));
@@ -605,7 +606,7 @@ public class EntityServiceTest {
 		//the database's refusal, as on the json routes, a new connection id and a client of its own
 		String wrongPassword = "Basic " + Base64.getEncoder().encodeToString((UNIT_TEST_USER.username() + ":wrong").getBytes());
 		HttpResponse<byte[]> response = createHttpClient().send(createRequest(SERVER_BASEURL, "isTransactionOpen",
-						BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), wrongPassword),
+										BodyPublishers.noBody(), UUID.randomUUID().toString(), Version.version().toString(), wrongPassword),
 						BodyHandlers.ofByteArray());
 		assertEquals(UNAUTHORIZED, response.statusCode());
 		AuthenticationException exception = assertInstanceOf(AuthenticationException.class, Serializer.deserialize(response.body()));

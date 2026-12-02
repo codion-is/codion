@@ -29,6 +29,7 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.json.TestDomain;
 import is.codion.framework.json.TestDomain.Department;
 import is.codion.framework.json.TestDomain.Employee;
+import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.Test;
@@ -43,14 +44,15 @@ import java.util.UUID;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_FIRST;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_LAST;
 import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
-import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class DatabaseObjectMapperTest {
 
 	private final Entities entities = new TestDomain().entities();
-	private final DatabaseObjectMapper mapper = databaseObjectMapper(entityObjectMapper(entities));
+	private final DatabaseObjectMapper mapper = databaseObjectMapper(EntityObjectMapper.builder()
+						.entities(entities)
+						.build());
 
 	@Test
 	void select() throws JsonProcessingException {

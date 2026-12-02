@@ -44,6 +44,7 @@ import is.codion.framework.domain.report.ReportType;
 import is.codion.framework.json.db.DatabaseObjectMapper;
 import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
+import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
@@ -60,7 +61,8 @@ import java.util.List;
 import java.util.Map;
 
 import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
-import static is.codion.framework.json.domain.EntityObjectMapper.*;
+import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
+import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 
@@ -75,7 +77,9 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 
 	JsonHttpEntityConnection(DefaultBuilder builder) {
 		super(builder, "/entities/json/");
-		this.objectMapper = databaseObjectMapper(entityObjectMapper(entities()));
+		this.objectMapper = databaseObjectMapper(EntityObjectMapper.builder()
+						.entities(entities())
+						.build());
 	}
 
 	@Override

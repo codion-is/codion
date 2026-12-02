@@ -1142,7 +1142,9 @@ public final class EntityService implements AuxiliaryServer {
 
 	private ObjectMapper objectMapper(Entities entities) {
 		return domainObjectMappers.computeIfAbsent(entities.domainType().name(), domainName ->
-						DatabaseObjectMapper.databaseObjectMapper(EntityObjectMapper.entityObjectMapper(entities)));
+						DatabaseObjectMapper.databaseObjectMapper(EntityObjectMapper.builder()
+						.entities(entities)
+						.build()));
 	}
 
 	/**

@@ -26,6 +26,7 @@ import is.codion.demos.employees.domain.Employees.Department;
 import is.codion.demos.employees.domain.Employees.Employee;
 import is.codion.demos.employees.model.EmployeesAppModel;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.json.domain.EntityObjectMapper;
 import is.codion.plugin.flatlaf.intellij.FlatLookAndFeelIntelliJThemes;
 import is.codion.plugin.flatlaf.intellij.themes.arc.Arc;
 import is.codion.plugin.flatlaf.themes.FlatLookAndFeelThemes;
@@ -49,7 +50,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
-import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static java.util.Collections.emptyList;
 
 // tag::createEntityPanels[]
@@ -110,7 +110,9 @@ public class EmployeesAppPanel extends EntityApplicationPanel<EmployeesAppModel>
 						.filter(new FileNameExtensionFilter("Text files", "txt"))
 						.selectFile();
 
-		List<Entity> entities = entityObjectMapper(model().entities())
+		List<Entity> entities = EntityObjectMapper.builder()
+						.entities(model().entities())
+						.build()
 						.deserializeEntities(String.join("\n", Files.readAllLines(file.toPath())));
 
 		SwingEntityTableModel tableModel = SwingEntityTableModel.of(entities, model().connection());

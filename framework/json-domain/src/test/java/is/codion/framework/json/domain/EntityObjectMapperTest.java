@@ -57,7 +57,6 @@ import static is.codion.framework.domain.entity.condition.Condition.or;
 import static is.codion.framework.domain.operation.FunctionType.functionType;
 import static is.codion.framework.domain.operation.ProcedureType.procedureType;
 import static is.codion.framework.domain.report.ReportType.reportType;
-import static is.codion.framework.json.domain.EntityObjectMapper.entityObjectMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -67,7 +66,9 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class EntityObjectMapperTest {
 
 	private final Entities entities = new TestDomain().entities();
-	private final EntityObjectMapper mapper = entityObjectMapper(entities);
+	private final EntityObjectMapper mapper = EntityObjectMapper.builder()
+					.entities(entities)
+					.build();
 
 	@Test
 	void r8RulesKeepTypeReferences() throws IOException {
@@ -78,7 +79,8 @@ public final class EntityObjectMapperTest {
 		}
 		// whole lines, the file checked out with Windows line endings on Windows
 		assertTrue(rules.lines().anyMatch(line -> line.equals("-keep,allowobfuscation,allowshrinking class " + TypeReference.class.getName())));
-		assertTrue(rules.lines().anyMatch(line -> line.equals("-keep,allowobfuscation,allowshrinking class * extends " + TypeReference.class.getName())));
+		assertTrue(rules.lines()
+						.anyMatch(line -> line.equals("-keep,allowobfuscation,allowshrinking class * extends " + TypeReference.class.getName())));
 	}
 
 	@Test
@@ -190,7 +192,10 @@ public final class EntityObjectMapperTest {
 		// construction, so the mapper is built after flipping it.
 		Entities.STRICT_DESERIALIZATION.set(false);
 		try {
-			Entity lenient = entityObjectMapper(entities).readValue(json, Entity.class);
+			Entity lenient = EntityObjectMapper.builder()
+							.entities(entities)
+							.build()
+							.readValue(json, Entity.class);
 			assertEquals(1, lenient.get(Department.DEPTNO));
 			assertEquals("Name", lenient.get(Department.NAME));
 		}

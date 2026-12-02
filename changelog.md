@@ -4,6 +4,8 @@ Codion Change Log
 ## 0.18.97
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
+### is.codion.framework.json.domain
+- EntityObjectMapper.entityObjectMapper() factory method removed.
 
 ## 0.18.96
 ### is.codion.common.reactive

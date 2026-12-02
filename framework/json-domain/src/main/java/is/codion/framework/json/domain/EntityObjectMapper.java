@@ -270,18 +270,6 @@ public final class EntityObjectMapper extends ObjectMapper {
 	}
 
 	/**
-	 * A factory method for {@link EntityObjectMapper} instances, configured by the domain's {@link Configurer},
-	 * in case one is registered as a service.
-	 * @param entities the domain entities
-	 * @return a new {@link EntityObjectMapper} instance based on the given entities
-	 * @throws IllegalStateException in case more than one {@link Configurer} is registered for the domain
-	 * @see #builder()
-	 */
-	public static EntityObjectMapper entityObjectMapper(Entities entities) {
-		return builder().entities(entities).build();
-	}
-
-	/**
 	 * @return a {@link Builder.EntitiesStep}
 	 */
 	public static Builder.EntitiesStep builder() {
