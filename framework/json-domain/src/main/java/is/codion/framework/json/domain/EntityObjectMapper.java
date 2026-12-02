@@ -422,6 +422,12 @@ public final class EntityObjectMapper extends ObjectMapper {
 		<R> Builder returnType(ReportType<?, R> reportType, TypeReference<R> type);
 
 		/**
+		 * @param configurer configures this builder
+		 * @return this builder instance
+		 */
+		Builder configure(Consumer<Builder> configurer);
+
+		/**
 		 * @return a new {@link EntityObjectMapper} instance based on this builder
 		 */
 		EntityObjectMapper build();
@@ -581,6 +587,12 @@ public final class EntityObjectMapper extends ObjectMapper {
 		@Override
 		public <R> Builder returnType(ReportType<?, R> reportType, TypeReference<R> type) {
 			reportReturnTypes.put(requireNonNull(reportType), javaType(type));
+			return this;
+		}
+
+		@Override
+		public Builder configure(Consumer<Builder> configurer) {
+			requireNonNull(configurer).accept(this);
 			return this;
 		}
 

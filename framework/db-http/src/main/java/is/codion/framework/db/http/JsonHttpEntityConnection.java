@@ -76,9 +76,10 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 
 	JsonHttpEntityConnection(DefaultBuilder builder) {
 		super(builder, "/entities/json/");
-		EntityObjectMapper.Builder objectMapperBuilder = EntityObjectMapper.builder().entities(entities());
-		EntityConnectionSerializers.configure(objectMapperBuilder);
-		this.objectMapper = objectMapperBuilder.build();
+		this.objectMapper = EntityObjectMapper.builder()
+						.entities(entities())
+						.configure(EntityConnectionSerializers::configure)
+						.build();
 	}
 
 	@Override

@@ -81,7 +81,10 @@ public class EntityServiceTest {
 
 	private static final Entities ENTITIES = new TestDomain().entities();
 
-	private static final EntityObjectMapper OBJECT_MAPPER = objectMapper();
+	private static final EntityObjectMapper OBJECT_MAPPER = EntityObjectMapper.builder()
+					.entities(ENTITIES)
+					.configure(EntityConnectionSerializers::configure)
+					.build();
 
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
@@ -694,12 +697,5 @@ public class EntityServiceTest {
 		Clients.SERVER_HOSTNAME.set(null);
 		ServerConfiguration.AUXILIARY_SERVER_FACTORIES.set(null);
 		EntityService.SECURE.set(true);
-	}
-
-	private static EntityObjectMapper objectMapper() {
-		EntityObjectMapper.Builder builder = EntityObjectMapper.builder().entities(ENTITIES);
-		EntityConnectionSerializers.configure(builder);
-
-		return builder.build();
 	}
 }

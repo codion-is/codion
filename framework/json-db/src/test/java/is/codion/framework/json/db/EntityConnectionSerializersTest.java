@@ -45,7 +45,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 public final class EntityConnectionSerializersTest {
 
 	private final Entities entities = new TestDomain().entities();
-	private final EntityObjectMapper mapper = objectMapper(entities);
+	private final EntityObjectMapper mapper = EntityObjectMapper.builder()
+					.entities(entities)
+					.configure(EntityConnectionSerializers::configure)
+					.build();
 
 	@Test
 	void select() throws JsonProcessingException {
@@ -150,12 +153,5 @@ public final class EntityConnectionSerializersTest {
 		String jsonString = mapper.writeValueAsString(savepoint);
 		assertEquals("{\"id\":\"" + savepoint.id() + "\"}", jsonString);
 		assertEquals(savepoint, mapper.readValue(jsonString, Savepoint.class));
-	}
-
-	private static EntityObjectMapper objectMapper(Entities entities) {
-		EntityObjectMapper.Builder builder = EntityObjectMapper.builder().entities(entities);
-		EntityConnectionSerializers.configure(builder);
-
-		return builder.build();
 	}
 }

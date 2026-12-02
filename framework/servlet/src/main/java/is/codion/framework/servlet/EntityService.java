@@ -534,7 +534,8 @@ public final class EntityService implements AuxiliaryServer {
 				EntityObjectMapper objectMapper = objectMapper(connection.entities());
 
 				JsonNode requestNode = objectMapper.readTree(context.req().getInputStream());
-				FunctionType<EntityConnection, @Nullable Object, @Nullable Object> functionType = functionType(requestNode.get("functionType").asText());
+				FunctionType<EntityConnection, @Nullable Object, @Nullable Object> functionType =
+								functionType(requestNode.get("functionType").asText());
 				Object parameter = null;
 				JsonNode parameterNode = requestNode.get(PARAMETER);
 				if (parameterNode != null) {
@@ -1141,12 +1142,11 @@ public final class EntityService implements AuxiliaryServer {
 	}
 
 	private EntityObjectMapper objectMapper(Entities entities) {
-		return domainObjectMappers.computeIfAbsent(entities.domainType().name(), domainName -> {
-			EntityObjectMapper.Builder builder = EntityObjectMapper.builder().entities(entities);
-			EntityConnectionSerializers.configure(builder);
-
-			return builder.build();
-		});
+		return domainObjectMappers.computeIfAbsent(entities.domainType().name(), domainName ->
+						EntityObjectMapper.builder()
+										.entities(entities)
+										.configure(EntityConnectionSerializers::configure)
+										.build());
 	}
 
 	/**
