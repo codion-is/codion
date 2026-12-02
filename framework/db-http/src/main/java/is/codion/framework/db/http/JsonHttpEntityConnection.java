@@ -41,7 +41,7 @@ import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.ReportException;
 import is.codion.framework.domain.report.ReportType;
-import is.codion.framework.json.db.DatabaseObjectMapper;
+import is.codion.framework.json.db.EntityConnectionSerializers;
 import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
 import is.codion.framework.json.domain.EntityObjectMapper;
@@ -60,7 +60,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
 import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
 import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -73,13 +72,13 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 
 	private static final String PARAMETER = "parameter";
 
-	private final DatabaseObjectMapper objectMapper;
+	private final EntityObjectMapper objectMapper;
 
 	JsonHttpEntityConnection(DefaultBuilder builder) {
 		super(builder, "/entities/json/");
-		this.objectMapper = databaseObjectMapper(EntityObjectMapper.builder()
-						.entities(entities())
-						.build());
+		EntityObjectMapper.Builder objectMapperBuilder = EntityObjectMapper.builder().entities(entities());
+		EntityConnectionSerializers.configure(objectMapperBuilder);
+		this.objectMapper = objectMapperBuilder.build();
 	}
 
 	@Override
@@ -328,7 +327,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 				}
 				//both ends resolve the return type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(functionType);
+				JavaType returnType = objectMapper.returnType(functionType);
 
 				return handleJsonResponse(execute(createJsonRequest("function", request.toString())), objectMapper, returnType);
 			}
@@ -369,7 +368,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 				}
 				//both ends resolve the result type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
-				JavaType returnType = objectMapper.entityObjectMapper().returnType(reportType);
+				JavaType returnType = objectMapper.returnType(reportType);
 
 				return handleJsonResponse(execute(createJsonRequest("report", request.toString())), objectMapper, returnType);
 			}

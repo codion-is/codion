@@ -34,6 +34,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.cfg.ContextAttributes;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
@@ -66,6 +67,9 @@ import static java.util.stream.StreamSupport.stream;
  * <p>
  * For instances use a {@link #builder()}, which starts from the configuration of the domain's {@link Configurer},
  * in case one is registered as a service.
+ * <p>
+ * The domain entities are available to the serializers and deserializers of a mapper as a context attribute,
+ * keyed by {@code Entities.class}.
  * <p>
  * A mapper is configured by its builder only, its configuration fixed once built. It is not to be reconfigured
  * through the methods it inherits from {@link ObjectMapper}, {@code registerModule()} and {@code configure()} for example.
@@ -110,6 +114,7 @@ public final class EntityObjectMapper extends ObjectMapper {
 		disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
 		// a decimal otherwise read through a double, losing the digits a double doesn't hold
 		enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+		setDefaultAttributes(ContextAttributes.getEmpty().withSharedAttribute(Entities.class, entities));
 	}
 
 	/**

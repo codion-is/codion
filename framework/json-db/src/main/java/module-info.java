@@ -19,7 +19,7 @@
 /**
  * JSON serialization for db related classes.
  * <ul>
- * <li>{@link is.codion.framework.json.db.DatabaseObjectMapper}
+ * <li>{@link is.codion.framework.json.db.EntityConnectionSerializers}
  * </ul>
  */
 @org.jspecify.annotations.NullMarked
@@ -28,7 +28,7 @@ module is.codion.framework.json.db {
 	requires transitive com.fasterxml.jackson.datatype.jsr310;
 	requires is.codion.framework.domain;
 	requires is.codion.framework.db;
-	requires is.codion.framework.json.domain;
+	requires transitive is.codion.framework.json.domain;
 
 	exports is.codion.framework.json.db;
 }

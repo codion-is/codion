@@ -38,11 +38,8 @@ final class UpdateDeserializer extends StdDeserializer<Update> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final Entities entities;
-
-	UpdateDeserializer(Entities entities) {
+	UpdateDeserializer() {
 		super(Update.class);
-		this.entities = entities;
 	}
 
 	@Override
@@ -50,7 +47,7 @@ final class UpdateDeserializer extends StdDeserializer<Update> {
 					throws IOException {
 		JsonNode jsonNode = ctxt.readTree(parser);
 		Condition condition = ctxt.readTreeAsValue(jsonNode.get("condition"), Condition.class);
-		EntityDefinition definition = entities.definition(condition.entityType());
+		EntityDefinition definition = ((Entities) ctxt.getAttribute(Entities.class)).definition(condition.entityType());
 
 		Update.Builder updateBuilder = Update.where(condition);
 		JsonNode values = jsonNode.get("values");

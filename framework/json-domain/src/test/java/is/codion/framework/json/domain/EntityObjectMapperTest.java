@@ -494,6 +494,12 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
+	void entitiesAttribute() {
+		assertSame(entities, mapper.getSerializationConfig().getAttributes().getAttribute(Entities.class));
+		assertSame(entities, mapper.getDeserializationConfig().getAttributes().getAttribute(Entities.class));
+	}
+
+	@Test
 	void condition() throws JsonProcessingException {
 		Entity dept1 = entities.entity(Department.TYPE)
 						.with(Department.DEPTNO, 1)

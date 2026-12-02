@@ -37,7 +37,7 @@ import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
-import is.codion.framework.json.db.DatabaseObjectMapper;
+import is.codion.framework.json.db.EntityConnectionSerializers;
 import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
 import is.codion.framework.json.domain.EntityObjectMapper;
@@ -72,7 +72,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static is.codion.framework.domain.entity.condition.Condition.keys;
-import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -82,10 +81,7 @@ public class EntityServiceTest {
 
 	private static final Entities ENTITIES = new TestDomain().entities();
 
-	private static final DatabaseObjectMapper OBJECT_MAPPER =
-					databaseObjectMapper(EntityObjectMapper.builder()
-									.entities(ENTITIES)
-									.build());
+	private static final EntityObjectMapper OBJECT_MAPPER = objectMapper();
 
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
@@ -698,5 +694,12 @@ public class EntityServiceTest {
 		Clients.SERVER_HOSTNAME.set(null);
 		ServerConfiguration.AUXILIARY_SERVER_FACTORIES.set(null);
 		EntityService.SECURE.set(true);
+	}
+
+	private static EntityObjectMapper objectMapper() {
+		EntityObjectMapper.Builder builder = EntityObjectMapper.builder().entities(ENTITIES);
+		EntityConnectionSerializers.configure(builder);
+
+		return builder.build();
 	}
 }

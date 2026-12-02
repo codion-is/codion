@@ -34,25 +34,18 @@ import is.codion.framework.json.domain.EntityObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.OptionalInt;
 import java.util.UUID;
 
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_FIRST;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_LAST;
-import static is.codion.framework.json.db.DatabaseObjectMapper.databaseObjectMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-public final class DatabaseObjectMapperTest {
+public final class EntityConnectionSerializersTest {
 
 	private final Entities entities = new TestDomain().entities();
-	private final DatabaseObjectMapper mapper = databaseObjectMapper(EntityObjectMapper.builder()
-						.entities(entities)
-						.build());
+	private final EntityObjectMapper mapper = objectMapper(entities);
 
 	@Test
 	void select() throws JsonProcessingException {
@@ -159,16 +152,10 @@ public final class DatabaseObjectMapperTest {
 		assertEquals(savepoint, mapper.readValue(jsonString, Savepoint.class));
 	}
 
-	@Test
-	void entityObjectMapperConfiguration() throws JsonProcessingException {
-		//function, procedure and report parameters and return values, and column values,
-		//written and read by this mapper, configured as the entity object mapper
-		LocalDate date = LocalDate.of(2026, 11, 27);
-		assertEquals("\"2026-11-27\"", mapper.writeValueAsString(date));
-		assertEquals(date, mapper.readValue("\"2026-11-27\"", LocalDate.class));
-		OffsetDateTime dateTime = OffsetDateTime.of(2026, 11, 27, 10, 15, 0, 0, ZoneOffset.ofHours(2));
-		assertEquals("\"2026-11-27T10:15:00+02:00\"", mapper.writeValueAsString(dateTime));
-		assertEquals(dateTime, mapper.readValue("\"2026-11-27T10:15:00+02:00\"", OffsetDateTime.class));
-		assertEquals(new BigDecimal("0.1"), mapper.readValue("0.1", Object.class));
+	private static EntityObjectMapper objectMapper(Entities entities) {
+		EntityObjectMapper.Builder builder = EntityObjectMapper.builder().entities(entities);
+		EntityConnectionSerializers.configure(builder);
+
+		return builder.build();
 	}
 }

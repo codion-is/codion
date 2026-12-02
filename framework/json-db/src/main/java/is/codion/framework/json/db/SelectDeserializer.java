@@ -44,11 +44,8 @@ final class SelectDeserializer extends StdDeserializer<Select> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final Entities entities;
-
-	SelectDeserializer(Entities entities) {
+	SelectDeserializer() {
 		super(Select.class);
-		this.entities = entities;
 	}
 
 	@Override
@@ -56,7 +53,7 @@ final class SelectDeserializer extends StdDeserializer<Select> {
 					throws IOException {
 		JsonNode jsonNode = ctxt.readTree(parser);
 		Condition where = ctxt.readTreeAsValue(jsonNode.get("where"), Condition.class);
-		EntityDefinition definition = entities.definition(where.entityType());
+		EntityDefinition definition = ((Entities) ctxt.getAttribute(Entities.class)).definition(where.entityType());
 
 		Select.Builder selectBuilder = Select.where(where);
 		JsonNode having = jsonNode.get("having");
