@@ -7,6 +7,9 @@ Codion Change Log
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.
+- EntityObjectMapper.serializeCondition() and deserializeCondition() removed, the serializers and deserializers now writing and reading values via the Jackson contexts instead of the mapper.
+### is.codion.framework.json.db
+- Select, Update and Count serialization, the conditions now serialized as conditions are, with their entity type, replacing the entity type of the Select, Update and Count.
 
 ## 0.18.96
 ### is.codion.common.reactive

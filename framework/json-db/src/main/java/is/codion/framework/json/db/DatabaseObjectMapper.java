@@ -49,12 +49,12 @@ public final class DatabaseObjectMapper extends ObjectMapper {
 		super(requireNonNull(entityObjectMapper));
 		this.entityObjectMapper = entityObjectMapper;
 		SimpleModule module = new SimpleModule();
-		module.addSerializer(Select.class, new SelectSerializer(entityObjectMapper));
-		module.addDeserializer(Select.class, new SelectDeserializer(entityObjectMapper));
-		module.addSerializer(Update.class, new UpdateSerializer(entityObjectMapper));
-		module.addDeserializer(Update.class, new UpdateDeserializer(entityObjectMapper));
-		module.addSerializer(Count.class, new CountSerializer(entityObjectMapper));
-		module.addDeserializer(Count.class, new CountDeserializer(entityObjectMapper));
+		module.addSerializer(Select.class, new SelectSerializer());
+		module.addDeserializer(Select.class, new SelectDeserializer(entityObjectMapper.entities()));
+		module.addSerializer(Update.class, new UpdateSerializer());
+		module.addDeserializer(Update.class, new UpdateDeserializer(entityObjectMapper.entities()));
+		module.addSerializer(Count.class, new CountSerializer());
+		module.addDeserializer(Count.class, new CountDeserializer());
 		module.addSerializer(Savepoint.class, new SavepointSerializer());
 		module.addDeserializer(Savepoint.class, new SavepointDeserializer());
 		registerModule(module);

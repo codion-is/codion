@@ -22,19 +22,16 @@ import is.codion.common.utilities.exceptions.Exceptions;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.ReportType;
 
-import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
@@ -67,8 +64,8 @@ import static java.util.stream.StreamSupport.stream;
 /**
  * Entity object mapper for mapping {@link Entity} and {@link Entity.Key} to and from JSON.
  * <p>
- * For instances use the {@link #entityObjectMapper(Entities)} factory method or a {@link #builder()},
- * which starts from the configuration of the domain's {@link Configurer}, in case one is registered as a service.
+ * For instances use a {@link #builder()}, which starts from the configuration of the domain's {@link Configurer},
+ * in case one is registered as a service.
  * <p>
  * A mapper is configured by its builder only, its configuration fixed once built. It is not to be reconfigured
  * through the methods it inherits from {@link ObjectMapper}, {@code registerModule()} and {@code configure()} for example.
@@ -84,8 +81,6 @@ public final class EntityObjectMapper extends ObjectMapper {
 	public static final TypeReference<List<Entity>> ENTITY_LIST_REFERENCE = new TypeReference<List<Entity>>() {};
 
 	private final Entities entities;
-	private final ConditionSerializer conditionSerializer;
-	private final ConditionDeserializer conditionDeserializer;
 	private final Map<ProcedureType<?, ?>, JavaType> procedureParameters;
 	private final Map<FunctionType<?, ?, ?>, JavaType> functionParameters;
 	private final Map<ReportType<?, ?>, JavaType> reportParameters;
@@ -94,21 +89,19 @@ public final class EntityObjectMapper extends ObjectMapper {
 
 	private EntityObjectMapper(DefaultBuilder builder) {
 		this.entities = builder.entities;
-		this.conditionSerializer = new ConditionSerializer(this);
-		this.conditionDeserializer = new ConditionDeserializer(this);
 		this.procedureParameters = new HashMap<>(builder.procedureParameters);
 		this.functionParameters = new HashMap<>(builder.functionParameters);
 		this.reportParameters = new HashMap<>(builder.reportParameters);
 		this.functionReturnTypes = new HashMap<>(builder.functionReturnTypes);
 		this.reportReturnTypes = new HashMap<>(builder.reportReturnTypes);
 		SimpleModule module = new SimpleModule();
-		module.addSerializer(Entity.class, new EntitySerializer(this, builder.includeForeignKeyValues, builder.includeNullValues));
-		module.addDeserializer(Entity.class, new EntityDeserializer(entities, this));
-		module.addSerializer(Entity.Key.class, new EntityKeySerializer(this));
-		module.addDeserializer(Entity.Key.class, new EntityKeyDeserializer(this));
+		module.addSerializer(Entity.class, new EntitySerializer(builder.includeForeignKeyValues, builder.includeNullValues));
+		module.addDeserializer(Entity.class, new EntityDeserializer(entities));
+		module.addSerializer(Entity.Key.class, new EntityKeySerializer());
+		module.addDeserializer(Entity.Key.class, new EntityKeyDeserializer(entities));
 		module.addKeyDeserializer(EntityType.class, new EntityTypeKeyDeserializer(entities));
-		module.addSerializer(Condition.class, conditionSerializer);
-		module.addDeserializer(Condition.class, conditionDeserializer);
+		module.addSerializer(Condition.class, new ConditionSerializer());
+		module.addDeserializer(Condition.class, new ConditionDeserializer(entities));
 		builder.serializers.values().forEach(serializer -> serializer.accept(module));
 		builder.deserializers.values().forEach(deserializer -> deserializer.accept(module));
 		registerModule(module);
@@ -124,27 +117,6 @@ public final class EntityObjectMapper extends ObjectMapper {
 	 */
 	public Entities entities() {
 		return entities;
-	}
-
-	/**
-	 * Serializes the given condition
-	 * @param condition the condition to serialize
-	 * @param generator the json generator
-	 * @throws IOException in case of an exception
-	 */
-	public void serializeCondition(Condition condition, JsonGenerator generator) throws IOException {
-		conditionSerializer.serialize(condition, generator);
-	}
-
-	/**
-	 * Deserializes the given condition
-	 * @param definition the entity definition
-	 * @param conditionNode the condition node to deserialize
-	 * @return the deserialized Condition instance
-	 * @throws IOException in case of an exception
-	 */
-	public Condition deserializeCondition(EntityDefinition definition, JsonNode conditionNode) throws IOException {
-		return conditionDeserializer.deserialize(definition, conditionNode);
 	}
 
 	/**

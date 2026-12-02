@@ -21,25 +21,18 @@ package is.codion.framework.json.domain;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
 
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
-
-import static java.util.Objects.requireNonNull;
 
 final class ColumnConditionSerializer implements Serializable {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
-
-	ColumnConditionSerializer(EntityObjectMapper entityObjectMapper) {
-		this.entityObjectMapper = requireNonNull(entityObjectMapper);
-	}
-
-	void serialize(ColumnCondition<?> condition, JsonGenerator generator) throws IOException {
+	void serialize(ColumnCondition<?> condition, JsonGenerator generator, SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
 		generator.writeStringField("type", "column");
 		generator.writeStringField("column", condition.column().name());
@@ -49,7 +42,7 @@ final class ColumnConditionSerializer implements Serializable {
 		generator.writeFieldName("values");
 		generator.writeStartArray();
 		for (Object value : condition.values()) {
-			entityObjectMapper.writeValue(generator, value);
+			provider.defaultSerializeValue(value, generator);
 		}
 		generator.writeEndArray();
 		generator.writeEndObject();

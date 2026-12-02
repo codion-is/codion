@@ -38,42 +38,39 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	final EntityObjectMapper entityObjectMapper;
-	final Entities entities;
-
+	private final Entities entities;
 	private final ColumnConditionDeserializer columnConditionDeserializer;
 	private final ConditionCombinationDeserializer conditionCombinationDeserializer;
 	private final CustomConditionDeserializer customConditionDeserializer;
 
-	ConditionDeserializer(EntityObjectMapper entityObjectMapper) {
+	ConditionDeserializer(Entities entities) {
 		super(Condition.class);
-		this.entityObjectMapper = requireNonNull(entityObjectMapper);
-		this.columnConditionDeserializer = new ColumnConditionDeserializer(entityObjectMapper);
+		this.entities = requireNonNull(entities);
+		this.columnConditionDeserializer = new ColumnConditionDeserializer();
 		this.conditionCombinationDeserializer = new ConditionCombinationDeserializer(this);
-		this.customConditionDeserializer = new CustomConditionDeserializer(entityObjectMapper);
-		this.entities = entityObjectMapper.entities();
+		this.customConditionDeserializer = new CustomConditionDeserializer();
 	}
 
 	@Override
 	public Condition deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		JsonNode node = parser.getCodec().readTree(parser);
+		JsonNode node = ctxt.readTree(parser);
 		EntityType entityType = entities.domainType().entityType(node.get("entityType").asText());
 		JsonNode conditionNode = node.get("condition");
 
-		return deserialize(entities.definition(entityType), conditionNode);
+		return deserialize(entities.definition(entityType), conditionNode, ctxt);
 	}
 
-	Condition deserialize(EntityDefinition definition, JsonNode conditionNode) throws IOException {
+	Condition deserialize(EntityDefinition definition, JsonNode conditionNode, DeserializationContext context) throws IOException {
 		JsonNode type = conditionNode.get("type");
 		String typeString = type.asText();
 		if ("combination".equals(typeString)) {
-			return conditionCombinationDeserializer.deserialize(definition, conditionNode);
+			return conditionCombinationDeserializer.deserialize(definition, conditionNode, context);
 		}
 		else if ("column".equals(typeString)) {
-			return columnConditionDeserializer.deserialize(definition, conditionNode);
+			return columnConditionDeserializer.deserialize(definition, conditionNode, context);
 		}
 		else if ("custom".equals(typeString)) {
-			return customConditionDeserializer.deserialize(definition, conditionNode);
+			return customConditionDeserializer.deserialize(definition, conditionNode, context);
 		}
 		else if ("all".equals(typeString)) {
 			return Condition.all(definition.type());

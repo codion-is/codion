@@ -35,11 +35,8 @@ final class EntityKeySerializer extends StdSerializer<Entity.Key> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
-
-	EntityKeySerializer(EntityObjectMapper entityObjectMapper) {
+	EntityKeySerializer() {
 		super(Entity.Key.class);
-		this.entityObjectMapper = entityObjectMapper;
 	}
 
 	@Override
@@ -48,15 +45,15 @@ final class EntityKeySerializer extends StdSerializer<Entity.Key> {
 		generator.writeStartObject();
 		generator.writeStringField("entityType", key.type().name());
 		generator.writeFieldName("values");
-		writeValues(key, generator);
+		writeValues(key, generator, provider);
 		generator.writeEndObject();
 	}
 
-	private void writeValues(Entity.Key key, JsonGenerator generator) throws IOException {
+	private static void writeValues(Entity.Key key, JsonGenerator generator, SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
 		for (Column<?> column : key.columns()) {
 			generator.writeFieldName(column.name());
-			entityObjectMapper.writeValue(generator, key.get(column));
+			provider.defaultSerializeValue(key.get(column), generator);
 		}
 		generator.writeEndObject();
 	}

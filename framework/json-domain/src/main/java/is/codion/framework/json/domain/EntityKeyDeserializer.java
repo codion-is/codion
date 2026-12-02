@@ -18,13 +18,13 @@
  */
 package is.codion.framework.json.domain;
 
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 
 import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.ObjectCodec;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
@@ -39,27 +39,25 @@ final class EntityKeyDeserializer extends StdDeserializer<Entity.Key> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
+	private final Entities entities;
 	private final Map<String, EntityDefinition> definitions = new ConcurrentHashMap<>();
 
-	EntityKeyDeserializer(EntityObjectMapper entityObjectMapper) {
+	EntityKeyDeserializer(Entities entities) {
 		super(Entity.Key.class);
-		this.entityObjectMapper = entityObjectMapper;
+		this.entities = entities;
 	}
 
 	@Override
 	public Entity.Key deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		ObjectCodec codec = parser.getCodec();
-		JsonNode node = codec.readTree(parser);
-		EntityDefinition definition = definitions.computeIfAbsent(node.get("entityType").asText(), entityObjectMapper.entities()::definition);
+		JsonNode node = ctxt.readTree(parser);
+		EntityDefinition definition = definitions.computeIfAbsent(node.get("entityType").asText(), entities::definition);
 		JsonNode values = node.get("values");
-		Entity.Key.Builder builder = entityObjectMapper.entities().key(definition.type());
+		Entity.Key.Builder builder = entities.key(definition.type());
 		for (Map.Entry<String, JsonNode> field : values.properties()) {
 			ColumnDefinition<Object> columnDefinition =
 							definition.columns().definition((Column<Object>) definition.attributes().getOrThrow(field.getKey()));
 			builder.with(columnDefinition.attribute(),
-							entityObjectMapper.readValue(field.getValue().toString(),
-											columnDefinition.attribute().type().get()));
+							ctxt.readTreeAsValue(field.getValue(), columnDefinition.attribute().type().get()));
 		}
 
 		return builder.build();

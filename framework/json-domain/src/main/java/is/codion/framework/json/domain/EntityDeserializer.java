@@ -42,23 +42,21 @@ final class EntityDeserializer extends StdDeserializer<Entity> {
 	private static final long serialVersionUID = 1;
 
 	private final Entities entities;
-	private final EntityObjectMapper entityObjectMapper;
 	private final boolean strictDeserialization;
 	private final Map<String, EntityDefinition> definitions = new ConcurrentHashMap<>();
 
-	EntityDeserializer(Entities entities, EntityObjectMapper entityObjectMapper) {
+	EntityDeserializer(Entities entities) {
 		super(Entity.class);
 		this.entities = entities;
-		this.entityObjectMapper = entityObjectMapper;
 		this.strictDeserialization = Entities.STRICT_DESERIALIZATION.getOrThrow();
 	}
 
 	@Override
 	public Entity deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		JsonNode entityNode = parser.getCodec().readTree(parser);
+		JsonNode entityNode = ctxt.readTree(parser);
 		EntityDefinition definition = definitions.computeIfAbsent(entityNode.get("entityType").asText(), entities::definition);
 
-		Entity entity = definition.entity(valueMap(entityNode, definition), originalValueMap(entityNode, definition));
+		Entity entity = definition.entity(valueMap(entityNode, definition, ctxt), originalValueMap(entityNode, definition, ctxt));
 		JsonNode immutable = entityNode.get("immutable");
 		if (immutable != null && immutable.booleanValue()) {
 			entity = entity.immutable();
@@ -67,25 +65,28 @@ final class EntityDeserializer extends StdDeserializer<Entity> {
 		return entity;
 	}
 
-	private Map<Attribute<?>, Object> valueMap(JsonNode node, EntityDefinition definition) {
-		return attributeValueMap(definition, node.get("values"));
+	private Map<Attribute<?>, Object> valueMap(JsonNode node, EntityDefinition definition,
+																						 DeserializationContext context) throws IOException {
+		return attributeValueMap(definition, node.get("values"), context);
 	}
 
-	private Map<Attribute<?>, Object> originalValueMap(JsonNode node, EntityDefinition definition) {
+	private Map<Attribute<?>, Object> originalValueMap(JsonNode node, EntityDefinition definition,
+																										 DeserializationContext context) throws IOException {
 		JsonNode originalValues = node.get("original");
 		if (originalValues != null) {
-			return attributeValueMap(definition, originalValues);
+			return attributeValueMap(definition, originalValues, context);
 		}
 
 		return emptyMap();
 	}
 
-	private Map<Attribute<?>, Object> attributeValueMap(EntityDefinition definition, JsonNode values) {
+	private Map<Attribute<?>, Object> attributeValueMap(EntityDefinition definition, JsonNode values,
+																											DeserializationContext context) throws IOException {
 		Map<Attribute<?>, Object> valueMap = new HashMap<>();
 		for (Map.Entry<String, JsonNode> field : values.properties()) {
 			Attribute<?> attribute = attribute(definition, field.getKey());
 			if (attribute != null) {
-				valueMap.put(attribute, entityObjectMapper.convertValue(field.getValue(), attribute.type().get()));
+				valueMap.put(attribute, context.readTreeAsValue(field.getValue(), attribute.type().get()));
 			}
 		}
 

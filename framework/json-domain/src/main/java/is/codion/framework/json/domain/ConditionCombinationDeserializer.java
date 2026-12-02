@@ -23,6 +23,7 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
 
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -39,12 +40,12 @@ final class ConditionCombinationDeserializer {
 		this.conditionDeserializer = requireNonNull(conditionDeserializer);
 	}
 
-	Combination deserialize(EntityDefinition definition, JsonNode jsonNode) throws IOException {
+	Combination deserialize(EntityDefinition definition, JsonNode jsonNode, DeserializationContext context) throws IOException {
 		Conjunction conjunction = Conjunction.valueOf(jsonNode.get("conjunction").asText());
 		JsonNode conditionsNode = jsonNode.get("conditions");
 		Collection<Condition> conditions = new ArrayList<>(conditionsNode.size());
 		for (JsonNode conditionNode : conditionsNode) {
-			conditions.add(conditionDeserializer.deserialize(definition, conditionNode));
+			conditions.add(conditionDeserializer.deserialize(definition, conditionNode, context));
 		}
 
 		return Condition.combination(conjunction, conditions);

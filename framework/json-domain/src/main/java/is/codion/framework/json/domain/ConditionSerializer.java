@@ -40,11 +40,11 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 	private final ConditionCombinationSerializer conditionCombinationSerializer;
 	private final CustomConditionSerializer customConditionSerializer;
 
-	ConditionSerializer(EntityObjectMapper entityObjectMapper) {
+	ConditionSerializer() {
 		super(Condition.class);
-		this.columnConditionSerializer = new ColumnConditionSerializer(entityObjectMapper);
+		this.columnConditionSerializer = new ColumnConditionSerializer();
 		this.conditionCombinationSerializer = new ConditionCombinationSerializer(this);
-		this.customConditionSerializer = new CustomConditionSerializer(entityObjectMapper);
+		this.customConditionSerializer = new CustomConditionSerializer();
 	}
 
 	@Override
@@ -53,22 +53,22 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 		generator.writeStartObject();
 		generator.writeStringField("entityType", condition.entityType().name());
 		generator.writeFieldName("condition");
-		serialize(condition, generator);
+		serializeCondition(condition, generator, provider);
 		generator.writeEndObject();
 	}
 
-	void serialize(Condition condition, JsonGenerator generator) throws IOException {
+	void serializeCondition(Condition condition, JsonGenerator generator, SerializerProvider provider) throws IOException {
 		if (condition instanceof Combination) {
 			Combination combination = (Combination) condition;
-			conditionCombinationSerializer.serialize(combination, generator);
+			conditionCombinationSerializer.serialize(combination, generator, provider);
 		}
 		else if (condition instanceof ColumnCondition) {
 			ColumnCondition<?> columnCondition = (ColumnCondition<?>) condition;
-			columnConditionSerializer.serialize(columnCondition, generator);
+			columnConditionSerializer.serialize(columnCondition, generator, provider);
 		}
 		else if (condition instanceof CustomCondition) {
 			CustomCondition customCondition = (CustomCondition) condition;
-			customConditionSerializer.serialize(customCondition, generator);
+			customConditionSerializer.serialize(customCondition, generator, provider);
 		}
 		else if (condition instanceof All) {
 			generator.writeStartObject();

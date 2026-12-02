@@ -22,7 +22,6 @@ import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
-import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.SerializerProvider;
@@ -39,22 +38,18 @@ final class SelectSerializer extends StdSerializer<Select> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
-
-	SelectSerializer(EntityObjectMapper entityObjectMapper) {
+	SelectSerializer() {
 		super(Select.class);
-		this.entityObjectMapper = entityObjectMapper;
 	}
 
 	@Override
 	public void serialize(Select select, JsonGenerator generator,
 												SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
-		generator.writeStringField("entityType", select.where().entityType().name());
 		generator.writeFieldName("where");
-		entityObjectMapper.serializeCondition(select.where(), generator);
+		provider.defaultSerializeValue(select.where(), generator);
 		generator.writeFieldName("having");
-		entityObjectMapper.serializeCondition(select.having(), generator);
+		provider.defaultSerializeValue(select.having(), generator);
 		OrderBy orderBy = select.orderBy().orElse(null);
 		if (orderBy != null) {
 			generator.writeFieldName("orderBy");

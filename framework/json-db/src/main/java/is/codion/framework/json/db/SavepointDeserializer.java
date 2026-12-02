@@ -40,7 +40,7 @@ final class SavepointDeserializer extends StdDeserializer<Savepoint> {
 
 	@Override
 	public Savepoint deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		JsonNode jsonNode = parser.getCodec().readTree(parser);
+		JsonNode jsonNode = ctxt.readTree(parser);
 
 		return Savepoint.savepoint(UUID.fromString(jsonNode.get("id").asText()));
 	}

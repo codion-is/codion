@@ -20,15 +20,14 @@ package is.codion.framework.json.db;
 
 import is.codion.common.db.database.Database.Lock;
 import is.codion.framework.db.EntityConnection.Select;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
-import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.OrderBy.NullOrder;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.Condition;
-import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -45,26 +44,24 @@ final class SelectDeserializer extends StdDeserializer<Select> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
+	private final Entities entities;
 
-	SelectDeserializer(EntityObjectMapper entityObjectMapper) {
+	SelectDeserializer(Entities entities) {
 		super(Select.class);
-		this.entityObjectMapper = entityObjectMapper;
+		this.entities = entities;
 	}
 
 	@Override
 	public Select deserialize(JsonParser parser, DeserializationContext ctxt)
 					throws IOException {
-		JsonNode jsonNode = parser.getCodec().readTree(parser);
-		EntityType entityType = entityObjectMapper.entities().domainType().entityType(jsonNode.get("entityType").asText());
-		EntityDefinition definition = entityObjectMapper.entities().definition(entityType);
-		JsonNode whereConditionNode = jsonNode.get("where");
-		Condition whereCondition = entityObjectMapper.deserializeCondition(definition, whereConditionNode);
+		JsonNode jsonNode = ctxt.readTree(parser);
+		Condition where = ctxt.readTreeAsValue(jsonNode.get("where"), Condition.class);
+		EntityDefinition definition = entities.definition(where.entityType());
 
-		Select.Builder selectBuilder = Select.where(whereCondition);
-		JsonNode havingCondition = jsonNode.get("having");
-		if (havingCondition != null) {
-			selectBuilder.having(entityObjectMapper.deserializeCondition(definition, havingCondition));
+		Select.Builder selectBuilder = Select.where(where);
+		JsonNode having = jsonNode.get("having");
+		if (having != null) {
+			selectBuilder.having(ctxt.readTreeAsValue(having, Condition.class));
 		}
 		JsonNode orderBy = jsonNode.get("orderBy");
 		if (orderBy != null && !orderBy.isNull()) {

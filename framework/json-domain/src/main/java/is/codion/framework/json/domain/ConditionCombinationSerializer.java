@@ -22,6 +22,7 @@ import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
 
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.SerializerProvider;
 
 import java.io.IOException;
 import java.io.Serial;
@@ -40,13 +41,13 @@ final class ConditionCombinationSerializer implements Serializable {
 		this.conditionSerializer = requireNonNull(conditionSerializer);
 	}
 
-	void serialize(Combination combination, JsonGenerator generator) throws IOException {
+	void serialize(Combination combination, JsonGenerator generator, SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
 		generator.writeStringField("type", "combination");
 		generator.writeStringField("conjunction", combination.conjunction().name());
 		generator.writeArrayFieldStart("conditions");
 		for (Condition condition : combination.conditions()) {
-			conditionSerializer.serialize(condition, generator);
+			conditionSerializer.serializeCondition(condition, generator, provider);
 		}
 		generator.writeEndArray();
 		generator.writeEndObject();

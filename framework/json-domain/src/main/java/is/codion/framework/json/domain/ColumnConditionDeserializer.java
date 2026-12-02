@@ -24,28 +24,23 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
 
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static java.util.Objects.requireNonNull;
-
 final class ColumnConditionDeserializer implements Serializable {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
-
-	ColumnConditionDeserializer(EntityObjectMapper entityObjectMapper) {
-		this.entityObjectMapper = requireNonNull(entityObjectMapper);
-	}
-
-	<T> ColumnCondition<T> deserialize(EntityDefinition definition, JsonNode conditionNode) {
+	<T> ColumnCondition<T> deserialize(EntityDefinition definition, JsonNode conditionNode,
+																		 DeserializationContext context) throws IOException {
 		String columnName = conditionNode.get("column").asText();
 		ColumnDefinition<T> columnDefinition = definition.columns().definition((Column<T>) definition.attributes().getOrThrow(columnName));
 		boolean wildcard = conditionNode.get("wildcard").asBoolean();
@@ -53,7 +48,7 @@ final class ColumnConditionDeserializer implements Serializable {
 		JsonNode valuesNode = conditionNode.get("values");
 		List<T> values = new ArrayList<>();
 		for (JsonNode valueNode : valuesNode) {
-			values.add(entityObjectMapper.convertValue(valueNode, columnDefinition.attribute().type().get()));
+			values.add(context.readTreeAsValue(valueNode, columnDefinition.attribute().type().get()));
 		}
 		Column<T> column = columnDefinition.attribute();
 		switch (Operator.valueOf(conditionNode.get("operator").asText())) {

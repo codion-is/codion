@@ -40,13 +40,11 @@ final class EntitySerializer extends StdSerializer<Entity> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper mapper;
 	private final boolean includeForeignKeyValues;
 	private final boolean includeNullValues;
 
-	EntitySerializer(EntityObjectMapper mapper, boolean includeForeignKeyValues, boolean includeNullValues) {
+	EntitySerializer(boolean includeForeignKeyValues, boolean includeNullValues) {
 		super(Entity.class);
-		this.mapper = mapper;
 		this.includeForeignKeyValues = includeForeignKeyValues;
 		this.includeNullValues = includeNullValues;
 	}
@@ -57,10 +55,10 @@ final class EntitySerializer extends StdSerializer<Entity> {
 		generator.writeStartObject();
 		generator.writeStringField("entityType", entity.type().name());
 		generator.writeFieldName("values");
-		writeValues(entity, generator, entity.entrySet());
+		writeValues(entity, entity.entrySet(), generator, provider);
 		if (entity.modified()) {
 			generator.writeFieldName("original");
-			writeValues(entity, generator, entity.originalEntrySet());
+			writeValues(entity, entity.originalEntrySet(), generator, provider);
 		}
 		if (!entity.mutable()) {
 			generator.writeBooleanField("immutable", Boolean.TRUE);
@@ -68,14 +66,15 @@ final class EntitySerializer extends StdSerializer<Entity> {
 		generator.writeEndObject();
 	}
 
-	private void writeValues(Entity entity, JsonGenerator generator, Set<Map.Entry<Attribute<?>, Object>> entrySet) throws IOException {
+	private void writeValues(Entity entity, Set<Map.Entry<Attribute<?>, Object>> entrySet,
+													 JsonGenerator generator, SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
 		EntityDefinition definition = entity.definition();
 		for (Map.Entry<Attribute<?>, Object> entry : entrySet) {
 			AttributeDefinition<?> attributeDefinition = definition.attributes().definition(entry.getKey());
 			if (include(attributeDefinition, entity)) {
 				generator.writeFieldName(attributeDefinition.attribute().name());
-				mapper.writeValue(generator, entry.getValue());
+				provider.defaultSerializeValue(entry.getValue(), generator);
 			}
 		}
 		generator.writeEndObject();

@@ -19,11 +19,10 @@
 package is.codion.framework.json.db;
 
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
-import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
-import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -39,32 +38,31 @@ final class UpdateDeserializer extends StdDeserializer<Update> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
+	private final Entities entities;
 
-	UpdateDeserializer(EntityObjectMapper entityObjectMapper) {
+	UpdateDeserializer(Entities entities) {
 		super(Update.class);
-		this.entityObjectMapper = entityObjectMapper;
+		this.entities = entities;
 	}
 
 	@Override
 	public Update deserialize(JsonParser parser, DeserializationContext ctxt)
 					throws IOException {
-		JsonNode jsonNode = parser.getCodec().readTree(parser);
-		EntityType entityType = entityObjectMapper.entities().domainType().entityType(jsonNode.get("entityType").asText());
-		EntityDefinition definition = entityObjectMapper.entities().definition(entityType);
-		JsonNode conditionNode = jsonNode.get("condition");
-		Condition condition = entityObjectMapper.deserializeCondition(definition, conditionNode);
+		JsonNode jsonNode = ctxt.readTree(parser);
+		Condition condition = ctxt.readTreeAsValue(jsonNode.get("condition"), Condition.class);
+		EntityDefinition definition = entities.definition(condition.entityType());
 
 		Update.Builder updateBuilder = Update.where(condition);
 		JsonNode values = jsonNode.get("values");
 		for (Map.Entry<String, JsonNode> field : values.properties()) {
-			set(updateBuilder, (Column<?>) definition.attributes().getOrThrow(field.getKey()), field.getValue());
+			set(updateBuilder, (Column<?>) definition.attributes().getOrThrow(field.getKey()), field.getValue(), ctxt);
 		}
 
 		return updateBuilder.build();
 	}
 
-	private <T> void set(Update.Builder updateBuilder, Column<T> column, JsonNode value) {
-		updateBuilder.set(column, entityObjectMapper.convertValue(value, column.type().get()));
+	private static <T> void set(Update.Builder updateBuilder, Column<T> column, JsonNode value,
+															DeserializationContext context) throws IOException {
+		updateBuilder.set(column, context.readTreeAsValue(value, column.type().get()));
 	}
 }

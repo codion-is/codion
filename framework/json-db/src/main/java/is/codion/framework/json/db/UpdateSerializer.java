@@ -20,7 +20,6 @@ package is.codion.framework.json.db;
 
 import is.codion.framework.db.EntityConnection.Update;
 import is.codion.framework.domain.entity.attribute.Column;
-import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.SerializerProvider;
@@ -35,25 +34,21 @@ final class UpdateSerializer extends StdSerializer<Update> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final EntityObjectMapper entityObjectMapper;
-
-	UpdateSerializer(EntityObjectMapper entityObjectMapper) {
+	UpdateSerializer() {
 		super(Update.class);
-		this.entityObjectMapper = entityObjectMapper;
 	}
 
 	@Override
 	public void serialize(Update update, JsonGenerator generator,
 												SerializerProvider provider) throws IOException {
 		generator.writeStartObject();
-		generator.writeStringField("entityType", update.where().entityType().name());
 		generator.writeFieldName("condition");
-		entityObjectMapper.serializeCondition(update.where(), generator);
+		provider.defaultSerializeValue(update.where(), generator);
 		generator.writeFieldName("values");
 		generator.writeStartObject();
 		for (Map.Entry<Column<?>, Object> columnValue : update.values().entrySet()) {
 			generator.writeFieldName(columnValue.getKey().name());
-			entityObjectMapper.writeValue(generator, columnValue.getValue());
+			provider.defaultSerializeValue(columnValue.getValue(), generator);
 		}
 		generator.writeEndObject();
 		generator.writeEndObject();
