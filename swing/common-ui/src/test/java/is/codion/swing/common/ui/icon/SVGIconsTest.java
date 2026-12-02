@@ -20,11 +20,11 @@ package is.codion.swing.common.ui.icon;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.UIManager;
 import java.awt.Color;
 
 import static is.codion.swing.common.ui.icon.SVGIcon.svgIcon;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class SVGIconsTest {
 
@@ -40,5 +40,18 @@ public final class SVGIconsTest {
 		assertThrows(IllegalArgumentException.class, () -> icons.put("foundation", SVGIconsTest.class.getResource("alert.svg")));
 		assertNotNull(icons.get("alert"));
 		assertNotNull(icons.get("foundation"));
+	}
+
+	@Test
+	void colorOfLookAndFeelWhenCreated() {
+		SVGIcons.svgIcons(16);// icons created before the look and feel is set, as an application may
+		Color foreground = UIManager.getColor("Button.foreground");
+		UIManager.put("Button.foreground", Color.RED);
+		try {
+			assertEquals(Color.RED, SVGIcons.svgIcons(16).color().get());
+		}
+		finally {
+			UIManager.put("Button.foreground", foreground);
+		}
 	}
 }

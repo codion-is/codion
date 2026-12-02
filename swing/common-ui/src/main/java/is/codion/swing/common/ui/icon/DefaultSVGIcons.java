@@ -41,7 +41,7 @@ final class DefaultSVGIcons implements SVGIcons {
 
 	private final int size;
 	private final Value<Color> color = Value.builder()
-					.nonNull(COLOR.getOrThrow())
+					.nonNull(COLOR.optional().orElseGet(() -> getColor("Button.foreground")))
 					.consumer(this::onColorChanged)
 					.build();
 

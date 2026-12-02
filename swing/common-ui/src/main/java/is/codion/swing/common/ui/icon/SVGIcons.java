@@ -25,8 +25,6 @@ import is.codion.common.utilities.property.PropertyValue;
 import java.awt.Color;
 import java.net.URL;
 
-import static javax.swing.UIManager.getColor;
-
 /**
  * Manages SVG icons for ui components.
  * {@link #color()} follows the 'Button.foreground' color of the current Look and feel.
@@ -39,10 +37,10 @@ public interface SVGIcons {
 	 * The default icon color.
 	 * <ul>
 	 * <li>Value type: Color
-	 * <li>Default value: UIManager.getColor("Button.foreground")
+	 * <li>Default value: UIManager.getColor("Button.foreground"), of the look and feel current when the icons are created
 	 * </ul>
 	 */
-	PropertyValue<Color> COLOR = Configuration.value(SVGIcons.class.getName() + ".color", Color::decode, getColor("Button.foreground"));
+	PropertyValue<Color> COLOR = Configuration.value(SVGIcons.class.getName() + ".color", Color::decode);
 
 	/**
 	 * Follows the 'Button.foreground' color of the current Look and feel.
