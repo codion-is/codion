@@ -1,6 +1,8 @@
 Codion Change Log
 =================
 
+## 0.18.97
+
 ## 0.18.96
 ### is.codion.common.reactive
 - ValueCollection.Builder.values() added, replacing ValueList.builder(Collection) and ValueSet.builder(Collection).
