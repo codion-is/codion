@@ -6,6 +6,7 @@ Codion Change Log
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
+- ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.
 
 ## 0.18.96
 ### is.codion.common.reactive

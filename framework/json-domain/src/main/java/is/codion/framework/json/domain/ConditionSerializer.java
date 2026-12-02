@@ -43,7 +43,7 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 	ConditionSerializer(EntityObjectMapper entityObjectMapper) {
 		super(Condition.class);
 		this.columnConditionSerializer = new ColumnConditionSerializer(entityObjectMapper);
-		this.conditionCombinationSerializer = new ConditionCombinationSerializer(columnConditionSerializer);
+		this.conditionCombinationSerializer = new ConditionCombinationSerializer(this);
 		this.customConditionSerializer = new CustomConditionSerializer(entityObjectMapper);
 	}
 

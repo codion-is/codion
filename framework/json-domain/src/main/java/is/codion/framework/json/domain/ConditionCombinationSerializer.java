@@ -18,7 +18,6 @@
  */
 package is.codion.framework.json.domain;
 
-import is.codion.framework.domain.entity.condition.ColumnCondition;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
 
@@ -35,10 +34,10 @@ final class ConditionCombinationSerializer implements Serializable {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private final ColumnConditionSerializer columnConditionSerializer;
+	private final ConditionSerializer conditionSerializer;
 
-	ConditionCombinationSerializer(ColumnConditionSerializer columnConditionSerializer) {
-		this.columnConditionSerializer = requireNonNull(columnConditionSerializer);
+	ConditionCombinationSerializer(ConditionSerializer conditionSerializer) {
+		this.conditionSerializer = requireNonNull(conditionSerializer);
 	}
 
 	void serialize(Combination combination, JsonGenerator generator) throws IOException {
@@ -47,12 +46,7 @@ final class ConditionCombinationSerializer implements Serializable {
 		generator.writeStringField("conjunction", combination.conjunction().name());
 		generator.writeArrayFieldStart("conditions");
 		for (Condition condition : combination.conditions()) {
-			if (condition instanceof Combination) {
-				serialize((Combination) condition, generator);
-			}
-			else if (condition instanceof ColumnCondition) {
-				columnConditionSerializer.serialize((ColumnCondition<?>) condition, generator);
-			}
+			conditionSerializer.serialize(condition, generator);
 		}
 		generator.writeEndArray();
 		generator.writeEndObject();

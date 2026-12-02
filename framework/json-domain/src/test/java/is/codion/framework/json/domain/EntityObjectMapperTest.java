@@ -567,6 +567,22 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
+	void combinationOfCustomAndAll() throws JsonProcessingException {
+		Condition condition = and(
+						TestEntity.DECIMAL.isNotNull(),
+						TestEntity.CONDITION_TYPE.get(
+										asList(TestEntity.DECIMAL, TestEntity.DATE_TIME),
+										asList(BigDecimal.valueOf(123.4), LocalDateTime.now())),
+						or(TestEntity.DECIMAL.isNull(),
+										Condition.all(TestEntity.TYPE)));
+
+		String jsonString = mapper.writeValueAsString(condition);
+		Condition readCondition = mapper.readValue(jsonString, Condition.class);
+
+		assertEquals(condition, readCondition);
+	}
+
+	@Test
 	void inCondition() throws JsonProcessingException {
 		Condition select = and(
 						Employee.COMMISSION.in(100d, 200d),
