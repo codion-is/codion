@@ -37,6 +37,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -933,7 +934,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			if (requireNonNull(operators).isEmpty()) {
 				throw new IllegalArgumentException("One or more operators must be specified");
 			}
-			this.operators = operators;
+			this.operators = unmodifiableList(new ArrayList<>(operators));
 			return this;
 		}
 

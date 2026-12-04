@@ -1698,6 +1698,21 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void operatorsCopied() {
+		List<Operator> operators = new ArrayList<>(asList(Operator.EQUAL, Operator.IN));
+		ConditionModel.Builder<Integer> builder = ConditionModel.builder()
+						.type(Integer.class)
+						.operators(operators);
+		// the list given is the caller's to change, without changing the operators of the builder or a model built
+		operators.add(Operator.BETWEEN);
+		ConditionModel<Integer> condition = builder.build();
+		operators.add(Operator.LESS_THAN);
+		assertEquals(asList(Operator.EQUAL, Operator.IN), condition.operators());
+		assertThrows(IllegalArgumentException.class, () -> condition.set().between(1, 2));
+		assertThrows(UnsupportedOperationException.class, () -> condition.operators().add(Operator.BETWEEN));
+	}
+
+	@Test
 	void refusedSetChangesNothing() {
 		ConditionModel<Integer> condition = ConditionModel.builder()
 						.type(Integer.class)
