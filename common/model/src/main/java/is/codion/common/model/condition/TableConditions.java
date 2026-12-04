@@ -62,6 +62,8 @@ public interface TableConditions<C> {
 	ObservableState enabled();
 
 	/**
+	 * Notified each time one of the condition models changes, and once for a {@link #clear()},
+	 * when the condition models have all been cleared, if any of them changed.
 	 * @return a sensor notified each time the condition changes
 	 */
 	Sensor changed();

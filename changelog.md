@@ -15,6 +15,7 @@ Codion Change Log
 - ConditionModel.accepts(), a date/time operand is now compared at the precision of the pattern, as the value is, an operand of 10:15:30 with a pattern to the minute accepting the values of that minute, where it accepted none. A date and time with a pattern displaying a date alone is now compared as a date. The precision is now read from the pattern letters, single ones and those of a twelve hour clock included, quoted text left out.
 - ConditionModel.Builder.operators() bug fixed, the operators are now copied, where the list given was kept, a change to it afterwards changing the operators available.
 - ConditionModel.Builder, the initial operator now defaults to the first of the operators specified, as it does in ColumnConditionModel.Builder and ForeignKeyConditionModel.Builder, where it was EQUAL, operators without it requiring an initial operator to be specified as well.
+- TableConditions.clear() now notifies changed() once, when the condition models have all been cleared, where it notified once for each condition model cleared, a table then filtering, and a query condition being evaluated, as many times.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain

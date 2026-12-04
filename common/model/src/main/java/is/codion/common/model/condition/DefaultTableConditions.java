@@ -41,6 +41,9 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 	private final ObservableState enabled;
 	private final Event changed = Event.event();
 
+	private boolean clearing = false;
+	private boolean changedWhileClearing = false;
+
 	DefaultTableConditions(Map<? extends C, ? extends ConditionModel<?>> conditionModels) {
 		this.conditions = unmodifiableMap(new HashMap<>(requireNonNull(conditionModels)));
 		this.persist = ValueSet.<C>builder()
@@ -50,17 +53,37 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 						.map(ConditionModel::enabled)
 						.collect(Collectors.toList()));
 		this.conditions.values().forEach(condition ->
-						condition.changed().addListener(changed));
+						condition.changed().addListener(this::conditionChanged));
 	}
 
 	@Override
 	public void clear() {
-		conditions.entrySet().stream()
-						.filter(entry -> !persist.contains(entry.getKey()))
-						.map(Map.Entry::getValue)
-						// a locked condition refuses to be cleared, which would leave the ones after it as they were
-						.filter(condition -> !condition.locked().is())
-						.forEach(ConditionModel::clear);
+		clearing = true;
+		changedWhileClearing = false;
+		try {
+			conditions.entrySet().stream()
+							.filter(entry -> !persist.contains(entry.getKey()))
+							.map(Map.Entry::getValue)
+							// a locked condition refuses to be cleared, which would leave the ones after it as they were
+							.filter(condition -> !condition.locked().is())
+							.forEach(ConditionModel::clear);
+		}
+		finally {
+			clearing = false;
+			if (changedWhileClearing) {
+				changed.run();
+			}
+		}
+	}
+
+	// A clear is one change, notified when all the conditions have been cleared
+	private void conditionChanged() {
+		if (clearing) {
+			changedWhileClearing = true;
+		}
+		else {
+			changed.run();
+		}
 	}
 
 	@Override

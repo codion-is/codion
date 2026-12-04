@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,6 +59,40 @@ public final class DefaultTableConditionsTest {
 		assertFalse(one.enabled().is());
 		assertTrue(two.enabled().is());
 		assertFalse(three.enabled().is());
+	}
+
+	@Test
+	void clearNotifiesOnce() {
+		Map<String, ConditionModel<?>> conditions = new HashMap<>();
+		ConditionModel<String> one = ConditionModel.builder().type(String.class).build();
+		conditions.put("one", one);
+		ConditionModel<String> two = ConditionModel.builder().type(String.class).build();
+		conditions.put("two", two);
+		ConditionModel<String> three = ConditionModel.builder().type(String.class).build();
+		conditions.put("three", three);
+		DefaultTableConditions<String> model = new DefaultTableConditions<>(conditions);
+		AtomicInteger changed = new AtomicInteger();
+		// the conditions as a listener finds them when notified
+		AtomicInteger enabledWhenNotified = new AtomicInteger();
+		model.changed().addListener(() -> {
+			changed.incrementAndGet();
+			enabledWhenNotified.set((int) conditions.values().stream().filter(condition -> condition.enabled().is()).count());
+		});
+		one.set().equalTo("one");
+		two.set().equalTo("two");
+		three.set().equalTo("three");
+		assertEquals(3, changed.get());
+
+		// one change, all of them cleared by then
+		model.clear();
+		assertEquals(4, changed.get());
+		assertEquals(0, enabledWhenNotified.get());
+		// nothing to clear, no change
+		model.clear();
+		assertEquals(4, changed.get());
+		// a condition changing on its own notifies as before
+		one.set().equalTo("one");
+		assertEquals(5, changed.get());
 	}
 
 	@Test
