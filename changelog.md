@@ -21,6 +21,7 @@ Codion Change Log
 - DatabaseObjectMapper renamed EntityConnectionSerializers, no longer an ObjectMapper, configure(EntityObjectMapper.Builder) adding its serializers and deserializers to an EntityObjectMapper, replacing databaseObjectMapper() and entityObjectMapper().
 ### is.codion.framework.model
 - ForeignKeyConditionModel bug fixed, a referenced entity updated or deleted elsewhere, or a linked master condition changing, no longer enables a condition the user has disabled, the operands being kept up to date leaving the condition enabled or disabled as it was. A condition whose operator is left without the operand it had is now disabled, whether it auto enables or not, where one not auto enabling became a condition on null.
+- ForeignKeyConditionModel bug fixed, a locked condition now keeps its operands when a referenced entity is deleted or a linked master condition changes, where removing them threw IllegalStateException, from the delete of the entity elsewhere or the master condition being set, an updated entity now replaced in a locked condition when its key changed as well.
 
 ## 0.18.96
 ### is.codion.common.reactive

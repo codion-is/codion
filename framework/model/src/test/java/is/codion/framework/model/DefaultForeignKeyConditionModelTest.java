@@ -474,6 +474,52 @@ public final class DefaultForeignKeyConditionModelTest {
 		assertFalse(manager.enabled().is());
 	}
 
+	@Test
+	void lockedConditionKeepsItsOperands() {
+		Entity one = department(-42, "One");
+		Entity two = department(-43, "Two");
+		ForeignKeyConditionModel condition = condition().build();
+		condition.operands().in().set(asList(one, two));
+		condition.set().equalTo(one);
+		condition.locked().set(true);
+
+		// a deleted entity stays, the condition being the application's
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(one));
+		assertSame(one, condition.operands().equal().get());
+		assertEquals(2, condition.operands().in().size());
+		assertTrue(condition.enabled().is());
+
+		// an updated one is replaced, its key changed included, the condition referring to the same entity
+		Entity rekeyedBefore = one.copy().mutable();
+		rekeyedBefore.set(Department.ID, -45);
+		Entity rekeyedAfter = rekeyedBefore.copy().mutable();
+		rekeyedAfter.save();
+		Map<Entity, Entity> updated = new HashMap<>();
+		updated.put(rekeyedBefore, rekeyedAfter);
+		PersistenceEvents.persistenceEvents(Department.TYPE).updated().accept(updated);
+		assertSame(rekeyedAfter, condition.operands().equal().get());
+		assertTrue(condition.operands().in().get().stream().anyMatch(entity -> entity == rekeyedAfter));
+		assertTrue(condition.enabled().is());
+		assertTrue(condition.locked().is());
+		assertThrows(IllegalStateException.class, () -> condition.operands().equal().set(two));
+
+		// a link leaves the operands of a locked condition
+		ForeignKeyConditionModel department = condition(Employee.DEPARTMENT_FK).build();
+		ForeignKeyConditionModel manager = condition(Employee.MGR_FK).build();
+		manager.link(department);
+		Entity jones = CONNECTION.selectSingle(Employee.NAME.equalTo("JONES"));
+		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
+		manager.set().in(jones, king);
+		manager.locked().set(true);
+		department.set().equalTo(jones.entity(Employee.DEPARTMENT_FK));
+		assertEquals(2, manager.operands().in().size());
+		assertTrue(manager.enabled().is());
+		// and drops them once unlocked, when its master next changes
+		manager.locked().set(false);
+		department.set().equalTo(king.entity(Employee.DEPARTMENT_FK));
+		assertEquals(singleton(king), manager.operands().in().get());
+	}
+
 	private static ForeignKeyConditionModel.Builder condition() {
 		return condition(Employee.DEPARTMENT_FK);
 	}

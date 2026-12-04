@@ -38,7 +38,8 @@ import java.util.function.Supplier;
  * or {@link Operands#in()}. Entities of the referenced type updated or deleted are replaced in, or removed
  * from, the operands, via {@link PersistenceEvents}. This leaves the condition enabled or disabled as it was,
  * as does a {@link #link(ForeignKeyConditionModel) link} dropping operands, unless the operator is left without
- * the operand it had, the condition then being disabled.
+ * the operand it had, the condition then being disabled. A {@link #locked() locked} condition keeps its operands,
+ * a deleted entity and one its master no longer refers to included, an updated entity being replaced regardless.
  * @see EntityConditions.Builder#condition(ForeignKey, java.util.function.Consumer)
  */
 public interface ForeignKeyConditionModel extends AttributeConditionModel<Entity> {

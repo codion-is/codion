@@ -394,7 +394,8 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 			}
 
 			private void reconcile(@Nullable Set<Entity.Key> keys) {
-				if (keys == null) {
+				// a locked condition keeps its operands, what it refers to not being the link's to change
+				if (keys == null || DefaultForeignKeyConditionModel.this.condition.locked().is()) {
 					return;
 				}
 				Value<Entity> equal = DefaultForeignKeyConditionModel.this.condition.operands().equal();
@@ -471,17 +472,25 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 			boolean equalUpdated = equalOperand != null && updatedByKey.containsKey(equalOperand.primaryKey());
 			boolean inUpdated = inOperands.stream().anyMatch(entity -> updatedByKey.containsKey(entity.primaryKey()));
 			if (equalUpdated || inUpdated) {
-				maintain(() -> {
-					if (equalUpdated) {
-						equal.set(updatedByKey.get(equalOperand.primaryKey()));
-					}
-					if (inUpdated) {
-						// a single set(), a remove followed by an add would leave the operand transiently without the updated entities
-						in.set(inOperands.stream()
-										.map(entity -> updatedByKey.getOrDefault(entity.primaryKey(), entity))
-										.collect(toCollection(LinkedHashSet::new)));
-					}
-				});
+				// a locked condition included, which keeps referring to the same entities, should their keys have changed
+				boolean locked = condition.locked().is();
+				condition.locked().set(false);
+				try {
+					maintain(() -> {
+						if (equalUpdated) {
+							equal.set(updatedByKey.get(equalOperand.primaryKey()));
+						}
+						if (inUpdated) {
+							// a single set(), a remove followed by an add would leave the operand transiently without the updated entities
+							in.set(inOperands.stream()
+											.map(entity -> updatedByKey.getOrDefault(entity.primaryKey(), entity))
+											.collect(toCollection(LinkedHashSet::new)));
+						}
+					});
+				}
+				finally {
+					condition.locked().set(locked);
+				}
 			}
 		}
 	}
@@ -494,6 +503,10 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 
 		@Override
 		public void accept(Collection<Entity> deleted) {
+			// a locked condition keeps its operands, what it refers to not being the model's to change
+			if (condition.locked().is()) {
+				return;
+			}
 			Value<Entity> equal = condition.operands().equal();
 			Entity equalOperand = equal.get();
 			ValueSet<Entity> in = condition.operands().in();
