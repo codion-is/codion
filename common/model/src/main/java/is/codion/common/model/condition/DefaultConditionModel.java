@@ -82,6 +82,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private Snapshot notified;
 	// The in operands as compared, for the operands and case sensitivity they were created from
 	private @Nullable InOperands inOperands;
+	// The pattern of the equal operand with wildcards, for the operand it was created from
+	private @Nullable WildcardPattern wildcardPattern;
 
 	private DefaultConditionModel(DefaultBuilder<T> builder) {
 		this.operators = unmodifiableList(builder.operators);
@@ -331,14 +333,17 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		return value;
 	}
 
-	private static boolean isEqualWildcard(String value, String equalOperand) {
+	private boolean isEqualWildcard(String value, String equalOperand) {
 		if (equalOperand.equals(WILDCARD_CHARACTER)) {
 			return true;
 		}
+		WildcardPattern current = wildcardPattern;
+		if (current == null || !current.operand.equals(equalOperand)) {
+			current = new WildcardPattern(equalOperand);
+			wildcardPattern = current;
+		}
 
-		return Pattern.matches(Stream.of(equalOperand.split(WILDCARD_CHARACTER))
-						.map(Pattern::quote)
-						.collect(joining(REGEX_WILDCARD, "", equalOperand.endsWith(WILDCARD_CHARACTER) ? REGEX_WILDCARD : "")), value);
+		return current.pattern.matcher(value).matches();
 	}
 
 	private boolean isLessThan(@Nullable Comparable<T> comparable) {
@@ -703,6 +708,20 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		@Override
 		public int hashCode() {
 			return Objects.hash(operator, enabled, caseSensitive, wildcard, equal, in, upper, lower);
+		}
+	}
+
+	private static final class WildcardPattern {
+
+		private final String operand;
+		private final Pattern pattern;
+
+		private WildcardPattern(String operand) {
+			this.operand = operand;
+			// A wildcard matches any characters, a line break included, as it does in a query
+			this.pattern = Pattern.compile(Stream.of(operand.split(WILDCARD_CHARACTER))
+							.map(Pattern::quote)
+							.collect(joining(REGEX_WILDCARD, "", operand.endsWith(WILDCARD_CHARACTER) ? REGEX_WILDCARD : "")), Pattern.DOTALL);
 		}
 	}
 

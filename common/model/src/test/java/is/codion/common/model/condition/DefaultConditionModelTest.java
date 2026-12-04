@@ -1493,6 +1493,35 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void wildcardMatchesLineBreaks() {
+		ConditionModel<String> condition = ConditionModel.builder()
+						.type(String.class)
+						.build();
+		condition.operands().wildcard().set(Wildcard.PREFIX_AND_POSTFIX);
+		condition.set().equalTo("abc");
+		assertTrue(condition.accepts("xabcx"));
+		// a value of several lines, a wildcard matching what a query condition's does
+		assertTrue(condition.accepts("one\nabc\nthree"));
+		assertTrue(condition.accepts("abc\n"));
+		assertTrue(condition.accepts("one\r\nABC"));
+		assertFalse(condition.accepts("one\nab\nc"));
+		condition.set().notEqualTo("abc");
+		assertFalse(condition.accepts("one\nabc\nthree"));
+		assertTrue(condition.accepts("one\ntwo"));
+		condition.set().equalTo("one%three");
+		assertTrue(condition.accepts("one\nabc\nthree"));
+		// the pattern follows the operand, the wildcard and the case sensitivity
+		condition.set().equalTo("two");
+		assertFalse(condition.accepts("one\nabc\nthree"));
+		assertTrue(condition.accepts("one\nTWO"));
+		condition.caseSensitive().set(true);
+		assertFalse(condition.accepts("one\nTWO"));
+		condition.operands().wildcard().set(Wildcard.POSTFIX);
+		assertFalse(condition.accepts("one\ntwo"));
+		assertTrue(condition.accepts("two\none"));
+	}
+
+	@Test
 	void refusedSetChangesNothing() {
 		ConditionModel<Integer> condition = ConditionModel.builder()
 						.type(Integer.class)
