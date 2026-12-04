@@ -19,11 +19,15 @@
 package is.codion.dbms.sqlserver;
 
 import is.codion.common.db.database.AbstractDatabase;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -84,6 +88,11 @@ final class SQLServerDatabase extends AbstractDatabase {
 	 * seconds where it took a fraction of one: 40,000 keys of two columns ten seconds a thousand a statement
 	 */
 	private static final int MAXIMUM_COMPOSITE_KEYS = 100;
+	private static final SetValue<LocalTime> SET_LOCAL_TIME = new SetLocalTime();
+	/**
+	 * The precision of the time type, 100 nanoseconds
+	 */
+	private static final int TIME_PRECISION = 100;
 
 	SQLServerDatabase(String url) {
 		super(url);
@@ -116,6 +125,18 @@ final class SQLServerDatabase extends AbstractDatabase {
 		String serverName = property(SERVER_NAME);
 
 		return name.isEmpty() && serverName != null ? serverName : name;
+	}
+
+	/**
+	 * A {@link LocalTime} is bound as its ISO text, to the 100 nanoseconds of the time type, what is past them left out.
+	 * The driver sends a time as a datetime unless the URL specifies {@code sendTimeAsDatetime=false}, the default
+	 * dating from when the server had no time type: every comparison to a time column is then refused,
+	 * time and datetime being incompatible, and a time inserted or updated is stored to the 1/300 of a second
+	 * of a datetime, one within a millisecond and a half of midnight as 00:00:00. The server reads the text as a time.
+	 */
+	@Override
+	public SetValue<?> setter(int sqlType) {
+		return sqlType == Types.TIME ? SET_LOCAL_TIME : super.setter(sqlType);
 	}
 
 	/**
@@ -266,5 +287,18 @@ final class SQLServerDatabase extends AbstractDatabase {
 		int endIndex = message.indexOf(suffix, beginIndex);
 
 		return endIndex == -1 ? null : message.substring(beginIndex, endIndex + suffixIncluded);
+	}
+
+	private static final class SetLocalTime implements SetValue<LocalTime> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable LocalTime value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.TIME);
+			}
+			else {
+				statement.setString(index, value.withNano(value.getNano() / TIME_PRECISION * TIME_PRECISION).toString());
+			}
+		}
 	}
 }

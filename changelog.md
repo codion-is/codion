@@ -43,6 +43,8 @@ Codion Change Log
 - EntityConditions.where() bug fixed, every character of a string equal operand but the wildcard is now the character itself, as it is in ConditionModel.accepts(), where an underscore stood for any single character in the query, ABC_01 selecting ABCX01 as well, and a backslash was an escape character on H2, PostgreSQL, MySQL and MariaDB, an operand containing one selecting the values without it.
 - EntitySearchModel bug fixed, every character of the search string but the wildcard is now searched for as it is, where an underscore stood for any single character, and a backslash was an escape character on H2, PostgreSQL, MySQL and MariaDB, a search string containing one finding the values without it.
 - EntityConditions.where() bug fixed, the in and not in operators of a condition on a Character column are now case-insensitive when the condition is, as its equal operator is and as ConditionModel.accepts() has them, where they were case-sensitive in the query, in a and B selecting those two alone.
+### is.codion.dbms.sqlserver
+- SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
 
 ## 0.18.96
 ### is.codion.common.reactive

@@ -19,6 +19,7 @@
 package is.codion.dbms.sqlserver;
 
 import is.codion.common.db.database.Database.Lock;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.exception.QueryTimeoutException;
@@ -27,8 +28,14 @@ import is.codion.common.db.exception.UniqueConstraintException;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
+import java.sql.Types;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import static is.codion.common.db.exception.Operation.*;
@@ -37,6 +44,28 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SQLServerDatabaseTest {
 
 	private static final String URL = "jdbc:sqlserver://host:1234;databaseName=sid";
+
+	@Test
+	void timeAsText() throws SQLException {
+		List<String> calls = new ArrayList<>();
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[] {PreparedStatement.class}, (proxy, method, arguments) -> {
+							calls.add(method.getName() + "(" + arguments[0] + ", " + arguments[1] + ")");
+							return null;
+						});
+		SetValue<LocalTime> setter = (SetValue<LocalTime>) new SQLServerDatabase(URL).setter(Types.TIME);
+		setter.set(statement, 1, null);
+		setter.set(statement, 2, LocalTime.of(10, 15));
+		setter.set(statement, 3, LocalTime.of(10, 15, 30));
+		setter.set(statement, 4, LocalTime.of(10, 15, 30, 123_000_000));
+		setter.set(statement, 5, LocalTime.of(10, 15, 30, 123_456_700));
+		// to the 100 nanoseconds of the type, never rounded up into the next day
+		setter.set(statement, 6, LocalTime.of(10, 15, 30, 123_456_789));
+		setter.set(statement, 7, LocalTime.MAX);
+		assertEquals(List.of("setNull(1, " + Types.TIME + ")", "setString(2, 10:15)", "setString(3, 10:15:30)",
+						"setString(4, 10:15:30.123)", "setString(5, 10:15:30.123456700)", "setString(6, 10:15:30.123456700)",
+						"setString(7, 23:59:59.999999900)"), calls);
+	}
 
 	@Test
 	void name() {
