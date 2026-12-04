@@ -1594,16 +1594,16 @@ public class DefaultConditionModelTest {
 						.type(LocalDate.class)
 						.build();
 		condition.set().equalTo(date);
-		assertTrue(accepts(condition, date));
-		assertFalse(accepts(condition, date.plusDays(1)));
+		assertTrue(condition.accepts(date));
+		assertFalse(condition.accepts(date.plusDays(1)));
 		condition.set().between(date, date.plusDays(2));
-		assertTrue(accepts(condition, date.plusDays(1)));
+		assertTrue(condition.accepts(date.plusDays(1)));
 		ConditionModel<LocalDate> withTime = ConditionModel.builder()
 						.type(LocalDate.class)
 						.dateTimePattern("yyyy-MM-dd HH:mm:ss")
 						.build();
 		withTime.set().equalTo(date);
-		assertTrue(accepts(withTime, date));
+		assertTrue(withTime.accepts(date));
 
 		// a date and time to the minute by default, as it is displayed
 		ConditionModel<LocalDateTime> dateTime = ConditionModel.builder()
@@ -1611,7 +1611,7 @@ public class DefaultConditionModelTest {
 						.dateTimePattern("yyyy-MM-dd HH:mm")
 						.build();
 		dateTime.set().equalTo(date.atTime(10, 15));
-		assertTrue(accepts(dateTime, date.atTime(10, 15, 30)));
+		assertTrue(dateTime.accepts(date.atTime(10, 15, 30)));
 	}
 
 	@Test
@@ -1623,28 +1623,28 @@ public class DefaultConditionModelTest {
 						.dateTimePattern("yyyy-MM-dd HH:mm")
 						.build();
 		minutes.set().equalTo(date.atTime(10, 15, 30));
-		assertTrue(accepts(minutes, date.atTime(10, 15, 45)));
-		assertTrue(accepts(minutes, date.atTime(10, 15)));
-		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		assertTrue(minutes.accepts(date.atTime(10, 15, 45)));
+		assertTrue(minutes.accepts(date.atTime(10, 15)));
+		assertFalse(minutes.accepts(date.atTime(10, 16)));
 		minutes.set().notEqualTo(date.atTime(10, 15, 30));
-		assertFalse(accepts(minutes, date.atTime(10, 15, 45)));
+		assertFalse(minutes.accepts(date.atTime(10, 15, 45)));
 		minutes.set().lessThanOrEqualTo(date.atTime(10, 15, 30));
-		assertTrue(accepts(minutes, date.atTime(10, 15, 59)));
-		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		assertTrue(minutes.accepts(date.atTime(10, 15, 59)));
+		assertFalse(minutes.accepts(date.atTime(10, 16)));
 		minutes.set().lessThan(date.atTime(10, 15, 30));
-		assertFalse(accepts(minutes, date.atTime(10, 15, 10)));
+		assertFalse(minutes.accepts(date.atTime(10, 15, 10)));
 		minutes.set().greaterThan(date.atTime(10, 15, 30));
-		assertFalse(accepts(minutes, date.atTime(10, 15, 59)));
-		assertTrue(accepts(minutes, date.atTime(10, 16)));
+		assertFalse(minutes.accepts(date.atTime(10, 15, 59)));
+		assertTrue(minutes.accepts(date.atTime(10, 16)));
 		minutes.set().in(date.atTime(10, 15, 30), date.atTime(11, 0, 1));
-		assertTrue(accepts(minutes, date.atTime(10, 15, 10)));
-		assertTrue(accepts(minutes, date.atTime(11, 0, 59)));
-		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		assertTrue(minutes.accepts(date.atTime(10, 15, 10)));
+		assertTrue(minutes.accepts(date.atTime(11, 0, 59)));
+		assertFalse(minutes.accepts(date.atTime(10, 16)));
 		minutes.set().between(date.atTime(10, 15, 30), date.atTime(10, 15, 40));
-		assertTrue(accepts(minutes, date.atTime(10, 15, 5)));
-		assertTrue(accepts(minutes, date.atTime(10, 15, 59)));
+		assertTrue(minutes.accepts(date.atTime(10, 15, 5)));
+		assertTrue(minutes.accepts(date.atTime(10, 15, 59)));
 		minutes.set().notBetween(date.atTime(10, 15, 30), date.atTime(10, 15, 40));
-		assertFalse(accepts(minutes, date.atTime(10, 15, 59)));
+		assertFalse(minutes.accepts(date.atTime(10, 15, 59)));
 
 		// a date and time displayed as a date is compared as one
 		ConditionModel<LocalDateTime> days = ConditionModel.builder()
@@ -1652,11 +1652,11 @@ public class DefaultConditionModelTest {
 						.dateTimePattern("yyyy-MM-dd")
 						.build();
 		days.set().equalTo(date.atStartOfDay());
-		assertTrue(accepts(days, date.atTime(10, 15)));
-		assertTrue(accepts(days, date.atTime(23, 59, 59)));
-		assertFalse(accepts(days, date.plusDays(1).atStartOfDay()));
+		assertTrue(days.accepts(date.atTime(10, 15)));
+		assertTrue(days.accepts(date.atTime(23, 59, 59)));
+		assertFalse(days.accepts(date.plusDays(1).atStartOfDay()));
 		days.set().lessThanOrEqualTo(date.atTime(8, 0));
-		assertTrue(accepts(days, date.atTime(23, 59)));
+		assertTrue(days.accepts(date.atTime(23, 59)));
 
 		// the hour as any of its pattern letters, single ones included, quoted text not being pattern letters
 		for (String pattern : asList("yyyy-MM-dd hh a", "yyyy-MM-dd H", "yyyy-MM-dd 'um' HH")) {
@@ -1665,8 +1665,8 @@ public class DefaultConditionModelTest {
 							.dateTimePattern(pattern)
 							.build();
 			hours.set().equalTo(date.atTime(10, 0));
-			assertTrue(accepts(hours, date.atTime(10, 15)), pattern);
-			assertFalse(accepts(hours, date.atTime(11, 0)), pattern);
+			assertTrue(hours.accepts(date.atTime(10, 15)), pattern);
+			assertFalse(hours.accepts(date.atTime(11, 0)), pattern);
 		}
 		// minutes and seconds as single letters
 		ConditionModel<LocalTime> time = ConditionModel.builder()
@@ -1691,12 +1691,6 @@ public class DefaultConditionModelTest {
 		time.set().equalTo(LocalTime.of(10, 15, 30));
 		assertTrue(time.accepts(LocalTime.of(10, 15, 30)));
 		assertFalse(time.accepts(LocalTime.of(10, 15, 31)));
-	}
-
-	// LocalDate and LocalDateTime are Comparable to their chronology's types, not to themselves,
-	// which accepts(Comparable<T>) refuses without a cast
-	private static <T> boolean accepts(ConditionModel<T> condition, Object value) {
-		return condition.accepts((Comparable<T>) value);
 	}
 
 	@Test
@@ -1739,6 +1733,27 @@ public class DefaultConditionModelTest {
 						.operator(Operator.EQUAL)
 						.build());
 		assertTrue(exception.getMessage().contains("EQUAL"));
+	}
+
+	@Test
+	void acceptsValueType() {
+		// a value of the type of the condition, one which is Comparable to a supertype of its own included
+		ConditionModel<LocalDate> date = ConditionModel.builder()
+						.type(LocalDate.class)
+						.build();
+		date.set().lessThanOrEqualTo(LocalDate.of(2026, 1, 1));
+		assertTrue(date.accepts(LocalDate.of(2026, 1, 1)));
+		assertFalse(date.accepts(LocalDate.of(2026, 1, 2)));
+		assertFalse(date.accepts(null));
+		// a type which is not Comparable can be asked whether it is null, and not compared
+		ConditionModel<byte[]> bytes = ConditionModel.builder()
+						.type(byte[].class)
+						.build();
+		bytes.set().isNull();
+		assertTrue(bytes.accepts(null));
+		assertFalse(bytes.accepts(new byte[] {1}));
+		bytes.set().equalTo(new byte[] {1});
+		assertThrows(IllegalStateException.class, () -> bytes.accepts(new byte[] {1}));
 	}
 
 	@Test

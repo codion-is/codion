@@ -364,7 +364,7 @@ public class DefaultEntityConditionsTest {
 																										List<Entity> entities, Attribute<T> attribute) {
 		assertEquals(expected, CONNECTION.count(Count.where(model.where())));
 		assertEquals(expected, entities.stream()
-						.filter(entity -> condition.accepts((Comparable<T>) entity.get(attribute)))
+						.filter(entity -> condition.accepts(entity.get(attribute)))
 						.count());
 	}
 
@@ -744,7 +744,7 @@ public class DefaultEntityConditionsTest {
 		set.run();
 		condition.enabled().set(true);
 		Set<Integer> filter = rows.stream()
-						.filter(row -> condition.accepts((Comparable<T>) row.get(column)))
+						.filter(row -> condition.accepts(row.get(column)))
 						.map(row -> row.get(DateTimeTest.ID))
 						.collect(toSet());
 		Set<Integer> query = CONNECTION.select(conditions.where()).stream()

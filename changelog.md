@@ -16,6 +16,7 @@ Codion Change Log
 - ConditionModel.Builder.operators() bug fixed, the operators are now copied, where the list given was kept, a change to it afterwards changing the operators available.
 - ConditionModel.Builder, the initial operator now defaults to the first of the operators specified, as it does in ColumnConditionModel.Builder and ForeignKeyConditionModel.Builder, where it was EQUAL, operators without it requiring an initial operator to be specified as well.
 - TableConditions.clear() now notifies changed() once, when the condition models have all been cleared, where it notified once for each condition model cleared, a table then filtering, and a query condition being evaluated, as many times.
+- ConditionModel.accepts() now takes a value of the type of the condition, where it took a Comparable of that type, which a LocalDate and a LocalDateTime are not, each being Comparable to a supertype. A value which has to be compared to an operand and is not Comparable now throws IllegalStateException.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain

@@ -124,7 +124,7 @@ public interface ConditionModel<T> {
 
 	/**
 	 * Controls whether the condition is case-sensitive, for strings and characters. When it is not,
-	 * {@link #accepts(Comparable)} compares the value and the operands in lower case, by every operator.
+	 * {@link #accepts(Object)} compares the value and the operands in lower case, by every operator.
 	 * <p>Note that a condition translated to a query may cover fewer operators: the query conditions of the entity
 	 * framework compare without regard to case for the equal and in operators, a less than, greater than or between
 	 * operator on text being compared by the database, in the order of its collation, whatever this state.
@@ -217,8 +217,9 @@ public interface ConditionModel<T> {
 	 * missing one bound is the comparison with the other.
 	 * @param value the value
 	 * @return true if the given value is accepted by this models condition
+	 * @throws IllegalStateException in case the value has to be compared to an operand and is not {@link Comparable}
 	 */
-	boolean accepts(@Nullable Comparable<T> value);
+	boolean accepts(@Nullable T value);
 
 	/**
 	 * <p>Notified once per change to the condition: a {@link #set()}, {@link #change(Runnable)} or {@link #clear()}, or an operand, the operator,

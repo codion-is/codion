@@ -300,7 +300,7 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 				return ((ConditionModel<String>) condition).accepts(formatted.isEmpty() ? null : formatted);
 			}
 
-			return condition.accepts(columns.comparable(item, identifier));
+			return ((ConditionModel<Object>) condition).accepts(columns.comparable(item, identifier));
 		}
 	}
 

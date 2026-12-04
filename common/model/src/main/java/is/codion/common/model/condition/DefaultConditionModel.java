@@ -196,7 +196,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	@Override
-	public boolean accepts(@Nullable Comparable<T> value) {
+	public boolean accepts(@Nullable T value) {
 		return valueAccepted(value);
 	}
 
@@ -205,12 +205,12 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		return conditionChanged.sensor();
 	}
 
-	private boolean valueAccepted(@Nullable Comparable<T> comparable) {
+	private boolean valueAccepted(@Nullable T comparable) {
 		if (!caseSensitive.is()) {
 			comparable = stringOrCharacterToLowerCase(comparable);
 		}
 		if (comparable instanceof Temporal) {
-			comparable = (Comparable<T>) sameOffset(adjustTemporal((Temporal) comparable));
+			comparable = (T) sameOffset(adjustTemporal((Temporal) comparable));
 		}
 		switch (operator.getOrThrow()) {
 			case EQUAL:
@@ -242,7 +242,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 	}
 
-	private boolean isEqual(@Nullable Comparable<T> comparable) {
+	private boolean isEqual(@Nullable T comparable) {
 		T equalOperand = equalOperand();
 		if (comparable == null) {
 			return equalOperand == null;
@@ -260,10 +260,10 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			return isEqualWildcard((String) comparable, (String) equalOperand);
 		}
 
-		return comparable.compareTo(equalOperand) == 0;
+		return compare(comparable, equalOperand) == 0;
 	}
 
-	private boolean isNotEqual(@Nullable Comparable<T> comparable) {
+	private boolean isNotEqual(@Nullable T comparable) {
 		T equalOperand = equalOperand();
 		if (comparable == null) {
 			return equalOperand != null;
@@ -281,7 +281,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			return !isEqualWildcard((String) comparable, (String) equalOperand);
 		}
 
-		return comparable.compareTo(equalOperand) != 0;
+		return compare(comparable, equalOperand) != 0;
 	}
 
 	static String addWildcard(String operand, Wildcard wildcard) {
@@ -408,31 +408,31 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		return current.pattern.matcher(value).matches();
 	}
 
-	private boolean isLessThan(@Nullable Comparable<T> comparable) {
+	private boolean isLessThan(@Nullable T comparable) {
 		T upper = upperOperand();
 
-		return upper == null || comparable != null && comparable.compareTo(upper) < 0;
+		return upper == null || comparable != null && compare(comparable, upper) < 0;
 	}
 
-	private boolean isLessThanOrEqual(@Nullable Comparable<T> comparable) {
+	private boolean isLessThanOrEqual(@Nullable T comparable) {
 		T upper = upperOperand();
 
-		return upper == null || comparable != null && comparable.compareTo(upper) <= 0;
+		return upper == null || comparable != null && compare(comparable, upper) <= 0;
 	}
 
-	private boolean isGreaterThan(@Nullable Comparable<T> comparable) {
+	private boolean isGreaterThan(@Nullable T comparable) {
 		T lower = lowerOperand();
 
-		return lower == null || comparable != null && comparable.compareTo(lower) > 0;
+		return lower == null || comparable != null && compare(comparable, lower) > 0;
 	}
 
-	private boolean isGreaterThanOrEqual(@Nullable Comparable<T> comparable) {
+	private boolean isGreaterThanOrEqual(@Nullable T comparable) {
 		T lower = lowerOperand();
 
-		return lower == null || comparable != null && comparable.compareTo(lower) >= 0;
+		return lower == null || comparable != null && compare(comparable, lower) >= 0;
 	}
 
-	private boolean isBetweenExclusive(@Nullable Comparable<T> comparable) {
+	private boolean isBetweenExclusive(@Nullable T comparable) {
 		T lower = lowerOperand();
 		T upper = upperOperand();
 		if (lower == null && upper == null) {
@@ -444,20 +444,20 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		if (lower == null) {
-			return comparable.compareTo(upper) < 0;
+			return compare(comparable, upper) < 0;
 		}
 
 		if (upper == null) {
-			return comparable.compareTo(lower) > 0;
+			return compare(comparable, lower) > 0;
 		}
 
-		int lowerCompareResult = comparable.compareTo(lower);
-		int upperCompareResult = comparable.compareTo(upper);
+		int lowerCompareResult = compare(comparable, lower);
+		int upperCompareResult = compare(comparable, upper);
 
 		return lowerCompareResult > 0 && upperCompareResult < 0;
 	}
 
-	private boolean isBetween(@Nullable Comparable<T> comparable) {
+	private boolean isBetween(@Nullable T comparable) {
 		T lower = lowerOperand();
 		T upper = upperOperand();
 		if (lower == null && upper == null) {
@@ -469,20 +469,20 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		if (lower == null) {
-			return comparable.compareTo(upper) <= 0;
+			return compare(comparable, upper) <= 0;
 		}
 
 		if (upper == null) {
-			return comparable.compareTo(lower) >= 0;
+			return compare(comparable, lower) >= 0;
 		}
 
-		int lowerCompareResult = comparable.compareTo(lower);
-		int upperCompareResult = comparable.compareTo(upper);
+		int lowerCompareResult = compare(comparable, lower);
+		int upperCompareResult = compare(comparable, upper);
 
 		return lowerCompareResult >= 0 && upperCompareResult <= 0;
 	}
 
-	private boolean isNotBetweenExclusive(@Nullable Comparable<T> comparable) {
+	private boolean isNotBetweenExclusive(@Nullable T comparable) {
 		T lower = lowerOperand();
 		T upper = upperOperand();
 		if (lower == null && upper == null) {
@@ -494,20 +494,20 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		if (lower == null) {
-			return comparable.compareTo(upper) >= 0;
+			return compare(comparable, upper) >= 0;
 		}
 
 		if (upper == null) {
-			return comparable.compareTo(lower) <= 0;
+			return compare(comparable, lower) <= 0;
 		}
 
-		int lowerCompareResult = comparable.compareTo(lower);
-		int upperCompareResult = comparable.compareTo(upper);
+		int lowerCompareResult = compare(comparable, lower);
+		int upperCompareResult = compare(comparable, upper);
 
 		return lowerCompareResult <= 0 || upperCompareResult >= 0;
 	}
 
-	private boolean isNotBetween(@Nullable Comparable<T> comparable) {
+	private boolean isNotBetween(@Nullable T comparable) {
 		T lower = lowerOperand();
 		T upper = upperOperand();
 		if (lower == null && upper == null) {
@@ -519,26 +519,34 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		if (lower == null) {
-			return comparable.compareTo(upper) > 0;
+			return compare(comparable, upper) > 0;
 		}
 
 		if (upper == null) {
-			return comparable.compareTo(lower) < 0;
+			return compare(comparable, lower) < 0;
 		}
 
-		int lowerCompareResult = comparable.compareTo(lower);
-		int upperCompareResult = comparable.compareTo(upper);
+		int lowerCompareResult = compare(comparable, lower);
+		int upperCompareResult = compare(comparable, upper);
 
 		return lowerCompareResult < 0 || upperCompareResult > 0;
 	}
 
-	private boolean isIn(@Nullable Comparable<T> comparable) {
+	private boolean isIn(@Nullable T comparable) {
 		// No operands, as no equal operand, means null
 		if (operands.in.isEmpty()) {
 			return comparable == null;
 		}
 
 		return inOperands().contains(sameScale(comparable));
+	}
+
+	private int compare(T value, T operand) {
+		if (!(value instanceof Comparable)) {
+			throw new IllegalStateException("A value of type " + valueType.getName() + " is not Comparable, and can not be compared to an operand");
+		}
+
+		return ((Comparable<T>) value).compareTo(operand);
 	}
 
 	/**
@@ -557,7 +565,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		return current.comparable;
 	}
 
-	private boolean isNotIn(@Nullable Comparable<T> comparable) {
+	private boolean isNotIn(@Nullable T comparable) {
 		if (operands.in.isEmpty()) {
 			return comparable != null;
 		}
@@ -712,7 +720,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	/**
 	 * Converts String or Character values to lowercase, leaving other types unchanged.
 	 * <p> The default locale rather than {@link java.util.Locale#ROOT}, deliberately. This folds the operand only for
-	 * {@link #accepts(Comparable)}, which compares it against the formatted display value of an item, and folding
+	 * {@link #accepts(Object)}, which compares it against the formatted display value of an item, and folding
 	 * display text by the rules of the locale it is displayed in is what a user filtering their own language expects.
 	 * @param value the value to potentially convert to lowercase
 	 * @param <V> the value type

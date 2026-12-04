@@ -300,7 +300,7 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	/**
 	 * A comparison without the operand it compares to, a between without either bound, compares to nothing,
-	 * as in {@link ConditionModel#accepts(Comparable)}, where a missing equal or in operand means null.
+	 * as in {@link ConditionModel#accepts(Object)}, where a missing equal or in operand means null.
 	 */
 	private static boolean comparisonMissingOperand(ConditionModel<?> conditionModel) {
 		Operands<?> operands = conditionModel.operands();
@@ -381,7 +381,7 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	/**
 	 * A time or a date and time displayed in a pattern coarser than its values is compared as it is displayed, the way
-	 * {@link ConditionModel#accepts(Comparable)} compares it: what the pattern does not show is left out of the operands,
+	 * {@link ConditionModel#accepts(Object)} compares it: what the pattern does not show is left out of the operands,
 	 * and a value matches an operand when it is within the period the operand stands for, a minute for a pattern to the
 	 * minute. Each operator is written in terms of the start and the end of the periods of its operands.
 	 */
@@ -517,7 +517,7 @@ final class DefaultEntityConditions implements EntityConditions {
 	}
 
 	/**
-	 * Note that {@code DefaultConditionModel} reads a pattern the same way, for {@link ConditionModel#accepts(Comparable)}.
+	 * Note that {@code DefaultConditionModel} reads a pattern the same way, for {@link ConditionModel#accepts(Object)}.
 	 * @param dateTimePattern the pattern
 	 * @return the smallest unit of time the pattern displays, days if it displays no time,
 	 * null if there is no pattern or it displays fractions of a second, nothing then being left out
