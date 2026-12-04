@@ -78,7 +78,12 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	 * A comparison missing its operand, a between operator both its bounds, is no condition, every row matching it:
 	 * left out with {@link Conjunction#AND}, and with {@link Conjunction#OR} leaving no condition at all.
 	 * A between operator missing one bound is the comparison with the other.
-	 * This is the rule of the condition models only, {@link Column#in(java.util.Collection)} and {@link ForeignKey#in(java.util.Collection)}
+	 * <p>The {@link ConditionModel#caseSensitive() case sensitivity} of a condition model applies to its equal, not equal,
+	 * in and not in operators. A less than, greater than or between operator on a string or character column is
+	 * compared by the database, in the order of the column's collation, whatever the case sensitivity: a database
+	 * ordering text by its character codes puts every upper case letter before any lower case one, where
+	 * {@link ConditionModel#accepts(Comparable)} compares in lower case when not case-sensitive.
+	 * <p>This is the rule of the condition models only, {@link Column#in(java.util.Collection)} and {@link ForeignKey#in(java.util.Collection)}
 	 * refuse an empty collection.
 	 * @return the current WHERE condition based on the state of the underlying condition models
 	 */

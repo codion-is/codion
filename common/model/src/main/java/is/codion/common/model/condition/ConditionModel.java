@@ -123,6 +123,11 @@ public interface ConditionModel<T> {
 	}
 
 	/**
+	 * Controls whether the condition is case-sensitive, for strings and characters. When it is not,
+	 * {@link #accepts(Comparable)} compares the value and the operands in lower case, by every operator.
+	 * <p>Note that a condition translated to a query may cover fewer operators: the query conditions of the entity
+	 * framework compare without regard to case for the equal and in operators, a less than, greater than or between
+	 * operator on text being compared by the database, in the order of its collation, whatever this state.
 	 * @return the {@link State} controlling whether this model is case-sensitive, when working with strings
 	 */
 	State caseSensitive();
