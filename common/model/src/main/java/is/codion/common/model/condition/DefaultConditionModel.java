@@ -28,6 +28,7 @@ import is.codion.common.utilities.format.LocaleDateTimePattern;
 
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
 import java.text.Format;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -47,7 +48,6 @@ import static java.util.Collections.singletonList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
-import static java.util.stream.Collectors.toSet;
 
 final class DefaultConditionModel<T> implements ConditionModel<T> {
 
@@ -76,10 +76,12 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private final List<Operator> operators;
 	private final @Nullable String caption;
 
-	// The mutations in progress, a set(), update(), clear() or a value changed on its own, nested when a value's listener mutates
+	// The mutations in progress, a set(), change(), clear() or a value changed on its own, nested when a value's listener mutates
 	private int mutations = 0;
 	// The condition as it was when changed() was last notified
 	private Snapshot notified;
+	// The in operands as compared, for the operands and case sensitivity they were created from
+	private @Nullable InOperands inOperands;
 
 	private DefaultConditionModel(DefaultBuilder<T> builder) {
 		this.operators = unmodifiableList(builder.operators);
@@ -469,11 +471,23 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			return comparable == null;
 		}
 
-		return operands.in.get().stream()
-						.map(operand -> caseSensitive.is() ? operand : stringOrCharacterToLowerCase(operand))
-						.map(DefaultConditionModel::sameOffset)
-						.collect(toSet())
-						.contains(comparable);
+		return inOperands().contains(sameScale(comparable));
+	}
+
+	/**
+	 * @return the in operands as they are compared, kept until the operands or the case sensitivity change,
+	 * a filter otherwise creating them for every value it is asked about
+	 */
+	private Set<Object> inOperands() {
+		Set<T> in = operands.in.get();
+		boolean sensitive = caseSensitive.is();
+		InOperands current = inOperands;
+		if (current == null || current.in != in || current.caseSensitive != sensitive) {
+			current = new InOperands(in, sensitive);
+			inOperands = current;
+		}
+
+		return current.comparable;
 	}
 
 	private boolean isNotIn(@Nullable Comparable<T> comparable) {
@@ -506,6 +520,21 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private static <V> @Nullable V sameOffset(@Nullable V value) {
 		if (value instanceof OffsetDateTime) {
 			return (V) ((OffsetDateTime) value).withOffsetSameInstant(ZoneOffset.UTC);
+		}
+
+		return value;
+	}
+
+	/**
+	 * A {@link BigDecimal} equals only one of the same scale, 1.5 not being equal to 1.50, which matters where values
+	 * are looked up in a set and not compared, the in operands.
+	 * @param value the value
+	 * @param <V> the value type
+	 * @return the value without trailing zeros if it's a BigDecimal, otherwise unchanged
+	 */
+	private static <V> @Nullable V sameScale(@Nullable V value) {
+		if (value instanceof BigDecimal) {
+			return (V) ((BigDecimal) value).stripTrailingZeros();
 		}
 
 		return value;
@@ -674,6 +703,23 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		@Override
 		public int hashCode() {
 			return Objects.hash(operator, enabled, caseSensitive, wildcard, equal, in, upper, lower);
+		}
+	}
+
+	private static final class InOperands {
+
+		// the set the operands returned, the same one until they change
+		private final Set<?> in;
+		private final boolean caseSensitive;
+		private final Set<Object> comparable;
+
+		private InOperands(Set<?> in, boolean caseSensitive) {
+			this.in = in;
+			this.caseSensitive = caseSensitive;
+			this.comparable = new HashSet<>(in.size());
+			for (Object operand : in) {
+				comparable.add(sameScale(sameOffset(caseSensitive ? operand : stringOrCharacterToLowerCase(operand))));
+			}
 		}
 	}
 

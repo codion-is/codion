@@ -28,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.Month;
@@ -1451,6 +1452,44 @@ public class DefaultConditionModelTest {
 		condition.operands().upper().clear();
 		assertFalse(condition.enabled().is());
 		assertThrows(NullPointerException.class, () -> condition.change(null));
+	}
+
+	@Test
+	void inComparesValuesNotTheirForm() {
+		// a BigDecimal as an entity holds it, without trailing zeros, the operand as typed
+		ConditionModel<BigDecimal> decimal = ConditionModel.builder()
+						.type(BigDecimal.class)
+						.build();
+		decimal.set().equalTo(new BigDecimal("1.50"));
+		assertTrue(decimal.accepts(new BigDecimal("1.5")));
+		decimal.set().in(new BigDecimal("1.50"), new BigDecimal("0.000"));
+		assertTrue(decimal.accepts(new BigDecimal("1.5")));
+		assertTrue(decimal.accepts(new BigDecimal("1.500")));
+		assertTrue(decimal.accepts(BigDecimal.ZERO));
+		assertFalse(decimal.accepts(new BigDecimal("1.51")));
+		decimal.set().notIn(new BigDecimal("1.50"));
+		assertFalse(decimal.accepts(new BigDecimal("1.5")));
+		assertTrue(decimal.accepts(new BigDecimal("1.51")));
+
+		// the operands as compared follow the operands and the case sensitivity
+		decimal.set().in(new BigDecimal("2"));
+		assertFalse(decimal.accepts(new BigDecimal("1.5")));
+		assertTrue(decimal.accepts(new BigDecimal("2.0")));
+		decimal.operands().in().add(new BigDecimal("1.5"));
+		assertTrue(decimal.accepts(new BigDecimal("1.5")));
+		decimal.operands().in().remove(new BigDecimal("2"));
+		assertFalse(decimal.accepts(new BigDecimal("2.0")));
+		ConditionModel<String> string = ConditionModel.builder()
+						.type(String.class)
+						.caseSensitive(false)
+						.build();
+		string.set().in("Brazil");
+		assertTrue(string.accepts("brazil"));
+		string.caseSensitive().set(true);
+		assertFalse(string.accepts("brazil"));
+		assertTrue(string.accepts("Brazil"));
+		string.caseSensitive().set(false);
+		assertTrue(string.accepts("BRAZIL"));
 	}
 
 	@Test
