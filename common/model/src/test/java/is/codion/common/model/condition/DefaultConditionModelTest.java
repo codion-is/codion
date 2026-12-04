@@ -22,6 +22,7 @@ import is.codion.common.model.condition.ConditionModel.Operands;
 import is.codion.common.model.condition.ConditionModel.Wildcard;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.Operator;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
 import java.time.OffsetDateTime;
@@ -1569,6 +1571,51 @@ public class DefaultConditionModelTest {
 		assertTrue(character.accepts('A'));
 		assertTrue(character.accepts('a'));
 		assertFalse(character.accepts('c'));
+	}
+
+	@Test
+	void defaultDateTimePattern() {
+		// the pattern each temporal type is displayed in by default, none for other types
+		assertEquals(LocaleDateTimePattern.DATE_PATTERN.get(),
+						ConditionModel.builder().type(LocalDate.class).build().dateTimePattern().orElse(null));
+		assertEquals(LocaleDateTimePattern.TIME_PATTERN.get(),
+						ConditionModel.builder().type(LocalTime.class).build().dateTimePattern().orElse(null));
+		assertEquals(LocaleDateTimePattern.DATE_TIME_PATTERN.get(),
+						ConditionModel.builder().type(LocalDateTime.class).build().dateTimePattern().orElse(null));
+		assertEquals(LocaleDateTimePattern.DATE_TIME_PATTERN.get(),
+						ConditionModel.builder().type(OffsetDateTime.class).build().dateTimePattern().orElse(null));
+		assertFalse(ConditionModel.builder().type(String.class).build().dateTimePattern().isPresent());
+
+		// a date is compared as it is, without or with a pattern, one with a time included
+		LocalDate date = LocalDate.of(2026, 1, 1);
+		ConditionModel<LocalDate> condition = ConditionModel.builder()
+						.type(LocalDate.class)
+						.build();
+		condition.set().equalTo(date);
+		assertTrue(accepts(condition, date));
+		assertFalse(accepts(condition, date.plusDays(1)));
+		condition.set().between(date, date.plusDays(2));
+		assertTrue(accepts(condition, date.plusDays(1)));
+		ConditionModel<LocalDate> withTime = ConditionModel.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("yyyy-MM-dd HH:mm:ss")
+						.build();
+		withTime.set().equalTo(date);
+		assertTrue(accepts(withTime, date));
+
+		// a date and time to the minute by default, as it is displayed
+		ConditionModel<LocalDateTime> dateTime = ConditionModel.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("yyyy-MM-dd HH:mm")
+						.build();
+		dateTime.set().equalTo(date.atTime(10, 15));
+		assertTrue(accepts(dateTime, date.atTime(10, 15, 30)));
+	}
+
+	// LocalDate and LocalDateTime are Comparable to their chronology's types, not to themselves,
+	// which accepts(Comparable<T>) refuses without a cast
+	private static <T> boolean accepts(ConditionModel<T> condition, Object value) {
+		return condition.accepts((Comparable<T>) value);
 	}
 
 	@Test

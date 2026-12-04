@@ -488,6 +488,12 @@ public interface ConditionModel<T> {
 		Builder<T> format(@Nullable Format format);
 
 		/**
+		 * The pattern a date/time value is entered and displayed in, a value being compared at the precision of its pattern,
+		 * 10:15:30 being equal to 10:15 with a pattern to the minute. Defaults to
+		 * {@link is.codion.common.utilities.format.LocaleDateTimePattern#DATE_PATTERN} for a {@link java.time.LocalDate},
+		 * {@link is.codion.common.utilities.format.LocaleDateTimePattern#TIME_PATTERN} for a {@link java.time.LocalTime},
+		 * {@link is.codion.common.utilities.format.LocaleDateTimePattern#DATE_TIME_PATTERN} for a {@link java.time.LocalDateTime}
+		 * and an {@link java.time.OffsetDateTime}, and none for other types.
 		 * @param dateTimePattern the date/time format pattern to use in case of a date/time value
 		 * @return this builder instance
 		 */

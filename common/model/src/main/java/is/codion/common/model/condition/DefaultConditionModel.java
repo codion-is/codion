@@ -30,6 +30,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.text.Format;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.Temporal;
@@ -314,7 +317,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private Temporal adjustTemporal(Temporal value) {
-		if (dateTimePattern == null || dateTimePattern.contains("SSS")) {
+		// a date has no time to leave out, whatever the pattern
+		if (dateTimePattern == null || dateTimePattern.contains("SSS") || !value.isSupported(MILLI_OF_SECOND)) {
 			return value;
 		}
 		else if (dateTimePattern.contains("ss")) {//second
@@ -830,12 +834,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		private Operator operator = Operator.EQUAL;
 		private Operands<T> operands = new Operands<T>() {};
 		private @Nullable Format format;
-		private @Nullable String dateTimePattern = LocaleDateTimePattern.builder()
-						.delimiterDash()
-						.yearFourDigits()
-						.hoursMinutesSeconds()
-						.build()
-						.dateTimePattern();
+		private @Nullable String dateTimePattern;
 		private @Nullable String caption;
 		private boolean caseSensitive = CASE_SENSITIVE.getOrThrow();
 		private boolean autoEnable = AUTO_ENABLE.getOrThrow();
@@ -843,6 +842,22 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		private DefaultBuilder(Class<T> valueType) {
 			this.valueType = requireNonNull(valueType);
 			this.operators = defaultOperators(valueType);
+			this.dateTimePattern = defaultDateTimePattern(valueType);
+		}
+
+		// The patterns a temporal value is displayed in by default, a value being compared as it is displayed
+		private static @Nullable String defaultDateTimePattern(Class<?> valueType) {
+			if (valueType.equals(LocalDate.class)) {
+				return LocaleDateTimePattern.DATE_PATTERN.getOrThrow();
+			}
+			if (valueType.equals(LocalTime.class)) {
+				return LocaleDateTimePattern.TIME_PATTERN.getOrThrow();
+			}
+			if (valueType.equals(LocalDateTime.class) || valueType.equals(OffsetDateTime.class)) {
+				return LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow();
+			}
+
+			return null;
 		}
 
 		private static List<Operator> defaultOperators(Class<?> valueType) {
