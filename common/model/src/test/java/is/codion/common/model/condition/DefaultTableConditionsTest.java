@@ -59,4 +59,33 @@ public final class DefaultTableConditionsTest {
 		assertTrue(two.enabled().is());
 		assertFalse(three.enabled().is());
 	}
+
+	@Test
+	void clearLeavesLocked() {
+		Map<String, ConditionModel<?>> conditions = new HashMap<>();
+		ConditionModel<String> one = ConditionModel.builder().type(String.class).build();
+		conditions.put("one", one);
+		ConditionModel<String> two = ConditionModel.builder().type(String.class).build();
+		conditions.put("two", two);
+		ConditionModel<String> three = ConditionModel.builder().type(String.class).build();
+		conditions.put("three", three);
+		DefaultTableConditions<String> model = new DefaultTableConditions<>(conditions);
+		one.set().equalTo("one");
+		two.set().equalTo("two");
+		three.set().equalTo("three");
+		two.locked().set(true);
+
+		// the locked one left as it is, each of the others cleared, whichever comes first
+		model.clear();
+		assertFalse(one.enabled().is());
+		assertNull(one.operands().equal().get());
+		assertTrue(two.enabled().is());
+		assertEquals("two", two.operands().equal().get());
+		assertFalse(three.enabled().is());
+		assertNull(three.operands().equal().get());
+
+		two.locked().set(false);
+		model.clear();
+		assertFalse(two.enabled().is());
+	}
 }

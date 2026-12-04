@@ -58,6 +58,8 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 		conditions.entrySet().stream()
 						.filter(entry -> !persist.contains(entry.getKey()))
 						.map(Map.Entry::getValue)
+						// a locked condition refuses to be cleared, which would leave the ones after it as they were
+						.filter(condition -> !condition.locked().is())
 						.forEach(ConditionModel::clear);
 	}
 

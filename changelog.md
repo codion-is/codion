@@ -5,6 +5,7 @@ Codion Change Log
 ### is.codion.common.model
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared by its instant, as a query condition compares it, where equal, in and the between operators refused a value of the same instant in another offset, a filter on a value typed in a time zone other than the one the database returns its values in accepting nothing.
 - ConditionModel.change() added, performing changes to the operator, the operands and the states as a single change to the condition, changed() notified once, the condition not enabled or disabled automatically by them.
+- TableConditions.clear() bug fixed, a locked condition model is now left as it is, as a persistent one, where clearing threw IllegalStateException on reaching it, the condition models after it left as they were, which the Clear control of a condition panel ran into.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain

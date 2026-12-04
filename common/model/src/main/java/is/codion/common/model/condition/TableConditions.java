@@ -50,7 +50,8 @@ public interface TableConditions<C> {
 
 	/**
 	 * Clears the search state of all non-persistent condition models, disables them and
-	 * resets the operator to its initial one.
+	 * resets the operator to its initial one. A {@link ConditionModel#locked() locked} condition model
+	 * is left as it is, as a persistent one.
 	 * @see #persist()
 	 */
 	void clear();
