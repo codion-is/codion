@@ -402,6 +402,7 @@ public final class TestDomain extends DomainModel {
 		Column<LocalDateTime> DATE_TIME_HH_MM = TYPE.localDateTimeColumn("date_time_hh_mm");
 		Column<LocalDateTime> DATE_TIME_HH_MM_SS = TYPE.localDateTimeColumn("date_time_hh_mm_ss");
 		Column<LocalDateTime> DATE_TIME_HH_MM_SS_SSS = TYPE.localDateTimeColumn("date_time_hh_mm_ss_sss");
+		Column<LocalDateTime> DATE_TIME_DATE = TYPE.localDateTimeColumn("date_time_date");
 	}
 
 	EntityDefinition dateTimeTest() {
@@ -426,7 +427,10 @@ public final class TestDomain extends DomainModel {
 														.dateTimePattern("dd-MM-yyyy HH:mm.ss"),
 										DateTimeTest.DATE_TIME_HH_MM_SS_SSS.as()
 														.column()
-														.dateTimePattern("dd-MM-yyyy HH:mm.ss.SSS"))
+														.dateTimePattern("dd-MM-yyyy HH:mm.ss.SSS"),
+										DateTimeTest.DATE_TIME_DATE.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy"))
 						.build();
 	}
 

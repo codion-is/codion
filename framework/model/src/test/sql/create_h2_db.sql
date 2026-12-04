@@ -79,5 +79,32 @@ VALUES (8, 'KING', 'PRESIDENT', NULL, '1981-11-17', 5000, NULL, 10, 'LONG CHAR D
 
 commit;
 
+create schema domain;
+
+-- Times and timestamps finer than the patterns they are displayed in, each row the same time in every column
+create table domain.date_time_test (
+  id int primary key,
+  time_hh_mm time(3),
+  time_hh_mm_ss time(3),
+  time_hh_mm_ss_sss time(3),
+  date_time_hh_mm timestamp(3),
+  date_time_hh_mm_ss timestamp(3),
+  date_time_hh_mm_ss_sss timestamp(3),
+  date_time_date timestamp(3)
+);
+
+insert into domain.date_time_test
+select id, t, t, t, ts, ts, ts, ts
+from (values (1, time '10:15:00', timestamp '2026-01-01 10:15:00'),
+  (2, time '10:15:30', timestamp '2026-01-01 10:15:30'),
+  (3, time '10:15:30.500', timestamp '2026-01-01 10:15:30.500'),
+  (4, time '10:16:00', timestamp '2026-01-01 10:16:00'),
+  (5, time '23:59:30', timestamp '2026-01-01 23:59:30'),
+  (6, time '23:59:59.900', timestamp '2026-01-01 23:59:59.900'),
+  (7, time '00:00:00', timestamp '2026-01-02 00:00:00'),
+  (8, null, null)) as v(id, t, ts);
+
+commit;
+
 create user scott password 'tiger';
 alter user scott admin true;

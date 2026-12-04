@@ -39,17 +39,20 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
 import is.codion.framework.domain.entity.condition.Condition;
-import is.codion.framework.domain.entity.condition.Condition.Combination;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,7 +64,6 @@ import java.util.function.Supplier;
 import static is.codion.common.model.condition.TableConditions.tableConditions;
 import static is.codion.framework.domain.entity.condition.Condition.all;
 import static is.codion.framework.domain.entity.condition.Condition.combination;
-import static java.time.temporal.ChronoUnit.*;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
@@ -248,6 +250,10 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private <T> Condition columnCondition(ConditionModel<T> conditionModel, Attribute<?> identifier) {
 		Column<T> column = (Column<T>) identifier;
+		ChronoUnit precision = precision(conditionModel, column);
+		if (precision != null) {
+			return temporalCondition(conditionModel, column, precision);
+		}
 		Operands<T> operands = conditionModel.operands();
 		switch (conditionModel.operator().getOrThrow()) {
 			case EQUAL:
@@ -290,10 +296,6 @@ final class DefaultEntityConditions implements EntityConditions {
 		if (column.type().isCharacter()) {
 			return singleCharacterEqualCondition(conditionModel, column, (Character) equalOperand);
 		}
-		if (column.type().isTemporal()) {
-			return temporalEqualCondition(conditionModel, column, (Temporal) equalOperand, false);
-		}
-
 		return column.equalTo(equalOperand);
 	}
 
@@ -308,10 +310,6 @@ final class DefaultEntityConditions implements EntityConditions {
 		if (column.type().isCharacter()) {
 			return negation(singleCharacterNotEqualCondition(conditionModel, column, (Character) equalOperand), column);
 		}
-		if (column.type().isTemporal()) {
-			return negation(temporalEqualCondition(conditionModel, column, (Temporal) equalOperand, true), column);
-		}
-
 		return negation(column.notEqualTo(equalOperand), column);
 	}
 
@@ -345,58 +343,179 @@ final class DefaultEntityConditions implements EntityConditions {
 		return conditionModel.caseSensitive().is() ? column.notEqualTo((T) value) : (ColumnCondition<T>) column.notEqualToIgnoreCase(value);
 	}
 
-	private static <T> Condition temporalEqualCondition(ConditionModel<T> conditionModel, Column<T> column,
-																											Temporal value, boolean notEqual) {
-		String dateTimePattern = conditionModel.dateTimePattern().orElse(null);
-		if (dateTimePattern != null && containsTime(column.type())) {
-			// we assume the Temporal value is the result of parsing with the given dateTimePattern
-			Temporal upperBound = createTemporalUpperBound(value, dateTimePattern);
-			if (upperBound != null) {
-				return temporalEqualIntervalCondition(column, (T) value, notEqual, (T) upperBound);
-			}
+	/**
+	 * A time or a date and time displayed in a pattern coarser than its values is compared as it is displayed, the way
+	 * {@link ConditionModel#accepts(Comparable)} compares it: what the pattern does not show is left out of the operands,
+	 * and a value matches an operand when it is within the period the operand stands for, a minute for a pattern to the
+	 * minute. Each operator is written in terms of the start and the end of the periods of its operands.
+	 */
+	private <T> Condition temporalCondition(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
+		Operands<T> operands = conditionModel.operands();
+		switch (conditionModel.operator().getOrThrow()) {
+			case EQUAL:
+				return operands.equal().optional()
+								.map(equal -> period(column, equal, precision).within())
+								.orElseGet(column::isNull);
+			case NOT_EQUAL:
+				return operands.equal().optional()
+								.map(equal -> negation(period(column, equal, precision).outside(), column))
+								.orElseGet(column::isNotNull);
+			case LESS_THAN:
+				return period(column, operands.upper().getOrThrow(), precision).before();
+			case LESS_THAN_OR_EQUAL:
+				return period(column, operands.upper().getOrThrow(), precision).through();
+			case GREATER_THAN:
+				return period(column, operands.lower().getOrThrow(), precision).after();
+			case GREATER_THAN_OR_EQUAL:
+				return period(column, operands.lower().getOrThrow(), precision).from();
+			case BETWEEN:
+			case BETWEEN_EXCLUSIVE:
+			case NOT_BETWEEN:
+			case NOT_BETWEEN_EXCLUSIVE:
+				return temporalBetweenCondition(conditionModel, column, precision);
+			case IN:
+				return temporalInCondition(conditionModel, column, precision);
+			case NOT_IN:
+				return temporalNotInCondition(conditionModel, column, precision);
+			default:
+				throw new IllegalArgumentException("Unknown operator: " + conditionModel.operator().get());
 		}
-
-		return notEqual ? column.notEqualTo((T) value) : column.equalTo((T) value);
 	}
 
-	private static <T> Combination temporalEqualIntervalCondition(Column<T> column, T value, boolean notEqual, T upperBound) {
-		return notEqual ?
-						Condition.or(column.lessThan(value), column.greaterThanOrEqualTo(upperBound)) :
-						Condition.and(column.greaterThanOrEqualTo(value), column.lessThan(upperBound));
+	private <T> Condition temporalBetweenCondition(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
+		T lowerOperand = conditionModel.operands().lower().get();
+		T upperOperand = conditionModel.operands().upper().get();
+		Period<T> lower = lowerOperand == null ? null : period(column, lowerOperand, precision);
+		Period<T> upper = upperOperand == null ? null : period(column, upperOperand, precision);
+		switch (conditionModel.operator().getOrThrow()) {
+			case BETWEEN:
+				if (lower == null || upper == null) {
+					return lower == null && upper == null ? column.between(null, null) : lower == null ? upper.through() : lower.from();
+				}
+				return Condition.and(lower.from(), upper.through());
+			case BETWEEN_EXCLUSIVE:
+				if (lower == null || upper == null) {
+					return lower == null && upper == null ? column.betweenExclusive(null, null) : lower == null ? upper.before() : lower.after();
+				}
+				return Condition.and(lower.after(), upper.before());
+			case NOT_BETWEEN:
+				// the complement of BETWEEN, a missing bound included
+				if (lower == null || upper == null) {
+					return negation(lower == null && upper == null ? column.notBetween(null, null) : lower == null ? upper.after() : lower.before(), column);
+				}
+				return negation(Condition.or(lower.before(), upper.after()), column);
+			default:
+				// the complement of BETWEEN_EXCLUSIVE, a missing bound included
+				if (lower == null || upper == null) {
+					return negation(lower == null && upper == null ? column.notBetweenExclusive(null, null) : lower == null ? upper.from() : lower.through(), column);
+				}
+				return negation(Condition.or(lower.through(), upper.from()), column);
+		}
 	}
 
-	private static @Nullable Temporal createTemporalUpperBound(Temporal value, String dateTimePattern) {
-		Temporal upperBound = temporalUpperBound(value, dateTimePattern);
-		if (upperBound != null && wrapsAroundMidnight(value, upperBound)) {
-			return null;// the resulting interval would match nothing, fall back to plain equality
+	private static <T> Condition temporalInCondition(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
+		List<Condition> within = periods(conditionModel, column, precision).stream()
+						.map(Period::within)
+						.collect(toList());
+		if (within.isEmpty()) {
+			return column.isNull();
 		}
 
-		return upperBound;
+		return within.size() == 1 ? within.get(0) : Condition.or(within);
 	}
 
-	private static @Nullable Temporal temporalUpperBound(Temporal value, String dateTimePattern) {
-		if (dateTimePattern.contains("SSS")) {//millisecond
-			return null;// no need, same precision as column
-		}
-		else if (dateTimePattern.contains("ss")) {
-			return value.plus(1, SECONDS);
-		}
-		else if (dateTimePattern.contains("mm")) {
-			return value.plus(1, MINUTES);
-		}
-		else if (dateTimePattern.contains("HH")) {
-			return value.plus(1, HOURS);
+	private <T> Condition temporalNotInCondition(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
+		List<Condition> outside = periods(conditionModel, column, precision).stream()
+						.map(Period::outside)
+						.collect(toList());
+		if (outside.isEmpty()) {
+			return column.isNotNull();
 		}
 
-		return null;
+		return negation(outside.size() == 1 ? outside.get(0) : Condition.and(outside), column);
+	}
+
+	// The periods of the in operands, those of the same period once
+	private static <T> Collection<Period<T>> periods(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
+		Map<Object, Period<T>> periods = new LinkedHashMap<>();
+		for (T operand : conditionModel.operands().in().get()) {
+			Period<T> period = period(column, operand, precision);
+			periods.putIfAbsent(period.start, period);
+		}
+
+		return periods.values();
+	}
+
+	private static <T> Period<T> period(Column<T> column, T operand, ChronoUnit precision) {
+		Temporal start = truncate((Temporal) operand, precision);
+		Temporal end = start.plus(1, precision);
+		// A time is the only temporal type reaching here which wraps around on plus(), 23:59 plus a minute being 00:00,
+		// its period then being the last of the day, with no end
+		boolean lastOfDay = start instanceof LocalTime && !((LocalTime) end).isAfter((LocalTime) start);
+
+		return new Period<>(column, (T) start, lastOfDay ? null : (T) end);
+	}
+
+	private static Temporal truncate(Temporal temporal, ChronoUnit precision) {
+		if (temporal instanceof LocalTime) {
+			return ((LocalTime) temporal).truncatedTo(precision);
+		}
+		if (temporal instanceof LocalDateTime) {
+			return ((LocalDateTime) temporal).truncatedTo(precision);
+		}
+
+		return ((OffsetDateTime) temporal).truncatedTo(precision);
 	}
 
 	/**
-	 * {@link java.time.LocalTime} is the only temporal type reaching here which wraps around on plus(),
-	 * 23:59:59 plus one second being 00:00:00.
+	 * @return the unit of the periods the given condition compares by, null if it compares the values as they are,
+	 * not being a time or a date and time, or its pattern displaying all of the value
 	 */
-	private static boolean wrapsAroundMidnight(Temporal value, Temporal upperBound) {
-		return value instanceof LocalTime && !((LocalTime) upperBound).isAfter((LocalTime) value);
+	private static <T> @Nullable ChronoUnit precision(ConditionModel<T> conditionModel, Column<T> column) {
+		if (!containsTime(column.type())) {
+			return null;
+		}
+		ChronoUnit precision = precision(conditionModel.dateTimePattern().orElse(null));
+		// a time displayed as none at all is left as it is, a date and time displayed as a date compared as one
+		return precision == ChronoUnit.DAYS && column.type().isLocalTime() ? null : precision;
+	}
+
+	/**
+	 * Note that {@code DefaultConditionModel} reads a pattern the same way, for {@link ConditionModel#accepts(Comparable)}.
+	 * @param dateTimePattern the pattern
+	 * @return the smallest unit of time the pattern displays, days if it displays no time,
+	 * null if there is no pattern or it displays fractions of a second, nothing then being left out
+	 */
+	private static @Nullable ChronoUnit precision(@Nullable String dateTimePattern) {
+		if (dateTimePattern == null) {
+			return null;
+		}
+		// without the quoted literals, which may contain any letter
+		String letters = dateTimePattern.replaceAll("'[^']*'", "");
+		if (containsAny(letters, "SnN")) {
+			return null;
+		}
+		if (containsAny(letters, "s")) {
+			return ChronoUnit.SECONDS;
+		}
+		if (containsAny(letters, "m")) {
+			return ChronoUnit.MINUTES;
+		}
+		if (containsAny(letters, "HhKk")) {
+			return ChronoUnit.HOURS;
+		}
+
+		return ChronoUnit.DAYS;
+	}
+
+	private static boolean containsAny(String string, String characters) {
+		for (int i = 0; i < characters.length(); i++) {
+			if (string.indexOf(characters.charAt(i)) >= 0) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static <T> boolean containsTime(Attribute.DataType<T> type) {
@@ -504,6 +623,53 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private static boolean containsWildcards(@Nullable String value) {
 		return value != null && (value.contains("%") || value.contains("_"));
+	}
+
+	/**
+	 * The period an operand stands for, from its start up to its end, which the last period of the day of a time does not have.
+	 * A value is at the operand when it is within the period, before it when before its start and after it when at or after its end.
+	 */
+	private static final class Period<T> {
+
+		private final Column<T> column;
+		private final T start;
+		private final @Nullable T end;
+
+		private Period(Column<T> column, T start, @Nullable T end) {
+			this.column = column;
+			this.start = start;
+			this.end = end;
+		}
+
+		// before the operand
+		private Condition before() {
+			return column.lessThan(start);
+		}
+
+		// at the operand or after it
+		private Condition from() {
+			return column.greaterThanOrEqualTo(start);
+		}
+
+		// at the operand or before it, which every value is at the last period of the day
+		private Condition through() {
+			return end == null ? column.isNotNull() : column.lessThan(end);
+		}
+
+		// after the operand, which no value is at the last period of the day
+		private Condition after() {
+			return end == null ? Condition.and(column.lessThan(start), column.greaterThan(start)) : column.greaterThanOrEqualTo(end);
+		}
+
+		// at the operand
+		private Condition within() {
+			return end == null ? from() : Condition.and(from(), column.lessThan(end));
+		}
+
+		// not at the operand
+		private Condition outside() {
+			return end == null ? before() : Condition.or(before(), column.greaterThanOrEqualTo(end));
+		}
 	}
 
 	static final class DefaultBuilder implements Builder {

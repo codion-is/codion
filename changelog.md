@@ -30,6 +30,7 @@ Codion Change Log
 ### is.codion.framework.model
 - ForeignKeyConditionModel bug fixed, a referenced entity updated or deleted elsewhere, or a linked master condition changing, no longer enables a condition the user has disabled, the operands being kept up to date leaving the condition enabled or disabled as it was. A condition whose operator is left without the operand it had is now disabled, whether it auto enables or not, where one not auto enabling became a condition on null.
 - ForeignKeyConditionModel bug fixed, a locked condition now keeps its operands when a referenced entity is deleted or a linked master condition changes, where removing them threw IllegalStateException, from the delete of the entity elsewhere or the master condition being set, an updated entity now replaced in a locked condition when its key changed as well.
+- EntityConditions.where(), a condition on a time or a date and time displayed in a pattern coarser than its values is now compared as displayed by every operator, as ConditionModel.accepts() compares it, where only equal and not equal were, less than or equal to 10:15 with a pattern to the minute leaving out the values of 10:15:30, in matching 10:15:00 alone. A date and time displayed as a date is now compared as one, and equal to the last minute of the day now selects the values within it, where it selected only that of its first instant.
 
 ## 0.18.96
 ### is.codion.common.reactive

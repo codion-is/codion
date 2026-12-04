@@ -27,6 +27,7 @@ import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Attribute;
+import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.model.test.TestDomain;
 import is.codion.framework.model.test.TestDomain.DateTimeTest;
@@ -36,14 +37,21 @@ import is.codion.framework.model.test.TestDomain.Employee;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Set;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultEntityConditionsTest {
@@ -614,14 +622,15 @@ public class DefaultEntityConditionsTest {
 						.build();
 		EntityDefinition entityDefinition = CONNECTION.entities().definition(DateTimeTest.TYPE);
 
-		//the last second of the day, the interval upper bound would wrap to 00:00:00,
-		//yielding an interval matching nothing, so plain equality is used instead
+		//the last second of the day, a period without an end, 00:00:00 not being after it
 		ConditionModel<LocalTime> timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS);
 		timeConditionModel.set().equalTo(LocalTime.of(23, 59, 59));
 		Condition where = condition.where();
-		assertEquals("time_hh_mm_ss = ?", where.string(entityDefinition));
+		assertEquals("time_hh_mm_ss >= ?", where.string(entityDefinition));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalTime.of(23, 59, 59), where.values().get(0));
+		// 23:59:59.900
+		assertEquals(1, CONNECTION.count(Count.where(where)));
 
 		//the last minute of the day likewise
 		condition = EntityConditions.builder()
@@ -631,7 +640,117 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM);
 		timeConditionModel.set().equalTo(LocalTime.of(23, 59));
 		where = condition.where();
-		assertEquals("time_hh_mm = ?", where.string(entityDefinition));
+		assertEquals("time_hh_mm >= ?", where.string(entityDefinition));
+		// 23:59:30 and 23:59:59.900
+		assertEquals(2, CONNECTION.count(Count.where(where)));
+		timeConditionModel.set().notEqualTo(LocalTime.of(23, 59));
+		// the complement, the row without a time included
+		assertEquals(6, CONNECTION.count(Count.where(condition.where())));
+	}
+
+	@Test
+	void temporalConditionsAsDisplayed() {
+		// 10:15:00, 10:15:30, 10:15:30.500, 10:16:00, 23:59:30, 23:59:59.900, 00:00:00 the next day, and a row without
+		List<Entity> rows = CONNECTION.select(Condition.all(DateTimeTest.TYPE));
+		assertEquals(8, rows.size());
+
+		// a pattern to the minute, the values to the millisecond: compared as displayed
+		EntityConditions conditions = EntityConditions.builder()
+						.entityType(DateTimeTest.TYPE)
+						.connection(CONNECTION)
+						.build();
+		ConditionModel<LocalDateTime> minutes = conditions.get(DateTimeTest.DATE_TIME_HH_MM);
+		LocalDate date = LocalDate.of(2026, 1, 1);
+		minutes.set().lessThanOrEqualTo(date.atTime(10, 15));
+		assertEquals(3, CONNECTION.count(Count.where(conditions.where())));
+		minutes.set().greaterThan(date.atTime(10, 15));
+		assertEquals(4, CONNECTION.count(Count.where(conditions.where())));
+		minutes.set().between(date.atTime(10, 15), date.atTime(10, 15));
+		assertEquals(3, CONNECTION.count(Count.where(conditions.where())));
+		minutes.set().in(date.atTime(10, 15), date.atTime(23, 59));
+		assertEquals(5, CONNECTION.count(Count.where(conditions.where())));
+		minutes.set().notIn(date.atTime(10, 15), date.atTime(23, 59));
+		assertEquals(3, CONNECTION.count(Count.where(conditions.where())));
+		// an operand finer than the pattern, the minute it is in
+		minutes.set().equalTo(date.atTime(10, 15, 45));
+		assertEquals(3, CONNECTION.count(Count.where(conditions.where())));
+		minutes.clear();
+		// a date and time displayed as a date
+		ConditionModel<LocalDateTime> days = conditions.get(DateTimeTest.DATE_TIME_DATE);
+		days.set().equalTo(date.atStartOfDay());
+		assertEquals(6, CONNECTION.count(Count.where(conditions.where())));
+		days.set().greaterThan(date.atTime(12, 0));
+		assertEquals(1, CONNECTION.count(Count.where(conditions.where())));
+
+		// and every operator, on every pattern, the query against the filter, row for row
+		List<LocalTime> times = rows.stream()
+						.map(row -> row.get(DateTimeTest.TIME_HH_MM_SS_SSS))
+						.filter(Objects::nonNull)
+						.collect(toList());
+		times.add(LocalTime.of(12, 0));
+		List<LocalDateTime> dateTimes = rows.stream()
+						.map(row -> row.get(DateTimeTest.DATE_TIME_HH_MM_SS_SSS))
+						.filter(Objects::nonNull)
+						.collect(toList());
+		dateTimes.add(date.atTime(12, 0));
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS_SSS, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS_SSS, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_DATE, dateTimes, rows);
+	}
+
+	private static <T> void assertTemporalQueryAndFilterAgree(Column<T> column, List<T> operands, List<Entity> rows) {
+		EntityConditions conditions = EntityConditions.builder()
+						.entityType(DateTimeTest.TYPE)
+						.connection(CONNECTION)
+						.build();
+		ConditionModel<T> condition = conditions.get(column);
+		for (T operand : operands) {
+			assertAgree(conditions, condition, column, rows, "equal " + operand, () -> condition.set().equalTo(operand));
+			assertAgree(conditions, condition, column, rows, "not equal " + operand, () -> condition.set().notEqualTo(operand));
+			assertAgree(conditions, condition, column, rows, "less than " + operand, () -> condition.set().lessThan(operand));
+			assertAgree(conditions, condition, column, rows, "less than or equal " + operand, () -> condition.set().lessThanOrEqualTo(operand));
+			assertAgree(conditions, condition, column, rows, "greater than " + operand, () -> condition.set().greaterThan(operand));
+			assertAgree(conditions, condition, column, rows, "greater than or equal " + operand, () -> condition.set().greaterThanOrEqualTo(operand));
+			assertAgree(conditions, condition, column, rows, "in " + operand, () -> condition.set().in(singletonList(operand)));
+			assertAgree(conditions, condition, column, rows, "not in " + operand, () -> condition.set().notIn(singletonList(operand)));
+		}
+		assertAgree(conditions, condition, column, rows, "in all", () -> condition.set().in(operands));
+		assertAgree(conditions, condition, column, rows, "not in the first three", () -> condition.set().notIn(operands.subList(0, 3)));
+		assertAgree(conditions, condition, column, rows, "in none", () -> condition.set().in(emptyList()));
+		assertAgree(conditions, condition, column, rows, "not in none", () -> condition.set().notIn(emptyList()));
+		assertAgree(conditions, condition, column, rows, "is null", () -> condition.set().isNull());
+		assertAgree(conditions, condition, column, rows, "is not null", () -> condition.set().isNotNull());
+		List<T> bounds = new ArrayList<>(operands);
+		bounds.add(null);
+		for (T lower : bounds) {
+			for (T upper : bounds) {
+				if (lower != null || upper != null) {
+					String between = lower + " and " + upper;
+					assertAgree(conditions, condition, column, rows, "between " + between, () -> condition.set().between(lower, upper));
+					assertAgree(conditions, condition, column, rows, "between exclusive " + between, () -> condition.set().betweenExclusive(lower, upper));
+					assertAgree(conditions, condition, column, rows, "not between " + between, () -> condition.set().notBetween(lower, upper));
+					assertAgree(conditions, condition, column, rows, "not between exclusive " + between, () -> condition.set().notBetweenExclusive(lower, upper));
+				}
+			}
+		}
+	}
+
+	private static <T> void assertAgree(EntityConditions conditions, ConditionModel<T> condition, Column<T> column,
+																			List<Entity> rows, String description, Runnable set) {
+		set.run();
+		condition.enabled().set(true);
+		Set<Integer> filter = rows.stream()
+						.filter(row -> condition.accepts((Comparable<T>) row.get(column)))
+						.map(row -> row.get(DateTimeTest.ID))
+						.collect(toSet());
+		Set<Integer> query = CONNECTION.select(conditions.where()).stream()
+						.map(row -> row.get(DateTimeTest.ID))
+						.collect(toSet());
+		assertEquals(filter, query, column + " " + description);
 	}
 
 	@Test
