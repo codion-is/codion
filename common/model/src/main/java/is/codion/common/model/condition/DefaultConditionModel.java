@@ -35,6 +35,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.util.Collection;
 import java.util.HashSet;
@@ -76,6 +77,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private final Class<T> valueType;
 	private final @Nullable Format format;
 	private final @Nullable String dateTimePattern;
+	private final @Nullable ChronoUnit precision;
 	private final List<Operator> operators;
 	private final @Nullable String caption;
 
@@ -105,6 +107,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		this.valueType = builder.valueType;
 		this.format = builder.format;
 		this.dateTimePattern = builder.dateTimePattern;
+		this.precision = precision(builder.dateTimePattern);
 		this.caption = builder.caption;
 		this.caseSensitive = State.builder()
 						.value(builder.caseSensitive)
@@ -316,25 +319,79 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		return operand;
 	}
 
+	/**
+	 * A value is compared as it is displayed, at the precision of the pattern: what the pattern does not show is left out
+	 * of values and operands alike, 10:15:30 being 10:15 with a pattern to the minute.
+	 * @param value the value
+	 * @return the value at the precision of the pattern
+	 */
 	private Temporal adjustTemporal(Temporal value) {
 		// a date has no time to leave out, whatever the pattern
-		if (dateTimePattern == null || dateTimePattern.contains("SSS") || !value.isSupported(MILLI_OF_SECOND)) {
+		if (precision == null || !value.isSupported(NANO_OF_DAY)) {
 			return value;
 		}
-		else if (dateTimePattern.contains("ss")) {//second
-			return value.with(MILLI_OF_SECOND, 0);
+		switch (precision) {
+			case SECONDS:
+				return value.with(NANO_OF_SECOND, 0);
+			case MINUTES:
+				return value.with(SECOND_OF_MINUTE, 0)
+								.with(NANO_OF_SECOND, 0);
+			case HOURS:
+				return value.with(MINUTE_OF_HOUR, 0)
+								.with(SECOND_OF_MINUTE, 0)
+								.with(NANO_OF_SECOND, 0);
+			case DAYS:
+				// a date and time displayed as a date, a time displayed as none at all is left as it is
+				return value.isSupported(EPOCH_DAY) ? value.with(NANO_OF_DAY, 0) : value;
+			default:
+				return value;
 		}
-		else if (dateTimePattern.contains("mm")) {//minute
-			return value.with(SECOND_OF_MINUTE, 0)
-							.with(MILLI_OF_SECOND, 0);
-		}
-		else if (dateTimePattern.contains("HH")) {//hour
-			return value.with(MINUTE_OF_HOUR, 0)
-							.with(SECOND_OF_MINUTE, 0)
-							.with(MILLI_OF_SECOND, 0);
+	}
+
+	private <V> @Nullable V atPrecision(@Nullable V value) {
+		if (value instanceof Temporal) {
+			return (V) adjustTemporal((Temporal) value);
 		}
 
 		return value;
+	}
+
+	/**
+	 * Note that {@code DefaultEntityConditions} in the framework reads a pattern the same way, for a query condition.
+	 * @param dateTimePattern the pattern
+	 * @return the smallest unit of time the pattern displays, days if it displays no time,
+	 * null if there is no pattern or it displays fractions of a second, nothing then being left out
+	 */
+	private static @Nullable ChronoUnit precision(@Nullable String dateTimePattern) {
+		if (dateTimePattern == null) {
+			return null;
+		}
+		// without the quoted literals, which may contain any letter
+		String letters = dateTimePattern.replaceAll("'[^']*'", "");
+		if (containsAny(letters, "SnN")) {
+			return null;
+		}
+		if (containsAny(letters, "s")) {
+			return ChronoUnit.SECONDS;
+		}
+		if (containsAny(letters, "m")) {
+			return ChronoUnit.MINUTES;
+		}
+		if (containsAny(letters, "HhKk")) {
+			return ChronoUnit.HOURS;
+		}
+
+		return ChronoUnit.DAYS;
+	}
+
+	private static boolean containsAny(String string, String characters) {
+		for (int i = 0; i < characters.length(); i++) {
+			if (string.indexOf(characters.charAt(i)) >= 0) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private boolean isEqualWildcard(String value, String equalOperand) {
@@ -508,7 +565,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private @Nullable T equalOperand() {
-		return sameOffset(operands.equal.get());
+		return sameOffset(atPrecision(operands.equal.get()));
 	}
 
 	private @Nullable T upperOperand() {
@@ -521,7 +578,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 
 	// A bound is compared with a value in lower case when the condition is not case sensitive, so in lower case as well
 	private @Nullable T boundOperand(@Nullable T bound) {
-		return sameOffset(caseSensitive.is() ? bound : stringOrCharacterToLowerCase(bound));
+		return sameOffset(atPrecision(caseSensitive.is() ? bound : stringOrCharacterToLowerCase(bound)));
 	}
 
 	/**
@@ -734,7 +791,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 	}
 
-	private static final class InOperands {
+	private final class InOperands {
 
 		// the set the operands returned, the same one until they change
 		private final Set<?> in;
@@ -746,7 +803,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			this.caseSensitive = caseSensitive;
 			this.comparable = new HashSet<>(in.size());
 			for (Object operand : in) {
-				comparable.add(sameScale(sameOffset(caseSensitive ? operand : stringOrCharacterToLowerCase(operand))));
+				comparable.add(sameScale(sameOffset(atPrecision(caseSensitive ? operand : stringOrCharacterToLowerCase(operand)))));
 			}
 		}
 	}

@@ -1612,6 +1612,85 @@ public class DefaultConditionModelTest {
 		assertTrue(accepts(dateTime, date.atTime(10, 15, 30)));
 	}
 
+	@Test
+	void temporalAtPatternPrecision() {
+		LocalDate date = LocalDate.of(2026, 1, 1);
+		// an operand finer than the pattern, set in code, is compared at the precision of the pattern as the values are
+		ConditionModel<LocalDateTime> minutes = ConditionModel.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("yyyy-MM-dd HH:mm")
+						.build();
+		minutes.set().equalTo(date.atTime(10, 15, 30));
+		assertTrue(accepts(minutes, date.atTime(10, 15, 45)));
+		assertTrue(accepts(minutes, date.atTime(10, 15)));
+		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		minutes.set().notEqualTo(date.atTime(10, 15, 30));
+		assertFalse(accepts(minutes, date.atTime(10, 15, 45)));
+		minutes.set().lessThanOrEqualTo(date.atTime(10, 15, 30));
+		assertTrue(accepts(minutes, date.atTime(10, 15, 59)));
+		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		minutes.set().lessThan(date.atTime(10, 15, 30));
+		assertFalse(accepts(minutes, date.atTime(10, 15, 10)));
+		minutes.set().greaterThan(date.atTime(10, 15, 30));
+		assertFalse(accepts(minutes, date.atTime(10, 15, 59)));
+		assertTrue(accepts(minutes, date.atTime(10, 16)));
+		minutes.set().in(date.atTime(10, 15, 30), date.atTime(11, 0, 1));
+		assertTrue(accepts(minutes, date.atTime(10, 15, 10)));
+		assertTrue(accepts(minutes, date.atTime(11, 0, 59)));
+		assertFalse(accepts(minutes, date.atTime(10, 16)));
+		minutes.set().between(date.atTime(10, 15, 30), date.atTime(10, 15, 40));
+		assertTrue(accepts(minutes, date.atTime(10, 15, 5)));
+		assertTrue(accepts(minutes, date.atTime(10, 15, 59)));
+		minutes.set().notBetween(date.atTime(10, 15, 30), date.atTime(10, 15, 40));
+		assertFalse(accepts(minutes, date.atTime(10, 15, 59)));
+
+		// a date and time displayed as a date is compared as one
+		ConditionModel<LocalDateTime> days = ConditionModel.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("yyyy-MM-dd")
+						.build();
+		days.set().equalTo(date.atStartOfDay());
+		assertTrue(accepts(days, date.atTime(10, 15)));
+		assertTrue(accepts(days, date.atTime(23, 59, 59)));
+		assertFalse(accepts(days, date.plusDays(1).atStartOfDay()));
+		days.set().lessThanOrEqualTo(date.atTime(8, 0));
+		assertTrue(accepts(days, date.atTime(23, 59)));
+
+		// the hour as any of its pattern letters, single ones included, quoted text not being pattern letters
+		for (String pattern : asList("yyyy-MM-dd hh a", "yyyy-MM-dd H", "yyyy-MM-dd 'um' HH")) {
+			ConditionModel<LocalDateTime> hours = ConditionModel.builder()
+							.type(LocalDateTime.class)
+							.dateTimePattern(pattern)
+							.build();
+			hours.set().equalTo(date.atTime(10, 0));
+			assertTrue(accepts(hours, date.atTime(10, 15)), pattern);
+			assertFalse(accepts(hours, date.atTime(11, 0)), pattern);
+		}
+		// minutes and seconds as single letters
+		ConditionModel<LocalTime> time = ConditionModel.builder()
+						.type(LocalTime.class)
+						.dateTimePattern("H:m")
+						.build();
+		time.set().equalTo(LocalTime.of(10, 15));
+		assertTrue(time.accepts(LocalTime.of(10, 15, 30)));
+		assertFalse(time.accepts(LocalTime.of(10, 16)));
+		// fractions of a second, nothing left out
+		time = ConditionModel.builder()
+						.type(LocalTime.class)
+						.dateTimePattern("HH:mm:ss.S")
+						.build();
+		time.set().equalTo(LocalTime.of(10, 15, 30));
+		assertFalse(time.accepts(LocalTime.of(10, 15, 30, 500_000_000)));
+		// a time with a pattern displaying none is left as it is
+		time = ConditionModel.builder()
+						.type(LocalTime.class)
+						.dateTimePattern("yyyy-MM-dd")
+						.build();
+		time.set().equalTo(LocalTime.of(10, 15, 30));
+		assertTrue(time.accepts(LocalTime.of(10, 15, 30)));
+		assertFalse(time.accepts(LocalTime.of(10, 15, 31)));
+	}
+
 	// LocalDate and LocalDateTime are Comparable to their chronology's types, not to themselves,
 	// which accepts(Comparable<T>) refuses without a cast
 	private static <T> boolean accepts(ConditionModel<T> condition, Object value) {
