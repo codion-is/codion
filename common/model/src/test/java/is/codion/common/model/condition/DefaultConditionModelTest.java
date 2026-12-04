@@ -269,6 +269,34 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void lockedIncludesWildcardAndAutoEnable() {
+		ConditionModel<String> model = ConditionModel.builder()
+						.type(String.class)
+						.autoEnable(false)
+						.build();
+		model.operands().wildcard().set(Wildcard.PREFIX_AND_POSTFIX);
+		model.set().equalTo("abc");
+		model.enabled().set(false);
+		AtomicInteger notifications = new AtomicInteger();
+		model.changed().addListener(notifications::incrementAndGet);
+		model.locked().set(true);
+
+		// the wildcard is part of the condition
+		assertThrows(IllegalStateException.class, () -> model.operands().wildcard().set(Wildcard.NONE));
+		assertEquals(Wildcard.PREFIX_AND_POSTFIX, model.operands().wildcard().get());
+		// auto enabling would enable it, having an operand
+		assertThrows(IllegalStateException.class, () -> model.autoEnable().set(true));
+		assertFalse(model.autoEnable().is());
+		assertFalse(model.enabled().is());
+		assertEquals(0, notifications.get());
+
+		model.locked().set(false);
+		model.operands().wildcard().set(Wildcard.NONE);
+		model.autoEnable().set(true);
+		assertTrue(model.enabled().is());
+	}
+
+	@Test
 	void multiConditionString() {
 		ConditionModel<String> condition = ConditionModel.builder()
 						.type(String.class).build();

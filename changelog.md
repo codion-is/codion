@@ -7,6 +7,7 @@ Codion Change Log
 - ConditionModel.change() added, performing changes to the operator, the operands and the states as a single change to the condition, changed() notified once, the condition not enabled or disabled automatically by them.
 - TableConditions.clear() bug fixed, a locked condition model is now left as it is, as a persistent one, where clearing threw IllegalStateException on reaching it, the condition models after it left as they were, which the Clear control of a condition panel ran into.
 - ConditionModel.SetCondition bug fixed, a method setting an operator which is not available now leaves the condition as it was, where the operand was set before the operator was refused, set().isNotNull() on a boolean condition leaving it as is null.
+- ConditionModel.locked() bug fixed, the wildcard and autoEnable() are now locked with the rest of the condition, where setting the wildcard changed a locked condition, and setting autoEnable() threw IllegalStateException after it had changed, when the condition had an operand to be enabled by.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain

@@ -148,6 +148,9 @@ public interface ConditionModel<T> {
 	Optional<String> caption();
 
 	/**
+	 * A locked condition can not be changed: {@link #enabled()}, the {@link #operator()}, the {@link #operands()},
+	 * their wildcard included, {@link #caseSensitive()} and {@link #autoEnable()} each refuse a change with an
+	 * {@link IllegalStateException}, as {@link #set()}, {@link #change(Runnable)} and {@link #clear()} then do.
 	 * @return the {@link State} controlling the locked status
 	 */
 	State locked();

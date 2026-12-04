@@ -518,7 +518,9 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		operands.in.locked().set(locked);
 		operands.upper.locked().set(locked);
 		operands.lower.locked().set(locked);
+		operands.wildcard.locked().set(locked);
 		caseSensitive.value().locked().set(locked);
+		autoEnable.value().locked().set(locked);
 	}
 
 	/**
