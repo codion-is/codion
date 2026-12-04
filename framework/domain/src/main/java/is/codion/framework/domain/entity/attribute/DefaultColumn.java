@@ -160,22 +160,22 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 	}
 
 	@Override
-	public ColumnCondition<String> inIgnoreCase(String... values) {
+	public ColumnCondition<T> inIgnoreCase(T... values) {
 		return conditions(this).inIgnoreCase(values);
 	}
 
 	@Override
-	public ColumnCondition<String> notInIgnoreCase(String... values) {
+	public ColumnCondition<T> notInIgnoreCase(T... values) {
 		return conditions(this).notInIgnoreCase(values);
 	}
 
 	@Override
-	public ColumnCondition<String> inIgnoreCase(Collection<String> values) {
+	public ColumnCondition<T> inIgnoreCase(Collection<? extends T> values) {
 		return conditions(this).inIgnoreCase(values);
 	}
 
 	@Override
-	public ColumnCondition<String> notInIgnoreCase(Collection<String> values) {
+	public ColumnCondition<T> notInIgnoreCase(Collection<? extends T> values) {
 		return conditions(this).notInIgnoreCase(values);
 	}
 

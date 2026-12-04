@@ -52,7 +52,7 @@ public final class TestDomain extends DomainModel {
 
 	public TestDomain() {
 		super(DOMAIN);
-		add(master(), detail(), department(), employee(), enumEntity(), derived(), job(), dateTimeTest(), nongen());
+		add(master(), detail(), department(), employee(), enumEntity(), derived(), job(), dateTimeTest(), characterTest(), nongen());
 	}
 
 	public interface Master {
@@ -403,6 +403,23 @@ public final class TestDomain extends DomainModel {
 		Column<LocalDateTime> DATE_TIME_HH_MM_SS = TYPE.localDateTimeColumn("date_time_hh_mm_ss");
 		Column<LocalDateTime> DATE_TIME_HH_MM_SS_SSS = TYPE.localDateTimeColumn("date_time_hh_mm_ss_sss");
 		Column<LocalDateTime> DATE_TIME_DATE = TYPE.localDateTimeColumn("date_time_date");
+	}
+
+	public interface CharacterTest {
+		EntityType TYPE = DOMAIN.entityType("domain.character_test");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Character> CODE = TYPE.characterColumn("code");
+	}
+
+	EntityDefinition characterTest() {
+		return CharacterTest.TYPE.as()
+						.attributes(
+										CharacterTest.ID.as()
+														.primaryKey(),
+										CharacterTest.CODE.as()
+														.column())
+						.build();
 	}
 
 	EntityDefinition dateTimeTest() {

@@ -153,40 +153,44 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	ColumnCondition<T> notIn(Collection<? extends T> values);
 
 	/**
-	 * Returns a case-insensitive 'in' {@link ColumnCondition}.
+	 * Returns a case-insensitive 'in' {@link ColumnCondition}, for a String or Character based column.
 	 * @param values the values to use in the condition
 	 * @return a {@link ColumnCondition}
 	 * @throws NullPointerException in case {@code values} is null or contains a null value
 	 * @throws IllegalArgumentException in case {@code values} is empty
+	 * @throws IllegalStateException in case the column is neither String nor Character based
 	 */
-	ColumnCondition<String> inIgnoreCase(String... values);
+	ColumnCondition<T> inIgnoreCase(T... values);
 
 	/**
-	 * Returns a case-insensitive 'notIn' {@link ColumnCondition}.
+	 * Returns a case-insensitive 'notIn' {@link ColumnCondition}, for a String or Character based column.
 	 * @param values the values to use in the condition
 	 * @return a {@link ColumnCondition}
 	 * @throws NullPointerException in case {@code values} is null or contains a null value
 	 * @throws IllegalArgumentException in case {@code values} is empty
+	 * @throws IllegalStateException in case the column is neither String nor Character based
 	 */
-	ColumnCondition<String> notInIgnoreCase(String... values);
+	ColumnCondition<T> notInIgnoreCase(T... values);
 
 	/**
-	 * Returns a case-insensitive 'in' {@link ColumnCondition}.
+	 * Returns a case-insensitive 'in' {@link ColumnCondition}, for a String or Character based column.
 	 * @param values the values to use in the condition
 	 * @return a {@link ColumnCondition}
 	 * @throws NullPointerException in case {@code values} is null or contains a null value
 	 * @throws IllegalArgumentException in case {@code values} is empty
+	 * @throws IllegalStateException in case the column is neither String nor Character based
 	 */
-	ColumnCondition<String> inIgnoreCase(Collection<String> values);
+	ColumnCondition<T> inIgnoreCase(Collection<? extends T> values);
 
 	/**
-	 * Returns a case-insensitive 'notIn' {@link ColumnCondition}.
+	 * Returns a case-insensitive 'notIn' {@link ColumnCondition}, for a String or Character based column.
 	 * @param values the values to use in the condition
 	 * @return a {@link ColumnCondition}
 	 * @throws NullPointerException in case {@code values} is null or contains a null value
 	 * @throws IllegalArgumentException in case {@code values} is empty
+	 * @throws IllegalStateException in case the column is neither String nor Character based
 	 */
-	ColumnCondition<String> notInIgnoreCase(Collection<String> values);
+	ColumnCondition<T> notInIgnoreCase(Collection<? extends T> values);
 
 	/**
 	 * Returns a 'lessThan' {@link ColumnCondition}.

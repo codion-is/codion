@@ -24,6 +24,7 @@ Codion Change Log
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
 - Column.like(), notLike() and their case-insensitive siblings bug fixed, the pattern now has an escape character, an exclamation mark, the same on every database, !%, !_ and !! being the characters themselves, and a backslash a character like any other, where each database applied its own default, a pattern with a backslash selecting nothing on H2, PostgreSQL, MySQL and MariaDB, and an underscore having no literal form on the others. An exclamation mark followed by anything else now throws IllegalArgumentException.
 - ColumnConditions.escape() added, escaping the wildcards and the escape character of a like pattern.
+- Column.inIgnoreCase() and notInIgnoreCase() now take values of the type of the column, a Character as well as a String, as equalToIgnoreCase() does, where they took a String only. A column which is neither String nor Character based throws IllegalStateException.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.
@@ -41,6 +42,7 @@ Codion Change Log
 - EntityConditions.where() and having(), an enabled condition comparing to a missing operand, less than or greater than without one, a between operator without either bound, is now no condition, as it is in ConditionModel.accepts(), left out with Conjunction.AND and leaving no condition with OR, where the query failed with NoSuchElementException, No value present, or IllegalArgumentException.
 - EntityConditions.where() bug fixed, every character of a string equal operand but the wildcard is now the character itself, as it is in ConditionModel.accepts(), where an underscore stood for any single character in the query, ABC_01 selecting ABCX01 as well, and a backslash was an escape character on H2, PostgreSQL, MySQL and MariaDB, an operand containing one selecting the values without it.
 - EntitySearchModel bug fixed, every character of the search string but the wildcard is now searched for as it is, where an underscore stood for any single character, and a backslash was an escape character on H2, PostgreSQL, MySQL and MariaDB, a search string containing one finding the values without it.
+- EntityConditions.where() bug fixed, the in and not in operators of a condition on a Character column are now case-insensitive when the condition is, as its equal operator is and as ConditionModel.accepts() has them, where they were case-sensitive in the query, in a and B selecting those two alone.
 
 ## 0.18.96
 ### is.codion.common.reactive

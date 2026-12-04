@@ -533,6 +533,8 @@ public final class EntityObjectMapperTest {
 						TestEntity.CHARACTER.notIn('a', 'b'),
 						TestEntity.CHARACTER.equalToIgnoreCase('a'),
 						TestEntity.CHARACTER.notEqualToIgnoreCase('a'),
+						TestEntity.CHARACTER.inIgnoreCase('a', 'b'),
+						TestEntity.CHARACTER.notInIgnoreCase('a', 'b'),
 						TestEntity.CHARACTER.equalToIgnoreCase((Character) null),
 						TestEntity.CHARACTER.notEqualToIgnoreCase((Character) null))) {
 			Condition read = mapper.readValue(mapper.writeValueAsString(condition), Condition.class);
@@ -541,6 +543,7 @@ public final class EntityObjectMapperTest {
 			assertEquals(condition.values(), read.values());
 		}
 		assertEquals("UPPER(character) = UPPER(?)", TestEntity.CHARACTER.equalToIgnoreCase('a').string(definition));
+		assertEquals("UPPER(character) IN (UPPER(?), UPPER(?))", TestEntity.CHARACTER.inIgnoreCase('a', 'b').string(definition));
 	}
 
 	@Test

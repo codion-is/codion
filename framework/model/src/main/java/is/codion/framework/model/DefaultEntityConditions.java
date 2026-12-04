@@ -617,13 +617,8 @@ final class DefaultEntityConditions implements EntityConditions {
 		if (operands.isEmpty()) {
 			return column.isNull();
 		}
-		if (column.type().isString()) {
-			Column<String> stringColumn = (Column<String>) column;
-			Collection<String> inOperands = (Collection<String>) operands;
-
-			return (ColumnCondition<T>) (conditionModel.caseSensitive().is() ?
-							stringColumn.in(inOperands) :
-							stringColumn.inIgnoreCase(inOperands));
+		if (caseInsensitive(conditionModel, column)) {
+			return column.inIgnoreCase(operands);
 		}
 
 		return column.in(operands);
@@ -634,16 +629,15 @@ final class DefaultEntityConditions implements EntityConditions {
 		if (operands.isEmpty()) {
 			return column.isNotNull();
 		}
-		if (column.type().isString()) {
-			Column<String> stringColumn = (Column<String>) column;
-			Collection<String> inOperands = (Collection<String>) operands;
-
-			return negation(conditionModel.caseSensitive().is() ?
-							stringColumn.notIn(inOperands) :
-							stringColumn.notInIgnoreCase(inOperands), column);
+		if (caseInsensitive(conditionModel, column)) {
+			return negation(column.notInIgnoreCase(operands), column);
 		}
 
 		return negation(column.notIn(operands), column);
+	}
+
+	private static boolean caseInsensitive(ConditionModel<?> conditionModel, Column<?> column) {
+		return !conditionModel.caseSensitive().is() && (column.type().isString() || column.type().isCharacter());
 	}
 
 	/**

@@ -81,11 +81,11 @@ final class MultiValueColumnCondition<T> extends AbstractColumnCondition<T> {
 	protected String string(String columnExpression) {
 		boolean notIn = operator() == Operator.NOT_IN;
 		String identifier = columnExpression;
-		boolean caseInsensitiveString = column().type().isString() && !caseSensitive();
-		if (caseInsensitiveString) {
+		boolean caseInsensitive = !caseSensitive() && (column().type().isString() || column().type().isCharacter());
+		if (caseInsensitive) {
 			identifier = "UPPER(" + identifier + ")";
 		}
-		String valuePlaceholder = caseInsensitiveString ? "UPPER(?)" : "?";
+		String valuePlaceholder = caseInsensitive ? "UPPER(?)" : "?";
 
 		return createInList(identifier, valuePlaceholder, values().size(), notIn);
 	}

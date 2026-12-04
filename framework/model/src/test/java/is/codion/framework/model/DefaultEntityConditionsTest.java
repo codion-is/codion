@@ -32,6 +32,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.model.test.TestDomain;
+import is.codion.framework.model.test.TestDomain.CharacterTest;
 import is.codion.framework.model.test.TestDomain.DateTimeTest;
 import is.codion.framework.model.test.TestDomain.Department;
 import is.codion.framework.model.test.TestDomain.Detail;
@@ -826,6 +827,63 @@ public class DefaultEntityConditionsTest {
 						.collect(toSet());
 		Set<Integer> query = CONNECTION.select(conditions.where()).stream()
 						.map(row -> row.get(Department.ID))
+						.collect(toSet());
+		assertEquals(filter, query, description);
+	}
+
+	@Test
+	void characterConditions() {
+		// a, A, b, B, _, % and a row without
+		List<Entity> rows = CONNECTION.select(Condition.all(CharacterTest.TYPE));
+		assertEquals(7, rows.size());
+		EntityConditions conditions = EntityConditions.builder()
+						.entityType(CharacterTest.TYPE)
+						.connection(CONNECTION)
+						.build();
+		ConditionModel<Character> condition = conditions.get(CharacterTest.CODE);
+
+		// Not case sensitive by default, a list as an equal
+		assertFalse(condition.caseSensitive().is());
+		condition.set().equalTo('a');
+		assertEquals(2, CONNECTION.count(Count.where(conditions.where())));
+		condition.set().in('a', 'B');
+		assertEquals(4, CONNECTION.count(Count.where(conditions.where())));
+		condition.set().notIn('a', 'B');
+		assertEquals(3, CONNECTION.count(Count.where(conditions.where())));// _, % and the row without
+		condition.caseSensitive().set(true);
+		condition.set().in('a', 'B');
+		assertEquals(2, CONNECTION.count(Count.where(conditions.where())));
+		condition.set().notIn('a', 'B');
+		assertEquals(5, CONNECTION.count(Count.where(conditions.where())));
+
+		// As a query and as a filter, the same rows
+		List<Character> operands = asList('a', 'A', 'b', 'B', '_', '%', 'z', 'Z');
+		for (boolean caseSensitive : new boolean[] {true, false}) {
+			condition.caseSensitive().set(caseSensitive);
+			for (Character first : operands) {
+				assertCharacterQueryAndFilterAgree(conditions, condition, rows, "equal " + first + " " + caseSensitive, () -> condition.set().equalTo(first));
+				assertCharacterQueryAndFilterAgree(conditions, condition, rows, "not equal " + first + " " + caseSensitive, () -> condition.set().notEqualTo(first));
+				assertCharacterQueryAndFilterAgree(conditions, condition, rows, "in " + first + " " + caseSensitive, () -> condition.set().in(first));
+				assertCharacterQueryAndFilterAgree(conditions, condition, rows, "not in " + first + " " + caseSensitive, () -> condition.set().notIn(first));
+				for (Character second : operands) {
+					String description = first + ", " + second + " " + caseSensitive;
+					assertCharacterQueryAndFilterAgree(conditions, condition, rows, "in " + description, () -> condition.set().in(first, second));
+					assertCharacterQueryAndFilterAgree(conditions, condition, rows, "not in " + description, () -> condition.set().notIn(first, second));
+				}
+			}
+		}
+	}
+
+	private static void assertCharacterQueryAndFilterAgree(EntityConditions conditions, ConditionModel<Character> condition,
+																												 List<Entity> rows, String description, Runnable set) {
+		set.run();
+		condition.enabled().set(true);
+		Set<Integer> filter = rows.stream()
+						.filter(row -> condition.accepts(row.get(CharacterTest.CODE)))
+						.map(row -> row.get(CharacterTest.ID))
+						.collect(toSet());
+		Set<Integer> query = CONNECTION.select(conditions.where()).stream()
+						.map(row -> row.get(CharacterTest.ID))
 						.collect(toSet());
 		assertEquals(filter, query, description);
 	}

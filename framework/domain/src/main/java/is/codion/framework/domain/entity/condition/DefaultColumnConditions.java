@@ -147,23 +147,23 @@ final class DefaultColumnConditions<T> implements ColumnConditions<T> {
 	}
 
 	@Override
-	public ColumnCondition<String> inIgnoreCase(String... values) {
+	public ColumnCondition<T> inIgnoreCase(T... values) {
 		return inIgnoreCase(asList(requireNonNull(values)));
 	}
 
 	@Override
-	public ColumnCondition<String> notInIgnoreCase(String... values) {
+	public ColumnCondition<T> notInIgnoreCase(T... values) {
 		return notInIgnoreCase(asList(requireNonNull(values)));
 	}
 
 	@Override
-	public ColumnCondition<String> inIgnoreCase(Collection<String> values) {
-		return new MultiValueColumnCondition<>((Column<String>) column, values, IN, false);
+	public ColumnCondition<T> inIgnoreCase(Collection<? extends T> values) {
+		return new MultiValueColumnCondition<>(column, values, IN, false);
 	}
 
 	@Override
-	public ColumnCondition<String> notInIgnoreCase(Collection<String> values) {
-		return new MultiValueColumnCondition<>((Column<String>) column, values, NOT_IN, false);
+	public ColumnCondition<T> notInIgnoreCase(Collection<? extends T> values) {
+		return new MultiValueColumnCondition<>(column, values, NOT_IN, false);
 	}
 
 	@Override

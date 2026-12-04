@@ -104,6 +104,15 @@ from (values (1, time '10:15:00', timestamp '2026-01-01 10:15:00'),
   (7, time '00:00:00', timestamp '2026-01-02 00:00:00'),
   (8, null, null)) as v(id, t, ts);
 
+-- A character in both cases, a wildcard character, and a row without
+create table domain.character_test (
+  id int primary key,
+  code char(1)
+);
+
+insert into domain.character_test
+values (1, 'a'), (2, 'A'), (3, 'b'), (4, 'B'), (5, '_'), (6, '%'), (7, null);
+
 commit;
 
 create user scott password 'tiger';

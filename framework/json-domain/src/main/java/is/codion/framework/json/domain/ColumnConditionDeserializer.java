@@ -137,7 +137,7 @@ final class ColumnConditionDeserializer implements Serializable {
 							(ColumnCondition<T>) column.equalToIgnoreCase((String) value);
 		}
 
-		return (ColumnCondition<T>) column.inIgnoreCase((Collection<String>) values);
+		return column.inIgnoreCase(values);
 	}
 
 	private static <T> ColumnCondition<T> caseInsensitiveNotEqualColumnCondition(List<T> values, Column<T> column, boolean wildcard) {
@@ -152,32 +152,14 @@ final class ColumnConditionDeserializer implements Serializable {
 							(ColumnCondition<T>) column.notEqualToIgnoreCase((String) value);
 		}
 
-		return (ColumnCondition<T>) column.notInIgnoreCase((Collection<String>) values);
+		return column.notInIgnoreCase(values);
 	}
 
 	private static <T> ColumnCondition<T> inCondition(Collection<T> values, Column<T> column, boolean caseSensitive) {
-		if (column.type().isString()) {
-			Column<String> stringColumn = (Column<String>) column;
-			Collection<String> inValues = (Collection<String>) values;
-
-			return (ColumnCondition<T>) (caseSensitive ?
-							stringColumn.in(inValues) :
-							stringColumn.inIgnoreCase(inValues));
-		}
-
-		return column.in(values);
+		return caseSensitive ? column.in(values) : column.inIgnoreCase(values);
 	}
 
 	private static <T> ColumnCondition<T> notInCondition(Collection<T> values, Column<T> column, boolean caseSensitive) {
-		if (column.type().isString()) {
-			Column<String> stringColumn = (Column<String>) column;
-			Collection<String> inValues = (Collection<String>) values;
-
-			return (ColumnCondition<T>) (caseSensitive ?
-							stringColumn.notIn(inValues) :
-							stringColumn.notInIgnoreCase(inValues));
-		}
-
-		return column.notIn(values);
+		return caseSensitive ? column.notIn(values) : column.notInIgnoreCase(values);
 	}
 }

@@ -332,6 +332,30 @@ public final class ConditionTest {
 		}
 
 		@Test
+		@DisplayName("case-insensitive in applies to string and character columns")
+		void inIgnoreCase() {
+			EntityDefinition departmentDefinition = entities.definition(Department.TYPE);
+			ColumnCondition<String> names = Department.NAME.inIgnoreCase("a", "b");
+			assertEquals("UPPER(dname) IN (UPPER(?), UPPER(?))", names.string(departmentDefinition));
+			assertEquals(asList("a", "b"), names.values());
+			assertEquals("UPPER(dname) NOT IN (UPPER(?), UPPER(?))", Department.NAME.notInIgnoreCase(asList("a", "b")).string(departmentDefinition));
+			ColumnCondition<Character> codes = Department.CODE.inIgnoreCase('a', 'b');
+			assertEquals("UPPER(code) IN (UPPER(?), UPPER(?))", codes.string(departmentDefinition));
+			assertEquals(asList('a', 'b'), codes.values());
+			assertFalse(codes.caseSensitive());
+			assertEquals("UPPER(code) NOT IN (UPPER(?), UPPER(?))", Department.CODE.notInIgnoreCase(asList('a', 'b')).string(departmentDefinition));
+			assertEquals("code IN (?, ?)", Department.CODE.in('a', 'b').string(departmentDefinition));
+			assertNotEquals(Department.CODE.in('a', 'b'), codes);
+			// as the equal
+			assertEquals("UPPER(code) = UPPER(?)", Department.CODE.equalToIgnoreCase('a').string(departmentDefinition));
+			// neither a string nor a character
+			assertThrows(IllegalStateException.class, () -> Department.ID.inIgnoreCase(1, 2));
+			assertThrows(IllegalStateException.class, () -> Department.ID.notInIgnoreCase(asList(1, 2)));
+			assertThrows(IllegalArgumentException.class, () -> Department.CODE.inIgnoreCase(emptyList()));
+			assertThrows(NullPointerException.class, () -> Department.CODE.inIgnoreCase('a', null));
+		}
+
+		@Test
 		@DisplayName("a like pattern is escaped with an exclamation mark")
 		void likeEscape() {
 			EntityDefinition departmentDefinition = entities.definition(Department.TYPE);
