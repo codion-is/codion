@@ -20,6 +20,7 @@ package is.codion.framework.json.domain;
 
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.CustomCondition;
 import is.codion.framework.domain.operation.FunctionType;
@@ -520,6 +521,26 @@ public final class EntityObjectMapperTest {
 		assertEquals(condition, readCondition);
 		assertEquals("(deptno NOT IN (?, ?) AND UPPER(ename) LIKE UPPER(?) ESCAPE '!' AND (empno >= ? AND empno <= ?) AND comm IS NOT NULL)",
 						condition.string(entities.definition(Employee.TYPE)));
+	}
+
+	@Test
+	void characterCondition() throws JsonProcessingException {
+		EntityDefinition definition = entities.definition(TestEntity.TYPE);
+		for (Condition condition : asList(
+						TestEntity.CHARACTER.equalTo('a'),
+						TestEntity.CHARACTER.notEqualTo('a'),
+						TestEntity.CHARACTER.in('a', 'b'),
+						TestEntity.CHARACTER.notIn('a', 'b'),
+						TestEntity.CHARACTER.equalToIgnoreCase('a'),
+						TestEntity.CHARACTER.notEqualToIgnoreCase('a'),
+						TestEntity.CHARACTER.equalToIgnoreCase((Character) null),
+						TestEntity.CHARACTER.notEqualToIgnoreCase((Character) null))) {
+			Condition read = mapper.readValue(mapper.writeValueAsString(condition), Condition.class);
+			assertEquals(condition, read);
+			assertEquals(condition.string(definition), read.string(definition));
+			assertEquals(condition.values(), read.values());
+		}
+		assertEquals("UPPER(character) = UPPER(?)", TestEntity.CHARACTER.equalToIgnoreCase('a').string(definition));
 	}
 
 	@Test

@@ -90,7 +90,7 @@ final class ColumnConditionDeserializer implements Serializable {
 			return caseSensitiveEqualColumnCondition(values, column, wildcard);
 		}
 
-		return caseInsitiveEqualColumnCondition(values, column, wildcard);
+		return caseInsensitiveEqualColumnCondition(values, column, wildcard);
 	}
 
 	private static <T> ColumnCondition<T> notEqualColumnCondition(List<T> values, Column<T> column,
@@ -125,11 +125,16 @@ final class ColumnConditionDeserializer implements Serializable {
 		return column.notIn(values);
 	}
 
-	private static <T> ColumnCondition<T> caseInsitiveEqualColumnCondition(List<T> values, Column<T> column, boolean wildcard) {
+	private static <T> ColumnCondition<T> caseInsensitiveEqualColumnCondition(List<T> values, Column<T> column, boolean wildcard) {
 		if (values.size() == 1) {
+			T value = values.iterator().next();
+			if (value instanceof Character) {
+				return (ColumnCondition<T>) column.equalToIgnoreCase((Character) value);
+			}
+
 			return wildcard ?
-							(ColumnCondition<T>) column.likeIgnoreCase((String) values.iterator().next()) :
-							(ColumnCondition<T>) column.equalToIgnoreCase((String) values.iterator().next());
+							(ColumnCondition<T>) column.likeIgnoreCase((String) value) :
+							(ColumnCondition<T>) column.equalToIgnoreCase((String) value);
 		}
 
 		return (ColumnCondition<T>) column.inIgnoreCase((Collection<String>) values);
@@ -137,9 +142,14 @@ final class ColumnConditionDeserializer implements Serializable {
 
 	private static <T> ColumnCondition<T> caseInsensitiveNotEqualColumnCondition(List<T> values, Column<T> column, boolean wildcard) {
 		if (values.size() == 1) {
+			T value = values.iterator().next();
+			if (value instanceof Character) {
+				return (ColumnCondition<T>) column.notEqualToIgnoreCase((Character) value);
+			}
+
 			return wildcard ?
-							(ColumnCondition<T>) column.notLikeIgnoreCase((String) values.iterator().next()) :
-							(ColumnCondition<T>) column.notEqualToIgnoreCase((String) values.iterator().next());
+							(ColumnCondition<T>) column.notLikeIgnoreCase((String) value) :
+							(ColumnCondition<T>) column.notEqualToIgnoreCase((String) value);
 		}
 
 		return (ColumnCondition<T>) column.notInIgnoreCase((Collection<String>) values);

@@ -30,6 +30,7 @@ Codion Change Log
 - EntityObjectMapper.serializeCondition() and deserializeCondition() removed, the serializers and deserializers now writing and reading values via the Jackson contexts instead of the mapper.
 - EntityObjectMapper, the domain entities now available to serializers and deserializers as a context attribute, keyed by Entities.class.
 - EntityObjectMapper.Builder.configure() added.
+- ColumnConditionDeserializer bug fixed, a case-insensitive equal or not equal condition on a Character column, Column.equalToIgnoreCase(Character), is now deserialized, where reading it threw ClassCastException.
 ### is.codion.framework.json.db
 - Select, Update and Count serialization, the conditions now serialized as conditions are, with their entity type, replacing the entity type of the Select, Update and Count.
 - DatabaseObjectMapper renamed EntityConnectionSerializers, no longer an ObjectMapper, configure(EntityObjectMapper.Builder) adding its serializers and deserializers to an EntityObjectMapper, replacing databaseObjectMapper() and entityObjectMapper().

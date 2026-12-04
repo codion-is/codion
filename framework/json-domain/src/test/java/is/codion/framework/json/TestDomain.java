@@ -57,6 +57,7 @@ public final class TestDomain extends DomainModel {
 		Column<String> READ_ONLY = TYPE.stringColumn("read_only");
 		Column<Boolean> BOOLEAN = TYPE.booleanColumn("boolean");
 		Column<LocalTime> TIME = TYPE.localTimeColumn("time");
+		Column<Character> CHARACTER = TYPE.characterColumn("character");
 		Property<Entity> ENTITY = TYPE.entityProperty("entity");
 		ConditionType CONDITION_TYPE = TYPE.conditionType("entityConditionType");
 	}
@@ -78,6 +79,8 @@ public final class TestDomain extends DomainModel {
 										TestEntity.BOOLEAN.as()
 														.column(),
 										TestEntity.TIME.as()
+														.column(),
+										TestEntity.CHARACTER.as()
 														.column(),
 										TestEntity.ENTITY.as()
 														.property())
