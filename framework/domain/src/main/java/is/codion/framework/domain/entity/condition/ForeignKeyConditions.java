@@ -94,6 +94,7 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 
 	/**
 	 * Returns a 'notEqualTo' {@link Condition} or 'isNotNull' in case {@code value} is null.
+	 * <p>For a foreign key based on more than one column, the reference differs when any of its columns does.
 	 * @param value the value to use in the condition
 	 * @return a {@link Condition}
 	 */
@@ -141,12 +142,15 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 
 	/**
 	 * Returns an 'isNull' {@link Condition}.
+	 * <p>For a foreign key based on more than one column, the reference is null when any of its columns is,
+	 * referencing nothing, the complement of {@link #isNotNull()}.
 	 * @return a {@link Condition}
 	 */
 	Condition isNull();
 
 	/**
 	 * Returns an 'isNotNull' {@link Condition}.
+	 * <p>For a foreign key based on more than one column, the reference is not null when none of its columns is.
 	 * @return a {@link Condition}
 	 */
 	Condition isNotNull();

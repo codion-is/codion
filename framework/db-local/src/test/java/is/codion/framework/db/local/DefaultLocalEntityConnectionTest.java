@@ -3045,6 +3045,63 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void compositeForeignKeyConditions() {
+		connection.startTransaction();
+		try {
+			// Four masters, the first two and the last two sharing a manual id
+			List<Entity> masters = new ArrayList<>();
+			for (int manualId : new int[] {7, 7, 8, 8}) {
+				masters.add(connection.insertSelect(ENTITIES.entity(PartialGeneratedPk.TYPE)
+								.with(PartialGeneratedPk.MANUAL_ID, manualId)
+								.with(PartialGeneratedPk.DATA, "master")
+								.build()));
+			}
+			// A reference to each, one missing a column and one missing both
+			List<Entity> references = new ArrayList<>();
+			for (int i = 0; i < masters.size(); i++) {
+				references.add(ENTITIES.entity(PartialReference.TYPE)
+								.with(PartialReference.ID, i + 1)
+								.with(PartialReference.MASTER_FK, masters.get(i))
+								.build());
+			}
+			references.add(ENTITIES.entity(PartialReference.TYPE)
+							.with(PartialReference.ID, 5)
+							.with(PartialReference.MASTER_ID, masters.get(0).get(PartialGeneratedPk.ID))
+							.build());
+			references.add(ENTITIES.entity(PartialReference.TYPE)
+							.with(PartialReference.ID, 6)
+							.build());
+			connection.insert(references);
+
+			assertEquals(asList(1), referenceIds(PartialReference.MASTER_FK.equalTo(masters.get(0))));
+			assertEquals(asList(1, 3), referenceIds(PartialReference.MASTER_FK.in(masters.get(0), masters.get(2))));
+			// Different in either column, the second master sharing a manual id with the first
+			assertEquals(asList(2, 3, 4), referenceIds(PartialReference.MASTER_FK.notEqualTo(masters.get(0))));
+			assertEquals(asList(2, 3, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0))));
+			// Different from each
+			assertEquals(asList(2, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(2))));
+			assertEquals(asList(3, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(1))));
+			assertEquals(asList(), referenceIds(PartialReference.MASTER_FK.notIn(masters)));
+			// A reference missing a column references nothing, null as the entity has it
+			assertEquals(asList(5, 6), referenceIds(PartialReference.MASTER_FK.isNull()));
+			assertEquals(asList(5, 6), referenceIds(PartialReference.MASTER_FK.equalTo(null)));
+			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.isNotNull()));
+			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.notEqualTo(null)));
+			connection.select(all(PartialReference.TYPE)).forEach(reference ->
+							assertEquals(reference.get(PartialReference.ID) <= 4, reference.present(PartialReference.MASTER_FK)));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	private List<Integer> referenceIds(Condition condition) {
+		return connection.select(PartialReference.ID, Select.where(condition)
+						.orderBy(OrderBy.ascending(PartialReference.ID))
+						.build());
+	}
+
+	@Test
 	void emptyEntityWithGenerators() {
 		// Test entity with only generated columns (minimal user-provided values)
 		// DATA is NOT NULL so we need to provide it

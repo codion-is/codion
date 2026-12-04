@@ -4,6 +4,9 @@ Codion Change Log
 ## 0.18.97
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
+### is.codion.framework.domain
+- ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
+- ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.

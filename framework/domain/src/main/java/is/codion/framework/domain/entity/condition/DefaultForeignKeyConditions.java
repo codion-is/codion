@@ -88,7 +88,8 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.map(reference -> new DefaultColumnConditions<>(reference.column()).notEqualTo(value.get(reference.referenced())))
 						.collect(toList());
 
-		return new DefaultConditionCombination(AND, conditions);
+		// different in any of the columns
+		return new DefaultConditionCombination(OR, conditions);
 	}
 
 	@Override
@@ -127,7 +128,8 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.map(column -> new DefaultColumnConditions<>(column).isNull())
 						.collect(toList());
 
-		return new DefaultConditionCombination(AND, conditions);
+		// a reference missing any of its columns references nothing
+		return new DefaultConditionCombination(OR, conditions);
 	}
 
 	@Override
@@ -181,7 +183,8 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.map(valueMap -> compositeEqualCondition(columnReferenceMap, operator, valueMap))
 						.collect(toList());
 
-		return new DefaultConditionCombination(OR, conditions);
+		// equal to any of the keys, or different from each of them
+		return new DefaultConditionCombination(operator == NOT_EQUAL ? AND : OR, conditions);
 	}
 
 	static Condition compositeEqualCondition(Map<Column<?>, Column<?>> columnReferenceMap,
@@ -190,7 +193,8 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.map(entry -> equalCondition(entry.getKey(), operator, valueMap.get(entry.getValue())))
 						.collect(toList());
 
-		return new DefaultConditionCombination(AND, conditions);
+		// equal in each of the columns, or different in any of them
+		return new DefaultConditionCombination(operator == NOT_EQUAL ? OR : AND, conditions);
 	}
 
 	private static Condition foreignKeyCondition(ForeignKey foreignKey, Operator operator,
