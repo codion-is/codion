@@ -19,6 +19,7 @@
 package is.codion.framework.model;
 
 import is.codion.common.model.condition.ConditionModel;
+import is.codion.common.model.condition.ConditionModel.Wildcard;
 import is.codion.common.utilities.Conjunction;
 import is.codion.common.utilities.Operator;
 import is.codion.common.utilities.user.User;
@@ -751,6 +752,82 @@ public class DefaultEntityConditionsTest {
 						.map(row -> row.get(DateTimeTest.ID))
 						.collect(toSet());
 		assertEquals(filter, query, column + " " + description);
+	}
+
+	@Test
+	void stringConditionsAsEntered() {
+		CONNECTION.startTransaction();
+		try {
+			List<String> locations = asList("abc", "a_c", "a%c", "a\\c", "a!c", "axc", "ac", "a\\xc", "A_C", "a[bc]", "_", "!", "\\", "ab\nc");
+			for (int i = 0; i < locations.size(); i++) {
+				CONNECTION.insert(CONNECTION.entities().entity(Department.TYPE)
+								.with(Department.ID, 100 + i)
+								.with(Department.NAME, "like" + i)
+								.with(Department.LOCATION, locations.get(i))
+								.build());
+			}
+			List<Entity> rows = CONNECTION.select(Condition.all(Department.TYPE));
+			EntityConditions conditions = EntityConditions.builder()
+							.entityType(Department.TYPE)
+							.connection(CONNECTION)
+							.build();
+			ConditionModel<String> condition = conditions.get(Department.LOCATION);
+
+			// The underscore, the exclamation mark and the backslash are the characters entered
+			condition.operands().wildcard().set(Wildcard.NONE);
+			condition.caseSensitive().set(true);
+			for (String location : locations) {
+				if (!location.contains("%")) {
+					condition.set().equalTo(location);
+					assertEquals(singletonList(location), CONNECTION.select(Department.LOCATION, conditions.where()));
+				}
+			}
+			condition.operands().wildcard().set(Wildcard.PREFIX_AND_POSTFIX);
+			condition.set().equalTo("_");
+			assertEquals(3, CONNECTION.count(Count.where(conditions.where())));// a_c, A_C and _
+			condition.set().equalTo("!");
+			assertEquals(2, CONNECTION.count(Count.where(conditions.where())));// a!c and !
+			condition.set().equalTo("\\");
+			assertEquals(3, CONNECTION.count(Count.where(conditions.where())));// a\c, a\xc and \
+			condition.set().equalTo("a_c");
+			assertEquals(1, CONNECTION.count(Count.where(conditions.where())));
+			condition.caseSensitive().set(false);
+			assertEquals(2, CONNECTION.count(Count.where(conditions.where())));// a_c and A_C
+
+			// As a query and as a filter, the same rows
+			List<String> operands = new ArrayList<>(locations);
+			operands.addAll(asList("a_", "_c", "a!", "!c", "a\\", "\\c", "a%", "%c", "%_%", "%!%", "%\\%", "a%c%", "a_%",
+							"a!%", "a\\%", "a[bc]%", "[", "a!_c", "a!%c", "a!!c", "!!", "!_", "!%", "%", "%%", "A_c", "b%C"));
+			for (Wildcard wildcard : Wildcard.values()) {
+				for (boolean caseSensitive : new boolean[] {true, false}) {
+					condition.operands().wildcard().set(wildcard);
+					condition.caseSensitive().set(caseSensitive);
+					for (String operand : operands) {
+						String description = wildcard + (caseSensitive ? " case sensitive '" : " case insensitive '") + operand + "'";
+						condition.set().equalTo(operand);
+						assertStringQueryAndFilterAgree(conditions, condition, rows, "equal " + description);
+						condition.set().notEqualTo(operand);
+						assertStringQueryAndFilterAgree(conditions, condition, rows, "not equal " + description);
+					}
+				}
+			}
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	private static void assertStringQueryAndFilterAgree(EntityConditions conditions, ConditionModel<String> condition,
+																												List<Entity> rows, String description) {
+		condition.enabled().set(true);
+		Set<Integer> filter = rows.stream()
+						.filter(row -> condition.accepts(row.get(Department.LOCATION)))
+						.map(row -> row.get(Department.ID))
+						.collect(toSet());
+		Set<Integer> query = CONNECTION.select(conditions.where()).stream()
+						.map(row -> row.get(Department.ID))
+						.collect(toSet());
+		assertEquals(filter, query, description);
 	}
 
 	@Test

@@ -50,6 +50,7 @@ import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
+import is.codion.framework.domain.entity.condition.ColumnConditions;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import org.junit.jupiter.api.AfterEach;
@@ -3099,6 +3100,50 @@ public class DefaultLocalEntityConnectionTest {
 		return connection.select(PartialReference.ID, Select.where(condition)
 						.orderBy(OrderBy.ascending(PartialReference.ID))
 						.build());
+	}
+
+	@Test
+	void likeEscape() {
+		connection.startTransaction();
+		try {
+			List<String> locations = asList("abc", "a_c", "a%c", "a\\c", "a!c", "axc", "ac", "a\\xc", "A_C");
+			for (int i = 0; i < locations.size(); i++) {
+				connection.insert(ENTITIES.entity(Department.TYPE)
+								.with(Department.DEPTNO, 100 + i)
+								.with(Department.DNAME, "like" + i)
+								.with(Department.LOC, locations.get(i))
+								.build());
+			}
+			// The wildcards
+			assertEquals(asList("a!c", "a%c", "a\\c", "a_c", "abc", "axc"), locations(Department.LOC.like("a_c")));
+			assertEquals(asList("a!c", "a%c", "a\\c", "a\\xc", "a_c", "abc", "ac", "axc"), locations(Department.LOC.like("a%c")));
+			// Escaped, the characters themselves
+			assertEquals(asList("a_c"), locations(Department.LOC.like("a!_c")));
+			assertEquals(asList("a%c"), locations(Department.LOC.like("a!%c")));
+			assertEquals(asList("a!c"), locations(Department.LOC.like("a!!c")));
+			assertEquals(asList("A_C", "a_c"), locations(Department.LOC.likeIgnoreCase("A!_c")));
+			assertEquals(asList("A_C", "a!c", "a%c", "a\\c", "a\\xc", "abc", "ac", "axc"), locations(Department.LOC.notLike("a!_c")));
+			assertEquals(asList("a!c", "a%c", "a\\c", "a\\xc", "abc", "ac", "axc"), locations(Department.LOC.notLikeIgnoreCase("A!_c")));
+			// A backslash is a character like any other, and escapes nothing
+			assertEquals(asList("a\\c"), locations(Department.LOC.like("a\\c")));
+			assertEquals(asList("a\\c", "a\\xc"), locations(Department.LOC.like("a\\%c")));
+			assertEquals(asList("a\\xc"), locations(Department.LOC.like("a\\_c")));
+			// A value as it is
+			for (String location : locations) {
+				assertEquals(asList(location), locations(Department.LOC.like(ColumnConditions.escape(location))));
+			}
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	private List<String> locations(Condition condition) {
+		List<String> locations = new ArrayList<>(connection.select(Department.LOC,
+						Select.where(and(Department.DEPTNO.greaterThanOrEqualTo(100), condition)).build()));
+		locations.sort(null);
+
+		return locations;
 	}
 
 	@Test

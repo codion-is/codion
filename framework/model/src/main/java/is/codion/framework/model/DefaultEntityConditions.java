@@ -38,6 +38,7 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
+import is.codion.framework.domain.entity.condition.ColumnConditions;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import org.jspecify.annotations.Nullable;
@@ -60,12 +61,15 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
+import static is.codion.common.model.condition.ConditionModel.WILDCARD_CHARACTER;
 import static is.codion.common.model.condition.TableConditions.tableConditions;
 import static is.codion.framework.domain.entity.condition.Condition.all;
 import static is.codion.framework.domain.entity.condition.Condition.combination;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
 final class DefaultEntityConditions implements EntityConditions {
@@ -352,8 +356,10 @@ final class DefaultEntityConditions implements EntityConditions {
 	private static <T> ColumnCondition<T> singleStringEqualCondition(ConditionModel<T> conditionModel,
 																																	 Column<T> column, @Nullable String value) {
 		boolean caseSensitive = conditionModel.caseSensitive().is();
-		if (containsWildcards(value)) {
-			return (ColumnCondition<T>) (caseSensitive ? column.like(value) : column.likeIgnoreCase(value));
+		if (containsWildcard(value)) {
+			String pattern = likePattern(value);
+
+			return (ColumnCondition<T>) (caseSensitive ? column.like(pattern) : column.likeIgnoreCase(pattern));
 		}
 
 		return caseSensitive ? column.equalTo((T) value) : (ColumnCondition<T>) column.equalToIgnoreCase(value);
@@ -367,8 +373,10 @@ final class DefaultEntityConditions implements EntityConditions {
 	private static <T> ColumnCondition<T> singleStringNotEqualCondition(ConditionModel<T> conditionModel,
 																																			Column<T> column, @Nullable String value) {
 		boolean caseSensitive = conditionModel.caseSensitive().is();
-		if (containsWildcards(value)) {
-			return (ColumnCondition<T>) (caseSensitive ? column.notLike(value) : column.notLikeIgnoreCase(value));
+		if (containsWildcard(value)) {
+			String pattern = likePattern(value);
+
+			return (ColumnCondition<T>) (caseSensitive ? column.notLike(pattern) : column.notLikeIgnoreCase(pattern));
 		}
 
 		return caseSensitive ? column.notEqualTo((T) value) : (ColumnCondition<T>) column.notEqualToIgnoreCase(value);
@@ -657,8 +665,18 @@ final class DefaultEntityConditions implements EntityConditions {
 		return entityDefinition.columns().definition(column).nullable() ? Condition.or(condition, column.isNull()) : condition;
 	}
 
-	private static boolean containsWildcards(@Nullable String value) {
-		return value != null && (value.contains("%") || value.contains("_"));
+	private static boolean containsWildcard(@Nullable String value) {
+		return value != null && value.contains(WILDCARD_CHARACTER);
+	}
+
+	/**
+	 * The pattern of a 'like' condition for what a user entered: the wildcard a wildcard, every other character itself,
+	 * as {@link ConditionModel#accepts(Object)} has it, the underscore and the escape character of a pattern included.
+	 */
+	static String likePattern(String value) {
+		return Stream.of(value.split(WILDCARD_CHARACTER, -1))
+						.map(ColumnConditions::escape)
+						.collect(joining(WILDCARD_CHARACTER));
 	}
 
 	/**

@@ -83,6 +83,9 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	 * compared by the database, in the order of the column's collation, whatever the case sensitivity: a database
 	 * ordering text by its character codes puts every upper case letter before any lower case one, where
 	 * {@link ConditionModel#accepts(Object)} compares in lower case when not case-sensitive.
+	 * <p>In a string equal operand the {@link ConditionModel#WILDCARD_CHARACTER} is a wildcard and every other character
+	 * is itself, as in {@link ConditionModel#accepts(Object)}, an underscore and the escape character of
+	 * {@link Column#like(String)} included.
 	 * <p>This is the rule of the condition models only, {@link Column#in(java.util.Collection)} and {@link ForeignKey#in(java.util.Collection)}
 	 * refuse an empty collection.
 	 * @return the current WHERE condition based on the state of the underlying condition models

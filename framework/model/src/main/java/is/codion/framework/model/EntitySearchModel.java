@@ -187,6 +187,8 @@ public interface EntitySearchModel {
 	interface Search {
 
 		/**
+		 * The search string, in which {@code %} stands for any number of characters, none included,
+		 * as a space does with {@link Settings#spaceAsWildcard()}, and every other character is searched for as it is.
 		 * @return the {@link Value} representing the search string
 		 */
 		Value<String> string();

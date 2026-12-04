@@ -28,11 +28,17 @@ import java.util.Objects;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.Objects.requireNonNull;
 
 final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 
 	@Serial
 	private static final long serialVersionUID = 1;
+
+	// The one escape character every supported database takes as written, a backslash is not
+	private static final char ESCAPE_CHAR = '!';
+	private static final char WILDCARD_MULTIPLE = '%';
+	private static final char WILDCARD_SINGLE = '_';
 
 	private static final String IS_NULL = " IS NULL";
 	private static final String IS_NOT_NULL = " IS NOT NULL";
@@ -40,6 +46,7 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 	private static final String NOT_EQUAL = " <> ";
 	private static final String LIKE = " LIKE ";
 	private static final String NOT_LIKE = " NOT LIKE ";
+	private static final String ESCAPE = " ESCAPE '" + ESCAPE_CHAR + "'";
 	private static final String LESS_THAN = " < ";
 	private static final String LESS_THAN_OR_EQUAL = " <= ";
 	private static final String GREATER_THAN = " > ";
@@ -58,6 +65,9 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 		super(column, operator, value == null ? emptyList() : singletonList(value), caseSensitive, wildcard);
 		validateOperator(operator);
 		this.value = validateOperand(value);
+		if (wildcard && value instanceof String) {
+			validatePattern((String) value);
+		}
 	}
 
 	@Override
@@ -115,7 +125,7 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 			return columnExpression + IS_NULL;
 		}
 		if (wildcard()) {
-			return identifier(columnExpression) + LIKE + placeholder();
+			return identifier(columnExpression) + LIKE + placeholder() + ESCAPE;
 		}
 
 		return identifier(columnExpression) + EQUAL + placeholder();
@@ -126,7 +136,7 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 			return columnExpression + IS_NOT_NULL;
 		}
 		if (wildcard()) {
-			return identifier(columnExpression) + NOT_LIKE + placeholder();
+			return identifier(columnExpression) + NOT_LIKE + placeholder() + ESCAPE;
 		}
 
 		return identifier(columnExpression) + NOT_EQUAL + placeholder();
@@ -150,6 +160,37 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 		}
 
 		return value;
+	}
+
+	static String escape(String value) {
+		requireNonNull(value);
+		StringBuilder escaped = new StringBuilder(value.length());
+		for (int i = 0; i < value.length(); i++) {
+			char character = value.charAt(i);
+			if (escapable(character)) {
+				escaped.append(ESCAPE_CHAR);
+			}
+			escaped.append(character);
+		}
+
+		return escaped.toString();
+	}
+
+	// Some databases refuse an escape character before any other character, others take that character as itself
+	private static void validatePattern(String pattern) {
+		for (int i = 0; i < pattern.length(); i++) {
+			if (pattern.charAt(i) == ESCAPE_CHAR) {
+				if (i == pattern.length() - 1 || !escapable(pattern.charAt(i + 1))) {
+					throw new IllegalArgumentException("The escape character '" + ESCAPE_CHAR + "' must be followed by '" + WILDCARD_MULTIPLE +
+									"', '" + WILDCARD_SINGLE + "' or '" + ESCAPE_CHAR + "' in a 'like' pattern: " + pattern);
+				}
+				i++;
+			}
+		}
+	}
+
+	private static boolean escapable(char character) {
+		return character == WILDCARD_MULTIPLE || character == WILDCARD_SINGLE || character == ESCAPE_CHAR;
 	}
 
 	private static void validateOperator(Operator operator) {

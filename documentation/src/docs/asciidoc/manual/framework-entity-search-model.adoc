@@ -42,6 +42,8 @@ The search model supports different wildcard configurations:
 * **Exact search**: `wildcardPrefix().set(false)`, `wildcardPostfix().set(false)` - "john" → "john"
 * **Multi-word search**: `spaceAsWildcard().set(true)` - "john reyk" → "%john%reyk%"
 
+A `%` in the search string is a wildcard as well, every other character is searched for as it is.
+
 == Selection Management
 
 The search model holds a single selected entity.

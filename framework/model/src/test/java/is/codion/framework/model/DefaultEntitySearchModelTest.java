@@ -225,6 +225,58 @@ public final class DefaultEntitySearchModelTest {
 	}
 
 	@Test
+	void searchStringAsEntered() {
+		Entity department = CONNECTION.selectSingle(Department.ID.equalTo(88));
+		List<String> names = asList("q_z", "qxz", "q!z", "q\\z", "q%z", "q\\xz");
+		for (String name : names) {
+			CONNECTION.insert(ENTITIES.entity(Employee.TYPE)
+							.with(Employee.DEPARTMENT_FK, department)
+							.with(Employee.COMMISSION, 1000d)
+							.with(Employee.HIREDATE, LocalDate.now())
+							.with(Employee.JOB, "CLERK")
+							.with(Employee.NAME, name)
+							.with(Employee.SALARY, 1000d)
+							.build());
+		}
+		EntitySearchModel model = new DefaultBuilder(Employee.TYPE, CONNECTION)
+						.search(singletonList(Employee.NAME))
+						.build();
+		// A wildcard on either side by default, the characters entered being themselves
+		assertEquals(asList("q_z"), names(model, "q_z"));
+		assertEquals(asList("q_z"), names(model, "_"));
+		assertEquals(asList("q!z"), names(model, "q!z"));
+		assertEquals(asList("q!z"), names(model, "!"));
+		assertEquals(asList("q\\z"), names(model, "q\\z"));
+		assertEquals(asList("q\\xz", "q\\z"), names(model, "\\"));
+		assertEquals(asList("q\\xz"), names(model, "\\x"));
+		assertEquals(asList("q\\xz", "qxz"), names(model, "xz"));
+		// The wildcard is a wildcard, typed or from a space
+		assertEquals(asList("q!z", "q%z", "q\\xz", "q\\z", "q_z", "qxz"), names(model, "q%z"));
+		assertEquals(asList("q!z", "q%z", "q\\xz", "q\\z", "q_z", "qxz"), names(model, "q z"));
+		assertEquals(asList("q\\xz"), names(model, "\\ x"));
+		// Without one, an equal
+		model.settings().get(Employee.NAME).wildcardPrefix().set(false);
+		model.settings().get(Employee.NAME).wildcardPostfix().set(false);
+		for (String name : names) {
+			if (!name.contains("%")) {
+				assertEquals(asList(name), names(model, name));
+			}
+		}
+		assertEquals(asList(), names(model, "_"));
+		assertEquals(asList(), names(model, "!"));
+		assertEquals(asList(), names(model, "q_"));
+	}
+
+	private static List<String> names(EntitySearchModel model, String searchString) {
+		model.search().string().set(searchString);
+		List<String> names = new ArrayList<>();
+		model.search().perform().forEach(employee -> names.add(employee.get(Employee.NAME)));
+		names.sort(null);
+
+		return names;
+	}
+
+	@Test
 	void foreignKeyFilter() {
 		Entity testDept = CONNECTION.selectSingle(Department.ID.equalTo(88));
 		Entity sales = CONNECTION.selectSingle(Department.NAME.equalTo("SALES"));

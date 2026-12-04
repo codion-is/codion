@@ -29,6 +29,11 @@ import java.util.Collection;
  * <p>An 'in' or 'notIn' condition requires at least one value, an empty collection is refused with an
  * {@link IllegalArgumentException}. Where the values may be empty the caller decides what none means,
  * typically no rows for 'in', without a query, and no condition for 'notIn'.
+ * <p>In the pattern of a 'like' or 'notLike' condition {@code %} stands for any number of characters, none included,
+ * and {@code _} for a single one. {@code !} is the escape character: {@code !%}, {@code !_} and {@code !!} are the
+ * characters themselves, and a {@code !} followed by anything else is refused with an {@link IllegalArgumentException}.
+ * Every other character is itself, a backslash and a bracket included, on every database but SQL Server,
+ * where an opening bracket starts a set of characters. See {@link #escape(String)} for a value to be found as it is.
  * @param <T> the attribute value type
  */
 public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Column {
@@ -77,29 +82,37 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 
 	/**
 	 * Returns a 'like' {@link ColumnCondition} or 'isNull' in case {@code value} is null.
-	 * @param value the value to use in the condition
+	 * @param value the pattern, with {@code %} and {@code _} as wildcards and {@code !} as the escape character
 	 * @return a {@link ColumnCondition}
+	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
+	 * @see #escape(String)
 	 */
 	ColumnCondition<String> like(@Nullable String value);
 
 	/**
 	 * Returns a 'notLike' {@link ColumnCondition} or 'isNotNull' in case {@code value} is null.
-	 * @param value the value to use in the condition
+	 * @param value the pattern, with {@code %} and {@code _} as wildcards and {@code !} as the escape character
 	 * @return a {@link ColumnCondition}
+	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
+	 * @see #escape(String)
 	 */
 	ColumnCondition<String> notLike(@Nullable String value);
 
 	/**
 	 * Returns a case-insensitive 'like' {@link ColumnCondition} or 'isNull' in case {@code value} is null.
-	 * @param value the value to use in the condition
+	 * @param value the pattern, with {@code %} and {@code _} as wildcards and {@code !} as the escape character
 	 * @return a {@link ColumnCondition}
+	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
+	 * @see #escape(String)
 	 */
 	ColumnCondition<String> likeIgnoreCase(@Nullable String value);
 
 	/**
 	 * Returns a case-insensitive 'notLike' {@link ColumnCondition} or 'isNotNull' in case {@code value} is null.
-	 * @param value the value to use in the condition
+	 * @param value the pattern, with {@code %} and {@code _} as wildcards and {@code !} as the escape character
 	 * @return a {@link ColumnCondition}
+	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
+	 * @see #escape(String)
 	 */
 	ColumnCondition<String> notLikeIgnoreCase(@Nullable String value);
 
@@ -264,5 +277,17 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 */
 	static <T> ColumnConditions<T> conditions(Column<T> column) {
 		return new DefaultColumnConditions<>(column);
+	}
+
+	/**
+	 * Escapes the characters which have a meaning in the pattern of a 'like' condition, {@code %}, {@code _} and {@code !},
+	 * the result being a pattern for the given value as it is, to which wildcards can be added:
+	 * {@code like("%" + escape(value) + "%")} for the rows containing the value.
+	 * @param value the value to escape
+	 * @return the value with {@code %}, {@code _} and {@code !} escaped
+	 * @see #like(String)
+	 */
+	static String escape(String value) {
+		return SingleValueColumnCondition.escape(value);
 	}
 }

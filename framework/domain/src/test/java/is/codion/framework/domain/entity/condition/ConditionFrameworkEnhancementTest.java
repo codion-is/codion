@@ -314,21 +314,21 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Basic LIKE
 			Condition condition = Employee.NAME.like("John%");
-			assertEquals("name LIKE ?", condition.string(empDef));
+			assertEquals("name LIKE ? ESCAPE '!'", condition.string(empDef));
 			assertEquals("John%", condition.values().get(0));
 
 			// Case-insensitive LIKE
 			condition = Employee.NAME.likeIgnoreCase("john%");
-			assertEquals("UPPER(name) LIKE UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
 			assertEquals("john%", condition.values().get(0));
 
 			// NOT LIKE
 			condition = Employee.EMAIL.notLike("%.temp");
-			assertEquals("email NOT LIKE ?", condition.string(empDef));
+			assertEquals("email NOT LIKE ? ESCAPE '!'", condition.string(empDef));
 
 			// NOT LIKE case-insensitive
 			condition = Employee.EMAIL.notLikeIgnoreCase("%.TEMP");
-			assertEquals("UPPER(email) NOT LIKE UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(email) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
 		}
 
 		@Test
@@ -775,7 +775,7 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Case sensitive LIKE
 			condition = Employee.NAME.like("John%");
-			assertEquals("name LIKE ?", condition.string(empDef));
+			assertEquals("name LIKE ? ESCAPE '!'", condition.string(empDef));
 
 			// Case sensitive NOT EQUAL
 			condition = Employee.NAME.notEqualTo("John");
@@ -793,7 +793,7 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Case insensitive LIKE
 			condition = Employee.NAME.likeIgnoreCase("john%");
-			assertEquals("UPPER(name) LIKE UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
 
 			// Case insensitive NOT EQUAL
 			condition = Employee.NAME.notEqualToIgnoreCase("john");
@@ -801,7 +801,7 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Case insensitive NOT LIKE
 			condition = Employee.NAME.notLikeIgnoreCase("john%");
-			assertEquals("UPPER(name) NOT LIKE UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(name) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
 		}
 	}
 

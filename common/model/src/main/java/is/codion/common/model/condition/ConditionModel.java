@@ -47,7 +47,8 @@ import static java.util.ResourceBundle.getBundle;
 public interface ConditionModel<T> {
 
 	/**
-	 * The wildcard character
+	 * The wildcard character, standing for any number of characters, none included, in a String equal operand.
+	 * Every other character of the operand is itself.
 	 */
 	String WILDCARD_CHARACTER = "%";
 

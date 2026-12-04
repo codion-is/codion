@@ -290,7 +290,7 @@ public final class ConditionTest {
 
 			EntityDefinition detailDefinition = entities.definition(Detail.TYPE);
 
-			assertEquals("((string = ? AND int = ?) OR (double = ? AND UPPER(string) LIKE UPPER(?)))",
+			assertEquals("((string = ? AND int = ?) OR (double = ? AND UPPER(string) LIKE UPPER(?) ESCAPE '!'))",
 							combination3.string(detailDefinition));
 		}
 
@@ -329,6 +329,40 @@ public final class ConditionTest {
 			SingleValueColumnCondition<String> condition =
 							new SingleValueColumnCondition<>(Detail.STRING, "x", Operator.LESS_THAN, false, false);
 			assertEquals("UPPER(string) < UPPER(?)", condition.string(detailDefinition));
+		}
+
+		@Test
+		@DisplayName("a like pattern is escaped with an exclamation mark")
+		void likeEscape() {
+			EntityDefinition departmentDefinition = entities.definition(Department.TYPE);
+			// what is written is what is bound
+			for (String pattern : asList("100!%", "a!_c", "wow!!", "!!!%", "%!_%", "C:\\dir\\%", "a[bc]%", "")) {
+				ColumnCondition<String> condition = Department.LOCATION.like(pattern);
+				assertEquals("loc LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
+				assertEquals(singletonList(pattern), condition.values());
+			}
+			// an escape character before anything but a wildcard or itself is refused, by all four
+			for (String pattern : asList("wow!", "a!c", "!", "!!!", "a! %", "!\\")) {
+				assertThrows(IllegalArgumentException.class, () -> Department.LOCATION.like(pattern));
+				assertThrows(IllegalArgumentException.class, () -> Department.LOCATION.notLike(pattern));
+				assertThrows(IllegalArgumentException.class, () -> Department.LOCATION.likeIgnoreCase(pattern));
+				assertThrows(IllegalArgumentException.class, () -> Department.LOCATION.notLikeIgnoreCase(pattern));
+			}
+			// which the other conditions do not mind
+			assertEquals(singletonList("wow!"), Department.LOCATION.equalTo("wow!").values());
+
+			assertEquals("100!%", ColumnConditions.escape("100%"));
+			assertEquals("a!_c", ColumnConditions.escape("a_c"));
+			assertEquals("wow!!", ColumnConditions.escape("wow!"));
+			assertEquals("!!!%!_", ColumnConditions.escape("!%_"));
+			assertEquals("C:\\dir", ColumnConditions.escape("C:\\dir"));
+			assertEquals("a[bc]", ColumnConditions.escape("a[bc]"));
+			assertEquals("", ColumnConditions.escape(""));
+			assertThrows(NullPointerException.class, () -> ColumnConditions.escape(null));
+			// an escaped value is always a pattern
+			for (String value : asList("wow!", "a!c", "!", "!!!", "a! %", "!\\", "%_!")) {
+				Department.LOCATION.like("%" + ColumnConditions.escape(value) + "%");
+			}
 		}
 	}
 
@@ -601,7 +635,7 @@ public final class ConditionTest {
 			assertEquals(columnDefinition.expression() + " = ?", condition.string(departmentDefinition));
 			// Like conditions
 			condition = Department.NAME.like("upper%");
-			assertEquals(columnDefinition.expression() + " LIKE ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
 
 			// NULL conditions
 			condition = Department.NAME.isNull();
@@ -616,7 +650,7 @@ public final class ConditionTest {
 			condition = Department.NAME.notEqualTo("upper");
 			assertEquals(columnDefinition.expression() + " <> ?", condition.string(departmentDefinition));
 			condition = Department.NAME.notLike("upper%");
-			assertEquals(columnDefinition.expression() + " NOT LIKE ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " NOT LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
 
 			// NOT NULL conditions
 			condition = Department.NAME.isNotNull();

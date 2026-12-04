@@ -55,6 +55,7 @@ import java.util.function.Supplier;
 import static is.codion.framework.domain.entity.condition.Condition.and;
 import static is.codion.framework.domain.entity.condition.Condition.or;
 import static is.codion.framework.model.DefaultEntityComboBoxModel.*;
+import static is.codion.framework.model.DefaultEntityConditions.likePattern;
 import static is.codion.framework.model.PersistenceEvents.persistenceEvents;
 import static java.text.MessageFormat.format;
 import static java.util.Arrays.asList;
@@ -68,8 +69,7 @@ final class DefaultEntitySearchModel implements EntitySearchModel {
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultEntitySearchModel.class);
 
 	private static final Supplier<@Nullable Condition> NULL_CONDITION = () -> null;
-	private static final String WILDCARD_MULTIPLE = "%";
-	private static final String WILDCARD_SINGLE = "_";
+	private static final String WILDCARD = "%";
 
 	private final State selectionPresent = State.state();
 
@@ -187,12 +187,13 @@ final class DefaultEntitySearchModel implements EntitySearchModel {
 			for (Column<String> column : columns) {
 				Settings columnSettings = settings.get(column);
 				String preparedSearchString = prepareSearchString(string.getOrThrow(), columnSettings);
-				boolean containsWildcards = containsWildcards(preparedSearchString);
-				if (columnSettings.caseSensitive().is()) {
-					conditions.add(containsWildcards ? column.like(preparedSearchString) : column.equalTo(preparedSearchString));
+				if (preparedSearchString.contains(WILDCARD)) {
+					// The wildcards aside, what was entered is searched for as it is
+					String pattern = likePattern(preparedSearchString);
+					conditions.add(columnSettings.caseSensitive().is() ? column.like(pattern) : column.likeIgnoreCase(pattern));
 				}
 				else {
-					conditions.add(containsWildcards ? column.likeIgnoreCase(preparedSearchString) : column.equalToIgnoreCase(preparedSearchString));
+					conditions.add(columnSettings.caseSensitive().is() ? column.equalTo(preparedSearchString) : column.equalToIgnoreCase(preparedSearchString));
 				}
 			}
 
@@ -212,8 +213,8 @@ final class DefaultEntitySearchModel implements EntitySearchModel {
 				searchString = searchString.replace(' ', '%');
 			}
 
-			return searchString.equals(WILDCARD_MULTIPLE) ? WILDCARD_MULTIPLE :
-							((wildcardPrefix ? WILDCARD_MULTIPLE : "") + searchString + (wildcardPostfix ? WILDCARD_MULTIPLE : ""));
+			return searchString.equals(WILDCARD) ? WILDCARD :
+							((wildcardPrefix ? WILDCARD : "") + searchString + (wildcardPostfix ? WILDCARD : ""));
 		}
 
 		private Condition createCombinedCondition(Collection<Condition> conditions) {
@@ -464,10 +465,6 @@ final class DefaultEntitySearchModel implements EntitySearchModel {
 				LOG.debug("{} - cleared the deleted selected entity", DefaultEntitySearchModel.this);
 			}
 		}
-	}
-
-	private static boolean containsWildcards(String value) {
-		return value.contains(WILDCARD_MULTIPLE) || value.contains(WILDCARD_SINGLE);
 	}
 
 	private static final class DefaultSettings implements Settings {

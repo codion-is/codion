@@ -518,7 +518,7 @@ public final class EntityObjectMapperTest {
 		Condition readCondition = mapper.readValue(jsonString, Condition.class);
 
 		assertEquals(condition, readCondition);
-		assertEquals("(deptno NOT IN (?, ?) AND UPPER(ename) LIKE UPPER(?) AND (empno >= ? AND empno <= ?) AND comm IS NOT NULL)",
+		assertEquals("(deptno NOT IN (?, ?) AND UPPER(ename) LIKE UPPER(?) ESCAPE '!' AND (empno >= ? AND empno <= ?) AND comm IS NOT NULL)",
 						condition.string(entities.definition(Employee.TYPE)));
 	}
 
