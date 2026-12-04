@@ -849,74 +849,42 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 
 		@Override
 		public boolean isNull() {
-			return mutate(() -> {
-				operands.equal.set(null);
-				operator.set(Operator.EQUAL);
-				enabled.set(true);
-			});
+			return set(Operator.EQUAL, () -> operands.equal.set(null), true);
 		}
 
 		@Override
 		public boolean isNotNull() {
-			return mutate(() -> {
-				operands.equal.set(null);
-				operator.set(Operator.NOT_EQUAL);
-				enabled.set(true);
-			});
+			return set(Operator.NOT_EQUAL, () -> operands.equal.set(null), true);
 		}
 
 		@Override
 		public boolean equalTo(@Nullable T value) {
-			return mutate(() -> {
-				operands.equal.set(value);
-				operator.set(Operator.EQUAL);
-				enabled.set(value != null);
-			});
+			return set(Operator.EQUAL, () -> operands.equal.set(value), value != null);
 		}
 
 		@Override
 		public boolean notEqualTo(@Nullable T value) {
-			return mutate(() -> {
-				operands.equal.set(value);
-				operator.set(Operator.NOT_EQUAL);
-				enabled.set(value != null);
-			});
+			return set(Operator.NOT_EQUAL, () -> operands.equal.set(value), value != null);
 		}
 
 		@Override
 		public boolean greaterThan(@Nullable T value) {
-			return mutate(() -> {
-				operands.lower.set(value);
-				operator.set(Operator.GREATER_THAN);
-				enabled.set(value != null);
-			});
+			return set(Operator.GREATER_THAN, () -> operands.lower.set(value), value != null);
 		}
 
 		@Override
 		public boolean greaterThanOrEqualTo(@Nullable T value) {
-			return mutate(() -> {
-				operands.lower.set(value);
-				operator.set(Operator.GREATER_THAN_OR_EQUAL);
-				enabled.set(value != null);
-			});
+			return set(Operator.GREATER_THAN_OR_EQUAL, () -> operands.lower.set(value), value != null);
 		}
 
 		@Override
 		public boolean lessThan(@Nullable T value) {
-			return mutate(() -> {
-				operands.upper.set(value);
-				operator.set(Operator.LESS_THAN);
-				enabled.set(value != null);
-			});
+			return set(Operator.LESS_THAN, () -> operands.upper.set(value), value != null);
 		}
 
 		@Override
 		public boolean lessThanOrEqualTo(@Nullable T value) {
-			return mutate(() -> {
-				operands.upper.set(value);
-				operator.set(Operator.LESS_THAN_OR_EQUAL);
-				enabled.set(value != null);
-			});
+			return set(Operator.LESS_THAN_OR_EQUAL, () -> operands.upper.set(value), value != null);
 		}
 
 		@Override
@@ -927,11 +895,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		@Override
 		public boolean in(Collection<? extends T> values) {
 			requireNonNull(values);
-			return mutate(() -> {
-				operands.in.set(values);
-				operator.set(Operator.IN);
-				enabled.set(!values.isEmpty());
-			});
+			return set(Operator.IN, () -> operands.in.set(values), !values.isEmpty());
 		}
 
 		@Override
@@ -942,11 +906,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		@Override
 		public boolean notIn(Collection<? extends T> values) {
 			requireNonNull(values);
-			return mutate(() -> {
-				operands.in.set(values);
-				operator.set(Operator.NOT_IN);
-				enabled.set(!values.isEmpty());
-			});
+			return set(Operator.NOT_IN, () -> operands.in.set(values), !values.isEmpty());
 		}
 
 		@Override
@@ -980,11 +940,20 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		private boolean between(@Nullable T lower, @Nullable T upper, Operator betweenOperator) {
-			return mutate(() -> {
+			return set(betweenOperator, () -> {
 				operands.lower.set(lower);
 				operands.upper.set(upper);
-				operator.set(betweenOperator);
-				enabled.set(lower != null && upper != null);
+			}, lower != null && upper != null);
+		}
+
+		private boolean set(Operator setOperator, Runnable setOperands, boolean enable) {
+			// an operator not available is refused here, before the operands are set, a refused set() changing nothing
+			validateOperator(setOperator);
+
+			return mutate(() -> {
+				setOperands.run();
+				operator.set(setOperator);
+				enabled.set(enable);
 			});
 		}
 	}

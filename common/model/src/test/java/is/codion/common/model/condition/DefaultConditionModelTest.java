@@ -1426,6 +1426,39 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void refusedSetChangesNothing() {
+		ConditionModel<Integer> condition = ConditionModel.builder()
+						.type(Integer.class)
+						.operators(asList(Operator.BETWEEN, Operator.EQUAL))
+						.operator(Operator.BETWEEN)
+						.build();
+		condition.set().between(1, 10);
+		AtomicInteger notifications = new AtomicInteger();
+		condition.changed().addListener(notifications::incrementAndGet);
+		// an operator not available, the lower bound is the operand it would set
+		assertThrows(IllegalArgumentException.class, () -> condition.set().greaterThan(5));
+		assertEquals(Operator.BETWEEN, condition.operator().get());
+		assertEquals(1, condition.operands().lower().get());
+		assertEquals(10, condition.operands().upper().get());
+		assertTrue(condition.enabled().is());
+		assertEquals(0, notifications.get());
+		assertThrows(IllegalArgumentException.class, () -> condition.set().in(1, 2));
+		assertTrue(condition.operands().in().isEmpty());
+		assertThrows(IllegalArgumentException.class, () -> condition.set().notBetween(2, 3));
+		assertEquals(1, condition.operands().lower().get());
+
+		// a boolean condition has equal only, is not null must not leave it is null
+		ConditionModel<Boolean> bool = ConditionModel.builder()
+						.type(Boolean.class)
+						.build();
+		bool.set().equalTo(true);
+		assertThrows(IllegalArgumentException.class, () -> bool.set().isNotNull());
+		assertEquals(Boolean.TRUE, bool.operands().equal().get());
+		assertEquals(Operator.EQUAL, bool.operator().get());
+		assertTrue(bool.enabled().is());
+	}
+
+	@Test
 	void offsetDateTimeComparedByInstant() {
 		// The same instant, as a database returns it and as typed in another time zone
 		OffsetDateTime utc = OffsetDateTime.of(2026, 1, 1, 10, 15, 0, 0, ZoneOffset.UTC);

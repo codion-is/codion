@@ -300,6 +300,8 @@ public interface ConditionModel<T> {
 	 * Provides a way to set the condition, each method a single change to it: {@link ConditionModel#changed()} is notified
 	 * once, when the method has set the operand, the operator and the enabled state, if the condition changed, its
 	 * enabled state included, which is what the method returns.
+	 * <p>A method setting an operator which is not one of the {@link ConditionModel#operators() available operators}
+	 * throws {@link IllegalArgumentException}, the condition left as it was.
 	 * @param <T> the value type
 	 */
 	interface SetCondition<T> {
