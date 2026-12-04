@@ -32,7 +32,6 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import static is.codion.common.utilities.Configuration.booleanValue;
 
@@ -150,28 +149,27 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	interface AdditionalConditions {
 
 		/**
-		 * Controls the additional WHERE condition. The condition supplier may return null in case of no condition.
-		 * Note that in order for the {@link #changed()} {@link is.codion.common.reactive.observer.Observer} to indicate
-		 * a changed condition, the additional condition must be set via {@link ConditionValue#set(Object)},
-		 * changing the return value of the underlying {@link Supplier} instance does not trigger a changed condition.
+		 * Controls the additional WHERE condition, null meaning none.
 		 * @return the {@link ConditionValue} instance controlling the additional WHERE condition
 		 */
 		ConditionValue where();
 
 		/**
-		 * Controls the additional HAVING condition. The condition supplier may return null in case of no condition.
-		 * Note that in order for the {@link #changed()} {@link is.codion.common.reactive.observer.Observer} to indicate
-		 * a changed condition, the additional condition must be set via {@link ConditionValue#set(Object)},
-		 * changing the return value of the underlying {@link Supplier} instance does not trigger a changed condition.
+		 * Controls the additional HAVING condition, null meaning none.
 		 * @return the {@link ConditionValue} instance controlling the additional HAVING condition
 		 */
 		ConditionValue having();
 	}
 
 	/**
-	 * Manages an additional condition supplier.
+	 * Manages an additional condition, null meaning none, combined with the condition of the condition models
+	 * using {@link #conjunction()}.
+	 * <p>The additional condition is a part of the conditions, as the condition models are: setting one which is
+	 * not equal to the current one is a change, notified by {@link EntityConditions#changed()} and reflected
+	 * by {@link EntityConditions#modified()}. A condition depending on something else is set again when that changes.
+	 * <p>Setting a condition which is not based on the entity type of the conditions throws {@link IllegalArgumentException}.
 	 */
-	interface ConditionValue extends Value<Supplier<Condition>> {
+	interface ConditionValue extends Value<Condition> {
 
 		/**
 		 * Default {@link Conjunction#AND}.

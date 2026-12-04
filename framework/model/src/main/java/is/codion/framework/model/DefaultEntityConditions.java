@@ -60,7 +60,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import static is.codion.common.model.condition.ConditionModel.WILDCARD_CHARACTER;
@@ -76,8 +75,6 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultEntityConditions.class);
 
-	private static final Supplier<@Nullable Condition> NULL_CONDITION_SUPPLIER = () -> null;
-
 	private final EntityDefinition entityDefinition;
 	private final EntityConnection connection;
 	private final Set<Attribute<?>> negationIncludesNull = new HashSet<>();
@@ -86,7 +83,7 @@ final class DefaultEntityConditions implements EntityConditions {
 					.nonNull(Conjunction.AND)
 					.build();
 	private final Event changed = Event.event();
-	private final DefaultAdditional additional = new DefaultAdditional();
+	private final DefaultAdditional additional;
 	private final Predicate<Attribute<?>> aggregateColumn = new AggregateColumn();
 	private final Predicate<Attribute<?>> notAggregateColumn = aggregateColumn.negate();
 	private final DefaultModified modified;
@@ -94,6 +91,7 @@ final class DefaultEntityConditions implements EntityConditions {
 	DefaultEntityConditions(DefaultBuilder builder) {
 		this.entityDefinition = builder.connection.entities().definition(builder.entityType);
 		this.connection = builder.connection;
+		this.additional = new DefaultAdditional(entityDefinition.type());
 		this.conditions = tableConditions(createConditions(builder));
 		this.modified = new DefaultModified();
 		bindEvents();
@@ -220,8 +218,6 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 
 		return additionalCondition.optional()
-						.map(Supplier::get)
-						.filter(Objects::nonNull)
 						.map(condition -> combination(additionalCondition.conjunction().getOrThrow(), tableCondition, condition))
 						.map(Condition.class::cast)
 						.orElse(tableCondition);
@@ -831,8 +827,8 @@ final class DefaultEntityConditions implements EntityConditions {
 
 		/**
 		 * This runs on every condition change event, whereas the conditions themselves are only
-		 * evaluated at query time. A condition which can not be evaluated, an additional condition supplier
-		 * throwing for example, is a state which is not comparable and therefore reported as modified, never thrown from here.
+		 * evaluated at query time. A condition which can not be evaluated is a state which is not comparable
+		 * and therefore reported as modified, never thrown from here.
 		 * @return the current condition state or null in case it can not be evaluated
 		 */
 		private @Nullable ConditionState conditionState() {
@@ -935,8 +931,13 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private static final class DefaultAdditional implements AdditionalConditions {
 
-		private final ConditionValue where = new DefaultAdditionalCondition();
-		private final ConditionValue having = new DefaultAdditionalCondition();
+		private final ConditionValue where;
+		private final ConditionValue having;
+
+		private DefaultAdditional(EntityType entityType) {
+			this.where = new DefaultAdditionalCondition(entityType);
+			this.having = new DefaultAdditionalCondition(entityType);
+		}
 
 		@Override
 		public ConditionValue where() {
@@ -949,14 +950,19 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 	}
 
-	private static final class DefaultAdditionalCondition extends AbstractValue<Supplier<Condition>> implements ConditionValue {
+	private static final class DefaultAdditionalCondition extends AbstractValue<Condition> implements ConditionValue {
 
-		private Supplier<Condition> condition = NULL_CONDITION_SUPPLIER;
+		private @Nullable Condition condition;
 
 		private final Value<Conjunction> conjunction = Value.nonNull(Conjunction.AND);
 
-		private DefaultAdditionalCondition() {
-			super(NULL_CONDITION_SUPPLIER, Notify.SET);
+		private DefaultAdditionalCondition(EntityType entityType) {
+			super(Notify.CHANGED);
+			addValidator(condition -> {
+				if (condition != null && !condition.entityType().equals(entityType)) {
+					throw new IllegalArgumentException("Condition entity type " + condition.entityType() + ", " + entityType + " expected");
+				}
+			});
 		}
 
 		@Override
@@ -965,12 +971,12 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 
 		@Override
-		protected Supplier<Condition> getValue() {
+		protected @Nullable Condition getValue() {
 			return condition;
 		}
 
 		@Override
-		protected void setValue(Supplier<Condition> condition) {
+		protected void setValue(@Nullable Condition condition) {
 			this.condition = condition;
 		}
 	}

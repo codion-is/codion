@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -65,7 +66,7 @@ public final class DefaultEntityQueryModelTest {
 		conditionModel.get(Employee.NAME).set().in("Scott", "John");
 		Condition condition = queryModel.select().where();
 		assertFalse(condition instanceof Combination);
-		queryModel.conditions().additional().where().set(Employee.CONDITION_2_TYPE::get);
+		queryModel.conditions().additional().where().set(Employee.CONDITION_2_TYPE.get());
 		assertNotNull(queryModel.conditions().additional().where().get());
 		condition = queryModel.select().where();
 		assertInstanceOf(Combination.class, condition);
@@ -120,7 +121,7 @@ public final class DefaultEntityQueryModelTest {
 		nameCondition.clear();
 		assertFalse(queryModel.conditions().modified().is());
 
-		queryModel.conditions().additional().where().set(Employee.CONDITION_2_TYPE::get);
+		queryModel.conditions().additional().where().set(Employee.CONDITION_2_TYPE.get());
 		assertTrue(queryModel.conditions().modified().is());
 		queryModel.query();
 		assertFalse(queryModel.conditions().modified().is());
@@ -134,7 +135,7 @@ public final class DefaultEntityQueryModelTest {
 						.connection(CONNECTION)
 						.build());
 		assertFalse(queryModel.conditions().modified().is());
-		queryModel.conditions().additional().having().set(Job.ADDITIONAL_HAVING::get);
+		queryModel.conditions().additional().having().set(Job.ADDITIONAL_HAVING.get());
 		assertTrue(queryModel.conditions().modified().is());
 		queryModel.query();
 		assertFalse(queryModel.conditions().modified().is());
@@ -142,6 +143,57 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(queryModel.conditions().modified().is());
 		queryModel.query();
 		assertFalse(queryModel.conditions().modified().is());
+	}
+
+	@Test
+	void additionalCondition() {
+		EntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		AtomicInteger changed = new AtomicInteger();
+		conditions.changed().addListener(changed::incrementAndGet);
+		assertNull(conditions.additional().where().get());
+
+		// A part of the conditions, compared as the conditions of the condition models are
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		assertEquals(1, changed.get());
+		assertTrue(conditions.modified().is());
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		assertEquals(1, changed.get());
+		List<Entity> clerks = queryModel.query();
+		assertFalse(clerks.isEmpty());
+		clerks.forEach(clerk -> assertEquals("CLERK", clerk.get(Employee.JOB)));
+		assertFalse(conditions.modified().is());
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		assertFalse(conditions.modified().is());
+		conditions.additional().where().set(Employee.JOB.equalTo("MANAGER"));
+		assertEquals(2, changed.get());
+		assertTrue(conditions.modified().is());
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		assertFalse(conditions.modified().is());
+		conditions.additional().where().clear();
+		assertTrue(conditions.modified().is());
+		assertEquals(Condition.all(Employee.TYPE), conditions.where());
+		assertTrue(queryModel.query().size() > clerks.size());
+		assertFalse(conditions.modified().is());
+
+		// The conjunction matters when there is a condition to add
+		conditions.additional().where().conjunction().set(Conjunction.OR);
+		assertFalse(conditions.modified().is());
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		conditions.get(Employee.NAME).set().equalTo("SCOTT");
+		queryModel.query();
+		assertFalse(conditions.modified().is());
+		conditions.additional().where().conjunction().set(Conjunction.AND);
+		assertTrue(conditions.modified().is());
+
+		// Of the entity type of the conditions
+		assertThrows(IllegalArgumentException.class, () -> conditions.additional().where().set(Department.NAME.equalTo("SALES")));
+		assertThrows(IllegalArgumentException.class, () -> conditions.additional().having().set(Department.NAME.equalTo("SALES")));
+		assertEquals(Employee.JOB.equalTo("CLERK"), conditions.additional().where().get());
+		assertNull(conditions.additional().having().get());
 	}
 
 	@Test
@@ -364,7 +416,7 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(initialCount > 0);
 
 		// Add HAVING condition
-		queryModel.conditions().additional().having().set(() -> Job.MAX_SALARY.greaterThan(5000.0));
+		queryModel.conditions().additional().having().set(Job.MAX_SALARY.greaterThan(5000.0));
 		results = queryModel.query();
 		assertTrue(results.size() < initialCount); // Should filter out some jobs
 
@@ -376,7 +428,7 @@ public final class DefaultEntityQueryModelTest {
 		assertEquals(Conjunction.OR, queryModel.conditions().additional().having().conjunction().get());
 
 		// Add another HAVING condition using the Job.ADDITIONAL_HAVING ConditionType
-		queryModel.conditions().additional().having().set(Job.ADDITIONAL_HAVING::get);
+		queryModel.conditions().additional().having().set(Job.ADDITIONAL_HAVING.get());
 		queryModel.query();
 
 		// Clear having
@@ -385,7 +437,7 @@ public final class DefaultEntityQueryModelTest {
 		assertEquals(initialCount, results.size()); // Back to original count
 
 		// Test that having is included in the Select
-		queryModel.conditions().additional().having().set(() -> Job.MIN_SALARY.greaterThan(1000.0));
+		queryModel.conditions().additional().having().set(Job.MIN_SALARY.greaterThan(1000.0));
 		Select select = queryModel.select();
 		assertNotNull(select.having());
 	}
@@ -410,7 +462,7 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(withDeptCondition <= allCount);
 
 		// Add additional WHERE condition (should AND with table conditions by default)
-		queryModel.conditions().additional().where().set(() -> Employee.JOB.in("CLERK", "MANAGER"));
+		queryModel.conditions().additional().where().set(Employee.JOB.in("CLERK", "MANAGER"));
 		int withBothConditions = queryModel.query().size();
 		assertTrue(withBothConditions <= withDeptCondition);
 
@@ -421,7 +473,7 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(withOrConditions >= withBothConditions);
 
 		// Test with condition supplier that returns null
-		queryModel.conditions().additional().where().set(() -> null);
+		queryModel.conditions().additional().where().set(null);
 		int withNullAdditional = queryModel.query().size();
 		assertEquals(withDeptCondition, withNullAdditional); // Should be same as just dept condition
 

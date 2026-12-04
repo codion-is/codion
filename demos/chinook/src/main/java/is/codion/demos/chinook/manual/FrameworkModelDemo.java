@@ -264,10 +264,10 @@ public final class FrameworkModelDemo {
 		AdditionalConditions additional = customerModel.tableModel().query().conditions().additional();
 
 		// Single additional condition
-		additional.where().set(() -> Customer.COUNTRY.equalTo("Iceland"));
+		additional.where().set(Customer.COUNTRY.equalTo("Iceland"));
 
 		// Multiple conditions with custom conjunction
-		additional.where().set(() -> Condition.or(
+		additional.where().set(Condition.or(
 						Customer.CITY.equalTo("Reykjavik"),
 						Customer.CITY.equalTo("Akureyri")
 		));
@@ -483,7 +483,7 @@ public final class FrameworkModelDemo {
 											if (selectedCustomers.size() > 1) {
 												// Handle multi-selection differently
 												invoiceModel.tableModel().query().conditions().clear();
-												invoiceModel.tableModel().query().conditions().additional().where().set(() ->
+												invoiceModel.tableModel().query().conditions().additional().where().set(
 																Invoice.CUSTOMER_FK.in(selectedCustomers)
 												);
 											}
