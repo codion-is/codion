@@ -105,6 +105,11 @@ abstract class AbstractAttributeConditionModel<T> implements AttributeConditionM
 	}
 
 	@Override
+	public final boolean change(Runnable changes) {
+		return condition.change(changes);
+	}
+
+	@Override
 	public final boolean accepts(@Nullable Comparable<T> value) {
 		return condition.accepts(value);
 	}

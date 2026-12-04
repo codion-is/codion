@@ -1389,6 +1389,43 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void update() {
+		ConditionModel<Integer> condition = ConditionModel.builder()
+						.type(Integer.class)
+						.build();
+		AtomicInteger notifications = new AtomicInteger();
+		condition.changed().addListener(notifications::incrementAndGet);
+		// several changes, one notification, the condition not enabled by the operands set
+		assertTrue(condition.change(() -> {
+			condition.operator().set(Operator.BETWEEN);
+			condition.operands().lower().set(1);
+			condition.operands().upper().set(10);
+		}));
+		assertEquals(1, notifications.get());
+		assertFalse(condition.enabled().is());
+		// unless the changes enable it
+		assertTrue(condition.change(() -> {
+			condition.operands().upper().set(20);
+			condition.enabled().set(true);
+		}));
+		assertEquals(2, notifications.get());
+		assertTrue(condition.enabled().is());
+		// nor disabled by an operand cleared
+		assertTrue(condition.change(() -> condition.operands().upper().clear()));
+		assertTrue(condition.enabled().is());
+		assertEquals(3, notifications.get());
+		// no change, no notification
+		assertFalse(condition.change(() -> condition.operands().lower().set(1)));
+		assertEquals(3, notifications.get());
+		// an operand set on its own still enables and disables
+		condition.operands().upper().set(20);
+		assertTrue(condition.enabled().is());
+		condition.operands().upper().clear();
+		assertFalse(condition.enabled().is());
+		assertThrows(NullPointerException.class, () -> condition.change(null));
+	}
+
+	@Test
 	void offsetDateTimeComparedByInstant() {
 		// The same instant, as a database returns it and as typed in another time zone
 		OffsetDateTime utc = OffsetDateTime.of(2026, 1, 1, 10, 15, 0, 0, ZoneOffset.UTC);

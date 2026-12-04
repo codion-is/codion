@@ -190,6 +190,16 @@ public interface ConditionModel<T> {
 	SetCondition<T> set();
 
 	/**
+	 * <p>Performs the given changes to the operator, the operands and the states of this condition as a single change to it:
+	 * {@link #changed()} is notified once, when they have all been made, if the condition changed.
+	 * <p>The condition is not enabled or disabled by the operator or the operands set meanwhile, as it is by one set on
+	 * its own when it {@link #autoEnable() auto enables}, it keeps its enabled state unless the changes set it.
+	 * @param changes the changes to make
+	 * @return true if the condition state changed
+	 */
+	boolean change(Runnable changes);
+
+	/**
 	 * <p>Returns true if the given value is accepted by this models condition.
 	 * <p>A missing operand, a null {@link Operands#equal()} or an empty {@link Operands#in()}, means null:
 	 * {@link Operator#EQUAL} and {@link Operator#IN} accept null alone, {@link Operator#NOT_EQUAL} and
@@ -200,7 +210,7 @@ public interface ConditionModel<T> {
 	boolean accepts(@Nullable Comparable<T> value);
 
 	/**
-	 * <p>Notified once per change to the condition: a {@link #set()} or {@link #clear()}, or an operand, the operator,
+	 * <p>Notified once per change to the condition: a {@link #set()}, {@link #change(Runnable)} or {@link #clear()}, or an operand, the operator,
 	 * {@link #enabled()}, {@link #caseSensitive()} or the wildcard changed on its own, along with the enabling or disabling
 	 * it causes when the condition {@link #autoEnable() auto enables}.
 	 * <p>Notified when the change has finished, so a listener sees the condition as set, never half set, and only when

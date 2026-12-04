@@ -396,6 +396,84 @@ public final class DefaultForeignKeyConditionModelTest {
 		assertEquals(1, inNotifications.get());
 	}
 
+	@Test
+	void maintainingOperandsKeepsEnabledState() {
+		Entity one = department(-42, "One");
+		Entity two = department(-43, "Two");
+		Entity oneRenamed = one.copy().mutable();
+		oneRenamed.set(Department.NAME, "Renamed");
+		oneRenamed.save();
+		Map<Entity, Entity> updated = new HashMap<>();
+		updated.put(one, oneRenamed);
+
+		// disabled by the user, the operand kept, an update of it elsewhere does not enable the condition
+		ForeignKeyConditionModel condition = condition().build();
+		condition.set().equalTo(one);
+		condition.enabled().set(false);
+		AtomicInteger changed = new AtomicInteger();
+		condition.changed().addListener(changed::incrementAndGet);
+		PersistenceEvents.persistenceEvents(Department.TYPE).updated().accept(updated);
+		assertSame(oneRenamed, condition.operands().equal().get());
+		assertFalse(condition.enabled().is());
+		assertEquals(0, changed.get());
+
+		condition.set().in(one, two);
+		condition.enabled().set(false);
+		PersistenceEvents.persistenceEvents(Department.TYPE).updated().accept(updated);
+		assertFalse(condition.enabled().is());
+		// nor does a delete leaving an operand
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(one));
+		assertEquals(1, condition.operands().in().size());
+		assertFalse(condition.enabled().is());
+
+		// an enabled one stays enabled
+		condition.set().in(one, two);
+		changed.set(0);
+		PersistenceEvents.persistenceEvents(Department.TYPE).updated().accept(updated);
+		assertTrue(condition.enabled().is());
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(one));
+		assertTrue(condition.enabled().is());
+		// one change, the operand
+		assertEquals(1, changed.get());
+		// until its operator is left without an operand, as a single change
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(two));
+		assertFalse(condition.enabled().is());
+		assertEquals(2, changed.get());
+
+		// which does not depend on auto enabling, a condition on one entity never becoming a condition on none
+		condition = condition().build();
+		condition.autoEnable().set(false);
+		condition.set().equalTo(one);
+		assertTrue(condition.enabled().is());
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(one));
+		assertNull(condition.operands().equal().get());
+		assertFalse(condition.enabled().is());
+
+		// a condition enabled without an operand, is null, is not the model's to disable
+		condition = condition().build();
+		condition.operands().in().set(asList(one, two));
+		condition.set().isNull();
+		PersistenceEvents.persistenceEvents(Department.TYPE).deleted().accept(singletonList(one));
+		assertEquals(1, condition.operands().in().size());
+		assertTrue(condition.enabled().is());
+
+		// a link dropping the operands its master no longer refers to keeps the enabled state as well
+		ForeignKeyConditionModel department = condition(Employee.DEPARTMENT_FK).build();
+		ForeignKeyConditionModel manager = condition(Employee.MGR_FK).build();
+		manager.link(department);
+		Entity jones = CONNECTION.selectSingle(Employee.NAME.equalTo("JONES"));
+		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
+		manager.set().in(jones, king);
+		manager.enabled().set(false);
+		department.set().equalTo(jones.entity(Employee.DEPARTMENT_FK));
+		assertEquals(singleton(jones), manager.operands().in().get());
+		assertFalse(manager.enabled().is());
+		manager.enabled().set(true);
+		department.set().equalTo(king.entity(Employee.DEPARTMENT_FK));
+		assertTrue(manager.operands().in().isEmpty());
+		assertFalse(manager.enabled().is());
+	}
+
 	private static ForeignKeyConditionModel.Builder condition() {
 		return condition(Employee.DEPARTMENT_FK);
 	}

@@ -122,6 +122,32 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 	}
 
 	/**
+	 * Performs the given changes to the operands as the model's own, keeping them up to date, and not the user's:
+	 * the condition keeps its enabled state, a disabled one staying disabled, unless the changes leave its operator
+	 * without the operand it had, in which case it is disabled, whether it auto enables or not.
+	 * @param changes the changes to the operands
+	 */
+	private void maintain(Runnable changes) {
+		boolean operandPresent = operandPresent();
+		condition.change(() -> {
+			changes.run();
+			if (operandPresent && !operandPresent()) {
+				condition.enabled().set(false);
+			}
+		});
+	}
+
+	private boolean operandPresent() {
+		switch (condition.operator().getOrThrow()) {
+			case EQUAL:
+			case NOT_EQUAL:
+				return !condition.operands().equal().isNull();
+			default:
+				return !condition.operands().in().isEmpty();
+		}
+	}
+
+	/**
 	 * @param foreignKey the foreign key
 	 * @param connection the connection
 	 * @return the default combo box model for the given foreign key, of the referenced entities, including null
@@ -373,15 +399,21 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 				}
 				Value<Entity> equal = DefaultForeignKeyConditionModel.this.condition.operands().equal();
 				Entity equalOperand = equal.get();
-				if (equalOperand != null && !accepted(equalOperand, keys)) {
-					equal.clear();
-				}
 				ValueSet<Entity> in = DefaultForeignKeyConditionModel.this.condition.operands().in();
 				Set<Entity> inOperands = in.get();
-				if (!inOperands.stream().allMatch(entity -> accepted(entity, keys))) {
-					in.set(inOperands.stream()
-									.filter(entity -> accepted(entity, keys))
-									.collect(toCollection(LinkedHashSet::new)));
+				boolean equalDropped = equalOperand != null && !accepted(equalOperand, keys);
+				boolean inDropped = !inOperands.stream().allMatch(entity -> accepted(entity, keys));
+				if (equalDropped || inDropped) {
+					maintain(() -> {
+						if (equalDropped) {
+							equal.clear();
+						}
+						if (inDropped) {
+							in.set(inOperands.stream()
+											.filter(entity -> accepted(entity, keys))
+											.collect(toCollection(LinkedHashSet::new)));
+						}
+					});
 				}
 			}
 
@@ -434,16 +466,22 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 			updated.forEach((beforeUpdate, afterUpdate) -> updatedByKey.put(beforeUpdate.originalPrimaryKey(), afterUpdate));
 			Value<Entity> equal = condition.operands().equal();
 			Entity equalOperand = equal.get();
-			if (equalOperand != null && updatedByKey.containsKey(equalOperand.primaryKey())) {
-				equal.set(updatedByKey.get(equalOperand.primaryKey()));
-			}
 			ValueSet<Entity> in = condition.operands().in();
 			Set<Entity> inOperands = in.get();
-			if (inOperands.stream().anyMatch(entity -> updatedByKey.containsKey(entity.primaryKey()))) {
-				// a single set(), a remove followed by an add would leave the operand transiently without the updated entities
-				in.set(inOperands.stream()
-								.map(entity -> updatedByKey.getOrDefault(entity.primaryKey(), entity))
-								.collect(toCollection(LinkedHashSet::new)));
+			boolean equalUpdated = equalOperand != null && updatedByKey.containsKey(equalOperand.primaryKey());
+			boolean inUpdated = inOperands.stream().anyMatch(entity -> updatedByKey.containsKey(entity.primaryKey()));
+			if (equalUpdated || inUpdated) {
+				maintain(() -> {
+					if (equalUpdated) {
+						equal.set(updatedByKey.get(equalOperand.primaryKey()));
+					}
+					if (inUpdated) {
+						// a single set(), a remove followed by an add would leave the operand transiently without the updated entities
+						in.set(inOperands.stream()
+										.map(entity -> updatedByKey.getOrDefault(entity.primaryKey(), entity))
+										.collect(toCollection(LinkedHashSet::new)));
+					}
+				});
 			}
 		}
 	}
@@ -458,13 +496,19 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 		public void accept(Collection<Entity> deleted) {
 			Value<Entity> equal = condition.operands().equal();
 			Entity equalOperand = equal.get();
-			if (equalOperand != null && deleted.contains(equalOperand)) {
-				equal.clear();
-			}
 			ValueSet<Entity> in = condition.operands().in();
 			Set<Entity> inOperands = in.get();
-			if (deleted.stream().anyMatch(inOperands::contains)) {
-				in.removeAll(deleted);
+			boolean equalDeleted = equalOperand != null && deleted.contains(equalOperand);
+			boolean inDeleted = deleted.stream().anyMatch(inOperands::contains);
+			if (equalDeleted || inDeleted) {
+				maintain(() -> {
+					if (equalDeleted) {
+						equal.clear();
+					}
+					if (inDeleted) {
+						in.removeAll(deleted);
+					}
+				});
 			}
 		}
 	}

@@ -76,7 +76,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private final List<Operator> operators;
 	private final @Nullable String caption;
 
-	// The mutations in progress, a set(), clear() or a value changed on its own, nested when a value's listener mutates
+	// The mutations in progress, a set(), update(), clear() or a value changed on its own, nested when a value's listener mutates
 	private int mutations = 0;
 	// The condition as it was when changed() was last notified
 	private Snapshot notified;
@@ -158,6 +158,11 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	@Override
 	public SetCondition<T> set() {
 		return setCondition;
+	}
+
+	@Override
+	public boolean change(Runnable changes) {
+		return mutate(requireNonNull(changes));
 	}
 
 	@Override
@@ -554,7 +559,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 	}
 
-	// The operator or an operand changed: within a mutation, set() or clear(), which enable the condition themselves,
+	// The operator or an operand changed: within a mutation, set(), change() or clear(), which enable the condition themselves,
 	// the mutation notifies, otherwise the change is a mutation of its own, enabling the condition if it auto enables,
 	// so the enabling is part of the change rather than a change of its own, notified first.
 	private void operatorOrOperandChanged() {

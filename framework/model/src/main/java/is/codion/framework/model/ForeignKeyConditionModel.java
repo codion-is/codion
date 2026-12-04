@@ -36,7 +36,9 @@ import java.util.function.Supplier;
  * a search model per operand, each created on first access. The operands are plain values, independent of
  * these models, a component based on one must be linked to the operand it edits, {@link Operands#equal()}
  * or {@link Operands#in()}. Entities of the referenced type updated or deleted are replaced in, or removed
- * from, the operands, via {@link PersistenceEvents}.
+ * from, the operands, via {@link PersistenceEvents}. This leaves the condition enabled or disabled as it was,
+ * as does a {@link #link(ForeignKeyConditionModel) link} dropping operands, unless the operator is left without
+ * the operand it had, the condition then being disabled.
  * @see EntityConditions.Builder#condition(ForeignKey, java.util.function.Consumer)
  */
 public interface ForeignKeyConditionModel extends AttributeConditionModel<Entity> {

@@ -4,6 +4,7 @@ Codion Change Log
 ## 0.18.97
 ### is.codion.common.model
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared by its instant, as a query condition compares it, where equal, in and the between operators refused a value of the same instant in another offset, a filter on a value typed in a time zone other than the one the database returns its values in accepting nothing.
+- ConditionModel.change() added, performing changes to the operator, the operands and the states as a single change to the condition, changed() notified once, the condition not enabled or disabled automatically by them.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain
@@ -18,6 +19,8 @@ Codion Change Log
 ### is.codion.framework.json.db
 - Select, Update and Count serialization, the conditions now serialized as conditions are, with their entity type, replacing the entity type of the Select, Update and Count.
 - DatabaseObjectMapper renamed EntityConnectionSerializers, no longer an ObjectMapper, configure(EntityObjectMapper.Builder) adding its serializers and deserializers to an EntityObjectMapper, replacing databaseObjectMapper() and entityObjectMapper().
+### is.codion.framework.model
+- ForeignKeyConditionModel bug fixed, a referenced entity updated or deleted elsewhere, or a linked master condition changing, no longer enables a condition the user has disabled, the operands being kept up to date leaving the condition enabled or disabled as it was. A condition whose operator is left without the operand it had is now disabled, whether it auto enables or not, where one not auto enabling became a condition on null.
 
 ## 0.18.96
 ### is.codion.common.reactive
