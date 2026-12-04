@@ -1522,6 +1522,56 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void rangeCaseInsensitive() {
+		// not case sensitive, the bounds are compared as the value is, an upper case bound included
+		ConditionModel<String> condition = ConditionModel.builder()
+						.type(String.class)
+						.caseSensitive(false)
+						.build();
+		condition.set().lessThan("M");
+		assertTrue(condition.accepts("Adam"));
+		assertTrue(condition.accepts("adam"));
+		assertFalse(condition.accepts("Zoe"));
+		assertFalse(condition.accepts("m"));
+		condition.set().lessThanOrEqualTo("M");
+		assertTrue(condition.accepts("m"));
+		condition.set().greaterThan("M");
+		assertFalse(condition.accepts("Adam"));
+		assertTrue(condition.accepts("Zoe"));
+		assertTrue(condition.accepts("zoe"));
+		condition.set().greaterThanOrEqualTo("M");
+		assertTrue(condition.accepts("m"));
+		condition.set().between("A", "M");
+		assertTrue(condition.accepts("Bob"));
+		assertTrue(condition.accepts("a"));
+		assertFalse(condition.accepts("Zoe"));
+		condition.set().betweenExclusive("A", "M");
+		assertTrue(condition.accepts("Bob"));
+		assertFalse(condition.accepts("a"));
+		condition.set().notBetween("A", "M");
+		assertFalse(condition.accepts("Bob"));
+		assertTrue(condition.accepts("Zoe"));
+		condition.set().notBetweenExclusive("A", "M");
+		assertFalse(condition.accepts("Bob"));
+		assertTrue(condition.accepts("a"));
+
+		// case sensitive, as the values are, an upper case letter before any lower case one
+		condition.caseSensitive().set(true);
+		condition.set().lessThan("M");
+		assertTrue(condition.accepts("Adam"));
+		assertFalse(condition.accepts("adam"));
+
+		ConditionModel<Character> character = ConditionModel.builder()
+						.type(Character.class)
+						.caseSensitive(false)
+						.build();
+		character.set().lessThan('B');
+		assertTrue(character.accepts('A'));
+		assertTrue(character.accepts('a'));
+		assertFalse(character.accepts('c'));
+	}
+
+	@Test
 	void refusedSetChangesNothing() {
 		ConditionModel<Integer> condition = ConditionModel.builder()
 						.type(Integer.class)

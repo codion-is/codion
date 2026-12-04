@@ -508,11 +508,16 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private @Nullable T upperOperand() {
-		return sameOffset(operands.upper.get());
+		return boundOperand(operands.upper.get());
 	}
 
 	private @Nullable T lowerOperand() {
-		return sameOffset(operands.lower.get());
+		return boundOperand(operands.lower.get());
+	}
+
+	// A bound is compared with a value in lower case when the condition is not case sensitive, so in lower case as well
+	private @Nullable T boundOperand(@Nullable T bound) {
+		return sameOffset(caseSensitive.is() ? bound : stringOrCharacterToLowerCase(bound));
 	}
 
 	/**
