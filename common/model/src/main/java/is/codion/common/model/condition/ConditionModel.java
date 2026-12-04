@@ -477,7 +477,9 @@ public interface ConditionModel<T> {
 		Builder<T> operators(List<Operator> operators);
 
 		/**
-		 * @param operator the initial operator, {@link Operator#EQUAL} by default
+		 * Sets the initial operator, the one {@link ConditionModel#clear()} reverts to.
+		 * Defaults to the first of the available {@link #operators(List)}, which is {@link Operator#EQUAL} unless they are specified.
+		 * @param operator the initial operator, must be one of the available operators
 		 * @return this builder instance
 		 * @see #operators(List)
 		 */

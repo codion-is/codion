@@ -177,10 +177,12 @@ public class DefaultConditionModelTest {
 						.operator(Operator.NOT_EQUAL)
 						.build()
 						.operator().get());
-		assertThrows(IllegalArgumentException.class, () -> ConditionModel.builder()
+		// no initial operator specified, the first of the operators
+		assertEquals(Operator.GREATER_THAN, ConditionModel.builder()
 						.type(String.class)
 						.operators(Arrays.asList(Operator.GREATER_THAN, Operator.LESS_THAN))
-						.build());
+						.build()
+						.operator().get());
 
 		ConditionModel<String> model = ConditionModel.builder()
 						.type(String.class)
@@ -1710,6 +1712,33 @@ public class DefaultConditionModelTest {
 		assertEquals(asList(Operator.EQUAL, Operator.IN), condition.operators());
 		assertThrows(IllegalArgumentException.class, () -> condition.set().between(1, 2));
 		assertThrows(UnsupportedOperationException.class, () -> condition.operators().add(Operator.BETWEEN));
+	}
+
+	@Test
+	void initialOperator() {
+		// equal unless operators are specified, then the first of them, as the entity framework's condition builders have it
+		assertEquals(Operator.EQUAL, ConditionModel.builder().type(Integer.class).build().operator().get());
+		ConditionModel<Integer> condition = ConditionModel.builder()
+						.type(Integer.class)
+						.operators(asList(Operator.IN, Operator.NOT_IN, Operator.EQUAL))
+						.build();
+		assertEquals(Operator.IN, condition.operator().get());
+		condition.set().equalTo(1);
+		condition.clear();
+		assertEquals(Operator.IN, condition.operator().get());
+		// one specified, whichever is specified first
+		condition = ConditionModel.builder()
+						.type(Integer.class)
+						.operator(Operator.NOT_IN)
+						.operators(asList(Operator.IN, Operator.NOT_IN))
+						.build();
+		assertEquals(Operator.NOT_IN, condition.operator().get());
+		IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> ConditionModel.builder()
+						.type(Integer.class)
+						.operators(asList(Operator.IN, Operator.NOT_IN))
+						.operator(Operator.EQUAL)
+						.build());
+		assertTrue(exception.getMessage().contains("EQUAL"));
 	}
 
 	@Test

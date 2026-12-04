@@ -94,7 +94,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private DefaultConditionModel(DefaultBuilder<T> builder) {
 		this.operators = unmodifiableList(builder.operators);
 		this.operator = Value.builder()
-						.nonNull(builder.operator)
+						.nonNull(builder.initialOperator())
 						.validator(this::validateOperator)
 						.listener(this::operatorOrOperandChanged)
 						.build();
@@ -889,7 +889,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		private final Class<T> valueType;
 
 		private List<Operator> operators;
-		private Operator operator = Operator.EQUAL;
+		private @Nullable Operator operator;
 		private Operands<T> operands = new Operands<T>() {};
 		private @Nullable Format format;
 		private @Nullable String dateTimePattern;
@@ -982,11 +982,16 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 
 		@Override
 		public ConditionModel<T> build() {
-			if (!operators.contains(operator)) {
-				throw new IllegalArgumentException("Available operators do no not contain the selected operator: " + operator);
+			if (operator != null && !operators.contains(operator)) {
+				throw new IllegalArgumentException("Operator " + operator + " is not one of the available operators: " + operators);
 			}
 
 			return new DefaultConditionModel<>(this);
+		}
+
+		// The first of the operators unless one is specified, the default operators starting with EQUAL
+		private Operator initialOperator() {
+			return operator == null ? operators.get(0) : operator;
 		}
 	}
 

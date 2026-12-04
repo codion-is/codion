@@ -63,13 +63,7 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 	private final Consumer<Collection<Entity>> deleteListener = new DeleteListener();
 
 	private DefaultForeignKeyConditionModel(DefaultBuilder builder) {
-		super(ConditionModel.builder()
-						.type(Entity.class)
-						// the operator before the operators, which must contain it
-						.operator(builder.operator == null ? builder.operators.get(0) : builder.operator)
-						.operators(builder.operators)
-						.caption(builder.caption)
-						.build());
+		super(condition(builder));
 		foreignKey = builder.foreignKey;
 		entities = builder.entities;
 		models = new DefaultModels(builder.comboBoxModel, builder.searchModel);
@@ -174,6 +168,18 @@ final class DefaultForeignKeyConditionModel extends AbstractAttributeConditionMo
 
 	static DefaultBuilder builder(ForeignKey foreignKey, EntityConnection connection) {
 		return new DefaultBuilder(requireNonNull(foreignKey), requireNonNull(connection));
+	}
+
+	private static ConditionModel<Entity> condition(DefaultBuilder builder) {
+		ConditionModel.Builder<Entity> conditionBuilder = ConditionModel.builder()
+						.type(Entity.class)
+						.operators(builder.operators)
+						.caption(builder.caption);
+		if (builder.operator != null) {
+			conditionBuilder.operator(builder.operator);
+		}
+
+		return conditionBuilder.build();
 	}
 
 	static final class DefaultBuilder implements ForeignKeyConditionModel.Builder {

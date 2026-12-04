@@ -53,10 +53,9 @@ final class DefaultColumnConditionModel<T> extends AbstractAttributeConditionMod
 						.dateTimePattern(builder.columnDefinition.dateTimePattern().orElse(null))
 						.operands(new AttributeOperands<>(builder.columnDefinition));
 		if (builder.operators != null) {
-			conditionBuilder.operators(builder.operators)
-							.operator(builder.operator == null ? builder.operators.get(0) : builder.operator);
+			conditionBuilder.operators(builder.operators);
 		}
-		else if (builder.operator != null) {
+		if (builder.operator != null) {
 			conditionBuilder.operator(builder.operator);
 		}
 
