@@ -207,6 +207,9 @@ public interface ConditionModel<T> {
 	 * <p>A missing operand, a null {@link Operands#equal()} or an empty {@link Operands#in()}, means null:
 	 * {@link Operator#EQUAL} and {@link Operator#IN} accept null alone, {@link Operator#NOT_EQUAL} and
 	 * {@link Operator#NOT_IN} any value but null.
+	 * <p>A comparison missing the operand it compares to compares to nothing, every value accepted, null included:
+	 * the less than and greater than operators, and the between operators missing both bounds. A between operator
+	 * missing one bound is the comparison with the other.
 	 * @param value the value
 	 * @return true if the given value is accepted by this models condition
 	 */

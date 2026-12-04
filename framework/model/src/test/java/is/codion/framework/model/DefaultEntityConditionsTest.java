@@ -19,6 +19,7 @@
 package is.codion.framework.model;
 
 import is.codion.common.model.condition.ConditionModel;
+import is.codion.common.utilities.Conjunction;
 import is.codion.common.utilities.Operator;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
@@ -43,7 +44,6 @@ import java.time.LocalTime;
 import java.time.Month;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 
@@ -754,22 +754,58 @@ public class DefaultEntityConditionsTest {
 	}
 
 	@Test
-	void enablingWithMissingOperandDoesNotThrow() {
-		EntityConditions condition = EntityConditions.builder()
+	void comparisonMissingOperandIsNoCondition() {
+		List<Entity> employees = CONNECTION.select(Condition.all(Employee.TYPE));
+		EntityConditions conditions = EntityConditions.builder()
 						.entityType(Employee.TYPE)
 						.connection(CONNECTION)
 						.build();
-		ConditionModel<Integer> conditionModel = condition.get(Employee.ID);
-		conditionModel.autoEnable().set(false);
-		conditionModel.operator().set(Operator.LESS_THAN);
+		ConditionModel<Integer> id = conditions.get(Employee.ID);
+		id.autoEnable().set(false);
+		// a comparison enabled without the operand it compares to: no condition, as a filter, every row
+		for (Operator operator : asList(Operator.LESS_THAN, Operator.LESS_THAN_OR_EQUAL, Operator.GREATER_THAN, Operator.GREATER_THAN_OR_EQUAL,
+						Operator.BETWEEN, Operator.BETWEEN_EXCLUSIVE, Operator.NOT_BETWEEN, Operator.NOT_BETWEEN_EXCLUSIVE)) {
+			id.operator().set(operator);
+			id.enabled().set(true);
+			assertEquals(Condition.all(Employee.TYPE), conditions.where(), operator.toString());
+			assertQueryAndFilterAgree(employees.size(), conditions, id, employees, Employee.ID);
+			// which is no change to what is selected
+			assertFalse(conditions.modified().is(), operator.toString());
+			id.enabled().set(false);
+		}
+		// a between missing one bound is the comparison with the other
+		id.set().between(null, 3);
+		id.enabled().set(true);
+		assertEquals(Employee.ID.lessThanOrEqualTo(3), conditions.where());
+		assertQueryAndFilterAgree(3, conditions, id, employees, Employee.ID);
 
-		//enabling with no operand fires changed(), which snapshots the condition state for Modified.
-		//The snapshot evaluates where(), which throws for a one sided operator with no operand.
-		//That must not escape the listener chain, the model is simply reported as modified.
-		assertDoesNotThrow(() -> conditionModel.enabled().set(true));
-		assertTrue(condition.modified().is());
+		// left out where all the conditions must hold
+		id.operator().set(Operator.LESS_THAN);
+		id.operands().upper().clear();
+		id.enabled().set(true);
+		ConditionModel<String> name = conditions.get(Employee.NAME);
+		name.caseSensitive().set(true);
+		name.operands().wildcard().set(ConditionModel.Wildcard.NONE);
+		name.set().equalTo("KING");
+		assertEquals(Employee.NAME.equalTo("KING"), conditions.where());
+		assertEquals(1, CONNECTION.count(Count.where(conditions.where())));
+		// and all there is where any of them may
+		conditions.conjunction().set(Conjunction.OR);
+		assertEquals(Condition.all(Employee.TYPE), conditions.where());
+		assertEquals(employees.size(), CONNECTION.count(Count.where(conditions.where())));
 
-		//the query time evaluation remains the honest failure
-		assertThrows(NoSuchElementException.class, condition::where);
+		// a time or a date and time compared as displayed likewise
+		EntityConditions dateTimes = EntityConditions.builder()
+						.entityType(DateTimeTest.TYPE)
+						.connection(CONNECTION)
+						.build();
+		ConditionModel<LocalDateTime> minutes = dateTimes.get(DateTimeTest.DATE_TIME_HH_MM);
+		minutes.operator().set(Operator.GREATER_THAN);
+		minutes.enabled().set(true);
+		assertEquals(Condition.all(DateTimeTest.TYPE), dateTimes.where());
+		minutes.operator().set(Operator.NOT_BETWEEN);
+		minutes.enabled().set(true);
+		assertEquals(Condition.all(DateTimeTest.TYPE), dateTimes.where());
+		assertEquals(8, CONNECTION.count(Count.where(dateTimes.where())));
 	}
 }

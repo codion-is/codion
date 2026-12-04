@@ -192,6 +192,16 @@ final class DefaultEntityConditions implements EntityConditions {
 						.filter(entry -> entry.getValue().enabled().is())
 						.map(entry -> condition(entry.getValue(), entry.getKey()))
 						.collect(toList());
+		// A condition missing the operand it compares to is no condition, every row matching it:
+		// left out where all the conditions must hold, and all there is where any of them may
+		if (conditions.stream().anyMatch(Condition.All.class::isInstance)) {
+			if (conjunction.is(Conjunction.OR)) {
+				conditions.clear();
+			}
+			else {
+				conditions.removeIf(Condition.All.class::isInstance);
+			}
+		}
 		Condition tableCondition;
 		switch (conditions.size()) {
 			case 0:
@@ -250,6 +260,9 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private <T> Condition columnCondition(ConditionModel<T> conditionModel, Attribute<?> identifier) {
 		Column<T> column = (Column<T>) identifier;
+		if (comparisonMissingOperand(conditionModel)) {
+			return all(entityDefinition.type());
+		}
 		ChronoUnit precision = precision(conditionModel, column);
 		if (precision != null) {
 			return temporalCondition(conditionModel, column, precision);
@@ -282,6 +295,29 @@ final class DefaultEntityConditions implements EntityConditions {
 				return notInCondition(conditionModel, column);
 			default:
 				throw new IllegalArgumentException("Unknown operator: " + conditionModel.operator().get());
+		}
+	}
+
+	/**
+	 * A comparison without the operand it compares to, a between without either bound, compares to nothing,
+	 * as in {@link ConditionModel#accepts(Comparable)}, where a missing equal or in operand means null.
+	 */
+	private static boolean comparisonMissingOperand(ConditionModel<?> conditionModel) {
+		Operands<?> operands = conditionModel.operands();
+		switch (conditionModel.operator().getOrThrow()) {
+			case LESS_THAN:
+			case LESS_THAN_OR_EQUAL:
+				return operands.upper().isNull();
+			case GREATER_THAN:
+			case GREATER_THAN_OR_EQUAL:
+				return operands.lower().isNull();
+			case BETWEEN:
+			case BETWEEN_EXCLUSIVE:
+			case NOT_BETWEEN:
+			case NOT_BETWEEN_EXCLUSIVE:
+				return operands.lower().isNull() && operands.upper().isNull();
+			default:
+				return false;
 		}
 	}
 
@@ -783,8 +819,8 @@ final class DefaultEntityConditions implements EntityConditions {
 
 		/**
 		 * This runs on every condition change event, whereas the conditions themselves are only
-		 * evaluated at query time. An enabled condition with a missing operand throws when evaluated,
-		 * a state which is not comparable and therefore reported as modified, never thrown from here.
+		 * evaluated at query time. A condition which can not be evaluated, an additional condition supplier
+		 * throwing for example, is a state which is not comparable and therefore reported as modified, never thrown from here.
 		 * @return the current condition state or null in case it can not be evaluated
 		 */
 		private @Nullable ConditionState conditionState() {

@@ -75,6 +75,9 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	 * Uses the conjunction managed by {@link #conjunction()}
 	 * <p>A missing operand in an enabled condition model, a null equal operand or no in operands, means null,
 	 * as in {@link ConditionModel#accepts(Comparable)}: equal and in become 'is null', not equal and not in 'is not null'.
+	 * A comparison missing its operand, a between operator both its bounds, is no condition, every row matching it:
+	 * left out with {@link Conjunction#AND}, and with {@link Conjunction#OR} leaving no condition at all.
+	 * A between operator missing one bound is the comparison with the other.
 	 * This is the rule of the condition models only, {@link Column#in(java.util.Collection)} and {@link ForeignKey#in(java.util.Collection)}
 	 * refuse an empty collection.
 	 * @return the current WHERE condition based on the state of the underlying condition models
