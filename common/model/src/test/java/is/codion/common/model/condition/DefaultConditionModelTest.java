@@ -1389,6 +1389,49 @@ public class DefaultConditionModelTest {
 	}
 
 	@Test
+	void offsetDateTimeComparedByInstant() {
+		// The same instant, as a database returns it and as typed in another time zone
+		OffsetDateTime utc = OffsetDateTime.of(2026, 1, 1, 10, 15, 0, 0, ZoneOffset.UTC);
+		OffsetDateTime typed = utc.withOffsetSameInstant(ZoneOffset.ofHours(1));
+		OffsetDateTime later = typed.plusHours(1);
+		ConditionModel<OffsetDateTime> condition = ConditionModel.builder()
+						.type(OffsetDateTime.class)
+						.dateTimePattern("yyyy-MM-dd HH:mm")
+						.build();
+		condition.set().equalTo(typed);
+		assertTrue(condition.accepts(utc));
+		// truncated to the pattern in its own offset, as it is displayed
+		assertTrue(condition.accepts(utc.plusSeconds(30)));
+		assertFalse(condition.accepts(utc.plusMinutes(1)));
+		condition.set().notEqualTo(typed);
+		assertFalse(condition.accepts(utc));
+		assertTrue(condition.accepts(utc.plusMinutes(1)));
+		condition.set().in(typed, later);
+		assertTrue(condition.accepts(utc));
+		assertTrue(condition.accepts(utc.plusHours(1)));
+		assertFalse(condition.accepts(utc.plusMinutes(1)));
+		condition.set().notIn(typed, later);
+		assertFalse(condition.accepts(utc));
+		assertTrue(condition.accepts(utc.plusMinutes(1)));
+		condition.set().between(typed, typed);
+		assertTrue(condition.accepts(utc));
+		condition.set().notBetween(typed, typed);
+		assertFalse(condition.accepts(utc));
+		condition.set().betweenExclusive(typed.minusMinutes(1), typed.plusMinutes(1));
+		assertTrue(condition.accepts(utc));
+		condition.set().notBetweenExclusive(typed.minusMinutes(1), typed.plusMinutes(1));
+		assertFalse(condition.accepts(utc));
+		condition.set().lessThanOrEqualTo(typed);
+		assertTrue(condition.accepts(utc));
+		condition.set().lessThan(typed);
+		assertFalse(condition.accepts(utc));
+		condition.set().greaterThanOrEqualTo(typed);
+		assertTrue(condition.accepts(utc));
+		condition.set().greaterThan(typed);
+		assertFalse(condition.accepts(utc));
+	}
+
+	@Test
 	void inCaseInsensitive() {
 		ConditionModel<String> conditionModel = ConditionModel.builder()
 						.type(String.class)

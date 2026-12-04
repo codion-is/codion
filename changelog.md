@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.97
+### is.codion.common.model
+- ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared by its instant, as a query condition compares it, where equal, in and the between operators refused a value of the same instant in another offset, a filter on a value typed in a time zone other than the one the database returns its values in accepting nothing.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 ### is.codion.framework.domain

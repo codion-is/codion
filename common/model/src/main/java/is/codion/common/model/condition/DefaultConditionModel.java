@@ -29,6 +29,8 @@ import is.codion.common.utilities.format.LocaleDateTimePattern;
 import org.jspecify.annotations.Nullable;
 
 import java.text.Format;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.Temporal;
 import java.util.Collection;
 import java.util.HashSet;
@@ -192,7 +194,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			comparable = stringOrCharacterToLowerCase(comparable);
 		}
 		if (comparable instanceof Temporal) {
-			comparable = (Comparable<T>) adjustTemporal((Temporal) comparable);
+			comparable = (Comparable<T>) sameOffset(adjustTemporal((Temporal) comparable));
 		}
 		switch (operator.getOrThrow()) {
 			case EQUAL:
@@ -225,7 +227,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isEqual(@Nullable Comparable<T> comparable) {
-		T equalOperand = operands.equal().get();
+		T equalOperand = equalOperand();
 		if (comparable == null) {
 			return equalOperand == null;
 		}
@@ -246,7 +248,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isNotEqual(@Nullable Comparable<T> comparable) {
-		T equalOperand = operands.equal().get();
+		T equalOperand = equalOperand();
 		if (comparable == null) {
 			return equalOperand != null;
 		}
@@ -333,32 +335,32 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isLessThan(@Nullable Comparable<T> comparable) {
-		T upper = operands.upper.get();
+		T upper = upperOperand();
 
 		return upper == null || comparable != null && comparable.compareTo(upper) < 0;
 	}
 
 	private boolean isLessThanOrEqual(@Nullable Comparable<T> comparable) {
-		T upper = operands.upper.get();
+		T upper = upperOperand();
 
 		return upper == null || comparable != null && comparable.compareTo(upper) <= 0;
 	}
 
 	private boolean isGreaterThan(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
+		T lower = lowerOperand();
 
 		return lower == null || comparable != null && comparable.compareTo(lower) > 0;
 	}
 
 	private boolean isGreaterThanOrEqual(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
+		T lower = lowerOperand();
 
 		return lower == null || comparable != null && comparable.compareTo(lower) >= 0;
 	}
 
 	private boolean isBetweenExclusive(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
-		T upper = operands.upper.get();
+		T lower = lowerOperand();
+		T upper = upperOperand();
 		if (lower == null && upper == null) {
 			return true;
 		}
@@ -382,8 +384,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isBetween(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
-		T upper = operands.upper.get();
+		T lower = lowerOperand();
+		T upper = upperOperand();
 		if (lower == null && upper == null) {
 			return true;
 		}
@@ -407,8 +409,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isNotBetweenExclusive(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
-		T upper = operands.upper.get();
+		T lower = lowerOperand();
+		T upper = upperOperand();
 		if (lower == null && upper == null) {
 			return true;
 		}
@@ -432,8 +434,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	private boolean isNotBetween(@Nullable Comparable<T> comparable) {
-		T lower = operands.lower.get();
-		T upper = operands.upper.get();
+		T lower = lowerOperand();
+		T upper = upperOperand();
 		if (lower == null && upper == null) {
 			return true;
 		}
@@ -464,6 +466,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 
 		return operands.in.get().stream()
 						.map(operand -> caseSensitive.is() ? operand : stringOrCharacterToLowerCase(operand))
+						.map(DefaultConditionModel::sameOffset)
 						.collect(toSet())
 						.contains(comparable);
 	}
@@ -474,6 +477,33 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		}
 
 		return !isIn(comparable);
+	}
+
+	private @Nullable T equalOperand() {
+		return sameOffset(operands.equal.get());
+	}
+
+	private @Nullable T upperOperand() {
+		return sameOffset(operands.upper.get());
+	}
+
+	private @Nullable T lowerOperand() {
+		return sameOffset(operands.lower.get());
+	}
+
+	/**
+	 * An {@link OffsetDateTime} orders the same instant in two offsets by local date-time, and equals only one of the
+	 * same offset, so values and operands are compared in one offset, by their instants, the way a query compares them.
+	 * @param value the value
+	 * @param <V> the value type
+	 * @return the value in UTC if it's an OffsetDateTime, otherwise unchanged
+	 */
+	private static <V> @Nullable V sameOffset(@Nullable V value) {
+		if (value instanceof OffsetDateTime) {
+			return (V) ((OffsetDateTime) value).withOffsetSameInstant(ZoneOffset.UTC);
+		}
+
+		return value;
 	}
 
 	private void locked(boolean locked) {
