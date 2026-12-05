@@ -1333,6 +1333,14 @@ public interface EntityConnection extends AutoCloseable {
 		Collection<Attribute<?>> exclude();
 
 		/**
+		 * Returns a builder initialized with everything this {@link Select} specifies, both conditions included,
+		 * so that building it as it is returns a {@link Select} equal to this one.
+		 * This instance is unaffected by what is done with the builder.
+		 * @return a {@link CopyBuilder} initialized from this {@link Select} instance
+		 */
+		CopyBuilder copy();
+
+		/**
 		 * Builds a {@link Select}.
 		 */
 		interface Builder extends Supplier<Select> {
@@ -1526,6 +1534,32 @@ public interface EntityConnection extends AutoCloseable {
 			 * @return a new {@link Select} instance based on this builder
 			 */
 			Select build();
+		}
+
+		/**
+		 * Builds a {@link Select} based on another one, see {@link Select#copy()}.
+		 * The only builder which replaces a WHERE condition, and it does so before anything else is specified:
+		 * {@link #where(Condition)} is not available once a method of {@link Builder} has been called,
+		 * those returning a {@link Builder}.
+		 */
+		interface CopyBuilder extends Builder {
+
+			/**
+			 * Replaces the WHERE condition of the {@link Select} being copied.
+			 * @param where the WHERE condition
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case the condition is not based on the entity type of the {@link Select} being copied
+			 */
+			CopyBuilder where(Condition where);
+
+			/**
+			 * Replaces the HAVING condition of the {@link Select} being copied.
+			 * @param having the HAVING condition
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case the condition is not based on the entity type of the {@link Select} being copied
+			 */
+			@Override
+			CopyBuilder having(Condition having);
 		}
 
 		/**

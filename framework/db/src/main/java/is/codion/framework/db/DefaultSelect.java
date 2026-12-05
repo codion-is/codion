@@ -147,6 +147,11 @@ final class DefaultSelect implements Select, Serializable {
 	}
 
 	@Override
+	public CopyBuilder copy() {
+		return new DefaultCopyBuilder(this);
+	}
+
+	@Override
 	public boolean equals(Object object) {
 		if (this == object) {
 			return true;
@@ -199,9 +204,10 @@ final class DefaultSelect implements Select, Serializable {
 		return having;
 	}
 
-	static final class DefaultBuilder implements Select.Builder {
+	static class DefaultBuilder implements Select.Builder {
 
-		private final Condition where;
+		// Replaced by DefaultCopyBuilder only
+		private Condition where;
 
 		private @Nullable Map<ForeignKey, Integer> foreignKeyReferenceDepths;
 		private Collection<Attribute<?>> attributes = emptyList();
@@ -216,44 +222,61 @@ final class DefaultSelect implements Select, Serializable {
 		private @Nullable Integer offset;
 		private @Nullable Integer timeout;
 
+		private DefaultBuilder(DefaultSelect select) {
+			this.where = select.where;
+			this.having = select.having;
+			if (select.foreignKeyReferenceDepths != null) {
+				this.foreignKeyReferenceDepths = new HashMap<>(select.foreignKeyReferenceDepths);
+			}
+			this.attributes = select.attributes;
+			this.include = select.include;
+			this.exclude = select.exclude;
+			this.orderBy = select.orderBy;
+			this.referenceDepth = select.referenceDepth;
+			this.forUpdate = select.forUpdate;
+			this.limit = select.limit;
+			this.offset = select.offset;
+			this.timeout = select.timeout;
+		}
+
 		DefaultBuilder(Condition where, Condition having) {
 			this.where = requireNonNull(where);
 			this.having = validateHaving(where, having);
 		}
 
 		@Override
-		public Builder orderBy(@Nullable OrderBy orderBy) {
+		public final Builder orderBy(@Nullable OrderBy orderBy) {
 			this.orderBy = orderBy;
 			return this;
 		}
 
 		@Override
-		public Builder limit(@Nullable Integer limit) {
+		public final Builder limit(@Nullable Integer limit) {
 			this.limit = limit;
 			return this;
 		}
 
 		@Override
-		public Builder offset(@Nullable Integer offset) {
+		public final Builder offset(@Nullable Integer offset) {
 			this.offset = offset;
 			return this;
 		}
 
 		@Override
-		public Builder forUpdate(Lock lock) {
+		public final Builder forUpdate(Lock lock) {
 			this.forUpdate = requireNonNull(lock);
 			this.referenceDepth = 0;
 			return this;
 		}
 
 		@Override
-		public Builder referenceDepth(int referenceDepth) {
+		public final Builder referenceDepth(int referenceDepth) {
 			this.referenceDepth = referenceDepth;
 			return this;
 		}
 
 		@Override
-		public Builder referenceDepth(ForeignKey foreignKey, int referenceDepth) {
+		public final Builder referenceDepth(ForeignKey foreignKey, int referenceDepth) {
 			requireNonNull(foreignKey);
 			if (foreignKeyReferenceDepths == null) {
 				foreignKeyReferenceDepths = new HashMap<>();
@@ -263,43 +286,43 @@ final class DefaultSelect implements Select, Serializable {
 		}
 
 		@Override
-		public <T extends Attribute<?>> Builder attributes(T... attributes) {
+		public final <T extends Attribute<?>> Builder attributes(T... attributes) {
 			this.attributes = requireNonNull(attributes).length == 0 ? emptyList() : unmodifiableList(asList(attributes));
 			return this;
 		}
 
 		@Override
-		public Builder attributes(Collection<? extends Attribute<?>> attributes) {
+		public final Builder attributes(Collection<? extends Attribute<?>> attributes) {
 			this.attributes = requireNonNull(attributes).isEmpty() ? emptyList() : unmodifiableList(new ArrayList<>(attributes));
 			return this;
 		}
 
 		@Override
-		public <T extends Attribute<?>> Builder include(T... attributes) {
+		public final <T extends Attribute<?>> Builder include(T... attributes) {
 			this.include = requireNonNull(attributes).length == 0 ? emptyList() : unmodifiableList(asList(attributes));
 			return this;
 		}
 
 		@Override
-		public Builder include(Collection<? extends Attribute<?>> attributes) {
+		public final Builder include(Collection<? extends Attribute<?>> attributes) {
 			this.include = requireNonNull(attributes).isEmpty() ? emptyList() : unmodifiableList(new ArrayList<>(attributes));
 			return this;
 		}
 
 		@Override
-		public <T extends Attribute<?>> Builder exclude(T... attributes) {
+		public final <T extends Attribute<?>> Builder exclude(T... attributes) {
 			this.exclude = requireNonNull(attributes).length == 0 ? emptyList() : unmodifiableList(asList(attributes));
 			return this;
 		}
 
 		@Override
-		public Builder exclude(Collection<? extends Attribute<?>> attributes) {
+		public final Builder exclude(Collection<? extends Attribute<?>> attributes) {
 			this.exclude = requireNonNull(attributes).isEmpty() ? emptyList() : unmodifiableList(new ArrayList<>(attributes));
 			return this;
 		}
 
 		@Override
-		public Builder timeout(int timeout) {
+		public final Builder timeout(int timeout) {
 			if (timeout < 0) {
 				throw new IllegalArgumentException("Query timeout must be greater than or equal to 0");
 			}
@@ -314,8 +337,31 @@ final class DefaultSelect implements Select, Serializable {
 		}
 
 		@Override
-		public Select build() {
+		public final Select build() {
 			return new DefaultSelect(this);
+		}
+	}
+
+	private static final class DefaultCopyBuilder extends DefaultBuilder implements CopyBuilder {
+
+		private DefaultCopyBuilder(DefaultSelect select) {
+			super(select);
+		}
+
+		@Override
+		public CopyBuilder where(Condition where) {
+			if (!requireNonNull(where).entityType().equals(super.where.entityType())) {
+				throw new IllegalArgumentException("WHERE condition entity type " + where.entityType() +
+								" does not match the entity type of the Select being copied " + super.where.entityType());
+			}
+			super.where = where;
+			return this;
+		}
+
+		@Override
+		public CopyBuilder having(Condition having) {
+			super.having(having);
+			return this;
 		}
 	}
 }

@@ -34,6 +34,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+import static is.codion.framework.domain.entity.condition.Condition.and;
 import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -385,5 +386,95 @@ public final class SelectTest {
 			assertTrue(toString.contains("attributes="));
 			assertTrue(toString.contains("timeout=30"));
 		}
+	}
+
+	@Test
+	void copy() {
+		Select select = Select.where(Employee.NAME.equalTo("Test"))
+						.having(Employee.SALARY.greaterThan(1000d))
+						.orderBy(OrderBy.ascending(Employee.NAME))
+						.limit(1000)
+						.offset(500)
+						.forUpdate(Lock.NOWAIT)
+						.attributes(Employee.ID, Employee.NAME)
+						.include(Employee.JOB)
+						.exclude(Employee.COMMISSION)
+						.referenceDepth(Employee.MGR_FK, 2)
+						.timeout(30)
+						.build();
+		// Nothing replaced, an equal select
+		Select copy = select.copy().build();
+		assertNotSame(select, copy);
+		assertEquals(select, copy);
+		assertEquals(select.timeout(), copy.timeout());
+		assertEquals(select.toString(), copy.toString());
+
+		// The WHERE condition replaced, all else kept, the HAVING condition included
+		Condition where = and(select.where(), Employee.JOB.notEqualTo("PRESIDENT"));
+		copy = select.copy().where(where).build();
+		assertEquals(where, copy.where());
+		assertEquals(select.having(), copy.having());
+		assertCopied(select, copy);
+
+		// The HAVING condition replaced, all else kept, the WHERE condition included
+		Condition having = and(select.having(), Employee.COMMISSION.greaterThan(100d));
+		copy = select.copy().having(having).build();
+		assertEquals(select.where(), copy.where());
+		assertEquals(having, copy.having());
+		assertCopied(select, copy);
+
+		// Both conditions replaced, in either order
+		copy = select.copy().where(where).having(having).build();
+		assertEquals(where, copy.where());
+		assertEquals(having, copy.having());
+		assertCopied(select, copy);
+		assertEquals(copy, select.copy().having(having).where(where).build());
+
+		// Neither condition replaced, the conditions kept
+		copy = select.copy().limit(10).build();
+		assertEquals(select.where(), copy.where());
+		assertEquals(select.having(), copy.having());
+		assertEquals(10, copy.limit().getAsInt());
+
+		// The builder is initialized with what was copied, replaced when specified, the original unaffected
+		copy = select.copy().where(where)
+						.limit(10)
+						.attributes(Employee.ID)
+						.referenceDepth(Employee.DEPARTMENT_FK, 3)
+						.build();
+		assertEquals(10, copy.limit().getAsInt());
+		assertEquals(500, copy.offset().getAsInt());
+		assertEquals(Arrays.asList(Employee.ID), copy.attributes());
+		assertEquals(2, copy.foreignKeyReferenceDepths().get(Employee.MGR_FK));
+		assertEquals(3, copy.foreignKeyReferenceDepths().get(Employee.DEPARTMENT_FK));
+		assertEquals(1000, select.limit().getAsInt());
+		assertEquals(Arrays.asList(Employee.ID, Employee.NAME), select.attributes());
+		assertEquals(1, select.foreignKeyReferenceDepths().size());
+
+		// A select with nothing but a condition
+		Select minimal = Select.where(Employee.NAME.equalTo("Test")).build();
+		assertEquals(minimal, minimal.copy().build());
+
+		// A condition based on another entity type
+		assertThrows(IllegalArgumentException.class, () -> select.copy().where(Department.ID.notEqualTo(1)));
+		assertThrows(IllegalArgumentException.class, () -> select.copy().having(Department.ID.notEqualTo(1)));
+
+		// Only the builder of a copy replaces a WHERE condition
+		assertFalse(Select.where(select.where()) instanceof Select.CopyBuilder);
+		assertFalse(Select.all(Employee.TYPE) instanceof Select.CopyBuilder);
+		assertFalse(Select.having(select.having()) instanceof Select.CopyBuilder);
+	}
+
+	private static void assertCopied(Select select, Select copy) {
+		assertEquals(select.orderBy(), copy.orderBy());
+		assertEquals(select.limit(), copy.limit());
+		assertEquals(select.offset(), copy.offset());
+		assertEquals(select.forUpdate(), copy.forUpdate());
+		assertEquals(select.attributes(), copy.attributes());
+		assertEquals(select.include(), copy.include());
+		assertEquals(select.exclude(), copy.exclude());
+		assertEquals(select.referenceDepth(), copy.referenceDepth());
+		assertEquals(select.foreignKeyReferenceDepths(), copy.foreignKeyReferenceDepths());
+		assertEquals(select.timeout(), copy.timeout());
 	}
 }
