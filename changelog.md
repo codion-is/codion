@@ -46,6 +46,7 @@ Codion Change Log
 - EntityConditions.AdditionalConditions, the additional where and having conditions are now a Condition, where they were a Supplier of one, ConditionValue now a Value<Condition>, null for none. An additional condition is thereby a part of the conditions as those of the condition models are: changed() is notified when a condition not equal to the current one is set, and modified() compares it, without calling a supplier on every condition change. A condition depending on something else is set again when that changes. A condition not based on the entity type of the conditions is refused with IllegalArgumentException when set.
 ### is.codion.framework.db
 - EntityConnection.Select.copy() added.
+- DefaultSelect.equals() bug fixed, limit and offset now compared using Objects.equals(). 
 ### is.codion.dbms.sqlserver
 - SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
 

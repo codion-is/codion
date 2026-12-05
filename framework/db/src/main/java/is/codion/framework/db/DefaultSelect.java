@@ -160,9 +160,9 @@ final class DefaultSelect implements Select, Serializable {
 			return false;
 		}
 		DefaultSelect that = (DefaultSelect) object;
-		return forUpdate == that.forUpdate &&
-						limit == that.limit &&
-						offset == that.offset &&
+		return Objects.equals(forUpdate, that.forUpdate) &&
+						Objects.equals(limit,  that.limit) &&
+						Objects.equals(offset, that.offset) &&
 						where.equals(that.where) &&
 						having.equals(that.having) &&
 						Objects.equals(foreignKeyReferenceDepths, that.foreignKeyReferenceDepths) &&
