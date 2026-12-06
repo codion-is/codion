@@ -354,8 +354,13 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		}
 
 		/**
+		 * Sets the date time pattern, of a plain numerical format. An offset in the pattern is of a fixed width,
+		 * {@code +HHMM} for {@code xx}, {@code Z}, {@code ZZ} and {@code ZZZ}, {@code +HH:MM} for {@code xxx},
+		 * {@code XX} and {@code XXX} being taken as {@code xx} and {@code xxx}, which show UTC as {@code +00:00}
+		 * where they show it as {@code Z}.
 		 * @param dateTimePattern the date time pattern
 		 * @return this builder instance
+		 * @throws IllegalArgumentException in case the pattern shows an offset of another form
 		 */
 		Builder<T> dateTimePattern(String dateTimePattern);
 
@@ -462,10 +467,10 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		public Builder<T> dateTimePattern(String dateTimePattern) {
-			this.dateTimePattern = requireNonNull(dateTimePattern);
-			this.dateTimeFormatter = DateTimeFormatter.ofPattern(dateTimePattern)
-							.withZone(ZoneId.systemDefault());
-			this.mask = new Mask(dateTimePattern);
+			Mask patternMask = new Mask(requireNonNull(dateTimePattern));
+			this.dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault());
+			this.dateTimePattern = patternMask.pattern;
+			this.mask = patternMask;
 			return this;
 		}
 
@@ -548,42 +553,107 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	/**
 	 * The mask of a date/time pattern, a digit for each pattern letter, which only works with plain numerical formats,
 	 * and a literal for each character of a literal, escaped, a quoted one included, two quotes being one quote,
-	 * as {@link DateTimeFormatter} reads them. Along with the pattern as aligned with the text, a letter for each
-	 * character of a field and a space for each one of a literal, for adjusting the field under the caret.
+	 * as {@link DateTimeFormatter} reads them. An offset of a fixed width is a sign and its digits, {@code +HHMM}
+	 * for {@code xx}, {@code Z}, {@code ZZ} and {@code ZZZ}, {@code +HH:MM} for {@code xxx}, {@code XX} and {@code XXX}
+	 * being taken as {@code xx} and {@code xxx}, which format UTC as {@code +00:00} where they format it as {@code Z},
+	 * for which a mask has no room. Along with the pattern as aligned with the text, a letter for each character of
+	 * a field and a space for each one of a literal, for adjusting the field under the caret.
 	 */
 	private static final class Mask {
 
 		private static final char QUOTE = '\'';
 		private static final char DIGIT = '#';
+		private static final char SIGN = '*';
 		private static final char LITERAL = ' ';
+		private static final char OFFSET = 'x';
+		private static final String OFFSET_LETTERS = "XxZO";
 
+		// the pattern as the field formats and parses with it
+		private final String pattern;
 		private final String mask;
 		private final String textPattern;
 
 		private Mask(String dateTimePattern) {
+			StringBuilder patternBuilder = new StringBuilder();
 			StringBuilder maskBuilder = new StringBuilder();
 			StringBuilder textPatternBuilder = new StringBuilder();
 			boolean quoted = false;
-			for (int i = 0; i < dateTimePattern.length(); i++) {
-				char character = dateTimePattern.charAt(i);
-				if (character == QUOTE && !(i + 1 < dateTimePattern.length() && dateTimePattern.charAt(i + 1) == QUOTE)) {
+			int index = 0;
+			while (index < dateTimePattern.length()) {
+				char character = dateTimePattern.charAt(index);
+				if (character == QUOTE && !(index + 1 < dateTimePattern.length() && dateTimePattern.charAt(index + 1) == QUOTE)) {
 					quoted = !quoted;
+					patternBuilder.append(QUOTE);
+					index++;
+				}
+				else if (!quoted && OFFSET_LETTERS.indexOf(character) >= 0) {
+					int count = count(dateTimePattern, index);
+					offset(patternBuilder, maskBuilder, textPatternBuilder, dateTimePattern, character, count);
+					index += count;
 				}
 				else if (!quoted && Character.isLetter(character)) {
+					patternBuilder.append(character);
 					maskBuilder.append(DIGIT);
 					textPatternBuilder.append(character);
+					index++;
 				}
 				else {
 					if (character == QUOTE) {
-						i++;// two quotes, one quote
+						// two quotes, one quote
+						patternBuilder.append(QUOTE);
+						index++;
 					}
+					patternBuilder.append(character);
 					// the mask's escape character being a quote as well
 					maskBuilder.append(QUOTE).append(character);
 					textPatternBuilder.append(LITERAL);
+					index++;
 				}
 			}
+			this.pattern = patternBuilder.toString();
 			this.mask = maskBuilder.toString();
 			this.textPattern = textPatternBuilder.toString();
+		}
+
+		private static void offset(StringBuilder patternBuilder, StringBuilder maskBuilder, StringBuilder textPatternBuilder,
+															 String dateTimePattern, char letter, int count) {
+			if (letter == 'Z' && count <= 3) {
+				append(patternBuilder, letter, count);
+				offset(maskBuilder, textPatternBuilder, false);
+			}
+			else if ((letter == 'x' || letter == 'X') && (count == 2 || count == 3)) {
+				append(patternBuilder, OFFSET, count);
+				offset(maskBuilder, textPatternBuilder, count == 3);
+			}
+			else {
+				throw new IllegalArgumentException("TemporalField supports an offset of a fixed width, xx, xxx, Z, ZZ, ZZZ, XX or XXX: " + dateTimePattern);
+			}
+		}
+
+		private static void offset(StringBuilder maskBuilder, StringBuilder textPatternBuilder, boolean colon) {
+			maskBuilder.append(SIGN).append(DIGIT).append(DIGIT);
+			if (colon) {
+				maskBuilder.append(QUOTE).append(':');
+			}
+			maskBuilder.append(DIGIT).append(DIGIT);
+			int width = colon ? 6 : 5;
+			append(textPatternBuilder, OFFSET, width);
+		}
+
+		private static int count(String dateTimePattern, int index) {
+			char letter = dateTimePattern.charAt(index);
+			int count = 0;
+			while (index + count < dateTimePattern.length() && dateTimePattern.charAt(index + count) == letter) {
+				count++;
+			}
+
+			return count;
+		}
+
+		private static void append(StringBuilder builder, char character, int count) {
+			for (int i = 0; i < count; i++) {
+				builder.append(character);
+			}
 		}
 	}
 

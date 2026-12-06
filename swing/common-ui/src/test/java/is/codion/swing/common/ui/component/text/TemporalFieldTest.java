@@ -29,8 +29,7 @@ import java.time.OffsetDateTime;
 import java.util.TimeZone;
 
 import static java.awt.event.KeyEvent.VK_UP;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class TemporalFieldTest {
 
@@ -110,6 +109,49 @@ public final class TemporalFieldTest {
 			field.setText("08-03-2026 03:30");
 			assertEquals(OffsetDateTime.parse("2026-03-08T03:30-04:00"), field.get());
 		});
+	}
+
+	@Test
+	void offsetDateTimeOffsetTyped() {
+		inZone(NEW_YORK, () -> {
+			// an offset in the pattern, shown in the value's own offset and typed
+			TemporalField<OffsetDateTime> field = offsetDateTimeField("dd-MM-yyyy HH:mm xxx");
+			OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
+			field.set(tokyo);
+			assertEquals("15-01-2026 12:00 +09:00", field.getText());
+			assertEquals(tokyo, field.get());
+			field.setText("15-01-2026 12:00 -03:30");
+			assertEquals(OffsetDateTime.parse("2026-01-15T12:00-03:30"), field.get());
+			field.setText("15-01-2026 12:00 ?03:30");
+			assertNull(field.get());
+			// without a colon
+			field = offsetDateTimeField("dd-MM-yyyy HH:mm Z");
+			field.set(tokyo);
+			assertEquals("15-01-2026 12:00 +0900", field.getText());
+			assertEquals(tokyo, field.get());
+			// XXX taken as xxx, a mask having no room for the Z it formats UTC as
+			OffsetDateTime utc = OffsetDateTime.parse("2026-01-15T12:00Z");
+			field = offsetDateTimeField("dd-MM-yyyy HH:mm XXX");
+			field.set(utc);
+			assertEquals("15-01-2026 12:00 +00:00", field.getText());
+			assertEquals(utc, field.get());
+			// a quoted offset letter is a literal
+			field = offsetDateTimeField("dd-MM-yyyy HH:mm 'Z'");
+			field.set(utc);
+			assertEquals("15-01-2026 07:00 Z", field.getText());
+			assertEquals(utc, field.get());
+		});
+		// an offset of a variable width, refused
+		for (String pattern : new String[] {"HH:mm X", "HH:mm x", "HH:mm XXXX", "HH:mm xxxxx", "HH:mm ZZZZ", "HH:mm ZZZZZ", "HH:mm O", "HH:mm OOOO"}) {
+			assertThrows(IllegalArgumentException.class, () -> offsetDateTimeField(pattern), pattern);
+		}
+	}
+
+	private static TemporalField<OffsetDateTime> offsetDateTimeField(String dateTimePattern) {
+		return TemporalField.builder()
+						.type(OffsetDateTime.class)
+						.dateTimePattern(dateTimePattern)
+						.build();
 	}
 
 	private static TemporalField<OffsetDateTime> offsetDateTimeField() {
