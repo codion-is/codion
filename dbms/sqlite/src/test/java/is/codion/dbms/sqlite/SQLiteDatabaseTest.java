@@ -288,7 +288,7 @@ public class SQLiteDatabaseTest {
 
 	@Test
 	void offsetValuesWrittenToTheMicrosecond(@TempDir Path directory) throws SQLException {
-		// as the driver stores them, their ISO text, what is past the microsecond left out, as with the local values
+		// what is past the microsecond left out, as with the local values
 		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
 		OffsetDateTime dateTime = OffsetDateTime.of(2026, 11, 4, 7, 0, 15, 123_456_789, ZoneOffset.ofHours(1));
 		OffsetTime time = OffsetTime.of(7, 0, 15, 999_999_999, ZoneOffset.UTC);
@@ -313,9 +313,59 @@ public class SQLiteDatabaseTest {
 					}
 				}
 			}
-			assertEquals(List.of("2026-11-04T07:00:15.123456+01:00 07:00:15.999999Z", "2026-11-04T07:00:15.500+01:00 07:00:15Z",
-							"2026-11-04T07:00+01:00 null", "null null"), stored);
+			// in SQLite's own format followed by the offset, none for UTC
+			assertEquals(List.of("2026-11-04 07:00:15.123456+01:00 07:00:15.999999", "2026-11-04 07:00:15.5+01:00 07:00:15",
+							"2026-11-04 07:00:00+01:00 null", "null null"), stored);
 		}
+	}
+
+	@Test
+	void offsetValuesOrderedWithinAnOffset(@TempDir Path directory) throws SQLException {
+		// text compared as text, each value of an offset written in the same format, orders as the values do
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		List<OffsetDateTime> values = new ArrayList<>();
+		for (ZoneOffset offset : asList(ZoneOffset.UTC, ZoneOffset.ofHours(1))) {
+			values.add(OffsetDateTime.of(2026, 1, 15, 3, 0, 0, 0, offset));
+			values.add(OffsetDateTime.of(2026, 1, 15, 3, 0, 30, 0, offset));
+			values.add(OffsetDateTime.of(2026, 1, 15, 3, 0, 30, 500_000_000, offset));
+			values.add(OffsetDateTime.of(2026, 1, 15, 2, 59, 59, 999_999_000, offset));
+		}
+		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("create table reading (id integer primary key, taken text, taken_time text)");
+			try (PreparedStatement insert = connection.prepareStatement("insert into reading (id, taken, taken_time) values (?, ?, ?)")) {
+				for (int id = 0; id < values.size(); id++) {
+					insert.setInt(1, id);
+					set(database, insert, 2, Types.TIMESTAMP_WITH_TIMEZONE, values.get(id));
+					set(database, insert, 3, Types.TIME_WITH_TIMEZONE, values.get(id).toOffsetTime());
+					insert.executeUpdate();
+				}
+			}
+			for (String column : asList("taken", "taken_time")) {
+				assertEquals(asList(3, 0, 1, 2), ids(statement, "select id from reading where id < 4 order by " + column), column);
+				assertEquals(asList(7, 4, 5, 6), ids(statement, "select id from reading where id >= 4 order by " + column), column);
+			}
+			try (PreparedStatement select = connection.prepareStatement("select count(*) from reading where id / 4 = ? and taken < ?")) {
+				for (int offset = 0; offset < 2; offset++) {
+					select.setInt(1, offset);
+					set(database, select, 2, Types.TIMESTAMP_WITH_TIMEZONE, values.get(offset * 4 + 1));
+					try (ResultSet resultSet = select.executeQuery()) {
+						resultSet.next();
+						assertEquals(2, resultSet.getInt(1));
+					}
+				}
+			}
+		}
+	}
+
+	private static List<Integer> ids(Statement statement, String query) throws SQLException {
+		List<Integer> ids = new ArrayList<>();
+		try (ResultSet resultSet = statement.executeQuery(query)) {
+			while (resultSet.next()) {
+				ids.add(resultSet.getInt(1));
+			}
+		}
+
+		return ids;
 	}
 
 	@Test

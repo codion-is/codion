@@ -85,8 +85,18 @@ final class SQLiteDatabase extends AbstractDatabase {
 					.appendLiteral(' ')
 					.append(TIME_FORMAT)
 					.toFormatter();
-	// ISO text, as the driver stores offset values, UTC where the text has no offset, as SQLite's date and time
-	// functions mean it, current_timestamp and current_time for example
+	// SQLite's own format followed by the offset, which its date and time functions understand, none for UTC, as they
+	// write it, current_timestamp and current_time for example
+	private static final DateTimeFormatter OFFSET_DATE_TIME_TEXT = new DateTimeFormatterBuilder()
+					.append(DATE_TIME_FORMAT)
+					.appendOffset("+HH:MM:ss", "")
+					.toFormatter();
+	private static final DateTimeFormatter OFFSET_TIME_TEXT = new DateTimeFormatterBuilder()
+					.append(TIME_FORMAT)
+					.appendOffset("+HH:MM:ss", "")
+					.toFormatter();
+	// That, or ISO text, as the driver stored offset values before, UTC where the text has no offset, as SQLite's date
+	// and time functions mean it
 	private static final DateTimeFormatter OFFSET_DATE_TIME_FORMAT = offsetFormat(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
 	private static final DateTimeFormatter OFFSET_TIME_FORMAT = offsetFormat(DateTimeFormatter.ISO_LOCAL_TIME);
 	private static final SetValue<LocalDate> SET_LOCAL_DATE = new SetTemporal<>(Types.DATE, DateTimeFormatter.ISO_LOCAL_DATE, date -> date);
@@ -94,6 +104,10 @@ final class SQLiteDatabase extends AbstractDatabase {
 					time -> time.truncatedTo(ChronoUnit.MICROS));
 	private static final SetValue<LocalDateTime> SET_LOCAL_DATE_TIME = new SetTemporal<>(Types.TIMESTAMP, DATE_TIME_FORMAT,
 					dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS));
+	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetTemporal<>(Types.TIMESTAMP_WITH_TIMEZONE,
+					OFFSET_DATE_TIME_TEXT, dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS));
+	private static final SetValue<OffsetTime> SET_OFFSET_TIME = new SetTemporal<>(Types.TIME_WITH_TIMEZONE,
+					OFFSET_TIME_TEXT, time -> time.truncatedTo(ChronoUnit.MICROS));
 	private static final GetValue<LocalDate> GET_LOCAL_DATE = new GetLocalDate();
 	private static final GetValue<LocalTime> GET_LOCAL_TIME = new GetLocalTime();
 	private static final GetValue<LocalDateTime> GET_LOCAL_DATE_TIME = new GetLocalDateTime();
@@ -219,10 +233,15 @@ final class SQLiteDatabase extends AbstractDatabase {
 	 * comparing the text in SQL, compare the values, those written by SQLite's functions or in a script in the same
 	 * format included.
 	 * <p>
-	 * A time is written to the microsecond, what is past it left out, {@link OffsetDateTime} and {@link OffsetTime}
-	 * values, which the driver stores as their ISO text, included: a column of SQLite's has no precision, so that a value
-	 * would otherwise be stored with every digit it has, nine from a clock counting nanoseconds, where a database with a
-	 * precision, a server the database is synced with say, keeps six, the two then differing.
+	 * {@link OffsetDateTime} and {@link OffsetTime} values are written in the same format followed by their offset,
+	 * {@code +HH:MM}, which SQLite's functions understand, and none for UTC, as those functions write it, so that values
+	 * of one offset order as they do, where their ISO text, which the driver stores, leaves out zero seconds and has
+	 * {@code Z} for UTC, sorting after digits. Values of different offsets do not compare as text.
+	 * <p>
+	 * A time is written to the microsecond, what is past it left out, offset values included: a column of SQLite's has no
+	 * precision, so that a value would otherwise be stored with every digit it has, nine from a clock counting
+	 * nanoseconds, where a database with a precision, a server the database is synced with say, keeps six, the two then
+	 * differing.
 	 */
 	@Override
 	public SetValue<?> setter(int sqlType) {
@@ -234,9 +253,9 @@ final class SQLiteDatabase extends AbstractDatabase {
 			case Types.TIMESTAMP:
 				return SET_LOCAL_DATE_TIME;
 			case Types.TIMESTAMP_WITH_TIMEZONE:
-				return new SetOffsetDateTime((SetValue<OffsetDateTime>) super.setter(sqlType));
+				return SET_OFFSET_DATE_TIME;
 			case Types.TIME_WITH_TIMEZONE:
-				return new SetOffsetTime((SetValue<OffsetTime>) super.setter(sqlType));
+				return SET_OFFSET_TIME;
 			default:
 				return super.setter(sqlType);
 		}
@@ -686,36 +705,6 @@ final class SQLiteDatabase extends AbstractDatabase {
 			else {
 				statement.setString(index, formatter.format(truncate.apply(value)));
 			}
-		}
-	}
-
-	// As the driver stores it, to the microsecond
-	private static final class SetOffsetDateTime implements SetValue<OffsetDateTime> {
-
-		private final SetValue<OffsetDateTime> setter;
-
-		private SetOffsetDateTime(SetValue<OffsetDateTime> setter) {
-			this.setter = setter;
-		}
-
-		@Override
-		public void set(PreparedStatement statement, int index, @Nullable OffsetDateTime value) throws SQLException {
-			setter.set(statement, index, value == null ? null : value.truncatedTo(ChronoUnit.MICROS));
-		}
-	}
-
-	// As the driver stores it, to the microsecond
-	private static final class SetOffsetTime implements SetValue<OffsetTime> {
-
-		private final SetValue<OffsetTime> setter;
-
-		private SetOffsetTime(SetValue<OffsetTime> setter) {
-			this.setter = setter;
-		}
-
-		@Override
-		public void set(PreparedStatement statement, int index, @Nullable OffsetTime value) throws SQLException {
-			setter.set(statement, index, value == null ? null : value.truncatedTo(ChronoUnit.MICROS));
 		}
 	}
 
