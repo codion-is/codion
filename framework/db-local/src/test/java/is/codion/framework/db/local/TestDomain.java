@@ -40,6 +40,7 @@ import is.codion.framework.domain.report.ReportType;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -68,6 +69,7 @@ public final class TestDomain extends DomainModel {
 		employeeFk();
 		employeeNoDepartment();
 		uuidTestDefaultValue();
+		instantTest();
 		preservingUuidTestDefaultValue();
 		columnDefaultValue();
 		preservingColumnDefaultValue();
@@ -387,6 +389,23 @@ public final class TestDomain extends DomainModel {
 										UUIDTestDefault.DATA.as()
 														.column()
 														.caption("Data"))
+						.build());
+	}
+
+	public interface InstantTest {
+		EntityType TYPE = DOMAIN.entityType("employees.instant_test");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Instant> TAKEN = TYPE.instantColumn("taken");
+	}
+
+	private void instantTest() {
+		add(InstantTest.TYPE.as()
+						.attributes(
+										InstantTest.ID.as()
+														.primaryKey(),
+										InstantTest.TAKEN.as()
+														.column())
 						.build());
 	}
 

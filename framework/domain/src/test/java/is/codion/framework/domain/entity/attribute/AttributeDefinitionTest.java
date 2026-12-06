@@ -34,8 +34,11 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
@@ -338,6 +341,39 @@ public final class AttributeDefinitionTest {
 						.dateTimePattern("dd-MM-yyyy HH:mm XXX")
 						.build();
 		assertEquals("15-01-2026 12:00 +09:00", recorded.formatted(tokyo));
+	}
+
+	@Test
+	void instant() throws SQLException {
+		Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+		Column<Instant> column = ENTITY_TYPE.instantColumn("instant");
+		assertTrue(column.type().isInstant());
+		assertTrue(column.type().isTemporal());
+		assertFalse(column.type().isOffsetDateTime());
+		ColumnDefinition<Instant> definition = (ColumnDefinition<Instant>) column.as().column()
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.build();
+		// read and written as an offset date and time in UTC
+		Column.Converter<Instant, OffsetDateTime> converter = definition.converter();
+		assertEquals(OffsetDateTime.parse("2026-01-15T03:00Z"), converter.toColumn(instant, null));
+		assertEquals(instant, converter.fromColumn(OffsetDateTime.parse("2026-01-15T12:00+09:00")));
+		assertEquals(Types.TIMESTAMP_WITH_TIMEZONE, definition.sqlType());
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			// shown in the zone of the JVM showing it, an offset in the pattern being that zone's
+			TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+			assertEquals("14-01-2026 22:00", definition.formatted(instant));
+			assertEquals("14-01-2026 22:00 -05:00", ENTITY_TYPE.instantColumn("instant_offset").as().column()
+							.dateTimePattern("dd-MM-yyyy HH:mm XXX")
+							.build()
+							.formatted(instant));
+			assertEquals(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ENTITY_TYPE.instantColumn("instant_default").as().column()
+							.build()
+							.dateTimePattern().orElseThrow());
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
 	}
 
 	@Test

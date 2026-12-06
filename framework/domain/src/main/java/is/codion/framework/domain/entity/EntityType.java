@@ -28,6 +28,7 @@ import is.codion.framework.domain.entity.condition.ConditionType;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -187,6 +188,13 @@ public sealed interface EntityType permits DefaultEntityType {
 	Property<OffsetDateTime> offsetDateTimeProperty(String name);
 
 	/**
+	 * Creates a new Instant based property, associated with this EntityType.
+	 * @param name the property name.
+	 * @return a new Instant based property.
+	 */
+	Property<Instant> instantProperty(String name);
+
+	/**
 	 * Creates a new String based property, associated with this EntityType.
 	 * @param name the property name.
 	 * @return a new String based property.
@@ -313,6 +321,17 @@ public sealed interface EntityType permits DefaultEntityType {
 	 * @return a new OffsetDateTime based column.
 	 */
 	Column<OffsetDateTime> offsetDateTimeColumn(String name);
+
+	/**
+	 * Creates a new Instant based column, associated with this EntityType.
+	 * <p>An instant is read and written as an {@link OffsetDateTime} in UTC, the column's default converter, in a type
+	 * holding an offset or an instant, {@code timestamp with time zone}, {@code timestamptz}, {@code datetimeoffset},
+	 * or MySQL's and MariaDB's {@code timestamp}; on Derby and Db2, which have none, in a {@code timestamp}, holding the
+	 * instant in UTC; on SQLite as text in UTC. It is shown in the zone of the JVM showing it.
+	 * @param name the column name.
+	 * @return a new Instant based column.
+	 */
+	Column<Instant> instantColumn(String name);
 
 	/**
 	 * Creates a new String based column, associated with this EntityType.

@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -122,6 +123,22 @@ public final class EntityObjectMapperTest {
 		assertTrue(entityModified.modified());
 		assertTrue(entityModified.modified(TestEntity.BOOLEAN));
 		assertFalse(entityModified.get(TestEntity.ENTITY).mutable());
+	}
+
+	@Test
+	void instant() throws JsonProcessingException {
+		// ISO text in UTC, read back as the instant, in an entity and in a condition
+		Instant instant = Instant.parse("2026-01-15T03:00:15.123456789Z");
+		Entity entity = entities.entity(TestEntity.TYPE)
+						.with(TestEntity.DECIMAL, BigDecimal.ONE)
+						.with(TestEntity.DATE_TIME, LocalDateTime.of(2026, 1, 15, 12, 0))
+						.with(TestEntity.INSTANT, instant)
+						.build();
+		String jsonString = mapper.writeValueAsString(entity);
+		assertTrue(jsonString.contains("\"2026-01-15T03:00:15.123456789Z\""), jsonString);
+		assertEquals(instant, mapper.readValue(jsonString, Entity.class).get(TestEntity.INSTANT));
+		Condition condition = TestEntity.INSTANT.between(instant, instant.plusSeconds(1));
+		assertEquals(condition.values(), mapper.readValue(mapper.writeValueAsString(condition), Condition.class).values());
 	}
 
 	@Test

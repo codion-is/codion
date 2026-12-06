@@ -167,6 +167,11 @@ public sealed interface Attribute<T> permits Column, ForeignKey, Property {
 		boolean isOffsetDateTime();
 
 		/**
+		 * @return true if this attribute represents an {@link java.time.Instant} value.
+		 */
+		boolean isInstant();
+
+		/**
 		 * @return true if this attribute represents a {@link Character} value.
 		 */
 		boolean isCharacter();

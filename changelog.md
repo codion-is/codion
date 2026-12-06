@@ -38,8 +38,10 @@ Codion Change Log
 - Column.inIgnoreCase() and notInIgnoreCase() now take values of the type of the column, a Character as well as a String, as equalToIgnoreCase() does, where they took a String only. A column which is neither String nor Character based throws IllegalStateException.
 - ColumnConditions.pattern() added, the like pattern for text as typed, % its one wildcard, as the condition models and the search model have it.
 - AttributeDefinition bug fixed, an OffsetDateTime is now shown in the zone of the JVM using the definition, a client's for one received from a server, unless its pattern shows an offset, where it was shown in its own offset, a table cell, a copy or an export showing one time and TemporalField another, outside UTC an offset timestamp from PostgreSQL in UTC's wall clock.
+- EntityType.instantColumn() and instantProperty() added, along with Attribute.DataType.isInstant(), an Instant column read and written as an OffsetDateTime in UTC by default, a converter of its own, an Instant shown in the zone of the JVM showing it.
 ### is.codion.framework.domain.test
 - DomainTest bug fixed, an OffsetDateTime now compared with the value selected by its instant, where every offset timestamp column failed on a database keeping the instant alone, PostgreSQL for example, outside UTC, the value selected being in another offset than the one inserted.
+- AbstractEntityFactory now creates a value for an Instant attribute.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.

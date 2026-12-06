@@ -31,6 +31,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -150,6 +151,11 @@ final class DefaultEntityType implements EntityType, Serializable {
 	}
 
 	@Override
+	public Property<Instant> instantProperty(String name) {
+		return property(name, Instant.class);
+	}
+
+	@Override
 	public Property<String> stringProperty(String name) {
 		return property(name, String.class);
 	}
@@ -232,6 +238,11 @@ final class DefaultEntityType implements EntityType, Serializable {
 	@Override
 	public Column<OffsetDateTime> offsetDateTimeColumn(String name) {
 		return column(name, OffsetDateTime.class);
+	}
+
+	@Override
+	public Column<Instant> instantColumn(String name) {
+		return column(name, Instant.class);
 	}
 
 	@Override

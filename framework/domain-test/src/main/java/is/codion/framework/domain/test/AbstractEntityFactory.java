@@ -39,6 +39,7 @@ import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -167,6 +168,9 @@ public abstract class AbstractEntityFactory implements EntityFactory {
 			}
 			if (attribute.type().isOffsetDateTime()) {
 				return (T) OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+			}
+			if (attribute.type().isInstant()) {
+				return (T) Instant.now().truncatedTo(ChronoUnit.SECONDS);
 			}
 			if (attribute.type().isLocalTime()) {
 				return (T) LocalTime.now().truncatedTo(ChronoUnit.SECONDS);

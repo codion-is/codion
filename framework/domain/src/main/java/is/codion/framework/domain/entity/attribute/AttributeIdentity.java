@@ -28,6 +28,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -152,6 +153,11 @@ final class AttributeIdentity<T> implements Serializable {
 		@Override
 		public boolean isOffsetDateTime() {
 			return isType(OffsetDateTime.class);
+		}
+
+		@Override
+		public boolean isInstant() {
+			return isType(Instant.class);
 		}
 
 		@Override

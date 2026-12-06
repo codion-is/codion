@@ -28,6 +28,7 @@ import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -53,6 +54,7 @@ public final class TestDomain extends DomainModel {
 		Column<BigDecimal> DECIMAL = TYPE.bigDecimalColumn("id");
 		Column<LocalDateTime> DATE_TIME = TYPE.localDateTimeColumn("date_time");
 		Column<OffsetDateTime> OFFSET_DATE_TIME = TYPE.offsetDateTimeColumn("offset_date_time");
+		Column<Instant> INSTANT = TYPE.instantColumn("instant");
 		Column<byte[]> BLOB = TYPE.byteArrayColumn("blob");
 		Column<String> READ_ONLY = TYPE.stringColumn("read_only");
 		Column<Boolean> BOOLEAN = TYPE.booleanColumn("boolean");
@@ -70,6 +72,8 @@ public final class TestDomain extends DomainModel {
 										TestEntity.DATE_TIME.as()
 														.primaryKey(1),
 										TestEntity.OFFSET_DATE_TIME.as()
+														.column(),
+										TestEntity.INSTANT.as()
 														.column(),
 										TestEntity.BLOB.as()
 														.column(),

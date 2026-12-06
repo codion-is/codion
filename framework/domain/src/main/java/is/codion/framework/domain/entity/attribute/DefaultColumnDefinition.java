@@ -35,11 +35,13 @@ import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -54,6 +56,7 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 	private static final long serialVersionUID = 1;
 
 	private static final Converter<Object, Object> DEFAULT_CONVERTER = new DefaultConverter();
+	private static final Converter<Instant, OffsetDateTime> INSTANT_CONVERTER = new InstantConverter();
 	private static final Map<Class<?>, Integer> TYPE_MAP = createTypeMap();
 	// Share their SQL type with a java.time class, which the database getter and setter for that type handle,
 	// these are therefore read and written as objects
@@ -283,6 +286,23 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 	}
 
 	/**
+	 * An instant read and written as an offset date and time in UTC, which every database takes in a type holding an
+	 * offset or an instant, the dialects of those without one keeping it in a timestamp, in UTC.
+	 */
+	private static final class InstantConverter implements Converter<Instant, OffsetDateTime> {
+
+		@Override
+		public OffsetDateTime toColumn(Instant value, Statement statement) {
+			return value.atOffset(ZoneOffset.UTC);
+		}
+
+		@Override
+		public Instant fromColumn(OffsetDateTime columnValue) {
+			return columnValue.toInstant();
+		}
+	}
+
+	/**
 	 * @param name the column name
 	 * @return the name unquoted, the name itself if not quoted
 	 */
@@ -398,6 +418,9 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 			this.selected = true;
 			if (column.type().isEnum()) {
 				converter(String.class, EnumConverter.instance(column));
+			}
+			else if (column.type().isInstant()) {
+				converter(OffsetDateTime.class, (Converter<T, OffsetDateTime>) INSTANT_CONVERTER);
 			}
 		}
 

@@ -65,6 +65,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -1273,6 +1274,34 @@ public class DefaultLocalEntityConnectionTest {
 			}
 			baseConnection.close();
 			optimisticConnection.close();
+		}
+	}
+
+	@Test
+	void instant() throws SQLException {
+		// read and written as an offset date and time in UTC, in a timestamp with time zone
+		Instant instant = Instant.parse("2026-01-15T03:00:15.123456Z");
+		Instant earlier = instant.minusSeconds(60);
+		Collection<Entity.Key> keys = connection.insert(asList(
+						ENTITIES.entity(InstantTest.TYPE).with(InstantTest.ID, 1).with(InstantTest.TAKEN, instant).build(),
+						ENTITIES.entity(InstantTest.TYPE).with(InstantTest.ID, 2).with(InstantTest.TAKEN, earlier).build(),
+						ENTITIES.entity(InstantTest.TYPE).with(InstantTest.ID, 3).build()));
+		try {
+			assertEquals(instant, connection.selectSingle(InstantTest.ID.equalTo(1)).get(InstantTest.TAKEN));
+			assertNull(connection.selectSingle(InstantTest.ID.equalTo(3)).get(InstantTest.TAKEN));
+			try (Statement statement = connection.connection().createStatement();
+					 ResultSet resultSet = statement.executeQuery("select taken from employees.instant_test where id = 1")) {
+				resultSet.next();
+				assertEquals(instant.atOffset(ZoneOffset.UTC), resultSet.getObject(1, OffsetDateTime.class));
+			}
+			assertEquals(1, connection.count(where(InstantTest.TAKEN.equalTo(instant))));
+			assertEquals(singletonList(earlier), connection.select(InstantTest.TAKEN, InstantTest.TAKEN.lessThan(instant)));
+			assertEquals(asList(earlier, instant), connection.select(InstantTest.TAKEN, Select.where(InstantTest.TAKEN.isNotNull())
+							.orderBy(OrderBy.ascending(InstantTest.TAKEN))
+							.build()));
+		}
+		finally {
+			connection.delete(keys);
 		}
 	}
 

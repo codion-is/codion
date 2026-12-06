@@ -206,5 +206,11 @@ create table employees.column_default_value (
     data varchar(10)
 );
 
+-- An instant, kept as an offset date and time in UTC
+create table employees.instant_test (
+    id int primary key,
+    taken timestamp(6) with time zone
+);
+
 create user scott password 'tiger';
 alter user scott admin true;
