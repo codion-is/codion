@@ -388,6 +388,30 @@ public final class ConditionTest {
 				Department.LOCATION.like("%" + ColumnConditions.escape(value) + "%");
 			}
 		}
+
+		@Test
+		void pattern() {
+			// text as typed, % the one wildcard
+			assertEquals("100%", ColumnConditions.pattern("100%"));
+			assertEquals("%a%b%", ColumnConditions.pattern("%a%b%"));
+			assertEquals("%%", ColumnConditions.pattern("%%"));
+			assertEquals("a!_c", ColumnConditions.pattern("a_c"));
+			assertEquals("wow!!", ColumnConditions.pattern("wow!"));
+			assertEquals("!!%!_", ColumnConditions.pattern("!%_"));
+			assertEquals("50!!%", ColumnConditions.pattern("50!%"));
+			assertEquals("C:\\dir\\%", ColumnConditions.pattern("C:\\dir\\%"));
+			assertEquals("a[bc]%", ColumnConditions.pattern("a[bc]%"));
+			assertEquals("", ColumnConditions.pattern(""));
+			assertThrows(NullPointerException.class, () -> ColumnConditions.pattern(null));
+			// without a wildcard, the value escaped
+			for (String value : asList("wow!", "a!c", "!", "!!!", "a! ", "!\\", "_!", "a_c", "")) {
+				assertEquals(ColumnConditions.escape(value), ColumnConditions.pattern(value));
+			}
+			// any text is a pattern
+			for (String text : asList("wow!", "a!c", "!", "!!!", "a! %", "!\\", "%_!", "!%", "%!", "_%_")) {
+				Department.LOCATION.like(ColumnConditions.pattern(text));
+			}
+		}
 	}
 
 	@Nested

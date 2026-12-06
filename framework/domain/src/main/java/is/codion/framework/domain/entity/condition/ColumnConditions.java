@@ -33,7 +33,8 @@ import java.util.Collection;
  * and {@code _} for a single one. {@code !} is the escape character: {@code !%}, {@code !_} and {@code !!} are the
  * characters themselves, and a {@code !} followed by anything else is refused with an {@link IllegalArgumentException}.
  * Every other character is itself, a backslash and a bracket included, on every database but SQL Server,
- * where an opening bracket starts a set of characters. See {@link #escape(String)} for a value to be found as it is.
+ * where an opening bracket starts a set of characters. See {@link #escape(String)} for a value to be found as it is,
+ * and {@link #pattern(String)} for text as typed, {@code %} its one wildcard.
  * @param <T> the attribute value type
  */
 public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Column {
@@ -86,6 +87,7 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @return a {@link ColumnCondition}
 	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
 	 * @see #escape(String)
+	 * @see #pattern(String)
 	 */
 	ColumnCondition<String> like(@Nullable String value);
 
@@ -95,6 +97,7 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @return a {@link ColumnCondition}
 	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
 	 * @see #escape(String)
+	 * @see #pattern(String)
 	 */
 	ColumnCondition<String> notLike(@Nullable String value);
 
@@ -104,6 +107,7 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @return a {@link ColumnCondition}
 	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
 	 * @see #escape(String)
+	 * @see #pattern(String)
 	 */
 	ColumnCondition<String> likeIgnoreCase(@Nullable String value);
 
@@ -113,6 +117,7 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @return a {@link ColumnCondition}
 	 * @throws IllegalArgumentException in case of a {@code !} which is not followed by {@code %}, {@code _} or {@code !}
 	 * @see #escape(String)
+	 * @see #pattern(String)
 	 */
 	ColumnCondition<String> notLikeIgnoreCase(@Nullable String value);
 
@@ -290,8 +295,22 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @param value the value to escape
 	 * @return the value with {@code %}, {@code _} and {@code !} escaped
 	 * @see #like(String)
+	 * @see #pattern(String)
 	 */
 	static String escape(String value) {
 		return SingleValueColumnCondition.escape(value);
+	}
+
+	/**
+	 * Returns the pattern for text as typed, {@code %} its one wildcard and every other character itself, {@code _} and {@code !}
+	 * escaped, as the condition models and the search model of the framework have it: {@code like(pattern("100%"))} for the rows
+	 * starting with {@code 100}, and {@code like(pattern("a_c"))} for the rows equal to {@code a_c}.
+	 * @param text the text, {@code %} standing for any number of characters
+	 * @return a pattern for the text, with {@code _} and {@code !} escaped
+	 * @see #like(String)
+	 * @see #escape(String)
+	 */
+	static String pattern(String text) {
+		return SingleValueColumnCondition.pattern(text);
 	}
 }

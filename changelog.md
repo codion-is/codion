@@ -25,6 +25,7 @@ Codion Change Log
 - Column.like(), notLike() and their case-insensitive siblings bug fixed, the pattern now has an escape character, an exclamation mark, the same on every database, !%, !_ and !! being the characters themselves, and a backslash a character like any other, where each database applied its own default, a pattern with a backslash selecting nothing on H2, PostgreSQL, MySQL and MariaDB, and an underscore having no literal form on the others. An exclamation mark followed by anything else now throws IllegalArgumentException.
 - ColumnConditions.escape() added, escaping the wildcards and the escape character of a like pattern.
 - Column.inIgnoreCase() and notInIgnoreCase() now take values of the type of the column, a Character as well as a String, as equalToIgnoreCase() does, where they took a String only. A column which is neither String nor Character based throws IllegalStateException.
+- ColumnConditions.pattern() added, the like pattern for text as typed, % its one wildcard, as the condition models and the search model have it.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.

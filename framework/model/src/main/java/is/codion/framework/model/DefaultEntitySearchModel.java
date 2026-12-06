@@ -52,10 +52,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import static is.codion.framework.domain.entity.condition.ColumnConditions.pattern;
 import static is.codion.framework.domain.entity.condition.Condition.and;
 import static is.codion.framework.domain.entity.condition.Condition.or;
 import static is.codion.framework.model.DefaultEntityComboBoxModel.*;
-import static is.codion.framework.model.DefaultEntityConditions.likePattern;
 import static is.codion.framework.model.PersistenceEvents.persistenceEvents;
 import static java.text.MessageFormat.format;
 import static java.util.Arrays.asList;
@@ -189,7 +189,7 @@ final class DefaultEntitySearchModel implements EntitySearchModel {
 				String preparedSearchString = prepareSearchString(string.getOrThrow(), columnSettings);
 				if (preparedSearchString.contains(WILDCARD)) {
 					// The wildcards aside, what was entered is searched for as it is
-					String pattern = likePattern(preparedSearchString);
+					String pattern = pattern(preparedSearchString);
 					conditions.add(columnSettings.caseSensitive().is() ? column.like(pattern) : column.likeIgnoreCase(pattern));
 				}
 				else {

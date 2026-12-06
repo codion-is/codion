@@ -176,6 +176,20 @@ final class SingleValueColumnCondition<T> extends AbstractColumnCondition<T> {
 		return escaped.toString();
 	}
 
+	static String pattern(String text) {
+		requireNonNull(text);
+		StringBuilder pattern = new StringBuilder(text.length());
+		for (int i = 0; i < text.length(); i++) {
+			char character = text.charAt(i);
+			if (character != WILDCARD_MULTIPLE && escapable(character)) {
+				pattern.append(ESCAPE_CHAR);
+			}
+			pattern.append(character);
+		}
+
+		return pattern.toString();
+	}
+
 	// Some databases refuse an escape character before any other character, others take that character as itself
 	private static void validatePattern(String pattern) {
 		for (int i = 0; i < pattern.length(); i++) {
