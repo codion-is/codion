@@ -31,6 +31,7 @@ import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.sql.DatabaseMetaData;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -105,6 +106,32 @@ public final class SchemaDomain extends DomainModel {
 	public static SchemaDomain schemaDomain(DatabaseMetaData metaData, String schemaName, SchemaSettings settings) {
 		try {
 			return new SchemaDomain(requireNonNull(metaData), requireNonNull(schemaName), requireNonNull(settings));
+		}
+		catch (SQLException e) {
+			throw new DatabaseException(e);
+		}
+	}
+
+	/**
+	 * Returns the types the columns of a result map to, as the columns of a table do, from the type code and the type
+	 * name the driver reports for each, the precision and scale standing for the column size and decimal digits.
+	 * Some types depend on the database, a MySQL or MariaDB {@code timestamp} being an {@link java.time.Instant}.
+	 * @param metaData the metadata of a result
+	 * @param productName the database product name, see {@link DatabaseMetaData#getDatabaseProductName()}
+	 * @return the type of each column of the result, in order, {@link Object} for an unknown type
+	 * @throws DatabaseException in case of an exception
+	 */
+	public static List<Class<?>> columnTypes(ResultSetMetaData metaData, String productName) {
+		requireNonNull(metaData);
+		requireNonNull(productName);
+		try {
+			List<Class<?>> types = new ArrayList<>(metaData.getColumnCount());
+			for (int column = 1; column <= metaData.getColumnCount(); column++) {
+				types.add(MetaDataColumn.columnType(metaData.getColumnType(column), metaData.getColumnTypeName(column),
+								metaData.getPrecision(column), metaData.getScale(column), productName));
+			}
+
+			return types;
 		}
 		catch (SQLException e) {
 			throw new DatabaseException(e);

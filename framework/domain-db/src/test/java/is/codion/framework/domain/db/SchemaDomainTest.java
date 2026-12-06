@@ -37,15 +37,21 @@ import is.codion.framework.domain.test.DomainTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -56,6 +62,20 @@ public final class SchemaDomainTest {
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
 
 	private static final Database DATABASE = Database.instance();
+
+	@Test
+	void columnTypes() throws Exception {
+		try (Connection connection = DATABASE.createConnection(UNIT_TEST_USER);
+				 Statement statement = connection.createStatement();
+				 ResultSet resultSet = statement.executeQuery("select cast(null as timestamp), "
+								 + "cast(null as timestamp with time zone), cast(null as numeric(10, 2)), cast(null as varchar(10))")) {
+			assertEquals(asList(LocalDateTime.class, OffsetDateTime.class, BigDecimal.class, String.class),
+							SchemaDomain.columnTypes(resultSet.getMetaData(), connection.getMetaData().getDatabaseProductName()));
+			// a timestamp keeping the instant alone on MySQL and MariaDB
+			assertEquals(asList(Instant.class, OffsetDateTime.class, BigDecimal.class, String.class),
+							SchemaDomain.columnTypes(resultSet.getMetaData(), "MySQL"));
+		}
+	}
 
 	@Test
 	void petstore() throws Exception {

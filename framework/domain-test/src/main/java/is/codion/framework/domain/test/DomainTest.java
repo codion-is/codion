@@ -27,8 +27,10 @@ import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.Domain;
+import is.codion.framework.domain.db.SchemaDomain;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
@@ -37,12 +39,24 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import org.junit.jupiter.api.AfterEach;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -55,8 +69,11 @@ public class DomainTest implements AutoCloseable {
 
 	private static final String TEST_USER = "codion.test.user";
 	private static final int SELECT_LIMIT = 10;
+	// the products of the databases without a type keeping an offset or the instant, keeping an OffsetDateTime or an
+	// Instant in a timestamp or as text, Db2 including the platform, DB2/LINUXX8664 for example
+	private static final List<String> WITHOUT_ZONED_TYPES = asList("Apache Derby", "DB2", "SQLite");
 
-	private final EntityConnection connection;
+	private final LocalEntityConnection connection;
 	private final Function<EntityConnection, EntityFactory> entityFactory;
 
 	/**
@@ -112,6 +129,12 @@ public class DomainTest implements AutoCloseable {
 	 * The values inserted and updated are compared with those selected afterwards, a {@link BigDecimal}
 	 * regardless of its scale and an {@link OffsetDateTime} by its instant, a database keeping the instant
 	 * alone returning it in an offset of its own.
+	 * <p>
+	 * Before that, a timestamp column written with a zone, an {@link OffsetDateTime} or an {@link Instant}, fails when
+	 * its database type has none, and one written without, a {@link LocalDateTime}, when its database type has one,
+	 * the types as the domain generator maps them, on a database with types of both kinds, not Derby, Db2 or SQLite.
+	 * Either way the values written would pass the tests in one time zone and be wrong across zones. A read-only entity,
+	 * only selected, is not checked.
 	 * @param entityType the type of the entity to test
 	 * @throws DatabaseException in case of an exception
 	 */
@@ -124,6 +147,7 @@ public class DomainTest implements AutoCloseable {
 				testSelect(entityType, proxyConnection);
 			}
 			else {
+				testColumnTypes(entities().definition(entityType));
 				EntityFactory factory = entityFactory.apply(proxyConnection);
 				Entity entity = testInsert(factory.entity(entityType), proxyConnection);
 				factory.modify(entity);
@@ -196,6 +220,43 @@ public class DomainTest implements AutoCloseable {
 	 */
 	protected final EntityConnection connection() {
 		return connection;
+	}
+
+	private void testColumnTypes(EntityDefinition definition) {
+		List<ColumnDefinition<?>> columns = definition.columns().definitions().stream()
+						.filter(column -> column.insertable() || column.updatable())
+						.filter(column -> column.sqlType() == Types.TIMESTAMP || column.sqlType() == Types.TIMESTAMP_WITH_TIMEZONE)
+						.collect(toList());
+		if (columns.isEmpty()) {
+			return;
+		}
+		try {
+			Connection jdbcConnection = connection.connection();
+			String productName = jdbcConnection.getMetaData().getDatabaseProductName();
+			if (WITHOUT_ZONED_TYPES.stream().anyMatch(productName::startsWith)) {
+				return;
+			}
+			try (Statement statement = jdbcConnection.createStatement();
+					 ResultSet resultSet = statement.executeQuery("select " + columns.stream()
+									 .map(ColumnDefinition::name)
+									 .collect(joining(", ")) + " from " + definition.table() + " where 1 = 0")) {
+				ResultSetMetaData metaData = resultSet.getMetaData();
+				List<Class<?>> types = SchemaDomain.columnTypes(metaData, productName);
+				for (int i = 0; i < columns.size(); i++) {
+					ColumnDefinition<?> column = columns.get(i);
+					boolean zoned = column.sqlType() == Types.TIMESTAMP_WITH_TIMEZONE;
+					boolean zonedType = types.get(i).equals(OffsetDateTime.class) || types.get(i).equals(Instant.class);
+					if (zoned && types.get(i).equals(LocalDateTime.class) || !zoned && zonedType) {
+						fail("Column " + column.attribute() + ", " + column.attribute().type().get().getSimpleName()
+										+ (zoned ? ", written with a zone, is of a database type without one, " :
+										", written without a zone, is of a database type with one, ") + metaData.getColumnTypeName(i + 1));
+					}
+				}
+			}
+		}
+		catch (SQLException e) {
+			throw new DatabaseException(e);
+		}
 	}
 
 	/**

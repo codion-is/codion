@@ -2,6 +2,7 @@ dependencies {
     api(project(":codion-framework-db"))
 
     implementation(project(":codion-framework-db-local"))
+    implementation(project(":codion-framework-domain-db"))
 
     api(libs.junit.api)
 
