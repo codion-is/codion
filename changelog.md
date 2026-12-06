@@ -53,6 +53,8 @@ Codion Change Log
 ### is.codion.framework.db
 - EntityConnection.Select.copy() added.
 - DefaultSelect.equals() bug fixed, limit and offset now compared using Objects.equals(). 
+### is.codion.dbms.sqlite
+- SQLiteDatabase bug fixed, an OffsetDateTime or OffsetTime without an offset, as SQLite's date and time functions write them, current_timestamp and current_time for example, now read as UTC, as those functions mean it, where reading one failed the whole select.
 ### is.codion.dbms.sqlserver
 - SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
 

@@ -44,8 +44,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAccessor;
@@ -83,6 +85,10 @@ final class SQLiteDatabase extends AbstractDatabase {
 					.appendLiteral(' ')
 					.append(TIME_FORMAT)
 					.toFormatter();
+	// ISO text, as the driver stores offset values, UTC where the text has no offset, as SQLite's date and time
+	// functions mean it, current_timestamp and current_time for example
+	private static final DateTimeFormatter OFFSET_DATE_TIME_FORMAT = offsetFormat(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+	private static final DateTimeFormatter OFFSET_TIME_FORMAT = offsetFormat(DateTimeFormatter.ISO_LOCAL_TIME);
 	private static final SetValue<LocalDate> SET_LOCAL_DATE = new SetTemporal<>(Types.DATE, DateTimeFormatter.ISO_LOCAL_DATE, date -> date);
 	private static final SetValue<LocalTime> SET_LOCAL_TIME = new SetTemporal<>(Types.TIME, TIME_FORMAT,
 					time -> time.truncatedTo(ChronoUnit.MICROS));
@@ -180,7 +186,9 @@ final class SQLiteDatabase extends AbstractDatabase {
 	/**
 	 * Temporal values are parsed from the text they are stored as, ISO or SQLite's own format with a space separating
 	 * the date and time, the one {@link #setter(int)} writes {@link LocalDate}, {@link LocalTime} and
-	 * {@link LocalDateTime} values in, with or without {@link #LEGACY_JDBC}.
+	 * {@link LocalDateTime} values in, with or without {@link #LEGACY_JDBC}. An {@link OffsetDateTime} or an
+	 * {@link OffsetTime} without an offset, as SQLite's date and time functions write them, {@code current_timestamp}
+	 * and {@code current_time} for example, is read as UTC, as those functions mean it.
 	 * The driver does not support reading {@link OffsetDateTime} and {@link OffsetTime} via {@code getObject(index, type)},
 	 * and its {@code getDate()}, {@code getTime()} and {@code getTimestamp()}, which {@link #LEGACY_JDBC} reads
 	 * {@link LocalDate}, {@link LocalTime} and {@link LocalDateTime} with, parse its own format only, not ISO text.
@@ -403,7 +411,7 @@ final class SQLiteDatabase extends AbstractDatabase {
 		public @Nullable OffsetDateTime get(ResultSet resultSet, int index) throws SQLException {
 			String value = resultSet.getString(index);
 
-			return value == null ? null : OffsetDateTime.parse(value.replace(' ', 'T'));
+			return value == null ? null : OffsetDateTime.parse(value.replace(' ', 'T'), OFFSET_DATE_TIME_FORMAT);
 		}
 	}
 
@@ -520,6 +528,22 @@ final class SQLiteDatabase extends AbstractDatabase {
 
 			return resultSet.getString(1);
 		}
+	}
+
+	// as the ISO formatters parse an offset, apart from the offset being optional
+	private static DateTimeFormatter offsetFormat(DateTimeFormatter localFormat) {
+		return new DateTimeFormatterBuilder()
+						.parseCaseInsensitive()
+						.append(localFormat)
+						.optionalStart()
+						.parseLenient()
+						.appendOffsetId()
+						.parseStrict()
+						.optionalEnd()
+						.parseDefaulting(ChronoField.OFFSET_SECONDS, 0)
+						.toFormatter()
+						.withResolverStyle(ResolverStyle.STRICT)
+						.withChronology(IsoChronology.INSTANCE);
 	}
 
 	private static final class Schema {
@@ -741,7 +765,7 @@ final class SQLiteDatabase extends AbstractDatabase {
 		public @Nullable OffsetTime get(ResultSet resultSet, int index) throws SQLException {
 			String value = resultSet.getString(index);
 
-			return value == null ? null : OffsetTime.parse(value);
+			return value == null ? null : OffsetTime.parse(value, OFFSET_TIME_FORMAT);
 		}
 	}
 }

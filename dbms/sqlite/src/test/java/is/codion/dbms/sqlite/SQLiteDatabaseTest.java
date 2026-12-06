@@ -318,6 +318,35 @@ public class SQLiteDatabaseTest {
 		}
 	}
 
+	@Test
+	void offsetValuesWithoutAnOffsetReadAsUTC(@TempDir Path directory) throws SQLException {
+		// SQLite's date and time functions write UTC without an offset, current_timestamp and current_time for example
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("create table reading (id integer primary key, " +
+							"taken text default current_timestamp, taken_time text default current_time)");
+			statement.execute("insert into reading (id) values (1)");
+			statement.execute("insert into reading (id, taken, taken_time) values (2, datetime('2026-10-25 01:30:15.5', 'subsec'), '01:30:15.5')");
+			statement.execute("insert into reading (id, taken, taken_time) values (3, '2026-10-25T01:30', '01:30')");
+			// the instant as SQLite's functions read the text, and the seconds of the day, in UTC
+			try (ResultSet resultSet = statement.executeQuery("select taken, taken_time, " +
+							"strftime('%s', taken), strftime('%s', '1970-01-01 ' || taken_time) from reading order by id")) {
+				while (resultSet.next()) {
+					OffsetDateTime taken = (OffsetDateTime) database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 1);
+					OffsetTime takenTime = (OffsetTime) database.getter(Types.TIME_WITH_TIMEZONE).get(resultSet, 2);
+					assertEquals(ZoneOffset.UTC, taken.getOffset());
+					assertEquals(resultSet.getLong(3), taken.toEpochSecond());
+					assertEquals(ZoneOffset.UTC, takenTime.getOffset());
+					assertEquals(resultSet.getLong(4), takenTime.toLocalTime().toSecondOfDay());
+					if (resultSet.getRow() == 2) {
+						assertEquals(OffsetDateTime.of(2026, 10, 25, 1, 30, 15, 500_000_000, ZoneOffset.UTC), taken);
+						assertEquals(OffsetTime.of(1, 30, 15, 500_000_000, ZoneOffset.UTC), takenTime);
+					}
+				}
+			}
+		}
+	}
+
 	private static void set(SQLiteDatabase database, PreparedStatement statement, int index, int sqlType, Object value) throws SQLException {
 		((SetValue<Object>) database.setter(sqlType)).set(statement, index, value);
 	}
