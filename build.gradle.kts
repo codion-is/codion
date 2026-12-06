@@ -184,10 +184,13 @@ configure(subprojects.filter { it.name != "codion-framework-bom" && it.name != "
     }
 
     // -PtestJdk=21 runs the tests on another JDK, the lowest supported one, before a release
+    // -PtestZone=Asia/Kolkata runs the tests in another time zone, America/St_Johns by default,
+    // a half-hour offset with daylight saving, so that nothing passes by being in UTC
     tasks.withType<Test>().configureEach {
         project.findProperty("testJdk")?.let { testJdk ->
             javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(testJdk.toString()) }
         }
+        systemProperty("user.timezone", project.findProperty("testZone") ?: "America/St_Johns")
     }
 
     // Built by JDK 25, to Java 21 bytecode and API
