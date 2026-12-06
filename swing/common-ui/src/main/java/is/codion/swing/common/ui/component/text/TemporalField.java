@@ -77,6 +77,7 @@ import static java.util.ResourceBundle.getBundle;
  * Typed without an offset, it is a local date and time in that zone, one the zone skips refused, and is
  * brought to the offset of the value last set, the one being edited, which the field can not show, a new value
  * getting the offset of the zone. In the hour a zone repeats, the value being edited reads back as itself.
+ * Adjusted, it is adjusted in that zone, a day keeping the time shown across a change of the zone's offset.
  * @param <T> the temporal type
  * @see #builder()
  */
@@ -249,10 +250,26 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 							textPattern.charAt(caretPosition);
 			ChronoUnit chronoUnit = chronoUnit(patternCharacter);
 			if (chronoUnit != null) {
-				set(temporal.plus(amount, chronoUnit));
+				set(plus(temporal, amount, chronoUnit));
 				setCaretPosition(caretPosition);
 			}
 		}
+	}
+
+	/**
+	 * An OffsetDateTime shown in the zone of the formatter is adjusted in that zone, a day keeping the time shown
+	 * across a change of the zone's offset, and brought back to its own offset.
+	 */
+	private T plus(T temporal, int amount, ChronoUnit chronoUnit) {
+		ZoneId zone = formatter.getZone();
+		if (zone != null && temporal instanceof OffsetDateTime) {
+			OffsetDateTime offsetDateTime = (OffsetDateTime) temporal;
+
+			return (T) offsetDateTime.atZoneSameInstant(zone).plus(amount, chronoUnit)
+							.toOffsetDateTime().withOffsetSameInstant(offsetDateTime.getOffset());
+		}
+
+		return (T) temporal.plus(amount, chronoUnit);
 	}
 
 	private static @Nullable ChronoUnit chronoUnit(char patternCharacter) {

@@ -82,6 +82,34 @@ public final class TemporalFieldTest {
 	private static final String NEW_YORK = "America/New_York";
 
 	@Test
+	void offsetDateTimeAdjustedInTheDisplayZone() {
+		inZone(NEW_YORK, () -> {
+			TemporalField<OffsetDateTime> field = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.adjustable(true)
+							.build();
+			// the day before the autumn change, the day under the caret
+			field.set(OffsetDateTime.parse("2026-10-31T12:00-04:00"));
+			field.setCaretPosition(0);
+			perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+			assertEquals("01-11-2026 12:00", field.getText());
+			// the instant shown, in the offset of the value edited
+			assertEquals(OffsetDateTime.parse("2026-11-01T13:00-04:00"), field.get());
+			// an offset in the pattern, adjusted in the value's own offset
+			field = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm xxx")
+							.adjustable(true)
+							.build();
+			field.set(OffsetDateTime.parse("2026-10-31T12:00-04:00"));
+			field.setCaretPosition(0);
+			perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+			assertEquals("01-11-2026 12:00 -04:00", field.getText());
+		});
+	}
+
+	@Test
 	void offsetDateTimeKeepsTheOffsetOfTheValueEdited() {
 		inZone(NEW_YORK, () -> {
 			TemporalField<OffsetDateTime> field = offsetDateTimeField();
