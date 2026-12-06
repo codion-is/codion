@@ -143,9 +143,17 @@ public final class TemporalFieldTest {
 			field.set(second);
 			assertEquals("01-11-2026 01:30", field.getText());
 			assertEquals(second, field.get());
+			// edited within the hour, still the second
+			field.setText("01-11-2026 01:45");
+			assertEquals(OffsetDateTime.parse("2026-11-01T01:45-05:00"), field.get());
 			OffsetDateTime first = OffsetDateTime.parse("2026-11-01T01:30-04:00");
 			field.set(first);
 			assertEquals(first, field.get());
+			// typed while a value outside the hour is edited, the earlier, whatever the offset of that value,
+			// in which it is kept
+			field.set(OffsetDateTime.parse("2026-01-15T12:00-05:00"));
+			field.setText("01-11-2026 01:30");
+			assertEquals(OffsetDateTime.parse("2026-11-01T00:30-05:00"), field.get());
 		});
 	}
 
@@ -212,6 +220,9 @@ public final class TemporalFieldTest {
 			field.set(instant);
 			assertEquals("14-01-2026 22:00", field.getText());
 			assertEquals(instant, field.get());
+			// typed while it is edited, still the earlier
+			field.setText("01-11-2026 01:30");
+			assertEquals(Instant.parse("2026-11-01T05:30:00Z"), field.get());
 			// the second, shown as the first, read back as itself
 			Instant second = Instant.parse("2026-11-01T06:30:00Z");
 			field.set(second);

@@ -77,7 +77,8 @@ import static java.util.ResourceBundle.getBundle;
  * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId)}.
  * Typed without an offset, it is a local date and time in that zone, one the zone skips refused, and is
  * brought to the offset of the value last set, the one being edited, which the field can not show, a new value
- * getting the offset of the zone. In the hour a zone repeats, the value being edited reads back as itself.
+ * getting the offset of the zone. A time in an hour the zone repeats is the earlier of the two, unless the value
+ * being edited is in such an hour, which then reads back as itself, as does a time typed within the hour.
  * Adjusted, it is adjusted in that zone, a day keeping the time shown across a change of the zone's offset.
  * <p>
  * An {@link Instant} is shown, typed and adjusted in the JVM's zone the same way, an offset in the pattern showing
@@ -746,9 +747,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		/**
 		 * Text without an offset is a local date and time in the zone of the formatter, the system default if it has none,
-		 * one the zone skips refused. In the hour a zone repeats, the offset the edited value has in the zone is preferred,
-		 * so that the second one reads back as itself, and the value is brought to the offset of the edited value,
-		 * which the text could not show.
+		 * one the zone skips refused. In the hour a zone repeats, the earlier one, unless the edited value is in such an
+		 * hour, its offset in the zone then preferred, so that the second one reads back as itself. The value is brought
+		 * to the offset of the edited value, which the text could not show.
 		 */
 		private static OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited) {
 			try {
@@ -764,11 +765,25 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 				if (zone.getRules().getValidOffsets(localDateTime).isEmpty()) {
 					throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
 				}
-				ZoneOffset preferred = edited == null ? null : edited.atZoneSameInstant(zone).getOffset();
-				OffsetDateTime offsetDateTime = ZonedDateTime.ofLocal(localDateTime, zone, preferred).toOffsetDateTime();
+				OffsetDateTime offsetDateTime = ZonedDateTime.ofLocal(localDateTime, zone, preferred(edited, zone)).toOffsetDateTime();
 
 				return edited == null ? offsetDateTime : offsetDateTime.withOffsetSameInstant(edited.getOffset());
 			}
+		}
+
+		/**
+		 * @return the offset the edited value has in the zone, in case it is in an hour the zone repeats, otherwise null
+		 */
+		private static @Nullable ZoneOffset preferred(@Nullable OffsetDateTime edited, ZoneId zone) {
+			if (edited == null) {
+				return null;
+			}
+			ZonedDateTime zoned = edited.atZoneSameInstant(zone);
+			if (zone.getRules().getValidOffsets(zoned.toLocalDateTime()).size() > 1) {
+				return zoned.getOffset();
+			}
+
+			return null;
 		}
 	}
 
