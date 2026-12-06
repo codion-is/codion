@@ -34,7 +34,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
@@ -79,6 +81,8 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private final @Nullable Format format;
 	private final @Nullable String dateTimePattern;
 	private final @Nullable ChronoUnit precision;
+	// the zone an offset date and time is displayed in, the JVM's
+	private final ZoneId zone = ZoneId.systemDefault();
 	private final List<Operator> operators;
 	private final @Nullable String caption;
 
@@ -331,6 +335,9 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 		if (precision == null || !value.isSupported(NANO_OF_DAY)) {
 			return value;
 		}
+		if (value instanceof OffsetDateTime) {
+			return displayed((OffsetDateTime) value, precision);
+		}
 		switch (precision) {
 			case SECONDS:
 				return value.with(NANO_OF_SECOND, 0);
@@ -347,6 +354,22 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			default:
 				return value;
 		}
+	}
+
+	/**
+	 * An offset date and time is displayed in the display zone, the JVM's, so it is left out of there, a day
+	 * starting at the start of the zone's day, an hour of a repeated hour the one it is in.
+	 * @param value the value
+	 * @param precision the precision
+	 * @return the start of the period the value is displayed in
+	 */
+	private OffsetDateTime displayed(OffsetDateTime value, ChronoUnit precision) {
+		ZonedDateTime displayed = value.atZoneSameInstant(zone);
+		if (precision == ChronoUnit.DAYS) {
+			return displayed.toLocalDate().atStartOfDay(zone).toOffsetDateTime();
+		}
+
+		return displayed.truncatedTo(precision).toOffsetDateTime();
 	}
 
 	private <V> @Nullable V atPrecision(@Nullable V value) {

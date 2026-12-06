@@ -42,6 +42,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -1259,14 +1260,28 @@ public class DefaultConditionModelTest {
 						LocalTime.of(10, 30), ZoneOffset.UTC));
 		assertTrue(dateTimeModel.accepts(offsetDateTime));
 
-		dateTimeModel = ConditionModel.builder()
-						.type(OffsetDateTime.class)
-						.dateTimePattern("dd-MM-yyyy HH")
-						.build();
-		dateTimeModel.set().equalTo(OffsetDateTime.of(
-						LocalDate.of(2025, Month.OCTOBER, 15),
-						LocalTime.of(10, 0), ZoneOffset.UTC));
-		assertTrue(dateTimeModel.accepts(offsetDateTime));
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			// the hour as displayed, in the JVM's zone, half an hour off UTC's in St. John's
+			TimeZone.setDefault(TimeZone.getTimeZone("America/St_Johns"));
+			dateTimeModel = ConditionModel.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH")
+							.build();
+			// 10:30 UTC displayed as 08:00 -02:30, 10:00 UTC as 07:30
+			dateTimeModel.set().equalTo(OffsetDateTime.of(
+							LocalDate.of(2025, Month.OCTOBER, 15),
+							LocalTime.of(10, 0), ZoneOffset.UTC));
+			assertFalse(dateTimeModel.accepts(offsetDateTime));
+			// 11:00 UTC as 08:30
+			dateTimeModel.set().equalTo(OffsetDateTime.of(
+							LocalDate.of(2025, Month.OCTOBER, 15),
+							LocalTime.of(11, 0), ZoneOffset.UTC));
+			assertTrue(dateTimeModel.accepts(offsetDateTime));
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
 	}
 
 	@Test

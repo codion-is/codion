@@ -104,6 +104,26 @@ from (values (1, time '10:15:00', timestamp '2026-01-01 10:15:00'),
   (7, time '00:00:00', timestamp '2026-01-02 00:00:00'),
   (8, null, null)) as v(id, t, ts);
 
+-- Offset timestamps around the autumn change of America/St_Johns, the zone the tests run in, 02:00 -02:30 becoming
+-- 01:00 -03:30 on 2026-11-01, a day of 25 hours, and in the offsets of other zones, each row the same in every column
+create table domain.offset_date_time_test (
+  id int primary key,
+  date_time_hh_mm timestamp(3) with time zone,
+  date_time_hh timestamp(3) with time zone,
+  date_time_date timestamp(3) with time zone
+);
+
+insert into domain.offset_date_time_test
+select id, ts, ts, ts
+from (values (1, timestamp with time zone '2026-11-01 00:30:00-02:30'),
+  (2, timestamp with time zone '2026-11-01 01:30:00-02:30'),
+  (3, timestamp with time zone '2026-11-01 01:30:00-03:30'),
+  (4, timestamp with time zone '2026-11-01 23:30:00-03:30'),
+  (5, timestamp with time zone '2026-11-02 00:30:00-03:30'),
+  (6, timestamp with time zone '2026-11-01 02:00:00+09:00'),
+  (7, timestamp with time zone '2026-11-01 12:05:00+05:45'),
+  (8, null)) as v(id, ts);
+
 -- A character in both cases, a wildcard character, and a row without
 create table domain.character_test (
   id int primary key,

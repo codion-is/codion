@@ -32,6 +32,7 @@ import is.codion.framework.domain.entity.query.EntitySelectQuery;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,7 +53,7 @@ public final class TestDomain extends DomainModel {
 
 	public TestDomain() {
 		super(DOMAIN);
-		add(master(), detail(), department(), employee(), enumEntity(), derived(), job(), dateTimeTest(), characterTest(), nongen());
+		add(master(), detail(), department(), employee(), enumEntity(), derived(), job(), dateTimeTest(), offsetDateTimeTest(), characterTest(), nongen());
 	}
 
 	public interface Master {
@@ -405,6 +406,15 @@ public final class TestDomain extends DomainModel {
 		Column<LocalDateTime> DATE_TIME_DATE = TYPE.localDateTimeColumn("date_time_date");
 	}
 
+	public interface OffsetDateTimeTest {
+		EntityType TYPE = DOMAIN.entityType("domain.offset_date_time_test");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<OffsetDateTime> DATE_TIME_HH_MM = TYPE.offsetDateTimeColumn("date_time_hh_mm");
+		Column<OffsetDateTime> DATE_TIME_HH = TYPE.offsetDateTimeColumn("date_time_hh");
+		Column<OffsetDateTime> DATE_TIME_DATE = TYPE.offsetDateTimeColumn("date_time_date");
+	}
+
 	public interface CharacterTest {
 		EntityType TYPE = DOMAIN.entityType("domain.character_test");
 
@@ -446,6 +456,23 @@ public final class TestDomain extends DomainModel {
 														.column()
 														.dateTimePattern("dd-MM-yyyy HH:mm.ss.SSS"),
 										DateTimeTest.DATE_TIME_DATE.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy"))
+						.build();
+	}
+
+	EntityDefinition offsetDateTimeTest() {
+		return OffsetDateTimeTest.TYPE.as()
+						.attributes(
+										OffsetDateTimeTest.ID.as()
+														.primaryKey(),
+										OffsetDateTimeTest.DATE_TIME_HH_MM.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy HH:mm"),
+										OffsetDateTimeTest.DATE_TIME_HH.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy HH"),
+										OffsetDateTimeTest.DATE_TIME_DATE.as()
 														.column()
 														.dateTimePattern("dd-MM-yyyy"))
 						.build();

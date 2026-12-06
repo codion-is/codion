@@ -37,6 +37,7 @@ import is.codion.framework.model.test.TestDomain.DateTimeTest;
 import is.codion.framework.model.test.TestDomain.Department;
 import is.codion.framework.model.test.TestDomain.Detail;
 import is.codion.framework.model.test.TestDomain.Employee;
+import is.codion.framework.model.test.TestDomain.OffsetDateTimeTest;
 
 import org.junit.jupiter.api.Test;
 
@@ -44,14 +45,16 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Month;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TimeZone;
 
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
+import static java.util.Collections.*;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
@@ -695,62 +698,112 @@ public class DefaultEntityConditionsTest {
 						.filter(Objects::nonNull)
 						.collect(toList());
 		dateTimes.add(date.atTime(12, 0));
-		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM, times, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS, times, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS_SSS, times, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM, dateTimes, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS, dateTimes, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS_SSS, dateTimes, rows);
-		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_DATE, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM, DateTimeTest.ID, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS, DateTimeTest.ID, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.TIME_HH_MM_SS_SSS, DateTimeTest.ID, times, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM, DateTimeTest.ID, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS, DateTimeTest.ID, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_HH_MM_SS_SSS, DateTimeTest.ID, dateTimes, rows);
+		assertTemporalQueryAndFilterAgree(DateTimeTest.DATE_TIME_DATE, DateTimeTest.ID, dateTimes, rows);
 	}
 
-	private static <T> void assertTemporalQueryAndFilterAgree(Column<T> column, List<T> operands, List<Entity> rows) {
+	@Test
+	void offsetDateTimeConditionsInTheDisplayZone() {
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			// the display zone, the JVM's, its autumn change making 2026-11-01 a day of 25 hours
+			TimeZone.setDefault(TimeZone.getTimeZone("America/St_Johns"));
+			List<Entity> rows = CONNECTION.select(Condition.all(OffsetDateTimeTest.TYPE));
+			assertEquals(8, rows.size());
+			EntityConditions conditions = EntityConditions.builder()
+							.entityType(OffsetDateTimeTest.TYPE)
+							.connection(CONNECTION)
+							.build();
+			// a day of the display zone, its last half hour included, noon in Tokyo the day before there
+			ConditionModel<OffsetDateTime> days = conditions.get(OffsetDateTimeTest.DATE_TIME_DATE);
+			days.set().equalTo(OffsetDateTime.parse("2026-11-01T12:00-03:30"));
+			assertEquals(new HashSet<>(asList(1, 2, 3, 4, 7)), ids(conditions));
+			// an operand in another offset, the day it is displayed in
+			days.set().equalTo(OffsetDateTime.parse("2026-11-01T02:00+09:00"));
+			assertEquals(singleton(6), ids(conditions));
+			days.clear();
+			// the second 01:00 of the change, an hour of the display zone
+			ConditionModel<OffsetDateTime> hours = conditions.get(OffsetDateTimeTest.DATE_TIME_HH);
+			hours.set().equalTo(OffsetDateTime.parse("2026-11-01T01:15-03:30"));
+			assertEquals(singleton(3), ids(conditions));
+			// 12:05 in Nepal displayed as 02:50, in the hour of 02:00, not the one of 12:00 in Nepal
+			hours.set().equalTo(OffsetDateTime.parse("2026-11-01T02:10-03:30"));
+			assertEquals(singleton(7), ids(conditions));
+			hours.clear();
+
+			// and every operator, on every pattern, the query against the filter, row for row
+			List<OffsetDateTime> dateTimes = rows.stream()
+							.map(row -> row.get(OffsetDateTimeTest.DATE_TIME_HH_MM))
+							.filter(Objects::nonNull)
+							.collect(toList());
+			dateTimes.add(OffsetDateTime.parse("2026-11-01T12:00+09:00"));
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_HH_MM, OffsetDateTimeTest.ID, dateTimes, rows);
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_HH, OffsetDateTimeTest.ID, dateTimes, rows);
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_DATE, OffsetDateTimeTest.ID, dateTimes, rows);
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
+	}
+
+	private static Set<Integer> ids(EntityConditions conditions) {
+		return CONNECTION.select(conditions.where()).stream()
+						.map(row -> row.get(OffsetDateTimeTest.ID))
+						.collect(toSet());
+	}
+
+	private static <T> void assertTemporalQueryAndFilterAgree(Column<T> column, Column<Integer> id, List<T> operands, List<Entity> rows) {
 		EntityConditions conditions = EntityConditions.builder()
-						.entityType(DateTimeTest.TYPE)
+						.entityType(column.entityType())
 						.connection(CONNECTION)
 						.build();
 		ConditionModel<T> condition = conditions.get(column);
 		for (T operand : operands) {
-			assertAgree(conditions, condition, column, rows, "equal " + operand, () -> condition.set().equalTo(operand));
-			assertAgree(conditions, condition, column, rows, "not equal " + operand, () -> condition.set().notEqualTo(operand));
-			assertAgree(conditions, condition, column, rows, "less than " + operand, () -> condition.set().lessThan(operand));
-			assertAgree(conditions, condition, column, rows, "less than or equal " + operand, () -> condition.set().lessThanOrEqualTo(operand));
-			assertAgree(conditions, condition, column, rows, "greater than " + operand, () -> condition.set().greaterThan(operand));
-			assertAgree(conditions, condition, column, rows, "greater than or equal " + operand, () -> condition.set().greaterThanOrEqualTo(operand));
-			assertAgree(conditions, condition, column, rows, "in " + operand, () -> condition.set().in(singletonList(operand)));
-			assertAgree(conditions, condition, column, rows, "not in " + operand, () -> condition.set().notIn(singletonList(operand)));
+			assertAgree(conditions, condition, column, id, rows, "equal " + operand, () -> condition.set().equalTo(operand));
+			assertAgree(conditions, condition, column, id, rows, "not equal " + operand, () -> condition.set().notEqualTo(operand));
+			assertAgree(conditions, condition, column, id, rows, "less than " + operand, () -> condition.set().lessThan(operand));
+			assertAgree(conditions, condition, column, id, rows, "less than or equal " + operand, () -> condition.set().lessThanOrEqualTo(operand));
+			assertAgree(conditions, condition, column, id, rows, "greater than " + operand, () -> condition.set().greaterThan(operand));
+			assertAgree(conditions, condition, column, id, rows, "greater than or equal " + operand, () -> condition.set().greaterThanOrEqualTo(operand));
+			assertAgree(conditions, condition, column, id, rows, "in " + operand, () -> condition.set().in(singletonList(operand)));
+			assertAgree(conditions, condition, column, id, rows, "not in " + operand, () -> condition.set().notIn(singletonList(operand)));
 		}
-		assertAgree(conditions, condition, column, rows, "in all", () -> condition.set().in(operands));
-		assertAgree(conditions, condition, column, rows, "not in the first three", () -> condition.set().notIn(operands.subList(0, 3)));
-		assertAgree(conditions, condition, column, rows, "in none", () -> condition.set().in(emptyList()));
-		assertAgree(conditions, condition, column, rows, "not in none", () -> condition.set().notIn(emptyList()));
-		assertAgree(conditions, condition, column, rows, "is null", () -> condition.set().isNull());
-		assertAgree(conditions, condition, column, rows, "is not null", () -> condition.set().isNotNull());
+		assertAgree(conditions, condition, column, id, rows, "in all", () -> condition.set().in(operands));
+		assertAgree(conditions, condition, column, id, rows, "not in the first three", () -> condition.set().notIn(operands.subList(0, 3)));
+		assertAgree(conditions, condition, column, id, rows, "in none", () -> condition.set().in(emptyList()));
+		assertAgree(conditions, condition, column, id, rows, "not in none", () -> condition.set().notIn(emptyList()));
+		assertAgree(conditions, condition, column, id, rows, "is null", () -> condition.set().isNull());
+		assertAgree(conditions, condition, column, id, rows, "is not null", () -> condition.set().isNotNull());
 		List<T> bounds = new ArrayList<>(operands);
 		bounds.add(null);
 		for (T lower : bounds) {
 			for (T upper : bounds) {
 				if (lower != null || upper != null) {
 					String between = lower + " and " + upper;
-					assertAgree(conditions, condition, column, rows, "between " + between, () -> condition.set().between(lower, upper));
-					assertAgree(conditions, condition, column, rows, "between exclusive " + between, () -> condition.set().betweenExclusive(lower, upper));
-					assertAgree(conditions, condition, column, rows, "not between " + between, () -> condition.set().notBetween(lower, upper));
-					assertAgree(conditions, condition, column, rows, "not between exclusive " + between, () -> condition.set().notBetweenExclusive(lower, upper));
+					assertAgree(conditions, condition, column, id, rows, "between " + between, () -> condition.set().between(lower, upper));
+					assertAgree(conditions, condition, column, id, rows, "between exclusive " + between, () -> condition.set().betweenExclusive(lower, upper));
+					assertAgree(conditions, condition, column, id, rows, "not between " + between, () -> condition.set().notBetween(lower, upper));
+					assertAgree(conditions, condition, column, id, rows, "not between exclusive " + between, () -> condition.set().notBetweenExclusive(lower, upper));
 				}
 			}
 		}
 	}
 
 	private static <T> void assertAgree(EntityConditions conditions, ConditionModel<T> condition, Column<T> column,
-																			List<Entity> rows, String description, Runnable set) {
+																			Column<Integer> id, List<Entity> rows, String description, Runnable set) {
 		set.run();
 		condition.enabled().set(true);
 		Set<Integer> filter = rows.stream()
 						.filter(row -> condition.accepts(row.get(column)))
-						.map(row -> row.get(DateTimeTest.ID))
+						.map(row -> row.get(id))
 						.collect(toSet());
 		Set<Integer> query = CONNECTION.select(conditions.where()).stream()
-						.map(row -> row.get(DateTimeTest.ID))
+						.map(row -> row.get(id))
 						.collect(toSet());
 		assertEquals(filter, query, column + " " + description);
 	}
