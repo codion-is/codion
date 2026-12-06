@@ -68,6 +68,7 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1269,6 +1270,60 @@ public class DefaultLocalEntityConnectionTest {
 			}
 			catch (DatabaseException e) {
 				fail();
+			}
+			baseConnection.close();
+			optimisticConnection.close();
+		}
+	}
+
+	@Test
+	void optimisticLockingOffsetDateTime() {
+		// a database keeping the instant alone returns it in an offset of its own, PostgreSQL in UTC, H2 keeping
+		// the offset written, so that a row holding the same instant in another offset is what such a database returns
+		OffsetDateTime hiretime = OffsetDateTime.parse("2026-01-15T12:00+01:00");
+		Entity entity = ENTITIES.entity(Employee.TYPE)
+						.with(Employee.HIRETIME, hiretime)
+						.build();
+		Entity comparison = ENTITIES.entity(Employee.TYPE)
+						.with(Employee.HIRETIME, hiretime.withOffsetSameInstant(ZoneOffset.UTC))
+						.build();
+		assertFalse(valueMissingOrModified(entity, comparison, Employee.HIRETIME));
+		comparison.set(Employee.HIRETIME, hiretime.plusSeconds(1));
+		assertTrue(valueMissingOrModified(entity, comparison, Employee.HIRETIME));
+		comparison.set(Employee.HIRETIME, null);
+		assertTrue(valueMissingOrModified(entity, comparison, Employee.HIRETIME));
+
+		LocalEntityConnection baseConnection = createConnection();
+		LocalEntityConnection optimisticConnection = createConnection(true);
+		optimisticConnection.optimisticLocking(true);
+		Entity.Key key = null;
+		try {
+			Entity sales = baseConnection.selectSingle(Department.DNAME.equalTo("SALES"));
+			Entity employee = baseConnection.insertSelect(ENTITIES.entity(Employee.TYPE)
+							.with(Employee.DEPARTMENT_FK, sales)
+							.with(Employee.NAME, "Nobody")
+							.with(Employee.SALARY, 1500d)
+							.with(Employee.HIRETIME, hiretime)
+							.build());
+			key = employee.primaryKey();
+			Entity row = baseConnection.select(key);
+			row.set(Employee.HIRETIME, hiretime.withOffsetSameInstant(ZoneOffset.UTC));
+			baseConnection.update(row);
+			employee.set(Employee.JOB, "CLERK");
+			employee = optimisticConnection.updateSelect(employee);
+			assertEquals("CLERK", employee.get(Employee.JOB));
+			// the instant itself changed
+			row = baseConnection.select(key);
+			row.set(Employee.HIRETIME, hiretime.plusSeconds(1));
+			baseConnection.update(row);
+			employee.set(Employee.JOB, "ANALYST");
+			Entity modified = employee;
+			EntityModifiedException exception = assertThrows(EntityModifiedException.class, () -> optimisticConnection.update(modified));
+			assertEquals(List.of(Employee.HIRETIME), new ArrayList<>(exception.columns()));
+		}
+		finally {
+			if (key != null) {
+				baseConnection.delete(key);
 			}
 			baseConnection.close();
 			optimisticConnection.close();

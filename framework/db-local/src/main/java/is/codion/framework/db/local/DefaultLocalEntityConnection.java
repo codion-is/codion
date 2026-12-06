@@ -61,6 +61,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -2266,6 +2267,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		T comparisonValue = comparison.get(attribute);
 		if (attribute.type().isByteArray()) {
 			return !Arrays.equals((byte[]) originalValue, (byte[]) comparisonValue);
+		}
+		if (attribute.type().isOffsetDateTime() && originalValue != null && comparisonValue != null) {
+			// by instant, a database keeping the instant alone returning it in an offset of its own
+			return !((OffsetDateTime) originalValue).isEqual((OffsetDateTime) comparisonValue);
 		}
 
 		return !Objects.equals(originalValue, comparisonValue);

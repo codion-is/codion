@@ -53,6 +53,8 @@ Codion Change Log
 ### is.codion.framework.db
 - EntityConnection.Select.copy() added.
 - DefaultSelect.equals() bug fixed, limit and offset now compared using Objects.equals(). 
+### is.codion.framework.db.local
+- LocalEntityConnection bug fixed, optimistic locking now compares an OffsetDateTime by its instant, where an entity inserted or updated without being selected, holding a value in another offset than the one a database keeping the instant alone returns it in, PostgreSQL in UTC for example, failed its next update as modified.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase bug fixed, an OffsetDateTime or OffsetTime without an offset, as SQLite's date and time functions write them, current_timestamp and current_time for example, now read as UTC, as those functions mean it, where reading one failed the whole select.
 ### is.codion.dbms.sqlserver

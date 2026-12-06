@@ -225,6 +225,7 @@ include::{dir-chinook-source}/is/codion/demos/chinook/manual/EntityConnectionDem
 
 The framework performs optimistic locking during updates using the methods above.
 This is done by selecting the entities being updated *FOR UPDATE NOWAIT* (as far as supported by the underlying database), an update of a row locked by another transaction failing at once rather than waiting, and comparing all original values to the current row values, throwing an exception if one or more values differ or the row is missing. Optimistic locking is field-based: any difference between original and current values causes an update to fail.
+An `OffsetDateTime` is compared by its instant, since a database keeping the instant alone, PostgreSQL for example, returns it in an offset of its own.
 
 [source,java]
 ----

@@ -104,6 +104,8 @@ public interface LocalEntityConnection extends EntityConnection {
 	/**
 	 * Specifies whether optimistic locking should be performed, that is, if entities should
 	 * be selected for update and checked for modification before being updated.
+	 * An {@link java.time.OffsetDateTime} is compared by its instant, a database keeping the instant alone
+	 * returning it in an offset of its own.
 	 * This is the connection-level switch; the per-entity default is specified by
 	 * {@link is.codion.framework.domain.entity.EntityDefinition#OPTIMISTIC_LOCKING}.
 	 * <ul>
