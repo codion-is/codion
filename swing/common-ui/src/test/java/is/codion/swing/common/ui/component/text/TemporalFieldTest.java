@@ -20,13 +20,44 @@ package is.codion.swing.common.ui.component.text;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import java.awt.event.ActionEvent;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.TimeZone;
 
+import static java.awt.event.KeyEvent.VK_UP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 public final class TemporalFieldTest {
+
+	@Test
+	void quotedLiteral() {
+		LocalDateTime dateTime = LocalDateTime.of(2026, 1, 15, 12, 0);
+		TemporalField<LocalDateTime> field = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("yyyy-MM-dd'T'HH:mm")
+						.adjustable(true)
+						.build();
+		field.set(dateTime);
+		assertEquals("2026-01-15T12:00", field.getText());
+		assertEquals(dateTime, field.get());
+		// adjusted by the part under the caret, the hours following the literal
+		field.setCaretPosition(11);
+		perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+		assertEquals(dateTime.plusHours(1), field.get());
+		// a quote, within a literal and outside one
+		TemporalField<LocalTime> time = TemporalField.builder()
+						.type(LocalTime.class)
+						.dateTimePattern("HH:mm 'o''clock' ''")
+						.build();
+		time.set(LocalTime.of(12, 0));
+		assertEquals("12:00 o'clock '", time.getText());
+		assertEquals(LocalTime.of(12, 0), time.get());
+	}
 
 	private static final String NEW_YORK = "America/New_York";
 
@@ -86,6 +117,11 @@ public final class TemporalFieldTest {
 						.type(OffsetDateTime.class)
 						.dateTimePattern("dd-MM-yyyy HH:mm")
 						.build();
+	}
+
+	private static void perform(JComponent component, KeyStroke keyStroke) {
+		component.getActionMap().get(component.getInputMap().get(keyStroke))
+						.actionPerformed(new ActionEvent(component, ActionEvent.ACTION_PERFORMED, null));
 	}
 
 	// the display zone being the JVM's, when the field is built

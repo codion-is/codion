@@ -25,6 +25,7 @@ Codion Change Log
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
 - FilterTableCellRenderer bug fixed, an OffsetDateTime is now shown in the JVM's zone by default, as TemporalField shows it, where it was shown in its own offset.
 - TemporalField bug fixed, an OffsetDateTime typed without an offset now keeps the offset of the value being edited, the instant being what was typed, where it took the JVM's offset, a value recorded in another offset modified by being retyped as it was. A local time the zone skips is now refused, where it was moved forward, and the second of an hour the zone repeats now reads back as itself, where it read back as the first.
+- TemporalField bug fixed, a quoted literal in the pattern, yyyy-MM-dd'T'HH:mm for example, is now part of the mask as it is, where its quotes were taken as the mask's escape characters and its letters as digits, the field showing nothing and its value null.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.

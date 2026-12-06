@@ -133,7 +133,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private final DateTimeFormatter formatter;
 	private final DateTimeParser<T> dateTimeParser;
 	private final Value<T> value = Value.nullable();
-	private final String dateTimePattern;
+	// the pattern as aligned with the text
+	private final String textPattern;
 	private final @Nullable ImageIcon calendarIcon;
 	private final ControlMap controlMap;
 
@@ -141,12 +142,12 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private @Nullable Temporal edited;
 
 	private TemporalField(DefaultBuilder<T> builder) {
-		super(createFormatter(builder.mask));
+		super(createFormatter(builder.mask.mask));
 		setToolTipText(builder.dateTimePattern);
 		this.type = builder.type;
 		this.formatter = builder.dateTimeFormatter;
 		this.dateTimeParser = builder.dateTimeParser;
-		this.dateTimePattern = builder.dateTimePattern;
+		this.textPattern = builder.mask.textPattern;
 		this.calendarIcon = builder.calendarIcon;
 		this.controlMap = builder.controlMap;
 		ObservableState valuePresent = present(value);
@@ -242,10 +243,10 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private void increment(int amount) {
 		int caretPosition = getCaretPosition();
 		T temporal = get();
-		if (temporal != null && caretPosition <= dateTimePattern.length()) {
-			char patternCharacter = caretPosition == dateTimePattern.length() ?
-							dateTimePattern.charAt(dateTimePattern.length() - 1) :
-							dateTimePattern.charAt(caretPosition);
+		if (temporal != null && caretPosition <= textPattern.length()) {
+			char patternCharacter = caretPosition == textPattern.length() ?
+							textPattern.charAt(textPattern.length() - 1) :
+							textPattern.charAt(caretPosition);
 			ChronoUnit chronoUnit = chronoUnit(patternCharacter);
 			if (chronoUnit != null) {
 				set(temporal.plus(amount, chronoUnit));
@@ -439,7 +440,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		private String dateTimePattern;
 		private DateTimeFormatter dateTimeFormatter;
-		private String mask;
+		private Mask mask;
 		private DateTimeParser<T> dateTimeParser;
 		private int focusLostBehaviour = JFormattedTextField.COMMIT;
 		private @Nullable ImageIcon calendarIcon;
@@ -464,7 +465,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			this.dateTimePattern = requireNonNull(dateTimePattern);
 			this.dateTimeFormatter = DateTimeFormatter.ofPattern(dateTimePattern)
 							.withZone(ZoneId.systemDefault());
-			this.mask = createMask(dateTimePattern);
+			this.mask = new Mask(dateTimePattern);
 			return this;
 		}
 
@@ -542,19 +543,47 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			throw new IllegalArgumentException("Unsupported temporal class: " + type);
 		}
 
-		/**
-		 * Parses the given date/time pattern and returns a mask string that can be used in JFormattedFields.
-		 * This only works with plain numerical date formats.
-		 * @param dateTimePattern the format pattern for which to create the mask
-		 * @return a String representing the mask to use in JFormattedTextFields, i.e. "##-##-####"
-		 */
-		private static String createMask(String dateTimePattern) {
-			StringBuilder stringBuilder = new StringBuilder(requireNonNull(dateTimePattern).length());
-			for (Character character : dateTimePattern.toCharArray()) {
-				stringBuilder.append(Character.isLetter(character) ? "#" : character);
-			}
+	}
 
-			return stringBuilder.toString();
+	/**
+	 * The mask of a date/time pattern, a digit for each pattern letter, which only works with plain numerical formats,
+	 * and a literal for each character of a literal, escaped, a quoted one included, two quotes being one quote,
+	 * as {@link DateTimeFormatter} reads them. Along with the pattern as aligned with the text, a letter for each
+	 * character of a field and a space for each one of a literal, for adjusting the field under the caret.
+	 */
+	private static final class Mask {
+
+		private static final char QUOTE = '\'';
+		private static final char DIGIT = '#';
+		private static final char LITERAL = ' ';
+
+		private final String mask;
+		private final String textPattern;
+
+		private Mask(String dateTimePattern) {
+			StringBuilder maskBuilder = new StringBuilder();
+			StringBuilder textPatternBuilder = new StringBuilder();
+			boolean quoted = false;
+			for (int i = 0; i < dateTimePattern.length(); i++) {
+				char character = dateTimePattern.charAt(i);
+				if (character == QUOTE && !(i + 1 < dateTimePattern.length() && dateTimePattern.charAt(i + 1) == QUOTE)) {
+					quoted = !quoted;
+				}
+				else if (!quoted && Character.isLetter(character)) {
+					maskBuilder.append(DIGIT);
+					textPatternBuilder.append(character);
+				}
+				else {
+					if (character == QUOTE) {
+						i++;// two quotes, one quote
+					}
+					// the mask's escape character being a quote as well
+					maskBuilder.append(QUOTE).append(character);
+					textPatternBuilder.append(LITERAL);
+				}
+			}
+			this.mask = maskBuilder.toString();
+			this.textPattern = textPatternBuilder.toString();
 		}
 	}
 
