@@ -36,6 +36,7 @@ import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
+import is.codion.framework.model.DefaultEntityQueryModel.Query;
 import is.codion.framework.model.EntityEditor.EditorEntity;
 
 import org.jspecify.annotations.Nullable;
@@ -51,6 +52,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
 import static java.util.Collections.singleton;
@@ -71,7 +73,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 
 	private final FilterTableModel<Entity, Attribute<?>> filterModel;
 	private final E editModel;
-	private final EntityQueryModel queryModel;
+	private final DefaultEntityQueryModel queryModel;
 	private final State removeDeleted = State.state(true);
 	private final State orderQuery = State.state(ORDER_QUERY.getOrThrow());
 	private final Value<OnInsert> onInsert = Value.nonNull(ON_INSERT.getOrThrow());
@@ -79,6 +81,8 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	//we keep a reference to this listener, since it will only be referenced via a WeakReference elsewhere
 	private final Consumer<Map<Entity, Entity>> updateListener = new UpdateListener();
 
+	// The query last prepared, the one a result delivered is of, a refresh superseded having its result discarded
+	private @Nullable Query query;
 	private boolean missingKeyWarned = false;
 
 	/**
@@ -105,7 +109,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		DefaultConfig configuration = new DefaultConfig(config);
 		this.queryModel = queryModel(editModel, configuration.conditions);
 		this.filterModel = requireNonNull(filterModel)
-						.items(queryModel::query)
+						.items(this::prepare)
 						.filters(configuration.filters)
 						.build();
 		bindEvents();
@@ -302,6 +306,8 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	}
 
 	private void bindEvents() {
+		filterModel.items().refresher().result().addListener(this::delivered);
+		filterModel.items().refresher().exception().addListener(this::failed);
 		editModel.editor().events().after().insert().addConsumer(this::onInsert);
 		editModel.editor().events().after().update().addConsumer(this::onUpdate);
 		editModel.editor().events().after().delete().addConsumer(this::onDelete);
@@ -420,7 +426,34 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		return false;
 	}
 
-	private static EntityQueryModel queryModel(EntityEditModel<?> editModel, Consumer<EntityConditions.Builder> conditions) {
+	// On the thread refreshing
+	private Supplier<Collection<Entity>> prepare() {
+		Query prepared = queryModel.prepare();
+		query = prepared;
+
+		return prepared::fetch;
+	}
+
+	// On the UI thread, the rows of the query last prepared having been set
+	private void delivered() {
+		Query delivered = query;
+		if (delivered != null) {
+			query = null;
+			delivered.delivered();
+		}
+	}
+
+	// A refresh has failed: the fetch of the query last prepared, or the preparation
+	// of a later one, in which case the query last prepared is still under way
+	private void failed() {
+		Query failed = query;
+		if (failed != null && failed.fetchFailed()) {
+			query = null;
+			failed.failed();
+		}
+	}
+
+	private static DefaultEntityQueryModel queryModel(EntityEditModel<?> editModel, Consumer<EntityConditions.Builder> conditions) {
 		EntityConditions.Builder builder = EntityConditions.builder()
 						.entityType(editModel.entityType())
 						.connection(editModel.connection());

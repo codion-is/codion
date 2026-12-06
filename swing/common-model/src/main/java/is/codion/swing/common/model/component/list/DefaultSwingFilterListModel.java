@@ -28,6 +28,7 @@ import java.util.Collection;
 import java.util.function.Supplier;
 
 import static java.util.Collections.emptyList;
+import static java.util.Objects.requireNonNull;
 
 /**
  * A Swing {@link javax.swing.ListModel} coat over the UI-agnostic
@@ -111,6 +112,13 @@ final class DefaultSwingFilterListModel<T> extends AbstractListModel<T> implemen
 
 		@Override
 		public <T> Builder<T> items(Supplier<Collection<T>> items) {
+			requireNonNull(items);
+			//nothing to prepare, the supplier is the fetch
+			return new DefaultBuilder<>(() -> items);
+		}
+
+		@Override
+		public <T> Builder<T> items(ItemSource<T> items) {
 			return new DefaultBuilder<>(items);
 		}
 	}
@@ -123,8 +131,8 @@ final class DefaultSwingFilterListModel<T> extends AbstractListModel<T> implemen
 			super(items);
 		}
 
-		private DefaultBuilder(Supplier<Collection<T>> supplier) {
-			super(supplier);
+		private DefaultBuilder(ItemSource<T> itemSource) {
+			super(itemSource);
 		}
 
 		@Override

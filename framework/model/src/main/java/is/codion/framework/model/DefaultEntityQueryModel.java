@@ -31,21 +31,23 @@ import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
+import is.codion.framework.domain.entity.condition.Condition;
+import is.codion.framework.model.DefaultEntityConditions.ConditionState;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static is.codion.framework.domain.entity.attribute.ForeignKeyDefinition.REFERENCE_DEPTH;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
 import static java.util.Objects.requireNonNull;
 
 final class DefaultEntityQueryModel implements EntityQueryModel {
 
-	private final EntityConditions conditions;
+	private final DefaultEntityConditions conditions;
 	private final EntityDefinition entityDefinition;
 	private final Value<ObservableState> conditionEnabled;
 	private final State conditionRequired = State.state();
@@ -55,10 +57,12 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	private final Value<Integer> limit = Value.nullable(LIMIT.get());
 	private final Value<Integer> referenceDepth = Value.nullable();
 	private final Map<ForeignKey, Value<Integer>> foreignKeyReferenceDepth = new HashMap<>();
-	private final Value<Function<EntityQueryModel, List<Entity>>> dataSource = Value.nonNull(new DefaultDataSource());
+	private final Value<DataSource> dataSource;
 
 	DefaultEntityQueryModel(EntityConditions conditions) {
-		this.conditions = requireNonNull(conditions);
+		// Always from EntityConditions.Builder
+		this.conditions = (DefaultEntityConditions) requireNonNull(conditions);
+		this.dataSource = Value.nonNull(new DefaultDataSource(conditions.connection()));
 		this.entityDefinition = conditions.connection().entities().definition(conditions.entityType());
 		this.conditionEnabled = Value.nonNull(conditions.enabled());
 		this.orderBy = entityDefinition.orderBy()
@@ -78,14 +82,16 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 
 	@Override
 	public List<Entity> query() {
-		if (conditionRequired.is() && !conditionEnabled.getOrThrow().is()) {
-			conditions.modified().reset();
-
-			return emptyList();
+		Query query = prepare();
+		List<Entity> entities;
+		try {
+			entities = query.fetch();
+			query.delivered();
 		}
-
-		List<Entity> entities = dataSource.getOrThrow().apply(this);
-		conditions.modified().reset();
+		catch (RuntimeException e) {
+			query.failed();
+			throw e;
+		}
 
 		return entities;
 	}
@@ -134,15 +140,37 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	}
 
 	@Override
-	public Value<Function<EntityQueryModel, List<Entity>>> dataSource() {
+	public Value<DataSource> dataSource() {
 		return dataSource;
 	}
 
 	@Override
 	public Select select() {
+		return select(conditions.where(), conditions.having());
+	}
+
+	/**
+	 * Prepares a query, on the thread asking for it: reads what it is based on and returns it, to be fetched,
+	 * in the background perhaps, and {@link Query#delivered()} called when its rows are the ones presented,
+	 * or {@link Query#failed()} in case its fetch failed. The query is the one under way from here on,
+	 * {@link EntityConditions#modified()} being relative to it, until then or until another one is prepared.
+	 * @return the query prepared
+	 */
+	Query prepare() {
+		Condition where = conditions.where();
+		Condition having = conditions.having();
+		Supplier<List<Entity>> fetch = conditionRequired.is() && !conditionEnabled.getOrThrow().is() ?
+						Collections::emptyList :
+						requireNonNull(dataSource.getOrThrow().prepare(select(where, having)));
+
+		// Not under way unless prepared, the data source may throw
+		return new Query(conditions.prepared(where, having), fetch);
+	}
+
+	private Select select(Condition where, Condition having) {
 		Select.Builder builder = Select
-						.where(conditions.where())
-						.having(conditions.having())
+						.where(where)
+						.having(having)
 						.attributes(attributes.defaults.get())
 						.include(attributes.included.get())
 						.exclude(attributes.excluded.get())
@@ -167,11 +195,68 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 		}
 	}
 
-	private static final class DefaultDataSource implements Function<EntityQueryModel, List<Entity>> {
+	/**
+	 * A query prepared: the conditions it is based on, and its fetch.
+	 */
+	final class Query {
+
+		private final ConditionState conditionState;
+		private final Supplier<List<Entity>> fetch;
+
+		private volatile boolean fetchFailed = false;
+
+		private Query(ConditionState conditionState, Supplier<List<Entity>> fetch) {
+			this.conditionState = conditionState;
+			this.fetch = fetch;
+		}
+
+		/**
+		 * @return the entities, this may be called on a background thread
+		 */
+		List<Entity> fetch() {
+			try {
+				return fetch.get();
+			}
+			catch (RuntimeException e) {
+				fetchFailed = true;
+				throw e;
+			}
+		}
+
+		/**
+		 * @return true if {@link #fetch()} has thrown an exception, wherever it was called
+		 */
+		boolean fetchFailed() {
+			return fetchFailed;
+		}
+
+		/**
+		 * The rows fetched are the ones presented, {@link EntityConditions#modified()} is relative to this query from here on.
+		 */
+		void delivered() {
+			conditions.delivered(conditionState);
+		}
+
+		/**
+		 * The fetch failed and no rows are forthcoming, {@link EntityConditions#modified()} is relative
+		 * to the query last delivered again, unless a later query is under way.
+		 */
+		void failed() {
+			conditions.failed(conditionState);
+		}
+	}
+
+	private static final class DefaultDataSource implements DataSource {
+
+		private final EntityConnection connection;
+
+		private DefaultDataSource(EntityConnection connection) {
+			this.connection = connection;
+		}
 
 		@Override
-		public List<Entity> apply(EntityQueryModel queryModel) {
-			return queryModel.connection().select(queryModel.select());
+		public Supplier<List<Entity>> prepare(Select select) {
+			return () -> connection.select(select);
 		}
 	}
 

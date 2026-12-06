@@ -36,9 +36,11 @@ import is.codion.framework.model.test.TestDomain.Job;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -143,6 +145,181 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(queryModel.conditions().modified().is());
 		queryModel.query();
 		assertFalse(queryModel.conditions().modified().is());
+	}
+
+	@Test
+	void preparedFetchedDelivered() {
+		DefaultEntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		ConditionModel<String> nameCondition = conditions.get(Employee.NAME);
+		nameCondition.set().equalTo("SCOTT");
+		assertTrue(conditions.modified().is());
+		assertEquals(1, queryModel.query().size());
+		assertFalse(conditions.modified().is());
+
+		// A query under way is the one about to be presented, modified is relative to it
+		nameCondition.set().equalTo("JONES");
+		assertTrue(conditions.modified().is());
+		DefaultEntityQueryModel.Query query = queryModel.prepare();
+		assertFalse(conditions.modified().is());
+		// A condition changed while the fetch runs: the rows are those of the query as prepared
+		nameCondition.set().equalTo("SCOTT");
+		// the rows presented are SCOTT's, the ones on their way are not: a refresh is called for
+		assertTrue(conditions.modified().is());
+		List<Entity> entities = query.fetch();
+		assertEquals("JONES", entities.get(0).get(Employee.NAME));
+		assertTrue(conditions.modified().is());
+		query.delivered();
+		assertTrue(conditions.modified().is());
+		nameCondition.set().equalTo("JONES");
+		assertFalse(conditions.modified().is());
+
+		// Changed and changed back while the fetch runs
+		query = queryModel.prepare();
+		nameCondition.set().equalTo("SCOTT");
+		assertTrue(conditions.modified().is());
+		nameCondition.set().equalTo("JONES");
+		assertFalse(conditions.modified().is());
+		assertEquals("JONES", query.fetch().get(0).get(Employee.NAME));
+		query.delivered();
+		assertFalse(conditions.modified().is());
+
+		// A query superseded is no longer the one under way, whether it then returns or fails
+		DefaultEntityQueryModel.Query superseded = queryModel.prepare();
+		nameCondition.set().equalTo("SCOTT");
+		assertTrue(conditions.modified().is());
+		query = queryModel.prepare();
+		assertFalse(conditions.modified().is());
+		superseded.fetch();
+		superseded.failed();
+		assertFalse(conditions.modified().is());
+		assertEquals("SCOTT", query.fetch().get(0).get(Employee.NAME));
+		query.delivered();
+		assertFalse(conditions.modified().is());
+
+		// A query which fails is no longer under way, modified is relative to the one last delivered again
+		EntityQueryModel.DataSource dataSource = queryModel.dataSource().getOrThrow();
+		queryModel.dataSource().set(select -> () -> {
+			throw new IllegalStateException("fetch failed");
+		});
+		nameCondition.set().equalTo("JONES");
+		assertTrue(conditions.modified().is());
+		DefaultEntityQueryModel.Query failing = queryModel.prepare();
+		assertFalse(conditions.modified().is());
+		assertFalse(failing.fetchFailed());
+		assertThrows(IllegalStateException.class, failing::fetch);
+		assertTrue(failing.fetchFailed());
+		failing.failed();
+		assertTrue(conditions.modified().is());
+		assertThrows(IllegalStateException.class, queryModel::query);
+		assertTrue(conditions.modified().is());
+		nameCondition.set().equalTo("SCOTT");
+		assertFalse(conditions.modified().is());
+
+		// A query which can not be prepared is never under way, the one which is carries on
+		queryModel.dataSource().set(dataSource);
+		nameCondition.set().equalTo("JONES");
+		query = queryModel.prepare();
+		assertFalse(conditions.modified().is());
+		queryModel.dataSource().set(select -> {
+			throw new IllegalStateException("prepare failed");
+		});
+		assertThrows(IllegalStateException.class, queryModel::prepare);
+		assertFalse(conditions.modified().is());
+		nameCondition.set().equalTo("SCOTT");
+		assertTrue(conditions.modified().is());
+		assertThrows(IllegalStateException.class, queryModel::prepare);
+		assertTrue(conditions.modified().is());
+		query.fetch();
+		query.delivered();
+		assertTrue(conditions.modified().is());
+		nameCondition.set().equalTo("JONES");
+		assertFalse(conditions.modified().is());
+	}
+
+	@Test
+	void dataSource() throws InterruptedException {
+		DefaultEntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		conditions.get(Employee.NAME).set().equalTo("SCOTT");
+		queryModel.limit().set(10);
+		// Something from elsewhere the fetch is based on, the selection of another model say
+		AtomicReference<String> elsewhere = new AtomicReference<>("CLERK");
+		List<String> steps = new ArrayList<>();
+		Thread preparing = Thread.currentThread();
+		queryModel.dataSource().set(select -> {
+			// on the thread asking for the query, with the query as the model has it
+			steps.add("prepare " + (Thread.currentThread() == preparing));
+			assertEquals(conditions.where(), select.where());
+			assertEquals(10, select.limit().orElse(-1));
+			String job = elsewhere.get();
+
+			return () -> {
+				steps.add("fetch " + (Thread.currentThread() == preparing));
+
+				return CONNECTION.select(Employee.JOB.equalTo(job));
+			};
+		});
+		DefaultEntityQueryModel.Query query = queryModel.prepare();
+		// changed after the query was prepared, not a part of it
+		elsewhere.set("MANAGER");
+		List<Entity> entities = new ArrayList<>();
+		Thread fetching = new Thread(() -> entities.addAll(query.fetch()));
+		fetching.start();
+		fetching.join();
+		query.delivered();
+		assertEquals(asList("prepare true", "fetch false"), steps);
+		assertFalse(entities.isEmpty());
+		entities.forEach(entity -> assertEquals("CLERK", entity.get(Employee.JOB)));
+		assertFalse(conditions.modified().is());
+
+		// Nothing is prepared when a condition is required and none is enabled
+		steps.clear();
+		conditions.get(Employee.NAME).clear();
+		queryModel.conditionRequired().set(true);
+		assertTrue(queryModel.query().isEmpty());
+		assertTrue(steps.isEmpty());
+		assertFalse(conditions.modified().is());
+	}
+
+	@Test
+	void dataSourceSettingConditionIsTooLate() {
+		DefaultEntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		// A data source setting a condition as it prepares, then running the original, as a data source
+		// could before the query was prepared ahead of it: the select it is given is built already,
+		// so the rows are those of the conditions as they were, one query behind
+		String[] job = {"CLERK"};
+		queryModel.dataSource().update(original -> select -> {
+			conditions.additional().where().set(Employee.JOB.equalTo(job[0]));
+
+			return original.prepare(select);
+		});
+		int all = CONNECTION.select(Condition.all(Employee.TYPE)).size();
+		assertEquals(all, queryModel.query().size());
+		// and modified says so
+		assertTrue(conditions.modified().is());
+		job[0] = "MANAGER";
+		List<Entity> entities = queryModel.query();
+		assertFalse(entities.isEmpty());
+		entities.forEach(entity -> assertEquals("CLERK", entity.get(Employee.JOB)));
+		assertTrue(conditions.modified().is());
+		// The condition set before the query is asked for is the one queried by
+		queryModel.dataSource().clear();
+		conditions.additional().where().set(Employee.JOB.equalTo("MANAGER"));
+		entities = queryModel.query();
+		assertFalse(entities.isEmpty());
+		entities.forEach(entity -> assertEquals("MANAGER", entity.get(Employee.JOB)));
+		assertFalse(conditions.modified().is());
 	}
 
 	@Test

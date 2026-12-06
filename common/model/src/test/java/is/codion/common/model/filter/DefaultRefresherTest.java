@@ -18,12 +18,17 @@
  */
 package is.codion.common.model.filter;
 
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.filter.FilterModel.Refresher;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,11 +62,11 @@ public final class DefaultRefresherTest {
 
 	@Test
 	void delayDefaultsToTheConfiguredValue() {
-		assertEquals(0, Refresher.builder().items(Collections::emptyList).build().delay().getOrThrow());
+		assertEquals(0, Refresher.builder().items(() -> Collections.emptyList()).build().delay().getOrThrow());
 
 		FilterModel.REFRESH_DELAY.set(250);
 		try {
-			assertEquals(250, Refresher.builder().items(Collections::emptyList).build().delay().getOrThrow());
+			assertEquals(250, Refresher.builder().items(() -> Collections.emptyList()).build().delay().getOrThrow());
 		}
 		finally {
 			FilterModel.REFRESH_DELAY.set(0);
@@ -70,7 +75,7 @@ public final class DefaultRefresherTest {
 
 	@Test
 	void delayRejectsNegative() {
-		Refresher<String> refresher = Refresher.<String>builder().items(Collections::emptyList).build();
+		Refresher<String> refresher = Refresher.<String>builder().items(() -> Collections.emptyList()).build();
 		assertThrows(IllegalArgumentException.class, () -> refresher.delay().set(-1));
 		assertEquals(0, refresher.delay().getOrThrow());
 		//null reverts to no delay rather than failing
@@ -123,8 +128,8 @@ public final class DefaultRefresherTest {
 		//an exception from the refresh itself (the items supplier) is a refresh failure and must reach onException
 		AtomicInteger onExceptionCalls = new AtomicInteger();
 		Refresher<String> refresher = Refresher.<String>builder()
-						.items(() -> {
-							throw new RuntimeException("refresh failed");
+						.items((Supplier<Collection<String>>) () -> {
+							throw new RuntimeException();
 						})
 						.onException(exception -> onExceptionCalls.incrementAndGet())
 						.build();
@@ -133,5 +138,65 @@ public final class DefaultRefresherTest {
 		assertDoesNotThrow(() -> refresher.refresh());
 		assertEquals(1, onExceptionCalls.get());
 		assertFalse(refresher.active().is());
+	}
+
+	@Test
+	void itemSourcePreparedByEachRefresh() {
+		List<String> steps = new ArrayList<>();
+		AtomicInteger prepared = new AtomicInteger();
+		ItemSource<String> items = () -> {
+			//what the fetch is based on is read here
+			int number = prepared.incrementAndGet();
+			steps.add("prepare " + number);
+
+			return () -> {
+				steps.add("fetch " + number);
+
+				return asList("item " + number);
+			};
+		};
+		List<Collection<String>> results = new ArrayList<>();
+		Refresher<String> refresher = Refresher.<String>builder()
+						.items(items)
+						.onResult(results::add)
+						.build();
+		refresher.async().set(false);
+		refresher.refresh();
+		refresher.refresh();
+		assertEquals(asList("prepare 1", "fetch 1", "prepare 2", "fetch 2"), steps);
+		assertEquals(asList(asList("item 1"), asList("item 2")), results);
+		assertEquals(asList("item 3"), items.prepare().get());
+	}
+
+	@Test
+	void itemSourcePrepareExceptionRoutedToOnException() {
+		//a refresh which can not be prepared has failed, as one which can not be fetched
+		List<Exception> exceptions = new ArrayList<>();
+		AtomicInteger results = new AtomicInteger();
+		ItemSource<String> items = () -> {
+			throw new IllegalStateException("prepare failed");
+		};
+		Refresher<String> refresher = Refresher.<String>builder()
+						.items(items)
+						.onResult(result -> results.incrementAndGet())
+						.onException(exceptions::add)
+						.build();
+		refresher.async().set(false);
+		List<Exception> signalled = new ArrayList<>();
+		refresher.exception().addConsumer(signalled::add);
+
+		assertDoesNotThrow(() -> refresher.refresh());
+		assertEquals(1, exceptions.size());
+		assertEquals("prepare failed", exceptions.get(0).getMessage());
+		assertEquals(exceptions, signalled);
+		assertEquals(0, results.get());
+		assertFalse(refresher.active().is());
+		//rethrown by default, as an exception from the supplier is
+		Refresher<String> rethrowing = Refresher.<String>builder()
+						.items(items)
+						.build();
+		rethrowing.async().set(false);
+		assertThrows(IllegalStateException.class, rethrowing::refresh);
+		assertFalse(rethrowing.active().is());
 	}
 }

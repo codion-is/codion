@@ -56,7 +56,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-import static is.codion.framework.domain.entity.condition.Condition.and;
 import static java.util.Comparator.comparing;
 
 public final class FrameworkModelDemo {
@@ -208,13 +207,9 @@ public final class FrameworkModelDemo {
 		SwingEntityModel customerModel = new SwingEntityModel(Customer.TYPE, connection);
 		SwingEntityTableModel tableModel = customerModel.tableModel();
 
-		// Fetch only Customers with emails by default
-		tableModel.query().dataSource().set(query -> {
-			return query.connection().select(and(
-							Customer.EMAIL.isNotNull(),
-							query.conditions().where())
-			);
-		});
+		// Fetch only Customers with emails by default: a condition added to those of the
+		// condition models, the limit, the attributes and the order of the query model applying as usual
+		tableModel.query().conditions().additional().where().set(Customer.EMAIL.isNotNull());
 		// end::customDataSource[]
 	}
 
@@ -322,10 +317,15 @@ public final class FrameworkModelDemo {
 		// tag::customQueryDataSource[]
 		SwingEntityModel customerModel = new SwingEntityModel(Customer.TYPE, connection);
 
-		customerModel.tableModel().query().dataSource().set(query -> {
-			// Custom query with complex joins or database-specific features
-			return query.connection().select(Select.where(customComplexCondition())
-							.attributes(Customer.ADDRESS, Customer.CITY, Customer.COUNTRY));
+		customerModel.tableModel().query().dataSource().set(select -> {
+			// Prepared on the thread refreshing, where anything the query is based on is read.
+			// A custom query with complex joins or database-specific features
+			Select custom = Select.where(customComplexCondition())
+							.attributes(Customer.ADDRESS, Customer.CITY, Customer.COUNTRY)
+							.build();
+
+			// The fetch, performed in the background
+			return () -> connection.select(custom);
 		});
 		// end::customQueryDataSource[]
 	}

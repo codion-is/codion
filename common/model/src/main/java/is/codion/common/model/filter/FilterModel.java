@@ -284,10 +284,18 @@ public interface FilterModel<T> {
 			/**
 			 * Specifies the items supplier for the {@link Refresher} driving {@link Items#refresh()}.
 			 * Without one, refreshing does nothing.
-			 * @param items supplies the items during refresh
+			 * @param items supplies the items during refresh, in one step, see {@link Refresher.Builder#items(Supplier)}
 			 * @return this builder
 			 */
 			Builder<T> items(Supplier<Collection<T>> items);
+
+			/**
+			 * Specifies the items supplier for the {@link Refresher} driving {@link Items#refresh()}, in two steps.
+			 * @param items the source of the items, prepared and fetched during refresh
+			 * @return this builder
+			 * @see ItemSource
+			 */
+			Builder<T> items(ItemSource<T> items);
 
 			/**
 			 * By default, exceptions during refresh are rethrown,
@@ -511,6 +519,28 @@ public interface FilterModel<T> {
 	}
 
 	/**
+	 * Provides the items of a model, in two steps: what a fetch is based on is read where it lives,
+	 * and the fetch performed where it may take its time.
+	 * <p>{@link #prepare()} is called by each {@link Refresher#refresh()}, on the thread calling it, the UI thread as a rule,
+	 * which is where a model, a selection or a value the fetch depends on is read. The supplier it returns performs the fetch,
+	 * on a background thread when refreshing asynchronously, using what was prepared in place of reading it again.
+	 * <p>A result is that of the fetch last prepared, a refresh superseded by another having its result discarded.
+	 * <p>A plain {@link Supplier}, see {@link Refresher.Builder#items(Supplier)}, reads what it reads when the fetch runs.
+	 * An {@link ItemSource} is for a fetch which is to be based on things as they were when the refresh was asked for,
+	 * or on several things read at one moment: a fetch may run some time after it was asked for, a refresh under way
+	 * or a {@link Refresher#delay()} holding it up.
+	 * @param <T> the type of items
+	 */
+	interface ItemSource<T> {
+
+		/**
+		 * Prepares a fetch, on the thread refreshing.
+		 * @return the supplier of the items, performing the fetch
+		 */
+		Supplier<Collection<T>> prepare();
+	}
+
+	/**
 	 * Handles refreshing data for a {@link FilterModel}.
 	 * @param <T> the type of items produced by this {@link Refresher}
 	 */
@@ -562,6 +592,11 @@ public interface FilterModel<T> {
 		/**
 		 * <p>Refreshes the data. Async refresh is performed when it is enabled ({@link #async()}) and this method is called
 		 * where a dispatch context is bound, the UI thread on UI platforms.
+		 * <p>An {@link ItemSource} is prepared here, on the calling thread, before this method returns, whether the fetch
+		 * is then performed in the background or not and whether or not it waits out a {@link #delay()}: what the fetch is
+		 * based on may be changed once this method returns, without affecting it. A prepare which throws is a failed refresh,
+		 * {@link #exception()} being notified and the exception handler called, see {@link Builder#onException(Consumer)},
+		 * a refresh already under way carrying on.
 		 * <p>One asynchronous fetch runs at a time. A refresh asked for during one starts when that one ends, replacing
 		 * any already waiting, so a burst of them leaves no fetches queued on the connection behind the last.
 		 * <p>Note that a refresh superseded by a subsequent refresh invokes no callbacks, whether it was
@@ -581,6 +616,11 @@ public interface FilterModel<T> {
 		/**
 		 * <p>Refreshes the data. Async refresh is performed when it is enabled ({@link #async()}) and this method is called
 		 * where a dispatch context is bound, the UI thread on UI platforms.
+		 * <p>An {@link ItemSource} is prepared here, on the calling thread, before this method returns, whether the fetch
+		 * is then performed in the background or not and whether or not it waits out a {@link #delay()}: what the fetch is
+		 * based on may be changed once this method returns, without affecting it. A prepare which throws is a failed refresh,
+		 * {@link #exception()} being notified and the exception handler called, see {@link Builder#onException(Consumer)},
+		 * a refresh already under way carrying on.
 		 * <p>One asynchronous fetch runs at a time. A refresh asked for during one starts when that one ends, replacing
 		 * any already waiting, so a burst of them leaves no fetches queued on the connection behind the last.
 		 * <p>Note that a refresh superseded by a subsequent refresh invokes no callbacks, whether it was
@@ -613,17 +653,28 @@ public interface FilterModel<T> {
 		interface Builder<T> {
 
 			/**
-			 * <p>The supplier is called on a background thread when refreshing asynchronously, one call at a time, see
+			 * Specifies the items in one step: the supplier is called on a background thread when refreshing asynchronously,
+			 * and what it reads it reads then. A fetch to be based on things as they were when the refresh was asked for
+			 * is given as an {@link ItemSource}, which reads them when prepared, see {@link #items(ItemSource)}.
+			 * @param items supplies the items during refresh, null for a {@link Refresher} which does nothing
+			 * @return this builder instance
+			 */
+			Builder<T> items(@Nullable Supplier<Collection<T>> items);
+
+			/**
+			 * <p>The source is prepared by each refresh, on the thread refreshing, see {@link ItemSource}. The supplier it returns
+			 * is called on a background thread when refreshing asynchronously, one call at a time, see
 			 * {@link Refresher#refresh()}. A refresh superseded by another one has its result discarded, but it is not
 			 * interrupted, as that can destroy a database connection, see
 			 * {@link is.codion.common.model.worker.ProgressWorker#cancel(boolean)}. So the supplier runs to completion, and
 			 * so does whatever it is waiting on - a query, a request to a remote backend - and the refresh superseding it
 			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh. Give the
 			 * refresher a {@link Refresher#delay()} where a superseded refresh should not start in the first place.
-			 * @param items supplies the items during refresh, null for a {@link Refresher} which does nothing
+			 * <p>An exception from preparing is handled as one from the supplier, see {@link #onException(Consumer)}.
+			 * @param items the source of the items, null for a {@link Refresher} which does nothing
 			 * @return this builder instance
 			 */
-			Builder<T> items(@Nullable Supplier<Collection<T>> items);
+			Builder<T> items(@Nullable ItemSource<T> items);
 
 			/**
 			 * @param onResult called with the result on each successful refresh, typically to replace the model items

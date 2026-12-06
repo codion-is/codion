@@ -32,11 +32,9 @@ import java.util.List;
 final class EntityQueryModelSnippets {
 
   void dataSource(EntityTableModel<?, ?> tableModel) {
-    tableModel.query().dataSource().set(query -> { // @start region=dataSource
-      EntityConnection connection = query.connection();
-
-      return connection.select(Employee.LASTNAME.equalTo("Peacock"));
-    }); // @end
+    EntityConnection connection = tableModel.connection(); // @start region=dataSource
+    tableModel.query().dataSource().set(select ->
+            () -> connection.select(Employee.LASTNAME.equalTo("Peacock"))); // @end
   }
 
   void defaults(EntityTableModel<?, ?> tableModel) {

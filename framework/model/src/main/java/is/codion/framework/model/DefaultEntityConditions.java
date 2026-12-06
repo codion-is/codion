@@ -22,7 +22,6 @@ import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.condition.ConditionModel.Operands;
 import is.codion.common.model.condition.TableConditions;
 import is.codion.common.reactive.event.Event;
-import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.sensor.Sensor;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
@@ -84,14 +83,14 @@ final class DefaultEntityConditions implements EntityConditions {
 	private final DefaultAdditional additional;
 	private final Predicate<Attribute<?>> aggregateColumn = new AggregateColumn();
 	private final Predicate<Attribute<?>> notAggregateColumn = aggregateColumn.negate();
-	private final DefaultModified modified;
+	private final ModifiedState modified;
 
 	DefaultEntityConditions(DefaultBuilder builder) {
 		this.entityDefinition = builder.connection.entities().definition(builder.entityType);
 		this.connection = builder.connection;
 		this.additional = new DefaultAdditional(entityDefinition.type());
 		this.conditions = tableConditions(createConditions(builder));
-		this.modified = new DefaultModified();
+		this.modified = new ModifiedState();
 		bindEvents();
 	}
 
@@ -182,8 +181,41 @@ final class DefaultEntityConditions implements EntityConditions {
 	}
 
 	@Override
-	public Modified modified() {
-		return modified;
+	public ObservableState modified() {
+		return modified.state.observable();
+	}
+
+	/**
+	 * A query has been prepared from the given conditions and is under way from here on,
+	 * {@link #modified()} being relative to it until it is {@link #delivered(ConditionState) delivered},
+	 * has {@link #failed(ConditionState) failed} or another one is prepared.
+	 * @param where the where condition of the query
+	 * @param having the having condition of the query
+	 * @return the condition state of the query, identifying it when delivered or failed
+	 */
+	ConditionState prepared(Condition where, Condition having) {
+		ConditionState conditionState = new ConditionState(where, having);
+		modified.prepared(conditionState);
+
+		return conditionState;
+	}
+
+	/**
+	 * The result of the query the given state was {@link #prepared(Condition, Condition) prepared} for is the one presented,
+	 * {@link #modified()} being relative to it from here on, unless a later query is under way.
+	 * @param conditionState the condition state of the query delivered
+	 */
+	void delivered(ConditionState conditionState) {
+		modified.delivered(conditionState);
+	}
+
+	/**
+	 * The query the given state was {@link #prepared(Condition, Condition) prepared} for has failed,
+	 * {@link #modified()} being relative to the query last delivered again, unless a later query is under way.
+	 * @param conditionState the condition state of the query which failed
+	 */
+	void failed(ConditionState conditionState) {
+		modified.failed(conditionState);
 	}
 
 	private Condition createCondition(Predicate<Attribute<?>> columnType, ConditionValue additionalCondition) {
@@ -777,40 +809,49 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 	}
 
-	private final class DefaultModified implements Modified {
+	/**
+	 * Whether the conditions differ from those of the query under way, or of the query last delivered when none is.
+	 */
+	private final class ModifiedState {
 
-		private final State modified = State.state();
+		private final State state = State.state();
 
-		private @Nullable ConditionState conditionState;
+		// Of the query last delivered, the conditions as created until there is one, null in case
+		// the conditions could not be evaluated, in which case there is nothing to compare with
+		private @Nullable ConditionState delivered;
+		// Of the query under way, null when none is
+		private @Nullable ConditionState pending;
 
-		private DefaultModified() {
-			this.conditionState = conditionState();
-		}
-
-		@Override
-		public boolean is() {
-			return modified.is();
-		}
-
-		@Override
-		public ObservableState not() {
-			return modified.not();
-		}
-
-		@Override
-		public Observer<Boolean> observer() {
-			return modified.observer();
-		}
-
-		@Override
-		public void reset() {
-			conditionState = conditionState();
-			modified.set(false);
+		private ModifiedState() {
+			this.delivered = conditionState();
 		}
 
 		private void set() {
+			// The query under way is the one about to be presented
+			ConditionState queried = pending == null ? delivered : pending;
 			ConditionState current = conditionState();
-			modified.set(conditionState == null || current == null || !conditionState.equals(current));
+			state.set(queried == null || current == null || !queried.equals(current));
+		}
+
+		private void prepared(ConditionState conditionState) {
+			pending = conditionState;
+			set();
+		}
+
+		private void delivered(ConditionState conditionState) {
+			delivered = conditionState;
+			if (pending == conditionState) {
+				pending = null;
+			}
+			set();
+		}
+
+		private void failed(ConditionState conditionState) {
+			// A query superseded before failing is no longer the one under way
+			if (pending == conditionState) {
+				pending = null;
+				set();
+			}
 		}
 
 		/**
@@ -821,7 +862,7 @@ final class DefaultEntityConditions implements EntityConditions {
 		 */
 		private @Nullable ConditionState conditionState() {
 			try {
-				return new ConditionState();
+				return new ConditionState(where(), having());
 			}
 			catch (Exception e) {
 				LOG.debug("Unable to create condition state", e);
@@ -831,14 +872,17 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 	}
 
-	private final class ConditionState {
+	/**
+	 * The conditions of a query, or as they are, compared by {@link #modified()}
+	 */
+	static final class ConditionState {
 
 		private final Condition where;
 		private final Condition having;
 
-		private ConditionState() {
-			this.where = where();
-			this.having = having();
+		private ConditionState(Condition where, Condition having) {
+			this.where = where;
+			this.having = having;
 		}
 
 		@Override

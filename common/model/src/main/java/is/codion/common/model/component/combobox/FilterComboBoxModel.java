@@ -103,10 +103,19 @@ public interface FilterComboBoxModel<T> extends FilterModel<T> {
 
 			/**
 			 * @param <T> the item type
-			 * @param items the item supplier
+			 * @param items the item supplier, called in the background when refreshing asynchronously,
+			 * see {@link ItemSource} for a fetch based on things as they were when the refresh was asked for
 			 * @return a new {@link Builder} instance
 			 */
 			<T> Builder<T, ?> items(Supplier<Collection<T>> items);
+
+			/**
+			 * @param <T> the item type
+			 * @param items the item source, prepared where the refresh is asked for and then fetched
+			 * @return a new {@link Builder} instance
+			 * @see ItemSource
+			 */
+			<T> Builder<T, ?> items(ItemSource<T> items);
 
 			/**
 			 * Returns a {@link ItemComboBoxModelBuilder}, by default unsorted.

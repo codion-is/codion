@@ -116,7 +116,7 @@ public final class LoadTestPanel<T> extends JPanel {
 
 	private final LoadTestModel<T> loadTestModel;
 	private final SwingFilterComboBoxModel<Item<User>> userComboBoxModel = SwingFilterComboBoxModel.builder()
-					.<Item<User>>items(Collections::emptyList)
+					.<Item<User>>items(() -> Collections.emptyList())
 					.nullItem(item(null, "-"))
 					.build();
 	private final JComboBox<Item<User>> userComboBox = comboBox()

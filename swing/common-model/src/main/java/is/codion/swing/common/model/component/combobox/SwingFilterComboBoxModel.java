@@ -76,6 +76,9 @@ public interface SwingFilterComboBoxModel<T> extends FilterComboBoxModel<T>, Com
 			<T> Builder<T> items(Supplier<Collection<T>> items);
 
 			@Override
+			<T> Builder<T> items(ItemSource<T> items);
+
+			@Override
 			<T> SwingItemComboBoxModelBuilder<T> items(List<Item<T>> items);
 		}
 

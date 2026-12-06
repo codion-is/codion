@@ -34,6 +34,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static java.util.Collections.emptyList;
+import static java.util.Objects.requireNonNull;
 
 final class DefaultFilterListModel<T> implements FilterListModel<T> {
 
@@ -47,8 +48,8 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 		Items.Builder<T> itemsBuilder = Items.builder()
 						.selection(selectionFactory)
 						.sort(sort);
-		if (builder.supplier != null) {
-			itemsBuilder.items(builder.supplier);
+		if (builder.itemSource != null) {
+			itemsBuilder.items(builder.itemSource);
 		}
 		if (builder.onRefreshException != null) {
 			itemsBuilder.onRefreshException(builder.onRefreshException);
@@ -156,6 +157,13 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 
 		@Override
 		public <T> Builder<T, ?> items(Supplier<Collection<T>> items) {
+			requireNonNull(items);
+			//nothing to prepare, the supplier is the fetch
+			return new DefaultBuilder<>(() -> items);
+		}
+
+		@Override
+		public <T> Builder<T, ?> items(ItemSource<T> items) {
 			return new DefaultBuilder<>(items);
 		}
 	}
@@ -168,8 +176,8 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 			super(items);
 		}
 
-		private DefaultBuilder(Supplier<Collection<T>> supplier) {
-			super(supplier);
+		private DefaultBuilder(ItemSource<T> itemSource) {
+			super(itemSource);
 		}
 	}
 }

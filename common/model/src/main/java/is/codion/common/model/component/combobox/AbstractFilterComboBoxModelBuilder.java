@@ -18,6 +18,7 @@
  */
 package is.codion.common.model.component.combobox;
 
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.utilities.Text;
 
 import org.jspecify.annotations.Nullable;
@@ -28,7 +29,6 @@ import java.util.Comparator;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
 
@@ -42,7 +42,7 @@ public abstract class AbstractFilterComboBoxModelBuilder<T, B extends FilterComb
 				implements FilterComboBoxModel.Builder<T, B> {
 
 	final @Nullable Collection<? extends T> items;
-	final @Nullable Supplier<Collection<T>> supplier;
+	final @Nullable ItemSource<T> itemSource;
 	final Collection<Consumer<? super @Nullable T>> onSelectedItem = new ArrayList<>(1);
 
 	Predicate<? super T> validator = new ValidPredicate<>();
@@ -60,15 +60,15 @@ public abstract class AbstractFilterComboBoxModelBuilder<T, B extends FilterComb
 	 */
 	protected AbstractFilterComboBoxModelBuilder(Collection<? extends T> items) {
 		this.items = requireNonNull(items);
-		this.supplier = null;
+		this.itemSource = null;
 	}
 
 	/**
-	 * @param supplier supplies the items
+	 * @param itemSource the item source
 	 */
-	protected AbstractFilterComboBoxModelBuilder(Supplier<Collection<T>> supplier) {
+	protected AbstractFilterComboBoxModelBuilder(ItemSource<T> itemSource) {
 		this.items = null;
-		this.supplier = requireNonNull(supplier);
+		this.itemSource = requireNonNull(itemSource);
 	}
 
 	@Override

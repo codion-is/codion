@@ -22,6 +22,7 @@ import is.codion.common.model.filter.FilterModel.ExcludedItems;
 import is.codion.common.model.filter.FilterModel.IncludePredicate;
 import is.codion.common.model.filter.FilterModel.IncludedItems;
 import is.codion.common.model.filter.FilterModel.IncludedItems.ItemsListener;
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.filter.FilterModel.Items;
 import is.codion.common.model.filter.FilterModel.Refresher;
 import is.codion.common.model.filter.FilterModel.Sort;
@@ -86,7 +87,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		this.listeners = new ArrayList<>(builder.listeners);
 		//the refresher feeds these items, hence built here rather than handed in
 		this.refresher = Refresher.<R>builder()
-						.items(builder.supplier)
+						.items(builder.itemSource)
 						.onResult(this::set)
 						.onException(builder.onRefreshException)
 						.build();
@@ -818,7 +819,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		private final Collection<ItemsListener> listeners = new ArrayList<>(1);
 		private final Sort<T> sort;
 
-		private @Nullable Supplier<Collection<T>> supplier;
+		private @Nullable ItemSource<T> itemSource;
 		private @Nullable Consumer<Exception> onRefreshException;
 		private IncludePredicate<T> included = new DefaultIncludePredicate<>();
 		private Predicate<? super T> validator = new ValidPredicate<>();
@@ -830,7 +831,14 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 		@Override
 		public Builder<T> items(Supplier<Collection<T>> items) {
-			this.supplier = requireNonNull(items);
+			requireNonNull(items);
+			//nothing to prepare, the supplier is the fetch
+			return items(() -> items);
+		}
+
+		@Override
+		public Builder<T> items(ItemSource<T> items) {
+			this.itemSource = requireNonNull(items);
 			return this;
 		}
 

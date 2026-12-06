@@ -150,6 +150,13 @@ final class DefaultSwingFilterComboBoxModel<T> implements SwingFilterComboBoxMod
 
 		@Override
 		public <T> Builder<T> items(Supplier<Collection<T>> items) {
+			requireNonNull(items);
+			//nothing to prepare, the supplier is the fetch
+			return new DefaultBuilder<>(() -> items);
+		}
+
+		@Override
+		public <T> Builder<T> items(ItemSource<T> items) {
 			return new DefaultBuilder<>(items);
 		}
 
@@ -167,8 +174,8 @@ final class DefaultSwingFilterComboBoxModel<T> implements SwingFilterComboBoxMod
 			super(items);
 		}
 
-		private DefaultBuilder(Supplier<Collection<T>> supplier) {
-			super(supplier);
+		private DefaultBuilder(ItemSource<T> itemSource) {
+			super(itemSource);
 		}
 
 		@Override

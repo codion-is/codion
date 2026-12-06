@@ -76,6 +76,15 @@ For complex queries that can't be expressed through conditions, provide a custom
 include::{dir-chinook-source}/is/codion/demos/chinook/manual/FrameworkModelDemo.java[tags=customQueryDataSource]
 ----
 
+A data source works in two steps.
+`prepare()` is called on the thread asking for the refresh, the UI thread as a rule, with the `Select` the query model built from its conditions, attributes, limit and order.
+It is where anything else the query is based on is read, the selection of another model for example, and it returns the fetch, which is performed in the background when the refresh is asynchronous.
+What the fetch is based on may therefore change as soon as the refresh has been asked for, without affecting it.
+
+* A condition which follows something else, a selection or a value, belongs with the conditions, as an additional condition set when that something changes, so that `conditions().modified()` knows about it.
+* A condition for a single query is added to a copy of the `Select`, `select.copy().where(...)`, the conditions themselves unaffected.
+* The data source is not asked at all when a condition is required and none is enabled, see <<Condition Required>>.
+
 == Condition Required
 
 Prevent accidental full table scans:

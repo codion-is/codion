@@ -18,7 +18,9 @@
  */
 package is.codion.swing.framework.model;
 
+import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.filter.SortOrder;
+import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.utilities.Operator;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
@@ -31,11 +33,19 @@ import is.codion.framework.model.test.TestDomain.Employee;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.SwingUtilities;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class SwingEntityTableModelTest extends AbstractEntityTableModelTest<
@@ -226,6 +236,261 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 		assertEquals(Employee.NAME, orderBy.columns().get(1).column());
 	}
 
+
+	@Test
+	void conditionChangedWhileRefreshing() throws Exception {
+		SwingEntityTableModel tableModel = createTableModel(Employee.TYPE, connection());
+		EntityConnection connection = tableModel.connection();
+		ConditionModel<String> nameCondition = tableModel.query().conditions().get(Employee.NAME);
+		List<String> steps = Collections.synchronizedList(new ArrayList<>());
+		AtomicReference<CountDownLatch> fetching = new AtomicReference<>(new CountDownLatch(1));
+		AtomicReference<CountDownLatch> proceed = new AtomicReference<>(new CountDownLatch(1));
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(tableModel.items().refresher().async().is());
+			tableModel.query().dataSource().set(select -> {
+				steps.add("prepare, on the event thread: " + SwingUtilities.isEventDispatchThread());
+				CountDownLatch started = fetching.get();
+				CountDownLatch wait = proceed.get();
+
+				return () -> {
+					steps.add("fetch, on the event thread: " + SwingUtilities.isEventDispatchThread());
+					started.countDown();
+					try {
+						wait.await();
+					}
+					catch (InterruptedException e) {
+						throw new RuntimeException(e);
+					}
+
+					return connection.select(select);
+				};
+			});
+			nameCondition.set().equalTo("SCOTT");
+			tableModel.items().refresh();
+		});
+		// The user changes the condition while the fetch runs
+		fetching.get().await();
+		SwingUtilities.invokeAndWait(() -> nameCondition.set().equalTo("JONES"));
+		proceed.get().countDown();
+		awaitRefresh(tableModel);
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals(asList("prepare, on the event thread: true", "fetch, on the event thread: false"), steps);
+			assertEquals(1, tableModel.items().get().size());
+			assertEquals("SCOTT", tableModel.items().get().iterator().next().get(Employee.NAME));
+			// the rows are SCOTT's and the condition says JONES
+			assertTrue(tableModel.query().conditions().modified().is());
+		});
+
+		// A refresh superseded while its fetch runs: its rows are discarded, and it settles nothing
+		CountDownLatch superseded = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		fetching.set(superseded);
+		proceed.set(release);
+		SwingUtilities.invokeAndWait(() -> tableModel.items().refresh());// JONES
+		superseded.await();
+		SwingUtilities.invokeAndWait(() -> {
+			fetching.set(new CountDownLatch(1));
+			proceed.set(new CountDownLatch(0));
+			nameCondition.set().equalTo("ADAMS");
+			tableModel.items().refresh();
+		});
+		release.countDown();
+		awaitRefresh(tableModel);
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals(1, tableModel.items().get().size());
+			assertEquals("ADAMS", tableModel.items().get().iterator().next().get(Employee.NAME));
+			assertFalse(tableModel.query().conditions().modified().is());
+		});
+	}
+
+	@Test
+	void refreshWhenModifiedWhileRefreshing() throws Exception {
+		SwingEntityTableModel tableModel = createTableModel(Employee.TYPE, connection());
+		EntityConnection connection = tableModel.connection();
+		ConditionModel<String> nameCondition = tableModel.query().conditions().get(Employee.NAME);
+		ObservableState modified = tableModel.query().conditions().modified();
+		AtomicReference<CountDownLatch> fetching = new AtomicReference<>(new CountDownLatch(0));
+		AtomicReference<CountDownLatch> proceed = new AtomicReference<>(new CountDownLatch(0));
+		AtomicReference<RuntimeException> prepareException = new AtomicReference<>();
+		AtomicReference<RuntimeException> fetchException = new AtomicReference<>();
+		// What an application does when something a condition is based on changes: sets it and refreshes if modified
+		Consumer<String> select = name -> {
+			nameCondition.set().equalTo(name);
+			if (modified.is()) {
+				tableModel.items().refresh();
+			}
+		};
+		List<Throwable> uncaught = Collections.synchronizedList(new ArrayList<>());
+		SwingUtilities.invokeAndWait(() -> {
+			// a refresh which fails is rethrown on the event thread by default
+			Thread.currentThread().setUncaughtExceptionHandler((thread, exception) -> uncaught.add(exception));
+			tableModel.query().dataSource().set(query -> {
+				if (prepareException.get() != null) {
+					throw prepareException.get();
+				}
+				CountDownLatch started = fetching.get();
+				CountDownLatch wait = proceed.get();
+				RuntimeException exception = fetchException.get();
+
+				return () -> {
+					started.countDown();
+					try {
+						wait.await();
+					}
+					catch (InterruptedException e) {
+						throw new RuntimeException(e);
+					}
+					if (exception != null) {
+						throw exception;
+					}
+
+					return connection.select(query);
+				};
+			});
+			select.accept("SCOTT");
+			// the query under way is SCOTT's
+			assertFalse(modified.is());
+		});
+		try {
+			awaitRefresh(tableModel);
+			SwingUtilities.invokeAndWait(() -> assertEquals("SCOTT", name(tableModel)));
+
+			// Changed and changed back while the fetch runs: the rows on their way are JONES's, a refresh is called for
+			CountDownLatch started = new CountDownLatch(1);
+			CountDownLatch release = new CountDownLatch(1);
+			fetching.set(started);
+			proceed.set(release);
+			SwingUtilities.invokeAndWait(() -> {
+				select.accept("JONES");
+				assertFalse(modified.is());
+			});
+			started.await();
+			fetching.set(new CountDownLatch(0));
+			proceed.set(new CountDownLatch(0));
+			SwingUtilities.invokeAndWait(() -> {
+				nameCondition.set().equalTo("SCOTT");
+				assertTrue(modified.is());
+				select.accept("SCOTT");
+				assertFalse(modified.is());
+			});
+			release.countDown();
+			awaitRefresh(tableModel);
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals("SCOTT", name(tableModel));
+				assertFalse(modified.is());
+			});
+
+			// A fetch which fails: the rows are still SCOTT's and modified says so
+			fetchException.set(new IllegalStateException("fetch failed"));
+			SwingUtilities.invokeAndWait(() -> {
+				select.accept("JONES");
+				assertFalse(modified.is());
+			});
+			awaitRefresh(tableModel);
+			fetchException.set(null);
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals("SCOTT", name(tableModel));
+				assertTrue(modified.is());
+				// and trying again is what the application does
+				select.accept("JONES");
+			});
+			awaitRefresh(tableModel);
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals("JONES", name(tableModel));
+				assertFalse(modified.is());
+			});
+			assertEquals(1, uncaught.size());
+			assertEquals("fetch failed", uncaught.get(0).getMessage());
+
+			// A refresh which can not be prepared while a fetch runs: the query under way carries on
+			started = new CountDownLatch(1);
+			release = new CountDownLatch(1);
+			fetching.set(started);
+			proceed.set(release);
+			SwingUtilities.invokeAndWait(() -> select.accept("ADAMS"));
+			started.await();
+			prepareException.set(new IllegalStateException("prepare failed"));
+			SwingUtilities.invokeAndWait(() -> {
+				assertFalse(modified.is());
+				assertThrows(IllegalStateException.class, () -> tableModel.items().refresh());
+				// ADAMS is still on the way
+				assertFalse(modified.is());
+			});
+			prepareException.set(null);
+			release.countDown();
+			awaitRefresh(tableModel);
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals("ADAMS", name(tableModel));
+				assertFalse(modified.is());
+			});
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> Thread.currentThread().setUncaughtExceptionHandler(null));
+		}
+	}
+
+	@Test
+	void refreshWhenModifiedWithDelay() throws Exception {
+		SwingEntityTableModel tableModel = createTableModel(Employee.TYPE, connection());
+		EntityConnection connection = tableModel.connection();
+		ConditionModel<String> nameCondition = tableModel.query().conditions().get(Employee.NAME);
+		ObservableState modified = tableModel.query().conditions().modified();
+		List<String> prepared = Collections.synchronizedList(new ArrayList<>());
+		List<String> fetched = Collections.synchronizedList(new ArrayList<>());
+		Consumer<String> select = name -> {
+			nameCondition.set().equalTo(name);
+			if (modified.is()) {
+				tableModel.items().refresh();
+			}
+		};
+		SwingUtilities.invokeAndWait(() -> {
+			tableModel.items().refresher().delay().set(500);
+			tableModel.query().dataSource().set(query -> {
+				String name = nameCondition.operands().equal().get();
+				prepared.add(name);
+
+				return () -> {
+					fetched.add(name);
+
+					return connection.select(query);
+				};
+			});
+			// A refresh waiting out the delay is under way, each one replacing the one waiting
+			select.accept("SCOTT");
+			assertFalse(modified.is());
+			select.accept("JONES");
+			assertFalse(modified.is());
+			// changed and changed back while the last one waits, no refresh called for
+			nameCondition.set().equalTo("ADAMS");
+			assertTrue(modified.is());
+			select.accept("JONES");
+			assertFalse(modified.is());
+			assertTrue(tableModel.items().refresher().active().is());
+		});
+		awaitRefresh(tableModel);
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals(asList("SCOTT", "JONES"), prepared);
+			// a single fetch, of the refresh asked for last
+			assertEquals(singletonList("JONES"), fetched);
+			assertEquals("JONES", name(tableModel));
+			assertFalse(modified.is());
+		});
+	}
+
+	private static String name(SwingEntityTableModel tableModel) {
+		assertEquals(1, tableModel.items().get().size());
+
+		return tableModel.items().get().iterator().next().get(Employee.NAME);
+	}
+
+	private static void awaitRefresh(SwingEntityTableModel tableModel) throws Exception {
+		boolean[] active = {true};
+		for (int i = 0; i < 500 && active[0]; i++) {
+			Thread.sleep(10);
+			SwingUtilities.invokeAndWait(() -> active[0] = tableModel.items().refresher().active().is());
+		}
+		assertFalse(active[0], "refresh did not finish");
+	}
 
 //	@Test
 //	void replacePerformance() {

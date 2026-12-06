@@ -164,10 +164,18 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 		B filters(Consumer<TableConditions.Builder<C>> filters);
 
 		/**
-		 * @param items supplies the items
+		 * @param items supplies the items, called in the background when refreshing asynchronously,
+		 * see {@link ItemSource} for a fetch based on things as they were when the refresh was asked for
 		 * @return this builder instance
 		 */
 		B items(Supplier<Collection<R>> items);
+
+		/**
+		 * @param items the item source, prepared where the refresh is asked for and then fetched
+		 * @return this builder instance
+		 * @see ItemSource
+		 */
+		B items(ItemSource<R> items);
 
 		/**
 		 * Items failing validation can not be added to the model.

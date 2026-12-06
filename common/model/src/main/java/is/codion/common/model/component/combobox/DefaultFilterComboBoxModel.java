@@ -105,6 +105,13 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 		@Override
 		public <T> Builder<T, ?> items(Supplier<Collection<T>> items) {
+			requireNonNull(items);
+			//nothing to prepare, the supplier is the fetch
+			return new DefaultBuilder<>(() -> items);
+		}
+
+		@Override
+		public <T> Builder<T, ?> items(ItemSource<T> items) {
 			return new DefaultBuilder<>(items);
 		}
 
@@ -131,7 +138,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			super(items);
 		}
 
-		private DefaultBuilder(Supplier<Collection<T>> supplier) {
+		private DefaultBuilder(ItemSource<T> supplier) {
 			super(supplier);
 		}
 	}
@@ -202,7 +209,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				set(builder.items);
 			}
 			refresher = Refresher.<T>builder()
-							.items(builder.supplier)
+							.items(builder.itemSource)
 							.onResult(this::set)
 							.onException(builder.onRefreshException)
 							.build();

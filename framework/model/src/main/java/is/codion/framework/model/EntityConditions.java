@@ -127,21 +127,17 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	AdditionalConditions additional();
 
 	/**
-	 * @return the {@link Modified} instance
-	 * @see Modified#reset()
+	 * Indicates whether the conditions differ from those of the query under way or, when none is, from those
+	 * of the query whose result is the one presented: whether a refresh is called for, in order for what is presented,
+	 * or about to be, to be based on the conditions as they are.
+	 * <p>A query is under way from when it is prepared, as a refresh is asked for, until its result is delivered,
+	 * a refresh waiting out a delay included. When it fails this state is relative to the query before it again,
+	 * and when another refresh is asked for in the meantime, to the query of that one, the earlier one being discarded.
+	 * <p>Until a query has been performed, and for conditions which are not those of an {@link EntityQueryModel},
+	 * this state is relative to the conditions as they were when created.
+	 * @return an {@link ObservableState} active when a refresh is called for
 	 */
-	Modified modified();
-
-	/**
-	 * Indicates if the condition has changed since the last call to {@link #reset()}
-	 */
-	interface Modified extends ObservableState {
-
-		/**
-		 * Resets the modified state according to the current condition state.
-		 */
-		void reset();
-	}
+	ObservableState modified();
 
 	/**
 	 * Manages the additional WHERE and HAVING conditions.

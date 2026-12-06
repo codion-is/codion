@@ -18,6 +18,7 @@
  */
 package is.codion.common.model.filter;
 
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.filter.FilterModel.Refresher;
 import is.codion.common.model.worker.ProgressWorker;
 import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
@@ -32,7 +33,6 @@ import is.codion.common.utilities.exceptions.Exceptions;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -69,7 +69,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	private final Signal<Collection<T>> resultSignal = Signal.signal();
 	private final Signal<Exception> exceptionSignal = Signal.signal();
 	private final State active = State.state();
-	private final @Nullable Supplier<Collection<T>> items;
+	private final @Nullable ItemSource<T> items;
 	private final State async;
 	private final Value<Integer> delay;
 	private final @Nullable Consumer<Collection<T>> onResult;
@@ -82,7 +82,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	private boolean fetching = false;
 
 	private DefaultRefresher(DefaultBuilder<T> builder) {
-		this.items = builder.items;
+		this.items = builder.itemSource;
 		this.async = State.state(FilterModel.ASYNC.getOrThrow());
 		this.delay = Value.builder()
 						.nonNull(0)
@@ -129,30 +129,43 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	}
 
 	private void doRefresh(@Nullable Consumer<Collection<T>> onResult) {
+		if (items == null) {
+			return;
+		}
+		Supplier<Collection<T>> fetch;
+		try {
+			//prepared here, on the thread refreshing, whichever way the fetch is then performed
+			fetch = requireNonNull(items.prepare());
+		}
+		catch (Exception e) {
+			//a refresh which could not be prepared has failed, as one which could not be fetched,
+			//a refresh under way, should there be one, carrying on
+			exceptionSignal.accept(e);
+			onException.accept(e);
+			return;
+		}
 		if (async.is() && Dispatcher.instance().bound()) {
-			refreshAsync(onResult);
+			refreshAsync(fetch, onResult);
 		}
 		else {
-			refreshSync(onResult);
+			refreshSync(fetch, onResult);
 		}
 	}
 
-	private void refreshAsync(@Nullable Consumer<Collection<T>> onResult) {
-		items().ifPresent(items -> {
-			cancelCurrentRefresh();
-			int delayMillis = delay.getOrThrow();
-			if (delayMillis == 0) {
-				startRefresh(items, onResult);
-			}
-			else {
-				//the executor is resolved here, on the dispatch context this was called from, so that an
-				//implementation binding one per request or session resolves the right one
-				scheduledRefresh = new ScheduledRefresh(items, onResult, Dispatcher.instance().executor());
-				//a refresh is under way from the moment it is asked for, waiting is part of it
-				active.set(true);
-				scheduledRefresh.schedule(delayMillis);
-			}
-		});
+	private void refreshAsync(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
+		cancelCurrentRefresh();
+		int delayMillis = delay.getOrThrow();
+		if (delayMillis == 0) {
+			startRefresh(items, onResult);
+		}
+		else {
+			//the executor is resolved here, on the dispatch context this was called from, so that an
+			//implementation binding one per request or session resolves the right one
+			scheduledRefresh = new ScheduledRefresh(items, onResult, Dispatcher.instance().executor());
+			//a refresh is under way from the moment it is asked for, waiting is part of it
+			active.set(true);
+			scheduledRefresh.schedule(delayMillis);
+		}
 	}
 
 	private void startRefresh(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
@@ -174,28 +187,22 @@ final class DefaultRefresher<T> implements Refresher<T> {
 						.execute();
 	}
 
-	private void refreshSync(@Nullable Consumer<Collection<T>> onResult) {
-		items().ifPresent(items -> {
-			//a synchronous refresh supersedes like any other: a fetch in flight or one waiting out
-			//delay() is cancelled rather than left to fetch and deliver after this one has
-			cancelCurrentRefresh();
-			active.set(true);
-			Collection<T> result;
-			try {
-				//only the refresh itself is guarded; a result consumer throwing must propagate,
-				//as it does on the async path, rather than being reported as a refresh failure
-				result = items.get();
-			}
-			catch (Exception e) {
-				onRefreshException(e);
-				return;
-			}
-			onRefreshResult(result, onResult);
-		});
-	}
-
-	private Optional<Supplier<Collection<T>>> items() {
-		return Optional.ofNullable(items);
+	private void refreshSync(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
+		//a synchronous refresh supersedes like any other: a fetch in flight or one waiting out
+		//delay() is cancelled rather than left to fetch and deliver after this one has
+		cancelCurrentRefresh();
+		active.set(true);
+		Collection<T> result;
+		try {
+			//only the refresh itself is guarded; a result consumer throwing must propagate,
+			//as it does on the async path, rather than being reported as a refresh failure
+			result = items.get();
+		}
+		catch (Exception e) {
+			onRefreshException(e);
+			return;
+		}
+		onRefreshResult(result, onResult);
 	}
 
 	private void onRefreshException(Exception exception) {
@@ -340,13 +347,19 @@ final class DefaultRefresher<T> implements Refresher<T> {
 
 	static final class DefaultBuilder<T> implements Builder<T> {
 
-		private @Nullable Supplier<Collection<T>> items;
+		private @Nullable ItemSource<T> itemSource;
 		private @Nullable Consumer<Collection<T>> onResult;
 		private @Nullable Consumer<Exception> onException;
 
 		@Override
 		public Builder<T> items(@Nullable Supplier<Collection<T>> items) {
-			this.items = items;
+			this.itemSource = items == null ? null : () -> items;
+			return this;
+		}
+
+		@Override
+		public Builder<T> items(@Nullable ItemSource<T> items) {
+			this.itemSource = items;
 			return this;
 		}
 

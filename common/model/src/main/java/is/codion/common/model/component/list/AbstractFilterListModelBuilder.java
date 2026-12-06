@@ -20,6 +20,7 @@ package is.codion.common.model.component.list;
 
 import is.codion.common.model.filter.FilterModel.IncludedItems;
 import is.codion.common.model.filter.FilterModel.IncludedItems.ItemsListener;
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.selection.MultiSelection;
 
 import org.jspecify.annotations.Nullable;
@@ -31,7 +32,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
@@ -48,7 +48,7 @@ public abstract class AbstractFilterListModelBuilder<T, B extends FilterListMode
 				implements FilterListModel.Builder<T, B> {
 
 	final Collection<? extends T> items;
-	final @Nullable Supplier<Collection<T>> supplier;
+	final @Nullable ItemSource<T> itemSource;
 	final List<Runnable> selectionListeners = new ArrayList<>();
 	final List<Consumer<? super T>> itemSelectedListeners = new ArrayList<>();
 	final List<Consumer<List<T>>> itemsSelectedListeners = new ArrayList<>();
@@ -64,15 +64,15 @@ public abstract class AbstractFilterListModelBuilder<T, B extends FilterListMode
 	 */
 	protected AbstractFilterListModelBuilder(Collection<? extends T> items) {
 		this.items = requireNonNull(items);
-		this.supplier = null;
+		this.itemSource = null;
 	}
 
 	/**
-	 * @param supplier supplies the items
+	 * @param itemSource the item source
 	 */
-	protected AbstractFilterListModelBuilder(Supplier<Collection<T>> supplier) {
+	protected AbstractFilterListModelBuilder(ItemSource<T> itemSource) {
 		this.items = emptyList();
-		this.supplier = requireNonNull(supplier);
+		this.itemSource = requireNonNull(itemSource);
 	}
 
 	@Override

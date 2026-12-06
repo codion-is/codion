@@ -22,6 +22,7 @@ import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.model.condition.TableConditions;
 import is.codion.common.model.filter.FilterModel.IncludedItems;
 import is.codion.common.model.filter.FilterModel.IncludedItems.ItemsListener;
+import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.selection.MultiSelection;
 
 import org.jspecify.annotations.Nullable;
@@ -59,7 +60,7 @@ public abstract class AbstractFilterTableModelBuilder<R, C, B extends FilterTabl
 	final List<Consumer<Integer>> indexSelectedListeners = new ArrayList<>();
 	final List<Consumer<List<Integer>>> indexesSelectedListeners = new ArrayList<>();
 
-	@Nullable Supplier<Collection<R>> supplier;
+	@Nullable ItemSource<R> itemSource;
 	Predicate<? super R> validator = DEFAULT_VALID_PREDICATE;
 	@Nullable Consumer<TableConditions.Builder<C>> filters;
 	@Nullable Consumer<Exception> onRefreshException;
@@ -86,7 +87,13 @@ public abstract class AbstractFilterTableModelBuilder<R, C, B extends FilterTabl
 
 	@Override
 	public final B items(Supplier<Collection<R>> items) {
-		this.supplier = requireNonNull(items);
+		requireNonNull(items);
+		return items(() -> items);
+	}
+
+	@Override
+	public final B items(ItemSource<R> items) {
+		this.itemSource = requireNonNull(items);
 		return self();
 	}
 
