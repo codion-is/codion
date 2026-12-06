@@ -146,7 +146,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		setToolTipText(builder.dateTimePattern);
 		this.type = builder.type;
 		this.formatter = builder.dateTimeFormatter;
-		this.dateTimeParser = builder.dateTimeParser;
+		this.dateTimeParser = builder.dateTimeParser();
 		this.textPattern = builder.mask.textPattern;
 		this.calendarIcon = builder.calendarIcon;
 		this.controlMap = builder.controlMap;
@@ -345,7 +345,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			/**
 			 * A builder for {@link TemporalField}.
 			 * This builder supports: {@link LocalTime}, {@link LocalDate}, {@link LocalDateTime}, {@link OffsetDateTime},<br>
-			 * for other {@link Temporal} types use {@link Builder#dateTimeParser} to supply a {@link DateTimeParser} instance.
+			 * for other {@link Temporal} types use {@link Builder#dateTimeParser} to supply a {@link DateTimeParser} instance,
+			 * building one without it throwing an {@link IllegalStateException}.
 			 * @param type the temporal type class
 			 * @param <T> the temporal type
 			 * @return a new builder
@@ -446,7 +447,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		private String dateTimePattern;
 		private DateTimeFormatter dateTimeFormatter;
 		private Mask mask;
-		private DateTimeParser<T> dateTimeParser;
+		private @Nullable DateTimeParser<T> dateTimeParser;
 		private int focusLostBehaviour = JFormattedTextField.COMMIT;
 		private @Nullable ImageIcon calendarIcon;
 		private boolean adjustable = ADJUSTABLE.getOrThrow();
@@ -454,7 +455,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		private DefaultBuilder(Class<T> type) {
 			super(type);
 			this.type = requireNonNull(type);
-			this.dateTimeParser = createDateTimeParser(type);
+			this.dateTimeParser = defaultDateTimeParser(type);
 			dateTimePattern(defaultDateTimePattern());
 			// The mask overwrites, typing from the start replaces the value, or only the part typed
 			caretPositionOnFocusGained(CaretPosition.START);
@@ -520,6 +521,14 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			return new TemporalFieldValue<>(component, updateOn());
 		}
 
+		private DateTimeParser<T> dateTimeParser() {
+			if (dateTimeParser == null) {
+				throw new IllegalStateException("A DateTimeParser must be specified for a TemporalField of type: " + type);
+			}
+
+			return dateTimeParser;
+		}
+
 		private String defaultDateTimePattern() {
 			if (type.equals(LocalTime.class)) {
 				return LocaleDateTimePattern.TIME_PATTERN.getOrThrow();
@@ -531,7 +540,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			return LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow();
 		}
 
-		private static <T extends Temporal> DateTimeParser<T> createDateTimeParser(Class<T> type) {
+		private static <T extends Temporal> @Nullable DateTimeParser<T> defaultDateTimeParser(Class<T> type) {
 			if (type.equals(LocalTime.class)) {
 				return (DateTimeParser<T>) new LocalTimeParser();
 			}
@@ -545,7 +554,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 				return (DateTimeParser<T>) new OffsetDateTimeParser();
 			}
 
-			throw new IllegalArgumentException("Unsupported temporal class: " + type);
+			return null;
 		}
 
 	}

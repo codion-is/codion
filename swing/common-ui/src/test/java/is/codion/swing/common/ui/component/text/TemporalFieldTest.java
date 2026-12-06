@@ -26,6 +26,7 @@ import java.awt.event.ActionEvent;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.Year;
 import java.util.TimeZone;
 
 import static java.awt.event.KeyEvent.VK_UP;
@@ -56,6 +57,26 @@ public final class TemporalFieldTest {
 		time.set(LocalTime.of(12, 0));
 		assertEquals("12:00 o'clock '", time.getText());
 		assertEquals(LocalTime.of(12, 0), time.get());
+	}
+
+	@Test
+	void otherTypeGivenAParser() {
+		TemporalField<Year> field = TemporalField.builder()
+						.type(Year.class)
+						.dateTimePattern("yyyy")
+						.dateTimeParser(Year::parse)
+						.adjustable(true)
+						.build();
+		field.set(Year.of(2026));
+		assertEquals("2026", field.getText());
+		assertEquals(Year.of(2026), field.get());
+		perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+		assertEquals(Year.of(2027), field.get());
+		// without one
+		assertThrows(IllegalStateException.class, () -> TemporalField.builder()
+						.type(Year.class)
+						.dateTimePattern("yyyy")
+						.build());
 	}
 
 	private static final String NEW_YORK = "America/New_York";
