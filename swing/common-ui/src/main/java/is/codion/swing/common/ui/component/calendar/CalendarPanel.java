@@ -57,6 +57,7 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
@@ -358,14 +359,16 @@ public final class CalendarPanel extends JPanel {
 	}
 
 	/**
-	 * {@link CalendarPanel} supports {@link LocalDate} and {@link LocalDateTime}.
+	 * {@link CalendarPanel} supports {@link LocalDate} and {@link LocalDateTime}, and {@link OffsetDateTime} and
+	 * {@link Instant} through the date and time they are shown with in a zone, selected as a {@link LocalDateTime}.
 	 * @param type the temporal type class
 	 * @return true if {@link CalendarPanel} supports the given type
 	 */
 	public static boolean supports(Class<? extends Temporal> type) {
 		requireNonNull(type);
 
-		return type.equals(LocalDate.class) || type.equals(LocalDateTime.class);
+		return type.equals(LocalDate.class) || type.equals(LocalDateTime.class)
+						|| type.equals(OffsetDateTime.class) || type.equals(Instant.class);
 	}
 
 	/**

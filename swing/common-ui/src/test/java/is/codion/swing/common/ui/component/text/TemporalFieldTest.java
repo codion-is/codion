@@ -264,6 +264,85 @@ public final class TemporalFieldTest {
 		});
 	}
 
+	@Test
+	void offsetDateTimeCalendar() {
+		inZone(NEW_YORK, () -> {
+			TemporalField<OffsetDateTime> field = offsetDateTimeField();
+			assertTrue(field.calendarControl().isPresent());
+			// the date and time shown
+			OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
+			field.set(tokyo);
+			assertEquals(LocalDateTime.parse("2026-01-14T22:00"), field.calendarValue());
+			// selected as if typed, in the offset of the value edited
+			field.calendarSelected(LocalDateTime.parse("2026-01-14T22:01"));
+			assertEquals("14-01-2026 22:01", field.getText());
+			assertEquals(OffsetDateTime.parse("2026-01-15T12:01+09:00"), field.get());
+			// a local time the zone skips refused
+			field.calendarSelected(LocalDateTime.parse("2026-03-08T02:30"));
+			assertEquals("08-03-2026 02:30", field.getText());
+			assertNull(field.get());
+			// a new value
+			field.set(null);
+			assertNull(field.calendarValue());
+			field.calendarSelected(LocalDateTime.parse("2026-07-15T12:00"));
+			assertEquals(OffsetDateTime.parse("2026-07-15T12:00-04:00"), field.get());
+
+			// an offset in the pattern, its own date and time, the offset in the text kept
+			field = offsetDateTimeField("dd-MM-yyyy HH:mm xxx");
+			field.set(tokyo);
+			assertEquals(LocalDateTime.parse("2026-01-15T12:00"), field.calendarValue());
+			field.calendarSelected(LocalDateTime.parse("2026-01-16T12:00"));
+			assertEquals("16-01-2026 12:00 +09:00", field.getText());
+			assertEquals(OffsetDateTime.parse("2026-01-16T12:00+09:00"), field.get());
+			// a new value, the zone's offset
+			field.set(null);
+			field.calendarSelected(LocalDateTime.parse("2026-07-15T12:00"));
+			assertEquals("15-07-2026 12:00 -04:00", field.getText());
+			// a local time the zone skips refused, its offset left out
+			field.set(null);
+			field.calendarSelected(LocalDateTime.parse("2026-03-08T02:30"));
+			assertEquals("08-03-2026 02:30 ___:__", field.getText());
+			assertNull(field.get());
+		});
+	}
+
+	@Test
+	void instantCalendar() {
+		inZone(NEW_YORK, () -> {
+			TemporalField<Instant> field = instantField("dd-MM-yyyy HH:mm");
+			assertTrue(field.calendarControl().isPresent());
+			field.set(Instant.parse("2026-01-15T03:00:00Z"));
+			assertEquals(LocalDateTime.parse("2026-01-14T22:00"), field.calendarValue());
+			field.calendarSelected(LocalDateTime.parse("2026-07-15T12:00"));
+			assertEquals(Instant.parse("2026-07-15T16:00:00Z"), field.get());
+			field.calendarSelected(LocalDateTime.parse("2026-03-08T02:30"));
+			assertNull(field.get());
+			// an offset in the pattern, the zone's shown, at the date and time selected
+			field = instantField("dd-MM-yyyy HH:mm xxx");
+			field.set(Instant.parse("2026-01-15T03:00:00Z"));
+			assertEquals(LocalDateTime.parse("2026-01-14T22:00"), field.calendarValue());
+			field.calendarSelected(LocalDateTime.parse("2026-01-16T12:00"));
+			assertEquals("16-01-2026 12:00 -05:00", field.getText());
+			assertEquals(Instant.parse("2026-01-16T17:00:00Z"), field.get());
+			// across the spring change, not the offset of the value edited
+			field.calendarSelected(LocalDateTime.parse("2026-07-15T12:00"));
+			assertEquals("15-07-2026 12:00 -04:00", field.getText());
+			assertEquals(Instant.parse("2026-07-15T16:00:00Z"), field.get());
+			// a local time the zone skips refused, its offset left out
+			field.calendarSelected(LocalDateTime.parse("2026-03-08T02:30"));
+			assertEquals("08-03-2026 02:30 ___:__", field.getText());
+			assertNull(field.get());
+			// in the hour the zone repeats, the earlier, the value edited not in it
+			field.calendarSelected(LocalDateTime.parse("2026-11-01T01:30"));
+			assertEquals(Instant.parse("2026-11-01T05:30:00Z"), field.get());
+			// the second, edited, stays the second
+			field.set(Instant.parse("2026-11-01T06:30:00Z"));
+			field.calendarSelected(LocalDateTime.parse("2026-11-01T01:45"));
+			assertEquals("01-11-2026 01:45 -05:00", field.getText());
+			assertEquals(Instant.parse("2026-11-01T06:45:00Z"), field.get());
+		});
+	}
+
 	private static TemporalField<Instant> instantField(String dateTimePattern) {
 		return TemporalField.builder()
 						.type(Instant.class)

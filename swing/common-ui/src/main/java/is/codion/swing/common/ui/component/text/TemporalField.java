@@ -83,6 +83,10 @@ import static java.util.ResourceBundle.getBundle;
  * <p>
  * An {@link Instant} is shown, typed and adjusted in the JVM's zone the same way, an offset in the pattern showing
  * the zone's, an offset typed taken as typed.
+ * <p>
+ * The calendar of an {@link OffsetDateTime} or an {@link Instant} shows the date and time the field shows, and a date
+ * and time selected is taken as if typed. With an offset in the pattern, an {@link OffsetDateTime} keeps its own,
+ * and an {@link Instant} gets the zone's at the date and time selected, one the zone skips refused.
  * @param <T> the temporal type
  * @see #builder()
  */
@@ -141,6 +145,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private final Value<T> value = Value.nullable();
 	// the pattern as aligned with the text
 	private final String textPattern;
+	// true if the pattern shows an offset
+	private final boolean offset;
 	private final @Nullable ImageIcon calendarIcon;
 	private final ControlMap controlMap;
 
@@ -154,6 +160,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		this.formatter = builder.dateTimeFormatter;
 		this.dateTimeParser = builder.dateTimeParser();
 		this.textPattern = builder.mask.textPattern;
+		this.offset = builder.mask.offset;
 		this.calendarIcon = builder.calendarIcon;
 		this.controlMap = builder.controlMap;
 		ObservableState valuePresent = present(value);
@@ -340,8 +347,69 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 							.selectLocalDateTime()
 							.ifPresent(this::set);
 		}
+		else if (OffsetDateTime.class.equals(type()) || Instant.class.equals(type())) {
+			Dialogs.calendar()
+							.owner(this)
+							.icon(calendarIcon)
+							.value(calendarValue())
+							.selectLocalDateTime()
+							.ifPresent(this::calendarSelected);
+		}
 		else {
 			throw new IllegalArgumentException("Unsupported temporal type: " + type());
+		}
+	}
+
+	/**
+	 * @return the date and time an OffsetDateTime or an Instant is shown with, in the zone of the formatter,
+	 * an OffsetDateTime in its own offset in case the formatter has none, null if there is no value
+	 */
+	@Nullable LocalDateTime calendarValue() {
+		T temporal = get();
+		ZoneId zone = formatter.getZone();
+		if (temporal instanceof OffsetDateTime) {
+			OffsetDateTime offsetDateTime = (OffsetDateTime) temporal;
+
+			return zone == null ? offsetDateTime.toLocalDateTime() : offsetDateTime.atZoneSameInstant(zone).toLocalDateTime();
+		}
+		if (temporal instanceof Instant) {
+			return ((Instant) temporal).atZone(zone == null ? ZoneId.systemDefault() : zone).toLocalDateTime();
+		}
+
+		return null;
+	}
+
+	/**
+	 * Sets the text of the date and time selected for an OffsetDateTime or an Instant, as if typed. With an offset in
+	 * the pattern, an OffsetDateTime keeps its own, and an Instant, or a field without a value, gets the zone's at the
+	 * date and time selected, as text without an offset is parsed, one the zone skips refused, its offset left out.
+	 * @param dateTime the date and time selected
+	 */
+	void calendarSelected(LocalDateTime dateTime) {
+		if (!offset) {
+			setText(formatter.format(dateTime));
+			return;
+		}
+		T temporal = get();
+		if (temporal instanceof OffsetDateTime) {
+			// without the zone, which would convert the value to it
+			setText(formatter.withZone(null).format(dateTime.atOffset(((OffsetDateTime) temporal).getOffset())));
+			return;
+		}
+		ZoneId zone = formatter.getZone();
+		if (zone == null) {
+			zone = ZoneId.systemDefault();
+		}
+		OffsetDateTime selected = OffsetDateTimeParser.inZone(dateTime, zone,
+						edited instanceof Instant ? ((Instant) edited).atZone(zone).toOffsetDateTime() : null);
+		if (selected == null) {
+			// the text before the offset, the rest left for the mask to fill
+			String text = formatter.withZone(null).format(dateTime.atOffset(ZoneOffset.UTC));
+			setText(text.substring(0, textPattern.indexOf(Mask.OFFSET)));
+		}
+		else {
+			// an Instant in the zone of the formatter
+			setText(formatter.format(selected));
 		}
 	}
 
@@ -615,12 +683,15 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		private final String pattern;
 		private final String mask;
 		private final String textPattern;
+		// true if the pattern shows an offset
+		private final boolean offset;
 
 		private Mask(String dateTimePattern) {
 			StringBuilder patternBuilder = new StringBuilder();
 			StringBuilder maskBuilder = new StringBuilder();
 			StringBuilder textPatternBuilder = new StringBuilder();
 			boolean quoted = false;
+			boolean showsOffset = false;
 			int index = 0;
 			while (index < dateTimePattern.length()) {
 				char character = dateTimePattern.charAt(index);
@@ -632,6 +703,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 				else if (!quoted && OFFSET_LETTERS.indexOf(character) >= 0) {
 					int count = count(dateTimePattern, index);
 					offset(patternBuilder, maskBuilder, textPatternBuilder, dateTimePattern, character, count);
+					showsOffset = true;
 					index += count;
 				}
 				else if (!quoted && Character.isLetter(character)) {
@@ -656,6 +728,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			this.pattern = patternBuilder.toString();
 			this.mask = maskBuilder.toString();
 			this.textPattern = textPatternBuilder.toString();
+			this.offset = showsOffset;
 		}
 
 		private static void offset(StringBuilder patternBuilder, StringBuilder maskBuilder, StringBuilder textPatternBuilder,
@@ -762,13 +835,28 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 					zone = ZoneId.systemDefault();
 				}
 				LocalDateTime localDateTime = LocalDateTime.parse(text, formatter);
-				if (zone.getRules().getValidOffsets(localDateTime).isEmpty()) {
+				OffsetDateTime offsetDateTime = inZone(localDateTime, zone, edited);
+				if (offsetDateTime == null) {
 					throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
 				}
-				OffsetDateTime offsetDateTime = ZonedDateTime.ofLocal(localDateTime, zone, preferred(edited, zone)).toOffsetDateTime();
 
-				return edited == null ? offsetDateTime : offsetDateTime.withOffsetSameInstant(edited.getOffset());
+				return offsetDateTime;
 			}
+		}
+
+		/**
+		 * @param localDateTime the local date and time
+		 * @param zone the zone
+		 * @param edited the value being edited, if any
+		 * @return the local date and time in the zone, in the offset of the edited value, null if the zone skips it
+		 */
+		private static @Nullable OffsetDateTime inZone(LocalDateTime localDateTime, ZoneId zone, @Nullable OffsetDateTime edited) {
+			if (zone.getRules().getValidOffsets(localDateTime).isEmpty()) {
+				return null;
+			}
+			OffsetDateTime offsetDateTime = ZonedDateTime.ofLocal(localDateTime, zone, preferred(edited, zone)).toOffsetDateTime();
+
+			return edited == null ? offsetDateTime : offsetDateTime.withOffsetSameInstant(edited.getOffset());
 		}
 
 		/**

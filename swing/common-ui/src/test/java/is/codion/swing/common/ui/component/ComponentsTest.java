@@ -98,6 +98,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
@@ -343,6 +344,21 @@ public final class ComponentsTest {
 
 		componentValue.component().temporalField().setText(DateTimeFormatter.ofPattern("dd-MM-yyyy").format(date));
 		assertEquals(date, componentValue.get());
+
+		// the calendar, through the date and time displayed
+		Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+		ComponentValue<TemporalInput<Instant>, Instant> instantValue = Components.temporalInput()
+						.type(Instant.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.buildValue();
+		instantValue.set(instant);
+		assertEquals(instant, instantValue.get());
+		ComponentValue<TemporalInput<OffsetDateTime>, OffsetDateTime> offsetValue = Components.temporalInput()
+						.type(OffsetDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.buildValue();
+		offsetValue.set(instant.atOffset(ZoneOffset.ofHours(9)));
+		assertEquals(instant.atOffset(ZoneOffset.ofHours(9)), offsetValue.get());
 	}
 
 	@Test

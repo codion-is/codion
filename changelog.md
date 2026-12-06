@@ -36,6 +36,7 @@ Codion Change Log
 - TemporalField now supports Instant, shown, typed and adjusted in the JVM's zone as an OffsetDateTime is, an offset in the pattern showing the zone's, Components.instantField() added, FilterTableCellRenderer and FilterTableCellEditor now have defaults for Instant.
 - TemporalField, an OffsetDateTime or Instant typed in an hour the zone repeats is now the earlier of the two unless the value being edited is in such an hour, its offset then preferred, where the offset of any value being edited was, a January value making the autumn 01:30 typed the second one.
 - ColumnConditionPanel now supports Instant.
+- TemporalField, the calendar now supports OffsetDateTime and Instant, showing the date and time the field shows, a date and time selected taken as if typed, with an offset in the pattern an OffsetDateTime keeping its own and an Instant getting the zone's, CalendarPanel.supports() now including both, and with it TemporalInput.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
