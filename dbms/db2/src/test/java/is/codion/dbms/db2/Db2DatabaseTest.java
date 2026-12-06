@@ -18,6 +18,7 @@
  */
 package is.codion.dbms.db2;
 
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.exception.QueryTimeoutException;
@@ -29,6 +30,7 @@ import is.codion.common.utilities.proxy.ProxyBuilder.ProxyMethod;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
@@ -38,7 +40,13 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.TimeZone;
 
 import static is.codion.common.db.exception.Operation.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -92,7 +100,8 @@ public class Db2DatabaseTest {
 		ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
 						.method("getDate", int.class, atIndexOne(Date.valueOf("2026-09-26")))
 						.method("getTime", int.class, atIndexOne(Time.valueOf("13:45:30")))
-						.method("getTimestamp", int.class, atIndexOne(Timestamp.valueOf("2026-09-26 13:45:30.123456")))
+						.method("getTimestamp", List.of(int.class, Calendar.class), parameters -> parameters.arguments().get(0).equals(1) ?
+										timestamp(LocalDateTime.of(2026, 9, 26, 13, 45, 30, 123_456_000), (Calendar) parameters.arguments().get(1)) : null)
 						.build();
 		assertEquals(LocalDate.of(2026, 9, 26), database.getter(Types.DATE).get(resultSet, 1));
 		assertEquals(LocalTime.of(13, 45, 30), database.getter(Types.TIME).get(resultSet, 1));
@@ -100,6 +109,88 @@ public class Db2DatabaseTest {
 		assertNull(database.getter(Types.DATE).get(resultSet, 2));
 		assertNull(database.getter(Types.TIME).get(resultSet, 2));
 		assertNull(database.getter(Types.TIMESTAMP).get(resultSet, 2));
+	}
+
+	@Test
+	void localDateTimeTheJvmZoneSkips() throws SQLException {
+		// the driver computes a timestamp's fields in the zone of the calendar given, the JVM's otherwise
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+			LocalDateTime skipped = LocalDateTime.of(2026, 3, 8, 2, 30, 15, 123_456_000);
+			Db2Database database = new Db2Database(URL);
+			List<LocalDateTime> stored = new ArrayList<>();
+			PreparedStatement statement = ProxyBuilder.of(PreparedStatement.class)
+							.method("setObject", List.of(int.class, Object.class), parameters ->
+											stored.add(Timestamp.valueOf((LocalDateTime) parameters.arguments().get(1)).toLocalDateTime()))
+							.method("setTimestamp", List.of(int.class, Timestamp.class), parameters ->
+											stored.add(((Timestamp) parameters.arguments().get(1)).toLocalDateTime()))
+							.method("setTimestamp", List.of(int.class, Timestamp.class, Calendar.class), parameters ->
+											stored.add(fields((Timestamp) parameters.arguments().get(1), (Calendar) parameters.arguments().get(2))))
+							.build();
+			((SetValue<LocalDateTime>) database.setter(Types.TIMESTAMP)).set(statement, 1, skipped);
+			assertEquals(List.of(skipped), stored);
+			ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
+							.method("getTimestamp", int.class, parameters -> Timestamp.valueOf(skipped))
+							.method("getTimestamp", List.of(int.class, Calendar.class), parameters ->
+											timestamp(skipped, (Calendar) parameters.arguments().get(1)))
+							.build();
+			assertEquals(skipped, database.getter(Types.TIMESTAMP).get(resultSet, 1));
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
+	}
+
+	@Test
+	void localDateTimeFieldsInAnyLocale() throws SQLException {
+		// the driver computes a timestamp's fields with a Gregorian calendar of its own, in the zone of the calendar given,
+		// Julian before 1582, whatever the calendar's kind, a Thai locale's being Buddhist
+		Locale locale = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.forLanguageTag("th-TH"));
+			List<LocalDateTime> values = List.of(LocalDateTime.of(2026, 1, 15, 12, 0, 15, 123_456_000), LocalDateTime.of(1000, 1, 1, 12, 0));
+			Db2Database database = new Db2Database(URL);
+			List<LocalDateTime> stored = new ArrayList<>();
+			PreparedStatement statement = ProxyBuilder.of(PreparedStatement.class)
+							.method("setTimestamp", List.of(int.class, Timestamp.class, Calendar.class), parameters ->
+											stored.add(fields((Timestamp) parameters.arguments().get(1), (Calendar) parameters.arguments().get(2))))
+							.build();
+			for (LocalDateTime value : values) {
+				((SetValue<LocalDateTime>) database.setter(Types.TIMESTAMP)).set(statement, 1, value);
+			}
+			assertEquals(values, stored);
+			// as stored, by a script for example
+			ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
+							.method("getTimestamp", List.of(int.class, Calendar.class), parameters ->
+											timestamp(values.get((Integer) parameters.arguments().get(0) - 1), (Calendar) parameters.arguments().get(1)))
+							.build();
+			assertEquals(values.get(0), database.getter(Types.TIMESTAMP).get(resultSet, 1));
+			assertEquals(values.get(1), database.getter(Types.TIMESTAMP).get(resultSet, 2));
+		}
+		finally {
+			Locale.setDefault(locale);
+		}
+	}
+
+	// the fields as the driver computes them, with a Gregorian calendar in the zone of the calendar given
+	private static LocalDateTime fields(Timestamp timestamp, Calendar calendar) {
+		Calendar fields = new GregorianCalendar(calendar.getTimeZone());
+		fields.setTimeInMillis(timestamp.getTime());
+
+		return LocalDateTime.of(fields.get(Calendar.YEAR), fields.get(Calendar.MONTH) + 1, fields.get(Calendar.DAY_OF_MONTH),
+						fields.get(Calendar.HOUR_OF_DAY), fields.get(Calendar.MINUTE), fields.get(Calendar.SECOND), timestamp.getNanos());
+	}
+
+	// the timestamp of the fields as the driver computes it, with a Gregorian calendar in the zone of the calendar given
+	private static Timestamp timestamp(LocalDateTime fields, Calendar calendar) {
+		Calendar time = new GregorianCalendar(calendar.getTimeZone());
+		time.clear();
+		time.set(fields.getYear(), fields.getMonthValue() - 1, fields.getDayOfMonth(), fields.getHour(), fields.getMinute(), fields.getSecond());
+		Timestamp timestamp = new Timestamp(time.getTimeInMillis());
+		timestamp.setNanos(fields.getNano());
+
+		return timestamp;
 	}
 
 	private static ProxyMethod<ResultSet> atIndexOne(Object value) {

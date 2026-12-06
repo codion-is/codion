@@ -299,8 +299,9 @@ public sealed interface EntityType permits DefaultEntityType {
 	 * Creates a new LocalDateTime based column, associated with this EntityType.
 	 * <p>Note that some drivers convert a LocalDateTime via {@link java.sql.Timestamp}, in the default time zone,
 	 * a value falling into a daylight saving gap in that zone being moved forward, 02:30 on the day clocks go
-	 * from 02:00 to 03:00 being read back as 03:30. Measured on Derby, which does this internally, Db2, MariaDB
-	 * and Oracle drivers before 23, not on H2, HSQLDB, SQLite, PostgreSQL, MySQL, SQL Server or Oracle drivers from 23.
+	 * from 02:00 to 03:00 being read back as 03:30. Measured with MariaDB Connector/J 3.5.6, ojdbc 21.9 and HSQLDB 2.7.2,
+	 * not with MariaDB Connector/J 4.0, ojdbc 23, HSQLDB 2.7.4, H2, SQLite, PostgreSQL, MySQL or SQL Server, nor on
+	 * Derby and Db2, whose timestamps Codion has computed in UTC.
 	 * @param name the column name.
 	 * @return a new LocalDateTime based column.
 	 */

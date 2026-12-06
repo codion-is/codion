@@ -21,12 +21,14 @@ package is.codion.dbms.db2;
 import is.codion.common.db.database.AbstractDatabase;
 import is.codion.common.db.database.ClientInfo;
 import is.codion.common.db.database.GetValue;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
@@ -35,8 +37,12 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TimeZone;
 
 import static java.util.Objects.requireNonNull;
 
@@ -50,6 +56,8 @@ final class Db2Database extends AbstractDatabase {
 	private static final String DEADLOCK_REASON = "2";
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
 	private static final Map<Integer, GetValue<?>> GETTERS = new HashMap<>();
+	private static final SetValue<LocalDateTime> SET_LOCAL_DATE_TIME = new SetLocalDateTime();
+	private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
 
 	static {
 		// the error codes not covered by the sql state defaults
@@ -141,6 +149,16 @@ final class Db2Database extends AbstractDatabase {
 	}
 
 	/**
+	 * A {@link LocalDateTime} is set via {@link Timestamp}, with its fields computed in UTC, which skips no local time,
+	 * where the driver computes them in the JVM's zone, a local date time falling into a daylight saving gap being
+	 * moved forward.
+	 */
+	@Override
+	public SetValue<?> setter(int sqlType) {
+		return sqlType == Types.TIMESTAMP ? SET_LOCAL_DATE_TIME : super.setter(sqlType);
+	}
+
+	/**
 	 * A transaction rolled back, -911, or a statement, -913, is a deadlock when the reason code, the message token, is 2,
 	 * a lock timeout otherwise.
 	 */
@@ -210,13 +228,66 @@ final class Db2Database extends AbstractDatabase {
 		}
 	}
 
+	/**
+	 * The fields of a timestamp computed in UTC, which skips no local time, where in the JVM's zone a local date and
+	 * time the zone skips, in its spring change, becomes the one an hour later.
+	 */
 	private static final class GetLocalDateTime implements GetValue<LocalDateTime> {
 
 		@Override
 		public @Nullable LocalDateTime get(ResultSet resultSet, int index) throws SQLException {
-			Timestamp timestamp = resultSet.getTimestamp(index);
+			Timestamp timestamp = resultSet.getTimestamp(index, utc());
 
-			return timestamp == null ? null : timestamp.toLocalDateTime();
+			return timestamp == null ? null : localDateTime(timestamp);
 		}
+	}
+
+	// the fields of the timestamp computed in UTC, see GetLocalDateTime
+	private static final class SetLocalDateTime implements SetValue<LocalDateTime> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable LocalDateTime value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.TIMESTAMP);
+			}
+			else {
+				statement.setTimestamp(index, timestamp(value), utc());
+			}
+		}
+	}
+
+	// a calendar of its own each time, a calendar being mutable and handed to the driver, a database shared between threads
+	private static Calendar utc() {
+		// Gregorian whatever the locale, where Calendar.getInstance() gives a Thai locale a Buddhist one, its years
+		// counted from 543 BC
+		return new GregorianCalendar(UTC);
+	}
+
+	/**
+	 * The fields of a date and time in a Gregorian calendar, Julian before 1582, as the driver computes the fields of a
+	 * timestamp, where its instant in UTC would have them in the proleptic one, a date before then stored days off.
+	 * @param value the date and time
+	 * @return a timestamp with the fields of the given date and time in UTC
+	 */
+	private static Timestamp timestamp(LocalDateTime value) {
+		Calendar calendar = utc();
+		calendar.clear();
+		calendar.set(value.getYear(), value.getMonthValue() - 1, value.getDayOfMonth(), value.getHour(), value.getMinute(), value.getSecond());
+		Timestamp timestamp = new Timestamp(calendar.getTimeInMillis());
+		timestamp.setNanos(value.getNano());
+
+		return timestamp;
+	}
+
+	/**
+	 * @param timestamp the timestamp
+	 * @return the date and time of the fields of the given timestamp in UTC, see {@link #timestamp(LocalDateTime)}
+	 */
+	private static LocalDateTime localDateTime(Timestamp timestamp) {
+		Calendar calendar = utc();
+		calendar.setTimeInMillis(timestamp.getTime());
+
+		return LocalDateTime.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH),
+						calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND), timestamp.getNanos());
 	}
 }

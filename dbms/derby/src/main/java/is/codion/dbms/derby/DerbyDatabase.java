@@ -36,7 +36,11 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 import java.util.Map;
+import java.util.TimeZone;
 
 import static java.util.Objects.requireNonNull;
 
@@ -58,6 +62,7 @@ final class DerbyDatabase extends AbstractDatabase {
 
 	private static final String JDBC_URL_PREFIX_TCP = "jdbc:derby://";
 	private static final String JDBC_URL_PREFIX_FILE = "jdbc:derby:";
+	private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
 
 	static final String AUTO_INCREMENT_QUERY = "VALUES IDENTITY_VAL_LOCAL()";
 
@@ -113,8 +118,8 @@ final class DerbyDatabase extends AbstractDatabase {
 
 	/**
 	 * Derby does not support java.time, the temporal values are read via {@link Date}, {@link Time} and {@link Timestamp}.
-	 * <p>Note that Derby interprets timestamps in the default time zone, a local date time falling into a daylight
-	 * saving gap being moved forward, whichever way it is set.
+	 * <p>A {@link Timestamp} has its fields computed in UTC, which skips no local time, where in the default time zone a
+	 * local date time falling into a daylight saving gap was moved forward.
 	 */
 	@Override
 	public GetValue<?> getter(int sqlType) {
@@ -219,13 +224,17 @@ final class DerbyDatabase extends AbstractDatabase {
 		}
 	}
 
+	/**
+	 * The fields of a timestamp computed in UTC, which skips no local time, where in the JVM's zone a local date and
+	 * time the zone skips, in its spring change, becomes the one an hour later.
+	 */
 	private static final class GetLocalDateTime implements GetValue<LocalDateTime> {
 
 		@Override
 		public @Nullable LocalDateTime get(ResultSet resultSet, int index) throws SQLException {
-			Timestamp timestamp = resultSet.getTimestamp(index);
+			Timestamp timestamp = resultSet.getTimestamp(index, utc());
 
-			return timestamp == null ? null : timestamp.toLocalDateTime();
+			return timestamp == null ? null : localDateTime(timestamp);
 		}
 	}
 
@@ -245,11 +254,52 @@ final class DerbyDatabase extends AbstractDatabase {
 		}
 	}
 
+	// the fields of the timestamp computed in UTC, see GetLocalDateTime
 	private static final class SetLocalDateTime implements SetValue<LocalDateTime> {
 
 		@Override
 		public void set(PreparedStatement statement, int index, @Nullable LocalDateTime value) throws SQLException {
-			statement.setTimestamp(index, value == null ? null : Timestamp.valueOf(value));
+			if (value == null) {
+				statement.setTimestamp(index, null);
+			}
+			else {
+				statement.setTimestamp(index, timestamp(value), utc());
+			}
 		}
+	}
+
+	// a calendar of its own each time, a calendar being mutable and handed to the driver, a database shared between threads
+	private static Calendar utc() {
+		// Gregorian whatever the locale, where Calendar.getInstance() gives a Thai locale a Buddhist one, its years
+		// counted from 543 BC
+		return new GregorianCalendar(UTC);
+	}
+
+	/**
+	 * The fields of a date and time in a Gregorian calendar, Julian before 1582, as the driver computes the fields of a
+	 * timestamp, where its instant in UTC would have them in the proleptic one, a date before then stored days off.
+	 * @param value the date and time
+	 * @return a timestamp with the fields of the given date and time in UTC
+	 */
+	private static Timestamp timestamp(LocalDateTime value) {
+		Calendar calendar = utc();
+		calendar.clear();
+		calendar.set(value.getYear(), value.getMonthValue() - 1, value.getDayOfMonth(), value.getHour(), value.getMinute(), value.getSecond());
+		Timestamp timestamp = new Timestamp(calendar.getTimeInMillis());
+		timestamp.setNanos(value.getNano());
+
+		return timestamp;
+	}
+
+	/**
+	 * @param timestamp the timestamp
+	 * @return the date and time of the fields of the given timestamp in UTC, see {@link #timestamp(LocalDateTime)}
+	 */
+	private static LocalDateTime localDateTime(Timestamp timestamp) {
+		Calendar calendar = utc();
+		calendar.setTimeInMillis(timestamp.getTime());
+
+		return LocalDateTime.of(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH),
+						calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND), timestamp.getNanos());
 	}
 }
