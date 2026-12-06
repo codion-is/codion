@@ -177,6 +177,7 @@ include::{dir-source}/is/codion/manual/framework/domain/DomainModelDemo.java[tag
 |LocalTime|java.sql.Types.TIME
 |OffsetTime|java.sql.Types.TIME_WITH_TIMEZONE
 |OffsetDateTime|java.sql.Types.TIMESTAMP_WITH_TIMEZONE
+|Instant|java.sql.Types.TIMESTAMP_WITH_TIMEZONE, as an OffsetDateTime in UTC
 |java.util.Date|java.sql.Types.DATE
 |java.sql.Time|java.sql.Types.TIME
 |java.sql.Date|java.sql.Types.DATE
@@ -186,6 +187,107 @@ include::{dir-source}/is/codion/manual/framework/domain/DomainModelDemo.java[tag
 |Character|java.sql.Types.CHAR
 |byte[]|java.sql.Types.BLOB
 |===
+
+[#_dates_times_and_time_zones]
+== Dates, times and time zones
+
+Each temporal type means something of its own, the one to use depending on what a value records.
+
+*LocalDate*, *LocalTime* and *LocalDateTime*::
+A reading of a calendar and a clock, in no zone, which Codion never converts, reading, writing, sending or showing it.
+Right for a birthday, opening hours or the date of a field visit in the field's own time. Wrong for when something
+happened across zones: values typed by clients in different zones, or written by a database's current timestamp in a
+session's zone, do not compare.
+
+*Instant*::
+A moment, see {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/EntityType.html#instantColumn(java.lang.String)[EntityType.instantColumn()],
+read and written as an *OffsetDateTime* in UTC by a converter of its own.
+
+*OffsetDateTime*::
+A moment and the offset it was recorded with, kept as the database returns it. Whether the offset survives depends on
+the column's type, see below. Where it does not, an *Instant* is the honest type, and an application wanting the
+offset keeps it in a column of its own.
+
+A future event in a zone, a meeting next March in Berlin, is a *LocalDateTime* and a column holding the zone's id, the
+moment computed when needed, since the zone's rules may change before then.
+
+=== The display zone
+
+Everything shown, a table cell, a field, a filter, a copy or an export, shows an *OffsetDateTime* or an *Instant* in
+one zone, the JVM's. An *OffsetDateTime* whose date time pattern shows an offset, `X`, `x`, `O` or `Z`, is shown in its
+own offset instead, what the clock said where it was recorded.
+
+A value typed without an offset is a date and time in the display zone:
+
+* an edit keeps the offset of the value being edited, which the field can not show, only its instant changing
+* a time the zone skips, 02:30 on the day clocks go from 02:00 to 03:00, is refused
+* a time in the hour the zone repeats is the earlier of the two, unless the value being edited is in such an hour, the
+second then reading back as itself
+
+A condition compares a value as it is displayed: with a pattern to the minute a value matches the minute shown, and with
+a pattern showing the date alone the display zone's day, 23 or 25 hours on the days of a change.
+
+=== What each database keeps
+
+[cols="1,1,2,2"]
+|===
+|Database|Without a zone|With a zone|An OffsetDateTime read back
+
+|H2, HSQLDB|timestamp|timestamp with time zone|as written
+|Oracle|timestamp|timestamp with time zone|as written
+|Oracle||timestamp with local time zone|the instant, in the session's zone
+|SQL Server|datetime2|datetimeoffset|as written
+|PostgreSQL|timestamp|timestamptz|the instant, in UTC
+|MySQL|datetime|timestamp|the instant, in UTC
+|MariaDB|datetime|timestamp|the instant, in the zone of the JVM reading it
+|Derby, Db2|timestamp|none, a timestamp holding the instant in UTC|the instant, in UTC
+|SQLite|text|text|the instant, in UTC, see below
+|===
+
+The domain generator maps a type holding the instant alone to an *Instant*, one keeping the offset to an
+*OffsetDateTime* and one without a zone to a *LocalDateTime*.
+{url-javadoc}{framework-domain-test}/is/codion/framework/domain/test/DomainTest.html[DomainTest] fails a column of the
+wrong kind, an *OffsetDateTime* or an *Instant* of a type without a zone and a *LocalDateTime* of a type with one, on a
+database with types of both kinds, a column which passes its tests in one zone and is wrong across zones.
+
+Optimistic locking and *DomainTest* compare an *OffsetDateTime* by its instant, a database keeping the instant alone
+returning it in an offset of its own.
+
+=== The database's current timestamp
+
+A database's current timestamp, `current_timestamp` or its own function, into a column without a zone records the wall
+clock of:
+
+[cols="2,3"]
+|===
+|Whose|Databases
+
+|The session's zone, which the driver takes from the JVM opening the connection|H2, HSQLDB, Derby, PostgreSQL, Oracle
+|The database server's|SQL Server, Db2
+|UTC|MySQL and MariaDB in the session Codion gives them, SQLite
+|===
+
+So through a server a column defaulting to the current timestamp records the server JVM's wall clock on five databases,
+and through a local connection each client's own, the values then not comparing. Into a column with a zone the
+instant is right on every database.
+
+=== MySQL and MariaDB
+
+With their drivers' defaults, an *OffsetDateTime* is sent as the writing JVM's wall clock and read in the reading JVM's
+zone, hours off across zones and an hour off in the hour a zone repeats. Their modules therefore add a session in UTC to
+the URL, `connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`, MariaDB's preceded by
+`preserveInstants=true`, unless the URL names a zone setting. On a server in another zone a `timestamp` read as a
+*LocalDateTime* then reads UTC's wall clock, values written before shifted by the server's offset, and `now()` into a
+`datetime` writes UTC's wall clock. Naming a zone setting in the URL, `connectionTimeZone=LOCAL` for example, keeps the
+driver's defaults.
+
+=== SQLite
+
+SQLite stores a date and time as text and compares it as text, which orders as the instants do within one offset only.
+An *OffsetDateTime* is therefore written in UTC, its offset lost, as on PostgreSQL. `SQLiteDatabaseFactory.KEEP_OFFSETS`
+keeps it, for a database mirroring one which keeps it, conditions and ordering then right within one offset only, and a
+zone with daylight saving writes two: in the hour after New York's autumn change `01:15 -05:00` orders before
+`01:30 -04:00`, though 45 minutes later.
 
 [#_foreign_keys]
 == Foreign keys

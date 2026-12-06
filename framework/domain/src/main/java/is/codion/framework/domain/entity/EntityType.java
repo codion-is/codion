@@ -305,6 +305,11 @@ public sealed interface EntityType permits DefaultEntityType {
 
 	/**
 	 * Creates a new LocalDateTime based column, associated with this EntityType.
+	 * <p>A date and time in no zone, never converted, for a type without one, {@code timestamp}, {@code datetime} or
+	 * {@code datetime2}: values typed in different zones, or written by a database's current timestamp in a session's
+	 * zone, do not compare, see {@link #instantColumn(String)}. Of a type with a zone, most databases convert it through
+	 * the session's zone, reading or comparing it differently in another, PostgreSQL failing to read it at all, which
+	 * {@code DomainTest} fails.
 	 * <p>Note that some drivers convert a LocalDateTime via {@link java.sql.Timestamp}, in the default time zone,
 	 * a value falling into a daylight saving gap in that zone being moved forward, 02:30 on the day clocks go
 	 * from 02:00 to 03:00 being read back as 03:30. Measured with MariaDB Connector/J 3.5.6, ojdbc 21.9 and HSQLDB 2.7.2,
@@ -317,6 +322,14 @@ public sealed interface EntityType permits DefaultEntityType {
 
 	/**
 	 * Creates a new OffsetDateTime based column, associated with this EntityType.
+	 * <p>An instant and the offset it was recorded with, kept as the database returns it, for a type with a zone:
+	 * {@code timestamp with time zone} and {@code datetimeoffset} keep the offset, PostgreSQL's {@code timestamptz},
+	 * Oracle's {@code timestamp with local time zone} and MySQL's and MariaDB's {@code timestamp} the instant alone,
+	 * for which {@link #instantColumn(String)} is the honest type. On Derby and Db2, which have no such type, it is
+	 * kept in a {@code timestamp} as its instant in UTC, and on SQLite as text in UTC unless configured to keep the
+	 * offset. Of a type without a zone, most databases lose its offset or convert it, reading it hours off across zones,
+	 * Oracle and SQL Server failing to read it at all, which {@code DomainTest} fails. It is shown in the zone of the JVM
+	 * showing it, unless its pattern shows an offset.
 	 * @param name the column name.
 	 * @return a new OffsetDateTime based column.
 	 */
