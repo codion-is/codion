@@ -400,6 +400,8 @@ public interface Database extends ConnectionFactory {
 	 * Returns a {@link Database} instance based on the currently configured JDBC URL ({@link Database#URL}).
 	 * Subsequent changes to {@link Database#URL} will cause an exception to be thrown
 	 * unless {@link #URL_SCOPED_INSTANCE} is enabled, then a new instance is created and returned.
+	 * The URL is compared with the one the instance was created from, not its {@link #url()}, which the
+	 * database implementation may have added parameters to.
 	 * @return a Database instance based on the current jdbc url
 	 * @throws IllegalStateException in case an unsupported database type is specified
 	 * @throws RuntimeException in case of an exception occurring while instantiating the database implementation

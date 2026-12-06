@@ -44,6 +44,31 @@ public class MySQLDatabaseTest {
 	}
 
 	@Test
+	void utcSession() {
+		// an instant sent and read as UTC, the session's zone UTC, unless the url names a zone setting
+		String utcSession = "connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
+		assertEquals("jdbc:mysql://host:1234/db?" + utcSession, new MySQLDatabase("jdbc:mysql://host:1234/db").url());
+		assertEquals("jdbc:mysql://host:1234/db?" + utcSession, new MySQLDatabase("jdbc:mysql://host:1234/db?").url());
+		assertEquals("jdbc:mysql://host:1234/db?useSSL=false&" + utcSession,
+						new MySQLDatabase("jdbc:mysql://host:1234/db?useSSL=false").url());
+		assertEquals("jdbc:mysql://host:1234/db?useSSL=false&" + utcSession,
+						new MySQLDatabase("jdbc:mysql://host:1234/db?useSSL=false&").url());
+		for (String url : new String[] {
+						"jdbc:mysql://host/db?connectionTimeZone=SERVER",
+						"jdbc:mysql://host/db?useSSL=false&serverTimezone=Europe/Berlin",
+						"jdbc:mysql://host/db?forceConnectionTimeZoneToSession=false",
+						"jdbc:mysql://host/db?preserveInstants=false",
+						"jdbc:mysql://host/db?sessionVariables=time_zone='+01:00'",
+						"jdbc:mysql://host/db?ConnectionTimeZone=LOCAL"}) {
+			assertEquals(url, new MySQLDatabase(url).url());
+		}
+		// a database named for zones names no setting
+		MySQLDatabase timezones = new MySQLDatabase("jdbc:mysql://host/timezones");
+		assertEquals("jdbc:mysql://host/timezones?" + utcSession, timezones.url());
+		assertEquals("timezones", timezones.name());
+	}
+
+	@Test
 	void name() {
 		MySQLDatabase database = new MySQLDatabase("jdbc:mysql://host.com:1234/dbname");
 		assertEquals("dbname", database.name());

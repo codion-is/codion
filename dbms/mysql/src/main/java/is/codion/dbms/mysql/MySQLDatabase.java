@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -76,8 +77,12 @@ final class MySQLDatabase extends AbstractDatabase {
 
 	static final String AUTO_INCREMENT_QUERY = "SELECT LAST_INSERT_ID() FROM DUAL";
 
+	// An instant sent and read as UTC, in a session in UTC, every instant as written whatever the zones of the JVMs and
+	// of the server, where the driver's defaults send it as the JVM's wall clock and read it in the reading JVM's zone
+	private static final String UTC_SESSION = "connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
+
 	MySQLDatabase(String url) {
-		super(url);
+		super(utcSession(url));
 	}
 
 	@Override
@@ -143,5 +148,22 @@ final class MySQLDatabase extends AbstractDatabase {
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * @param url the url
+	 * @return the url with a session in UTC added, unless its parameters name a zone setting, which are then left as they are
+	 */
+	private static String utcSession(String url) {
+		int parameters = url.indexOf('?');
+		String named = parameters < 0 ? "" : url.substring(parameters + 1).toLowerCase(Locale.ROOT);
+		if (named.contains("timezone") || named.contains("time_zone") || named.contains("preserveinstants")) {
+			return url;
+		}
+		if (parameters < 0) {
+			return url + "?" + UTC_SESSION;
+		}
+
+		return url + (url.endsWith("?") || url.endsWith("&") ? "" : "&") + UTC_SESSION;
 	}
 }

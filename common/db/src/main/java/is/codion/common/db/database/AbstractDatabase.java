@@ -94,6 +94,8 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	private static @Nullable Database instance;
+	// the url the instance was created from, which its url() may add parameters to
+	private static @Nullable String instanceUrl;
 
 	private final Map<String, ConnectionPoolWrapper> connectionPools = new HashMap<>();
 	private final int validityCheckTimeout = CONNECTION_VALIDITY_CHECK_TIMEOUT.getOrThrow();
@@ -329,6 +331,7 @@ public abstract class AbstractDatabase implements Database {
 		synchronized (AbstractDatabase.class) {
 			if (AbstractDatabase.instance == this) {
 				AbstractDatabase.instance = null;
+				AbstractDatabase.instanceUrl = null;
 			}
 			try {
 				closeConnectionPools();
@@ -446,13 +449,15 @@ public abstract class AbstractDatabase implements Database {
 			synchronized (AbstractDatabase.class) {
 				if (AbstractDatabase.instance == null) {
 					AbstractDatabase.instance = DatabaseFactory.instance().create(databaseUrl);
+					AbstractDatabase.instanceUrl = databaseUrl;
 				}
-				else if (!databaseUrl.equals(AbstractDatabase.instance.url())) {
+				else if (!databaseUrl.equals(AbstractDatabase.instanceUrl)) {
 					if (!URL_SCOPED_INSTANCE.getOrThrow()) {
-						throw new DatabaseException("Database URL conflict: Cannot change from '" + AbstractDatabase.instance.url() +
+						throw new DatabaseException("Database URL conflict: Cannot change from '" + AbstractDatabase.instanceUrl +
 										"' to '" + databaseUrl + "'. Enable 'codion.db.urlScopedInstance' to allow multiple database URLs.");
 					}
 					AbstractDatabase.instance = cleanupAndCreateInstance(databaseUrl, AbstractDatabase.instance);
+					AbstractDatabase.instanceUrl = databaseUrl;
 				}
 
 				return AbstractDatabase.instance;

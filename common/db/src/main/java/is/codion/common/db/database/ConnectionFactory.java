@@ -29,7 +29,8 @@ import java.sql.Connection;
 public interface ConnectionFactory {
 
 	/**
-	 * Returns the jdbc database url for this connection factory.
+	 * Returns the jdbc database url for this connection factory, the one connections are made with, which a database
+	 * implementation may add parameters to, MySQL and MariaDB a session in UTC for example.
 	 * @return the jdbc database url for this connection factory.
 	 */
 	String url();

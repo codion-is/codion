@@ -44,6 +44,31 @@ public class MariaDBDatabaseTest {
 	}
 
 	@Test
+	void utcSession() {
+		// an instant sent and read as UTC, the session's zone UTC, unless the url names a zone setting
+		String utcSession = "preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
+		assertEquals("jdbc:mariadb://host:1234/db?" + utcSession, new MariaDBDatabase("jdbc:mariadb://host:1234/db").url());
+		assertEquals("jdbc:mariadb://host:1234/db?" + utcSession, new MariaDBDatabase("jdbc:mariadb://host:1234/db?").url());
+		assertEquals("jdbc:mariadb://host:1234/db?useSsl=false&" + utcSession,
+						new MariaDBDatabase("jdbc:mariadb://host:1234/db?useSsl=false").url());
+		assertEquals("jdbc:mariadb://host:1234/db?useSsl=false&" + utcSession,
+						new MariaDBDatabase("jdbc:mariadb://host:1234/db?useSsl=false&").url());
+		for (String url : new String[] {
+						"jdbc:mariadb://host/db?connectionTimeZone=SERVER",
+						"jdbc:mariadb://host/db?useSsl=false&timezone=UTC",
+						"jdbc:mariadb://host/db?forceConnectionTimeZoneToSession=false",
+						"jdbc:mariadb://host/db?preserveInstants=false",
+						"jdbc:mariadb://host/db?sessionVariables=time_zone='+01:00'",
+						"jdbc:mariadb://host/db?ConnectionTimeZone=LOCAL"}) {
+			assertEquals(url, new MariaDBDatabase(url).url());
+		}
+		// a database named for zones names no setting
+		MariaDBDatabase timezones = new MariaDBDatabase("jdbc:mariadb://host/timezones");
+		assertEquals("jdbc:mariadb://host/timezones?" + utcSession, timezones.url());
+		assertEquals("timezones", timezones.name());
+	}
+
+	@Test
 	void name() {
 		MariaDBDatabase database = new MariaDBDatabase("jdbc:mariadb://host.com:1234/dbname");
 		assertEquals("dbname", database.name());
