@@ -24,6 +24,7 @@ Codion Change Log
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
 - FilterTableCellRenderer bug fixed, an OffsetDateTime is now shown in the JVM's zone by default, as TemporalField shows it, where it was shown in its own offset.
+- TemporalField bug fixed, an OffsetDateTime typed without an offset now keeps the offset of the value being edited, the instant being what was typed, where it took the JVM's offset, a value recorded in another offset modified by being retyped as it was. A local time the zone skips is now refused, where it was moved forward, and the second of an hour the zone repeats now reads back as itself, where it read back as the first.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.

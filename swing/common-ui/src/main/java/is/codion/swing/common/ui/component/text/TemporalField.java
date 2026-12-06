@@ -49,6 +49,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -69,6 +71,12 @@ import static java.util.ResourceBundle.getBundle;
  * A JFormattedTextField for Temporal types.
  * <p>
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
+ * <p>
+ * An {@link OffsetDateTime} is shown in the JVM's zone, unless the pattern shows an offset, see
+ * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId)}.
+ * Typed without an offset, it is a local date and time in that zone, one the zone skips refused, and is
+ * brought to the offset of the value last set, the one being edited, which the field can not show, a new value
+ * getting the offset of the zone. In the hour a zone repeats, the value being edited reads back as itself.
  * @param <T> the temporal type
  * @see #builder()
  */
@@ -129,6 +137,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private final @Nullable ImageIcon calendarIcon;
 	private final ControlMap controlMap;
 
+	// the value last set, the one being edited
+	private @Nullable Temporal edited;
+
 	private TemporalField(DefaultBuilder<T> builder) {
 		super(createFormatter(builder.mask));
 		setToolTipText(builder.dateTimePattern);
@@ -185,6 +196,11 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 */
 	public @Nullable T get() {
 		try {
+			if (dateTimeParser instanceof OffsetDateTimeParser) {
+				return (T) ((OffsetDateTimeParser) dateTimeParser).parse(getText(), formatter,
+								edited instanceof OffsetDateTime ? (OffsetDateTime) edited : null);
+			}
+
 			return dateTimeParser.parse(getText(), formatter);
 		}
 		catch (DateTimeParseException e) {
@@ -197,6 +213,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 * @param temporal the temporal value to set
 	 */
 	public void set(@Nullable Temporal temporal) {
+		edited = temporal;
 		setText(temporal == null ? "" : formatter.format(temporal));
 	}
 
@@ -583,18 +600,33 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		public OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter) {
+			return parse(text, formatter, null);
+		}
+
+		/**
+		 * Text without an offset is a local date and time in the zone of the formatter, the system default if it has none,
+		 * one the zone skips refused. In the hour a zone repeats, the offset the edited value has in the zone is preferred,
+		 * so that the second one reads back as itself, and the value is brought to the offset of the edited value,
+		 * which the text could not show.
+		 */
+		private OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited) {
 			try {
 				return OffsetDateTime.parse(text, formatter);
 			}
 			catch (DateTimeException e) {
-				//assuming 'Unable to obtain OffsetDateTime from TemporalAccessor', let's fall back
-				//to LocalDateTime with the zone from the formatter or system default if none is specified
+				//assuming 'Unable to obtain OffsetDateTime from TemporalAccessor', the text has no offset
 				ZoneId zone = formatter.getZone();
 				if (zone == null) {
 					zone = ZoneId.systemDefault();
 				}
+				LocalDateTime localDateTime = LocalDateTime.parse(text, formatter);
+				if (zone.getRules().getValidOffsets(localDateTime).isEmpty()) {
+					throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
+				}
+				ZoneOffset preferred = edited == null ? null : edited.atZoneSameInstant(zone).getOffset();
+				OffsetDateTime offsetDateTime = ZonedDateTime.ofLocal(localDateTime, zone, preferred).toOffsetDateTime();
 
-				return LocalDateTime.parse(text, formatter).atZone(zone).toOffsetDateTime();
+				return edited == null ? offsetDateTime : offsetDateTime.withOffsetSameInstant(edited.getOffset());
 			}
 		}
 	}
