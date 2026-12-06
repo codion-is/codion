@@ -55,6 +55,7 @@ import java.util.UUID;
 
 import static is.codion.common.db.exception.Operation.*;
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class SQLiteDatabaseTest {
@@ -288,8 +289,8 @@ public class SQLiteDatabaseTest {
 
 	@Test
 	void offsetValuesWrittenToTheMicrosecond(@TempDir Path directory) throws SQLException {
-		// what is past the microsecond left out, as with the local values
-		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		// what is past the microsecond left out, as with the local values, the offsets kept
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"), null, emptyList(), true);
 		OffsetDateTime dateTime = OffsetDateTime.of(2026, 11, 4, 7, 0, 15, 123_456_789, ZoneOffset.ofHours(1));
 		OffsetTime time = OffsetTime.of(7, 0, 15, 999_999_999, ZoneOffset.UTC);
 		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
@@ -321,8 +322,8 @@ public class SQLiteDatabaseTest {
 
 	@Test
 	void offsetValuesOrderedWithinAnOffset(@TempDir Path directory) throws SQLException {
-		// text compared as text, each value of an offset written in the same format, orders as the values do
-		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		// text compared as text, each value of an offset written in the same format, orders as the values do, the offsets kept
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"), null, emptyList(), true);
 		List<OffsetDateTime> values = new ArrayList<>();
 		for (ZoneOffset offset : asList(ZoneOffset.UTC, ZoneOffset.ofHours(1))) {
 			values.add(OffsetDateTime.of(2026, 1, 15, 3, 0, 0, 0, offset));
@@ -354,6 +355,71 @@ public class SQLiteDatabaseTest {
 					}
 				}
 			}
+		}
+	}
+
+	@Test
+	void offsetDateTimesWrittenInUTC(@TempDir Path directory) throws SQLException {
+		// by default, in UTC, so that values of different offsets compare and order as the instants do
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("device.db"));
+		List<OffsetDateTime> values = asList(
+						OffsetDateTime.parse("2026-11-01T01:30-04:00"),// 05:30 UTC, before New York's autumn change
+						OffsetDateTime.parse("2026-11-01T01:15-05:00"),// 06:15 UTC, after it
+						OffsetDateTime.parse("2026-11-01T12:00+09:00"),// 03:00 UTC
+						OffsetDateTime.parse("2026-11-01T05:30Z"));// the first, in another offset
+		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("create table reading (id integer primary key, taken text)");
+			try (PreparedStatement insert = connection.prepareStatement("insert into reading (id, taken) values (?, ?)")) {
+				for (int id = 0; id < values.size(); id++) {
+					insert.setInt(1, id);
+					set(database, insert, 2, Types.TIMESTAMP_WITH_TIMEZONE, values.get(id));
+					insert.executeUpdate();
+				}
+			}
+			// as SQLite's functions write UTC, read back as the same instants, in UTC
+			try (ResultSet resultSet = statement.executeQuery("select taken from reading order by id")) {
+				resultSet.next();
+				assertEquals("2026-11-01 05:30:00", resultSet.getString(1));
+				assertEquals(OffsetDateTime.parse("2026-11-01T05:30Z"), database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 1));
+			}
+			assertEquals(asList(2, 0, 3, 1), ids(statement, "select id from reading order by taken, id"));
+			try (PreparedStatement select = connection.prepareStatement("select count(*) from reading where taken = ?")) {
+				// an operand in another offset finding the instant
+				set(database, select, 1, Types.TIMESTAMP_WITH_TIMEZONE, OffsetDateTime.parse("2026-11-01T14:30+09:00"));
+				try (ResultSet resultSet = select.executeQuery()) {
+					resultSet.next();
+					assertEquals(2, resultSet.getInt(1));
+				}
+			}
+			try (PreparedStatement select = connection.prepareStatement("select count(*) from reading where taken < ?")) {
+				set(database, select, 1, Types.TIMESTAMP_WITH_TIMEZONE, values.get(1));
+				try (ResultSet resultSet = select.executeQuery()) {
+					resultSet.next();
+					assertEquals(3, resultSet.getInt(1));
+				}
+			}
+		}
+	}
+
+	@Test
+	void keepOffsets(@TempDir Path directory) throws SQLException {
+		try {
+			SQLiteDatabaseFactory.KEEP_OFFSETS.set(true);
+			SQLiteDatabase database = (SQLiteDatabase) SQLiteDatabaseFactory.database("jdbc:sqlite:" + directory.resolve("device.db"), null);
+			try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+				statement.execute("create table reading (id integer primary key, taken text)");
+				try (PreparedStatement insert = connection.prepareStatement("insert into reading (id, taken) values (1, ?)")) {
+					set(database, insert, 1, Types.TIMESTAMP_WITH_TIMEZONE, OffsetDateTime.parse("2026-11-01T01:15-05:00"));
+					insert.executeUpdate();
+				}
+				try (ResultSet resultSet = statement.executeQuery("select taken from reading")) {
+					resultSet.next();
+					assertEquals("2026-11-01 01:15:00-05:00", resultSet.getString(1));
+				}
+			}
+		}
+		finally {
+			SQLiteDatabaseFactory.KEEP_OFFSETS.set(false);
 		}
 	}
 
@@ -559,7 +625,7 @@ public class SQLiteDatabaseTest {
 		}
 		assertThrows(IllegalStateException.class, () -> new SQLiteDatabase(url, "fieldbook").createConnection());
 		// and with init scripts, which run on a connection
-		assertThrows(IllegalStateException.class, () -> new SQLiteDatabase(url, "fieldbook", asList("classpath:init_scripts/schema.sql")));
+		assertThrows(IllegalStateException.class, () -> new SQLiteDatabase(url, "fieldbook", asList("classpath:init_scripts/schema.sql"), false));
 		// without schemas the mode is the application's to choose
 		try (Connection connection = new SQLiteDatabase(url).createConnection(); Statement statement = connection.createStatement()) {
 			assertEquals("wal", pragma(statement, "journal_mode"));

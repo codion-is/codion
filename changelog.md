@@ -96,6 +96,7 @@ Codion Change Log
 ### is.codion.dbms.sqlite
 - SQLiteDatabase bug fixed, an OffsetDateTime or OffsetTime without an offset, as SQLite's date and time functions write them, current_timestamp and current_time for example, now read as UTC, as those functions mean it, where reading one failed the whole select.
 - SQLiteDatabase bug fixed, an OffsetDateTime or OffsetTime is now written in SQLite's own format followed by its offset, none for UTC, as SQLite's functions write it, where the driver stored its ISO text, which leaves out zero seconds and has Z for UTC, values of one offset not ordering as they do, 03:00Z after 03:00:30Z, in an order by or a comparison. Values written before keep their text, read as before.
+- SQLiteDatabase bug fixed, an OffsetDateTime is now written in UTC by default, its text comparing and ordering as the instants do, where written in its own offset its text compared as text across offsets, a condition with an operand in another offset not finding the row and an order or range across offsets wrong; its offset is lost, as on PostgreSQL, SQLiteDatabaseFactory.KEEP_OFFSETS added to keep it.
 ### is.codion.dbms.sqlserver
 - SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
 

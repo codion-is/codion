@@ -44,6 +44,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneOffset;
 import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -106,6 +107,9 @@ final class SQLiteDatabase extends AbstractDatabase {
 					dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS));
 	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetTemporal<>(Types.TIMESTAMP_WITH_TIMEZONE,
 					OFFSET_DATE_TIME_TEXT, dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS));
+	// in UTC, every value then written in one offset, the text of each ordering as the instants do
+	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME_UTC = new SetTemporal<>(Types.TIMESTAMP_WITH_TIMEZONE,
+					OFFSET_DATE_TIME_TEXT, dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS).withOffsetSameInstant(ZoneOffset.UTC));
 	private static final SetValue<OffsetTime> SET_OFFSET_TIME = new SetTemporal<>(Types.TIME_WITH_TIMEZONE,
 					OFFSET_TIME_TEXT, time -> time.truncatedTo(ChronoUnit.MICROS));
 	private static final GetValue<LocalDate> GET_LOCAL_DATE = new GetLocalDate();
@@ -144,18 +148,20 @@ final class SQLiteDatabase extends AbstractDatabase {
 	private static final Pattern SCHEMA_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
 	private final List<Schema> schemas;
+	private final boolean keepOffsets;
 
 	SQLiteDatabase(String url) {
 		this(url, null);
 	}
 
 	SQLiteDatabase(String url, @Nullable String schemas) {
-		this(url, schemas, emptyList());
+		this(url, schemas, emptyList(), false);
 	}
 
-	SQLiteDatabase(String url, @Nullable String schemas, List<String> initScripts) {
+	SQLiteDatabase(String url, @Nullable String schemas, List<String> initScripts, boolean keepOffsets) {
 		super(url);
 		this.schemas = schemas(url, schemas);
+		this.keepOffsets = keepOffsets;
 		// refused before the database is opened, a file not created then
 		List<String> scriptPaths = SQLiteInitScripts.sanitized(initScripts);
 		if (!scriptPaths.isEmpty()) {
@@ -236,7 +242,8 @@ final class SQLiteDatabase extends AbstractDatabase {
 	 * {@link OffsetDateTime} and {@link OffsetTime} values are written in the same format followed by their offset,
 	 * {@code +HH:MM}, which SQLite's functions understand, and none for UTC, as those functions write it, so that values
 	 * of one offset order as they do, where their ISO text, which the driver stores, leaves out zero seconds and has
-	 * {@code Z} for UTC, sorting after digits. Values of different offsets do not compare as text.
+	 * {@code Z} for UTC, sorting after digits. Values of different offsets do not compare as text, so an
+	 * {@link OffsetDateTime} is written in UTC, its offset lost, unless {@link SQLiteDatabaseFactory#KEEP_OFFSETS}.
 	 * <p>
 	 * A time is written to the microsecond, what is past it left out, offset values included: a column of SQLite's has no
 	 * precision, so that a value would otherwise be stored with every digit it has, nine from a clock counting
@@ -253,7 +260,7 @@ final class SQLiteDatabase extends AbstractDatabase {
 			case Types.TIMESTAMP:
 				return SET_LOCAL_DATE_TIME;
 			case Types.TIMESTAMP_WITH_TIMEZONE:
-				return SET_OFFSET_DATE_TIME;
+				return keepOffsets ? SET_OFFSET_DATE_TIME : SET_OFFSET_DATE_TIME_UTC;
 			case Types.TIME_WITH_TIMEZONE:
 				return SET_OFFSET_TIME;
 			default:

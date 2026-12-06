@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import java.sql.Connection;
 import java.sql.SQLException;
 
+import static is.codion.common.utilities.Configuration.booleanValue;
 import static is.codion.common.utilities.Configuration.stringValue;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
@@ -94,8 +95,9 @@ import static java.util.Objects.requireNonNull;
  * A date or time is stored as text, a column of SQLite's having no such type: {@code LocalDate}, {@code LocalTime} and
  * {@code LocalDateTime} values in SQLite's own format, as its date and time functions write them, {@code yyyy-MM-dd},
  * {@code HH:mm:ss} and {@code yyyy-MM-dd HH:mm:ss}, a fraction of a second following where there is one, which a script
- * writes its literals in, for conditions to compare them, and {@code OffsetDateTime} and {@code OffsetTime} values as
- * their ISO text. A time is written to the microsecond, what is past it left out, where a column without a precision
+ * writes its literals in, for conditions to compare them, and {@code OffsetDateTime} and {@code OffsetTime} values in
+ * the same format followed by their offset, none for UTC, an {@code OffsetDateTime} written in UTC unless
+ * {@link #KEEP_OFFSETS}. A time is written to the microsecond, what is past it left out, where a column without a precision
  * would keep every digit a value has, nine from a clock counting nanoseconds, a database with a precision, a server
  * the database is synced with say, keeping six by default, the two then differing. A value written to a database
  * keeping fewer digits still, a time without a fraction for example, is the application's to shorten.
@@ -124,6 +126,22 @@ public final class SQLiteDatabaseFactory implements DatabaseFactory {
 	 */
 	public static final PropertyValue<String> SCHEMAS = stringValue("is.codion.dbms.sqlite.SQLiteDatabaseFactory.schemas");
 
+	/**
+	 * Specifies whether an {@link java.time.OffsetDateTime} is written in its own offset, rather than in UTC.
+	 * <p>
+	 * SQLite stores it as text and compares it as text, which orders as the instants do within one offset only, so by
+	 * default it is written in UTC, comparing and ordering as the instants do, its offset lost, read back in UTC, as on a
+	 * database keeping the instant alone, PostgreSQL for example. Keeping the offset suits a database mirroring one which
+	 * keeps it, at the cost of conditions and ordering across offsets, a zone's change included: in the hour after New
+	 * York's autumn change, {@code 01:15 -05:00} orders before {@code 01:30 -04:00}, though 45 minutes later.
+	 * Text written either way is read as written.
+	 * <ul>
+	 * <li>Value type: Boolean
+	 * <li>Default value: false
+	 * </ul>
+	 */
+	public static final PropertyValue<Boolean> KEEP_OFFSETS = booleanValue("is.codion.dbms.sqlite.SQLiteDatabaseFactory.keepOffsets", false);
+
 	private static final String DRIVER_PACKAGE = "org.sqlite";
 
 	@Override
@@ -133,12 +151,12 @@ public final class SQLiteDatabaseFactory implements DatabaseFactory {
 
 	@Override
 	public Database create(String url) {
-		return new SQLiteDatabase(url, SCHEMAS.get(), Text.parseCSV(Database.INIT_SCRIPTS.get()));
+		return new SQLiteDatabase(url, SCHEMAS.get(), Text.parseCSV(Database.INIT_SCRIPTS.get()), KEEP_OFFSETS.getOrThrow());
 	}
 
 	/**
 	 * Creates a SQLite Database instance with the given schemas and init scripts, rather than those of {@link #SCHEMAS}
-	 * and {@link Database#INIT_SCRIPTS}, which {@link #create(String)} takes.
+	 * and {@link Database#INIT_SCRIPTS}, which {@link #create(String)} takes, {@link #KEEP_OFFSETS} taken as it does.
 	 * @param url the jdbc url
 	 * @param schemas the schemas attached to every connection, as {@link #SCHEMAS} takes them, null for none
 	 * @param initScripts the init scripts, each run once in the database's life, see {@link Database#INIT_SCRIPTS}
@@ -147,7 +165,7 @@ public final class SQLiteDatabaseFactory implements DatabaseFactory {
 	 * file, in memory or temporary
 	 */
 	public static Database database(String url, @Nullable String schemas, String... initScripts) {
-		return new SQLiteDatabase(requireNonNull(url), schemas, asList(requireNonNull(initScripts)));
+		return new SQLiteDatabase(requireNonNull(url), schemas, asList(requireNonNull(initScripts)), KEEP_OFFSETS.getOrThrow());
 	}
 
 	/**

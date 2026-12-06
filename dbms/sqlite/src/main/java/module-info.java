@@ -20,7 +20,8 @@
  * {@link is.codion.common.db.database.DatabaseFactory} implementation for SQLite.
  * <p>
  * {@link is.codion.dbms.sqlite.SQLiteDatabaseFactory}, its schemas attached to every connection configured by
- * {@link is.codion.dbms.sqlite.SQLiteDatabaseFactory#SCHEMAS}
+ * {@link is.codion.dbms.sqlite.SQLiteDatabaseFactory#SCHEMAS}, and whether an offset date and time keeps its offset by
+ * {@link is.codion.dbms.sqlite.SQLiteDatabaseFactory#KEEP_OFFSETS}
  * @provides is.codion.common.db.database.DatabaseFactory
  */
 @org.jspecify.annotations.NullMarked

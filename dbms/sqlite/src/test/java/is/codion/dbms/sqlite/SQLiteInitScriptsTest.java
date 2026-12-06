@@ -101,7 +101,7 @@ public final class SQLiteInitScriptsTest {
 		// a script path refused before the database is opened
 		Path other = directory.resolve("other");
 		Files.createDirectories(other);
-		assertThrows(SecurityException.class, () -> new SQLiteDatabase(url(other), "fieldbook, sync", singletonList("x.sql';drop")));
+		assertThrows(SecurityException.class, () -> new SQLiteDatabase(url(other), "fieldbook, sync", singletonList("x.sql';drop"), false));
 		assertFalse(Files.exists(other.resolve("device.db")));
 	}
 
@@ -263,7 +263,7 @@ public final class SQLiteInitScriptsTest {
 			paths.add(path(script));
 		}
 
-		return new SQLiteDatabase(url, "fieldbook, sync", paths);
+		return new SQLiteDatabase(url, "fieldbook, sync", paths, false);
 	}
 
 	private static List<String> recorded(Database database) throws SQLException {
