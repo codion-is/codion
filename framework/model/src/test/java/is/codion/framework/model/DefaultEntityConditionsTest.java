@@ -41,6 +41,7 @@ import is.codion.framework.model.test.TestDomain.OffsetDateTimeTest;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -745,6 +746,48 @@ public class DefaultEntityConditionsTest {
 			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_HH_MM, OffsetDateTimeTest.ID, dateTimes, rows);
 			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_HH, OffsetDateTimeTest.ID, dateTimes, rows);
 			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.DATE_TIME_DATE, OffsetDateTimeTest.ID, dateTimes, rows);
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
+	}
+
+	@Test
+	void instantConditionsInTheDisplayZone() {
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			// the display zone, the JVM's, its autumn change making 2026-11-01 a day of 25 hours
+			TimeZone.setDefault(TimeZone.getTimeZone("America/St_Johns"));
+			List<Entity> rows = CONNECTION.select(Condition.all(OffsetDateTimeTest.TYPE));
+			EntityConditions conditions = EntityConditions.builder()
+							.entityType(OffsetDateTimeTest.TYPE)
+							.connection(CONNECTION)
+							.build();
+			// a day of the display zone, its last half hour included, noon in Tokyo the day before there
+			ConditionModel<Instant> days = conditions.get(OffsetDateTimeTest.INSTANT_DATE);
+			days.set().equalTo(OffsetDateTime.parse("2026-11-01T12:00-03:30").toInstant());
+			assertEquals(new HashSet<>(asList(1, 2, 3, 4, 7)), ids(conditions));
+			days.set().equalTo(OffsetDateTime.parse("2026-11-01T02:00+09:00").toInstant());
+			assertEquals(singleton(6), ids(conditions));
+			days.clear();
+			// the second 01:00 of the change, an hour of the display zone
+			ConditionModel<Instant> hours = conditions.get(OffsetDateTimeTest.INSTANT_HH);
+			hours.set().equalTo(OffsetDateTime.parse("2026-11-01T01:15-03:30").toInstant());
+			assertEquals(singleton(3), ids(conditions));
+			// 12:05 in Nepal displayed as 02:50, in the hour of 02:00
+			hours.set().equalTo(OffsetDateTime.parse("2026-11-01T02:10-03:30").toInstant());
+			assertEquals(singleton(7), ids(conditions));
+			hours.clear();
+
+			// and every operator, on every pattern, the query against the filter, row for row
+			List<Instant> instants = rows.stream()
+							.map(row -> row.get(OffsetDateTimeTest.INSTANT_HH_MM))
+							.filter(Objects::nonNull)
+							.collect(toList());
+			instants.add(Instant.parse("2026-11-01T03:00:00Z"));
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.INSTANT_HH_MM, OffsetDateTimeTest.ID, instants, rows);
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.INSTANT_HH, OffsetDateTimeTest.ID, instants, rows);
+			assertTemporalQueryAndFilterAgree(OffsetDateTimeTest.INSTANT_DATE, OffsetDateTimeTest.ID, instants, rows);
 		}
 		finally {
 			TimeZone.setDefault(timeZone);

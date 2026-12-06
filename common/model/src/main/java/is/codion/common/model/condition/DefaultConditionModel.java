@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.text.Format;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -81,7 +82,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	private final @Nullable Format format;
 	private final @Nullable String dateTimePattern;
 	private final @Nullable ChronoUnit precision;
-	// the zone an offset date and time is displayed in, the JVM's
+	// the zone an offset date and time or an instant is displayed in, the JVM's
 	private final ZoneId zone = ZoneId.systemDefault();
 	private final List<Operator> operators;
 	private final @Nullable String caption;
@@ -331,12 +332,18 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	 * @return the value at the precision of the pattern
 	 */
 	private Temporal adjustTemporal(Temporal value) {
-		// a date has no time to leave out, whatever the pattern
-		if (precision == null || !value.isSupported(NANO_OF_DAY)) {
+		if (precision == null) {
 			return value;
 		}
 		if (value instanceof OffsetDateTime) {
-			return displayed((OffsetDateTime) value, precision);
+			return displayed(((OffsetDateTime) value).atZoneSameInstant(zone), precision).toOffsetDateTime();
+		}
+		if (value instanceof Instant) {
+			return displayed(((Instant) value).atZone(zone), precision).toInstant();
+		}
+		// a date has no time to leave out, whatever the pattern
+		if (!value.isSupported(NANO_OF_DAY)) {
+			return value;
 		}
 		switch (precision) {
 			case SECONDS:
@@ -357,19 +364,18 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 	}
 
 	/**
-	 * An offset date and time is displayed in the display zone, the JVM's, so it is left out of there, a day
-	 * starting at the start of the zone's day, an hour of a repeated hour the one it is in.
-	 * @param value the value
+	 * An offset date and time or an instant is displayed in the display zone, the JVM's, so it is left out of there,
+	 * a day starting at the start of the zone's day, an hour of a repeated hour the one it is in.
+	 * @param displayed the value in the display zone
 	 * @param precision the precision
 	 * @return the start of the period the value is displayed in
 	 */
-	private OffsetDateTime displayed(OffsetDateTime value, ChronoUnit precision) {
-		ZonedDateTime displayed = value.atZoneSameInstant(zone);
+	private ZonedDateTime displayed(ZonedDateTime displayed, ChronoUnit precision) {
 		if (precision == ChronoUnit.DAYS) {
-			return displayed.toLocalDate().atStartOfDay(zone).toOffsetDateTime();
+			return displayed.toLocalDate().atStartOfDay(zone);
 		}
 
-		return displayed.truncatedTo(precision).toOffsetDateTime();
+		return displayed.truncatedTo(precision);
 	}
 
 	private <V> @Nullable V atPrecision(@Nullable V value) {
@@ -942,7 +948,7 @@ final class DefaultConditionModel<T> implements ConditionModel<T> {
 			if (valueType.equals(LocalTime.class)) {
 				return LocaleDateTimePattern.TIME_PATTERN.getOrThrow();
 			}
-			if (valueType.equals(LocalDateTime.class) || valueType.equals(OffsetDateTime.class)) {
+			if (valueType.equals(LocalDateTime.class) || valueType.equals(OffsetDateTime.class) || valueType.equals(Instant.class)) {
 				return LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow();
 			}
 

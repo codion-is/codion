@@ -43,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -60,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static is.codion.common.model.condition.ConditionModel.WILDCARD_CHARACTER;
@@ -87,7 +89,7 @@ final class DefaultEntityConditions implements EntityConditions {
 	private final Predicate<Attribute<?>> aggregateColumn = new AggregateColumn();
 	private final Predicate<Attribute<?>> notAggregateColumn = aggregateColumn.negate();
 	private final ModifiedState modified;
-	// the zone an offset date and time is displayed in, the JVM's, its periods those displayed
+	// the zone an offset date and time or an instant is displayed in, the JVM's, its periods those displayed
 	private final ZoneId zone = ZoneId.systemDefault();
 
 	DefaultEntityConditions(DefaultBuilder builder) {
@@ -422,7 +424,7 @@ final class DefaultEntityConditions implements EntityConditions {
 	 * A time or a date and time displayed in a pattern coarser than its values is compared as it is displayed, the way
 	 * {@link ConditionModel#accepts(Object)} compares it: what the pattern does not show is left out of the operands,
 	 * and a value matches an operand when it is within the period the operand stands for, a minute for a pattern to the
-	 * minute, the period of an offset date and time being that of the display zone. Each operator is written in terms
+	 * minute, the period of an offset date and time or an instant being that of the display zone. Each operator is written in terms
 	 * of the start and the end of the periods of its operands.
 	 */
 	private <T> Condition temporalCondition(ConditionModel<T> conditionModel, Column<T> column, ChronoUnit precision) {
@@ -524,7 +526,10 @@ final class DefaultEntityConditions implements EntityConditions {
 
 	private <T> Period<T> period(Column<T> column, T operand, ChronoUnit precision) {
 		if (operand instanceof OffsetDateTime) {
-			return offsetPeriod(column, (OffsetDateTime) operand, precision);
+			return displayedPeriod(column, ((OffsetDateTime) operand).atZoneSameInstant(zone), precision, ZonedDateTime::toOffsetDateTime);
+		}
+		if (operand instanceof Instant) {
+			return displayedPeriod(column, ((Instant) operand).atZone(zone), precision, ZonedDateTime::toInstant);
 		}
 		Temporal start = truncate((Temporal) operand, precision);
 		Temporal end = start.plus(1, precision);
@@ -536,20 +541,23 @@ final class DefaultEntityConditions implements EntityConditions {
 	}
 
 	/**
-	 * The period an offset date and time is displayed in, in the display zone, a day there being from its start to the
-	 * start of the next one, 23 or 25 hours on the days of a change, an hour of a repeated hour being the one it is in.
+	 * The period an offset date and time or an instant is displayed in, in the display zone, a day there being from its
+	 * start to the start of the next one, 23 or 25 hours on the days of a change, an hour of a repeated hour being the
+	 * one it is in.
+	 * @param displayed the operand in the display zone
+	 * @param type the operand's type from its value in the display zone
 	 */
-	private <T> Period<T> offsetPeriod(Column<T> column, OffsetDateTime operand, ChronoUnit precision) {
-		ZonedDateTime displayed = operand.atZoneSameInstant(zone);
+	private <T> Period<T> displayedPeriod(Column<T> column, ZonedDateTime displayed, ChronoUnit precision,
+																				Function<ZonedDateTime, ?> type) {
 		if (precision == ChronoUnit.DAYS) {
 			LocalDate date = displayed.toLocalDate();
 
-			return new Period<>(column, (T) date.atStartOfDay(zone).toOffsetDateTime(),
-							(T) date.plusDays(1).atStartOfDay(zone).toOffsetDateTime());
+			return new Period<>(column, (T) type.apply(date.atStartOfDay(zone)),
+							(T) type.apply(date.plusDays(1).atStartOfDay(zone)));
 		}
 		ZonedDateTime start = displayed.truncatedTo(precision);
 
-		return new Period<>(column, (T) start.toOffsetDateTime(), (T) start.plus(1, precision).toOffsetDateTime());
+		return new Period<>(column, (T) type.apply(start), (T) type.apply(start.plus(1, precision)));
 	}
 
 	private static Temporal truncate(Temporal temporal, ChronoUnit precision) {
@@ -612,7 +620,7 @@ final class DefaultEntityConditions implements EntityConditions {
 	}
 
 	private static <T> boolean containsTime(Attribute.DataType<T> type) {
-		return type.isLocalTime() || type.isLocalDateTime() || type.isOffsetDateTime();
+		return type.isLocalTime() || type.isLocalDateTime() || type.isOffsetDateTime() || type.isInstant();
 	}
 
 	private static <T> ColumnCondition<T> betweenExclusiveCondition(@Nullable T lower, @Nullable T upper, Column<T> column) {

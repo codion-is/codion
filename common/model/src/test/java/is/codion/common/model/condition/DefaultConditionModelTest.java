@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -1278,6 +1279,32 @@ public class DefaultConditionModelTest {
 							LocalDate.of(2025, Month.OCTOBER, 15),
 							LocalTime.of(11, 0), ZoneOffset.UTC));
 			assertTrue(dateTimeModel.accepts(offsetDateTime));
+
+			// an instant the same, the default pattern to the minute
+			Instant instant = offsetDateTime.toInstant();
+			ConditionModel<Instant> instantModel = ConditionModel.builder()
+							.type(Instant.class)
+							.build();
+			assertEquals(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), instantModel.dateTimePattern().orElse(null));
+			instantModel.set().equalTo(Instant.parse("2025-10-15T10:30:00Z"));
+			assertTrue(instantModel.accepts(instant));
+			instantModel = ConditionModel.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy HH")
+							.build();
+			instantModel.set().equalTo(Instant.parse("2025-10-15T10:00:00Z"));
+			assertFalse(instantModel.accepts(instant));
+			instantModel.set().equalTo(Instant.parse("2025-10-15T11:00:00Z"));
+			assertTrue(instantModel.accepts(instant));
+			// a day of the display zone, 08:00 there, starting at 02:30 UTC
+			instantModel = ConditionModel.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy")
+							.build();
+			instantModel.set().equalTo(Instant.parse("2025-10-15T02:30:00Z"));
+			assertTrue(instantModel.accepts(instant));
+			instantModel.set().equalTo(Instant.parse("2025-10-15T02:29:00Z"));
+			assertFalse(instantModel.accepts(instant));
 		}
 		finally {
 			TimeZone.setDefault(timeZone);

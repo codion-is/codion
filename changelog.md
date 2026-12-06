@@ -21,6 +21,7 @@ Codion Change Log
 - ConditionModel.accepts() now takes a value of the type of the condition, where it took a Comparable of that type, which a LocalDate and a LocalDateTime are not, each being Comparable to a supertype. A value which has to be compared to an operand and is not Comparable now throws IllegalStateException.
 - FilterModel.ItemSource added, providing the items in two steps: prepare() is called by refresh() on the thread refreshing, before it returns, where what the fetch is based on is read, and returns the fetch, performed in the background when refreshing asynchronously, a delay or not. Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, take one via items(ItemSource), beside items(Supplier). A prepare which throws is a failed refresh.
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared at the precision of its pattern as it is displayed, in the JVM's zone, where the value and the operand were each truncated in their own offset, a filter disagreeing with the query across offsets, a value in the hour or the day displayed not accepted.
+- ConditionModel, an Instant is now compared at the precision of its pattern as it is displayed, in the JVM's zone, as an OffsetDateTime is, its pattern LocaleDateTimePattern.DATE_TIME_PATTERN by default.
 ### is.codion.common.db
 - Database.instance() now compares the URL configured with the one its instance was created from, not the instance's url(), which the database implementation may add parameters to.
 ### is.codion.swing.common.ui
@@ -34,6 +35,7 @@ Codion Change Log
 - TemporalField bug fixed, an OffsetDateTime shown in the JVM's zone is now adjusted in that zone and brought back to its own offset, a day keeping the time shown, where it was adjusted in its own offset, a day across the zone's change moving the hour shown, 31-10 12:00 becoming 01-11 11:00 in New York.
 - TemporalField now supports Instant, shown, typed and adjusted in the JVM's zone as an OffsetDateTime is, an offset in the pattern showing the zone's, Components.instantField() added, FilterTableCellRenderer and FilterTableCellEditor now have defaults for Instant.
 - TemporalField, an OffsetDateTime or Instant typed in an hour the zone repeats is now the earlier of the two unless the value being edited is in such an hour, its offset then preferred, where the offset of any value being edited was, a January value making the autumn 01:30 typed the second one.
+- ColumnConditionPanel now supports Instant.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
@@ -69,6 +71,7 @@ Codion Change Log
 - EntityConditions.modified() bug fixed, it is now relative to the query under way, or to the one whose rows are presented when none is, where it was reset to the conditions as they were when a query returned, a condition changed during a refresh being taken as queried, and setting a condition and refreshing when modified, a condition changed and changed back during a fetch, left the rows of the condition in between presented, unmodified. A failed refresh leaves it relative to the rows presented, and a refresh superseded changes nothing.
 - EntityConditions.Modified removed, modified() now returns ObservableState, the query model keeping it, reset() removed.
 - EntityConditions bug fixed, the period of an OffsetDateTime operand at the precision of its pattern is now the one it is displayed in, in the JVM's zone, a day being that zone's, 23 or 25 hours on the days of a change, where it was taken in the operand's own offset, a day always 24 hours, a row displayed on the day not found.
+- EntityConditions, the period of an Instant operand at the precision of its pattern is now the one it is displayed in, in the JVM's zone, as an OffsetDateTime's is.
 ### is.codion.framework.db
 - EntityConnection.Select.copy() added.
 - DefaultSelect.equals() bug fixed, limit and offset now compared using Objects.equals(). 

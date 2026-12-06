@@ -20,11 +20,13 @@ package is.codion.swing.common.ui.component.table;
 
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.swing.common.ui.component.multi.MultiInput;
+import is.codion.swing.common.ui.component.text.TemporalField;
 
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComboBox;
 import java.awt.Component;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 
@@ -119,6 +121,21 @@ public class ColumnConditionPanelTest {
 
 	private enum Ordered {
 		ONE, TWO, THREE
+	}
+
+	@Test
+	void instantOperands() {
+		ConditionModel<Instant> model = ConditionModel.builder()
+						.type(Instant.class)
+						.build();
+		assertTrue(new ColumnConditionPanel.ConditionComponents() {}.supports(Instant.class));
+		ColumnConditionPanel<Instant> panel = ColumnConditionPanel.builder()
+						.model(model)
+						.build();
+		TemporalField<Instant> equal = (TemporalField<Instant>) panel.operands().equal().orElseThrow();
+		Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+		model.operands().equal().set(instant);
+		assertEquals(instant, equal.get());
 	}
 
 	@Test

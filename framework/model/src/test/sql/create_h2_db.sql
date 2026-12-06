@@ -105,16 +105,20 @@ from (values (1, time '10:15:00', timestamp '2026-01-01 10:15:00'),
   (8, null, null)) as v(id, t, ts);
 
 -- Offset timestamps around the autumn change of America/St_Johns, the zone the tests run in, 02:00 -02:30 becoming
--- 01:00 -03:30 on 2026-11-01, a day of 25 hours, and in the offsets of other zones, each row the same in every column
+-- 01:00 -03:30 on 2026-11-01, a day of 25 hours, and in the offsets of other zones, each row the same in every column,
+-- the instant columns read as their instants
 create table domain.offset_date_time_test (
   id int primary key,
   date_time_hh_mm timestamp(3) with time zone,
   date_time_hh timestamp(3) with time zone,
-  date_time_date timestamp(3) with time zone
+  date_time_date timestamp(3) with time zone,
+  instant_hh_mm timestamp(3) with time zone,
+  instant_hh timestamp(3) with time zone,
+  instant_date timestamp(3) with time zone
 );
 
 insert into domain.offset_date_time_test
-select id, ts, ts, ts
+select id, ts, ts, ts, ts, ts, ts
 from (values (1, timestamp with time zone '2026-11-01 00:30:00-02:30'),
   (2, timestamp with time zone '2026-11-01 01:30:00-02:30'),
   (3, timestamp with time zone '2026-11-01 01:30:00-03:30'),

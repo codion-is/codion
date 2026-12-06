@@ -69,6 +69,7 @@ import java.awt.KeyboardFocusManager;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -157,7 +158,7 @@ public final class ColumnConditionPanel<T> extends ConditionPanel<T> {
 	private static final List<Class<?>> SUPPORTED_COMPONENT_TYPES = Arrays.asList(
 					Character.class, String.class, Boolean.class, Short.class, Integer.class, Double.class,
 					BigDecimal.class, Long.class, LocalTime.class, LocalDate.class,
-					LocalDateTime.class, OffsetDateTime.class);
+					LocalDateTime.class, OffsetDateTime.class, Instant.class);
 
 	private static final String UNKNOWN_OPERATOR = "Unknown operator: ";
 	private static final List<Operator> LOWER_BOUND_OPERATORS = asList(
@@ -1048,6 +1049,11 @@ public final class ColumnConditionPanel<T> extends ConditionPanel<T> {
 		}
 		else if (type.equals(OffsetDateTime.class)) {
 			return (ComponentValueBuilder<? extends JComponent, T, ?>) offsetDateTimeField()
+							.dateTimePattern(conditionModel.dateTimePattern().orElseThrow())
+							.horizontalAlignment(TEMPORAL_HORIZONTAL_ALIGNMENT.getOrThrow());
+		}
+		else if (type.equals(Instant.class)) {
+			return (ComponentValueBuilder<? extends JComponent, T, ?>) instantField()
 							.dateTimePattern(conditionModel.dateTimePattern().orElseThrow())
 							.horizontalAlignment(TEMPORAL_HORIZONTAL_ALIGNMENT.getOrThrow());
 		}

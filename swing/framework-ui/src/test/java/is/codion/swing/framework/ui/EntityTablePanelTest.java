@@ -35,6 +35,7 @@ import is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView;
 import is.codion.swing.common.ui.component.table.FilterTable;
 import is.codion.swing.common.ui.component.table.FilterTableColumn;
 import is.codion.swing.common.ui.component.table.FilterTableConditionPanel;
+import is.codion.swing.common.ui.component.text.TemporalField;
 import is.codion.swing.common.ui.control.CommandControl;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.control.ControlKey;
@@ -208,6 +209,16 @@ public class EntityTablePanelTest {
 		ColumnConditionPanel<?> filter = (ColumnConditionPanel<?>) tablePanel.table().filters().get(Detail.ENUM_TYPE);
 		assertEquals(asList(EQUAL, NOT_EQUAL, IN, NOT_IN), filter.model().operators());
 		assertInstanceOf(JComboBox.class, filter.operands().equal().orElseThrow());
+	}
+
+	@Test
+	void instantConditionAndFilter() {
+		SwingEntityTableModel tableModel = new SwingEntityTableModel(Detail.TYPE, CONNECTION);
+		EntityTablePanel tablePanel = new EntityTablePanel(tableModel);
+		ColumnConditionPanel<?> condition = (ColumnConditionPanel<?>) tablePanel.conditions().get(Detail.INSTANT);
+		assertInstanceOf(TemporalField.class, condition.operands().equal().orElseThrow());
+		ColumnConditionPanel<?> filter = (ColumnConditionPanel<?>) tablePanel.table().filters().get(Detail.INSTANT);
+		assertInstanceOf(TemporalField.class, filter.operands().equal().orElseThrow());
 	}
 
 	@Test

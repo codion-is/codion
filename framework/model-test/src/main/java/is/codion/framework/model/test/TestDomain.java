@@ -29,6 +29,7 @@ import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -413,6 +414,9 @@ public final class TestDomain extends DomainModel {
 		Column<OffsetDateTime> DATE_TIME_HH_MM = TYPE.offsetDateTimeColumn("date_time_hh_mm");
 		Column<OffsetDateTime> DATE_TIME_HH = TYPE.offsetDateTimeColumn("date_time_hh");
 		Column<OffsetDateTime> DATE_TIME_DATE = TYPE.offsetDateTimeColumn("date_time_date");
+		Column<Instant> INSTANT_HH_MM = TYPE.instantColumn("instant_hh_mm");
+		Column<Instant> INSTANT_HH = TYPE.instantColumn("instant_hh");
+		Column<Instant> INSTANT_DATE = TYPE.instantColumn("instant_date");
 	}
 
 	public interface CharacterTest {
@@ -473,6 +477,15 @@ public final class TestDomain extends DomainModel {
 														.column()
 														.dateTimePattern("dd-MM-yyyy HH"),
 										OffsetDateTimeTest.DATE_TIME_DATE.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy"),
+										OffsetDateTimeTest.INSTANT_HH_MM.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy HH:mm"),
+										OffsetDateTimeTest.INSTANT_HH.as()
+														.column()
+														.dateTimePattern("dd-MM-yyyy HH"),
+										OffsetDateTimeTest.INSTANT_DATE.as()
 														.column()
 														.dateTimePattern("dd-MM-yyyy"))
 						.build();
