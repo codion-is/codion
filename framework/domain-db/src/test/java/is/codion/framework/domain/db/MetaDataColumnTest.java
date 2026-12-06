@@ -28,6 +28,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -43,73 +44,95 @@ import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-// The type codes, names, sizes and digits as reported by the drivers, measured 2026-09-26
+// The type codes, names, sizes and digits as reported by the drivers, measured 2026-09-26, with the product names
 public final class MetaDataColumnTest {
+
+	private static final String H2 = "H2";
+	private static final String MARIADB = "MariaDB";
+	private static final String MYSQL = "MySQL";
+	private static final String ORACLE = "Oracle";
+	private static final String POSTGRESQL = "PostgreSQL";
+	private static final String SQL_SERVER = "Microsoft SQL Server";
+	private static final String SQLITE = "SQLite";
 
 	@Test
 	void floatingPoint() {
-		assertEquals(Double.class, columnType(Types.DOUBLE, "DOUBLE PRECISION", 53, 0, false));// H2
-		assertEquals(Double.class, columnType(Types.REAL, "REAL", 24, 0, false));// H2
-		assertEquals(Double.class, columnType(Types.DOUBLE, "DOUBLE", 22, 0, false));// MySQL
-		assertEquals(Double.class, columnType(Types.REAL, "FLOAT", 12, 0, false));// MySQL
-		assertEquals(Double.class, columnType(100, "BINARY_FLOAT", 4, -1, false));// Oracle
+		assertEquals(Double.class, columnType(Types.DOUBLE, "DOUBLE PRECISION", 53, 0, H2));
+		assertEquals(Double.class, columnType(Types.REAL, "REAL", 24, 0, H2));
+		assertEquals(Double.class, columnType(Types.DOUBLE, "DOUBLE", 22, 0, MYSQL));
+		assertEquals(Double.class, columnType(Types.REAL, "FLOAT", 12, 0, MYSQL));
+		assertEquals(Double.class, columnType(100, "BINARY_FLOAT", 4, -1, ORACLE));
 	}
 
 	@Test
 	void wholeNumbers() {
-		assertEquals(Short.class, columnType(Types.TINYINT, "tinyint", 3, 0, false));// SQL Server, MySQL
-		assertEquals(Integer.class, columnType(Types.NUMERIC, "NUMBER", 5, 0, false));// Oracle number(5)
-		assertEquals(Integer.class, columnType(Types.NUMERIC, "NUMBER", 9, 0, false));
-		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 10, 0, false));// Oracle number(10), beyond an Integer
-		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMERIC", 18, 0, false));
-		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 38, 0, false));// Oracle integer
-		assertEquals(BigDecimal.class, columnType(Types.NUMERIC, "NUMBER", 0, -127, false));// Oracle number, unconstrained
-		assertEquals(BigDecimal.class, columnType(Types.DECIMAL, "DECIMAL", 10, 2, false));
+		assertEquals(Short.class, columnType(Types.TINYINT, "tinyint", 3, 0, SQL_SERVER));// MySQL too
+		assertEquals(Integer.class, columnType(Types.NUMERIC, "NUMBER", 5, 0, ORACLE));// number(5)
+		assertEquals(Integer.class, columnType(Types.NUMERIC, "NUMBER", 9, 0, ORACLE));
+		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 10, 0, ORACLE));// number(10), beyond an Integer
+		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMERIC", 18, 0, H2));
+		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 38, 0, ORACLE));// integer
+		assertEquals(BigDecimal.class, columnType(Types.NUMERIC, "NUMBER", 0, -127, ORACLE));// number, unconstrained
+		assertEquals(BigDecimal.class, columnType(Types.DECIMAL, "DECIMAL", 10, 2, H2));
 	}
 
 	@Test
 	void strings() {
-		assertEquals(Character.class, columnType(Types.CHAR, "CHARACTER", 1, 0, false));
-		assertEquals(String.class, columnType(Types.CHAR, "CHARACTER", 10, 0, false));
-		assertEquals(Character.class, columnType(Types.NCHAR, "nchar", 1, -1, false));// SQL Server
-		assertEquals(String.class, columnType(Types.NVARCHAR, "nvarchar", 50, -1, false));// SQL Server
-		assertEquals(String.class, columnType(Types.CLOB, "CLOB", 2147483647, -1, false));
-		assertEquals(String.class, columnType(Types.CHAR, "uniqueidentifier", 36, -1, false));// SQL Server
+		assertEquals(Character.class, columnType(Types.CHAR, "CHARACTER", 1, 0, H2));
+		assertEquals(String.class, columnType(Types.CHAR, "CHARACTER", 10, 0, H2));
+		assertEquals(Character.class, columnType(Types.NCHAR, "nchar", 1, -1, SQL_SERVER));
+		assertEquals(String.class, columnType(Types.NVARCHAR, "nvarchar", 50, -1, SQL_SERVER));
+		assertEquals(String.class, columnType(Types.CLOB, "CLOB", 2147483647, -1, H2));
+		assertEquals(String.class, columnType(Types.CHAR, "uniqueidentifier", 36, -1, SQL_SERVER));
 	}
 
 	@Test
 	void binary() {
-		assertEquals(byte[].class, columnType(Types.BINARY, "bytea", 2147483647, 0, false));// PostgreSQL
-		assertEquals(byte[].class, columnType(Types.LONGVARBINARY, "LONGBLOB", 2147483647, -1, false));// MySQL
-		assertEquals(byte[].class, columnType(Types.VARBINARY, "varbinary", 2147483647, -1, false));// SQL Server
+		assertEquals(byte[].class, columnType(Types.BINARY, "bytea", 2147483647, 0, POSTGRESQL));
+		assertEquals(byte[].class, columnType(Types.LONGVARBINARY, "LONGBLOB", 2147483647, -1, MYSQL));
+		assertEquals(byte[].class, columnType(Types.VARBINARY, "varbinary", 2147483647, -1, SQL_SERVER));
+	}
+
+	// The types keeping the instant alone, measured 2026-12-06: PostgreSQL 18, Oracle 23, MySQL 8.4, MariaDB 11.8
+	@Test
+	void instants() {
+		assertEquals(Instant.class, columnType(Types.TIMESTAMP, "timestamptz", 35, 6, POSTGRESQL));
+		assertEquals(Instant.class, columnType(-102, "TIMESTAMP(6) WITH LOCAL TIME ZONE", 11, 6, ORACLE));
+		assertEquals(Instant.class, columnType(Types.TIMESTAMP, "TIMESTAMP", 26, 0, MYSQL));
+		assertEquals(Instant.class, columnType(Types.TIMESTAMP, "TIMESTAMP", 26, 0, MARIADB));
+		// a datetime a date and time, as a timestamp is elsewhere
+		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "DATETIME", 26, 0, MYSQL));
+		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "DATETIME", 26, 0, MARIADB));
+		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "timestamp", 29, 6, POSTGRESQL));
+		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "TIMESTAMP(6)", 11, 6, ORACLE));
+		// an offset kept
+		assertEquals(OffsetDateTime.class, columnType(-101, "TIMESTAMP(6) WITH TIME ZONE", 13, 6, ORACLE));
 	}
 
 	@Test
 	void byTypeName() {
-		assertEquals(OffsetDateTime.class, columnType(Types.TIMESTAMP, "timestamptz", 35, 6, false));// PostgreSQL
-		assertEquals(OffsetTime.class, columnType(Types.TIME, "timetz", 21, 6, false));// PostgreSQL
-		assertEquals(OffsetDateTime.class, columnType(-101, "TIMESTAMP(6) WITH TIME ZONE", 13, 6, false));// Oracle
-		assertEquals(OffsetDateTime.class, columnType(-155, "datetimeoffset", 34, 7, false));// SQL Server
-		assertEquals(UUID.class, columnType(Types.BINARY, "UUID", 16, 0, false));// H2
-		assertEquals(UUID.class, columnType(Types.OTHER, "uuid", 2147483647, 0, false));// PostgreSQL
-		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "DATE", 7, -1, false));// Oracle date, with a time
+		assertEquals(OffsetTime.class, columnType(Types.TIME, "timetz", 21, 6, POSTGRESQL));
+		assertEquals(OffsetDateTime.class, columnType(-155, "datetimeoffset", 34, 7, SQL_SERVER));
+		assertEquals(UUID.class, columnType(Types.BINARY, "UUID", 16, 0, H2));
+		assertEquals(UUID.class, columnType(Types.OTHER, "uuid", 2147483647, 0, POSTGRESQL));
+		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "DATE", 7, -1, ORACLE));// date, with a time
 	}
 
 	@Test
 	void sqliteDeclaredTypes() {
-		assertEquals(Long.class, columnType(Types.INTEGER, "BIGINT", 2000000000, 0, true));
-		assertEquals(Short.class, columnType(Types.INTEGER, "SMALLINT", 2000000000, 0, true));
-		assertEquals(Boolean.class, columnType(Types.INTEGER, "BOOLEAN", 2000000000, 0, true));
-		assertEquals(LocalDate.class, columnType(Types.VARCHAR, "DATE", 2000000000, 10, true));
-		assertEquals(LocalDateTime.class, columnType(Types.VARCHAR, "TIMESTAMP", 2000000000, 10, true));
-		assertEquals(LocalDateTime.class, columnType(Types.VARCHAR, "DATETIME", 2000000000, 10, true));
-		assertEquals(byte[].class, columnType(Types.VARCHAR, "BLOB", 2000000000, 0, true));
-		assertEquals(Character.class, columnType(Types.VARCHAR, "CHAR", 1, 0, true));
-		assertEquals(String.class, columnType(Types.VARCHAR, "TEXT", 2000000000, 0, true));
-		assertEquals(Long.class, columnType(Types.FLOAT, "NUMERIC(18,0)", 18, 0, true));
-		assertEquals(BigDecimal.class, columnType(Types.FLOAT, "DECIMAL(10,2)", 12, 2, true));
+		assertEquals(Long.class, columnType(Types.INTEGER, "BIGINT", 2000000000, 0, SQLITE));
+		assertEquals(Short.class, columnType(Types.INTEGER, "SMALLINT", 2000000000, 0, SQLITE));
+		assertEquals(Boolean.class, columnType(Types.INTEGER, "BOOLEAN", 2000000000, 0, SQLITE));
+		assertEquals(LocalDate.class, columnType(Types.VARCHAR, "DATE", 2000000000, 10, SQLITE));
+		assertEquals(LocalDateTime.class, columnType(Types.VARCHAR, "TIMESTAMP", 2000000000, 10, SQLITE));
+		assertEquals(LocalDateTime.class, columnType(Types.VARCHAR, "DATETIME", 2000000000, 10, SQLITE));
+		assertEquals(byte[].class, columnType(Types.VARCHAR, "BLOB", 2000000000, 0, SQLITE));
+		assertEquals(Character.class, columnType(Types.VARCHAR, "CHAR", 1, 0, SQLITE));
+		assertEquals(String.class, columnType(Types.VARCHAR, "TEXT", 2000000000, 0, SQLITE));
+		assertEquals(Long.class, columnType(Types.FLOAT, "NUMERIC(18,0)", 18, 0, SQLITE));
+		assertEquals(BigDecimal.class, columnType(Types.FLOAT, "DECIMAL(10,2)", 12, 2, SQLITE));
 		// not readable by the driver, left as reported
-		assertEquals(String.class, columnType(Types.VARCHAR, "TIMESTAMP WITH TIME ZONE", 2000000000, 10, true));
+		assertEquals(String.class, columnType(Types.VARCHAR, "TIMESTAMP WITH TIME ZONE", 2000000000, 10, SQLITE));
 	}
 
 	@Test
@@ -144,7 +167,7 @@ public final class MetaDataColumnTest {
 						.method("getInt", String.class, columnValue)
 						.method("getString", String.class, columnValue)
 						.build();
-		MetaDataColumn column = new MetaDataColumn.ColumnPacker(emptyList(), emptyList(), false).get(resultSet);
+		MetaDataColumn column = new MetaDataColumn.ColumnPacker(emptyList(), emptyList(), SQL_SERVER).get(resultSet);
 		assertEquals(Integer.class, column.type());
 		assertFalse(column.generated());
 	}

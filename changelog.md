@@ -49,6 +49,9 @@ Codion Change Log
 ### is.codion.framework.domain.test
 - DomainTest bug fixed, an OffsetDateTime now compared with the value selected by its instant, where every offset timestamp column failed on a database keeping the instant alone, PostgreSQL for example, outside UTC, the value selected being in another offset than the one inserted.
 - AbstractEntityFactory now creates a value for an Instant attribute.
+### is.codion.framework.domain.db
+- SchemaDomain bug fixed, an Oracle timestamp with local time zone column is now an Instant column, where it was an Object column.
+- SchemaDomain, a PostgreSQL timestamptz and a MySQL or MariaDB timestamp column, types keeping the instant alone, are now Instant columns, where they were OffsetDateTime and LocalDateTime columns, a MySQL or MariaDB datetime still a LocalDateTime; MetaDataColumn.ColumnPacker now takes the database product name.
 ### is.codion.framework.json.domain
 - EntityObjectMapper.entityObjectMapper() factory method removed.
 - ConditionCombinationSerializer bug fixed, custom and all conditions within a combination are now serialized, where they were left out, a combination sent over a JSON connection selecting, updating or deleting by the remaining conditions only.

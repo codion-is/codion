@@ -26,6 +26,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -38,17 +39,25 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 
 final class MetaDataColumn {
+
+	// the driver derives the reported type codes from the declared type names, see columnType()
+	private static final String SQLITE = "SQLite";
+	// a timestamp keeps the instant alone, a datetime the date and time
+	private static final List<String> INSTANT_TIMESTAMPS = asList("MySQL", "MariaDB");
+	private static final String TIMESTAMP = "TIMESTAMP";
 
 	// Types some drivers report via a vendor type code, or a less specific standard one, keyed by the normalized type name
 	private static final Map<String, Class<?>> TYPE_NAMES = new HashMap<>();
 
 	static {
-		TYPE_NAMES.put("TIMESTAMPTZ", OffsetDateTime.class);// PostgreSQL, reported as TIMESTAMP
+		TYPE_NAMES.put("TIMESTAMPTZ", Instant.class);// PostgreSQL, reported as TIMESTAMP, keeping the instant alone
 		TYPE_NAMES.put("TIMETZ", OffsetTime.class);// PostgreSQL, reported as TIME
 		TYPE_NAMES.put("TIMESTAMP WITH TIME ZONE", OffsetDateTime.class);// Oracle, a vendor type code
+		TYPE_NAMES.put("TIMESTAMP WITH LOCAL TIME ZONE", Instant.class);// Oracle, a vendor type code, keeping the instant alone
 		TYPE_NAMES.put("DATETIMEOFFSET", OffsetDateTime.class);// SQL Server, a vendor type code
 		TYPE_NAMES.put("UUID", UUID.class);// H2 and HSQLDB report BINARY, PostgreSQL OTHER
 		TYPE_NAMES.put("BINARY_FLOAT", Double.class);// Oracle, a vendor type code
@@ -177,17 +186,21 @@ final class MetaDataColumn {
 	 * @param typeName the database specific type name
 	 * @param columnSize the column size, the precision of a numeric column
 	 * @param decimalDigits the decimal digits, the scale of a numeric column, -1 if unknown
-	 * @param declaredTypes true if the type is based on the declared type name instead of the type code, which
-	 * for SQLite is derived from the type name by the driver, without the Java type in mind
+	 * @param productName the database product name, SQLite's types based on the declared type name instead of the
+	 * type code, which the driver derives from the type name without the Java type in mind, and a MySQL or MariaDB
+	 * timestamp an instant
 	 * @return the Java type for the given column
 	 */
-	static Class<?> columnType(int sqlType, String typeName, int columnSize, int decimalDigits, boolean declaredTypes) {
+	static Class<?> columnType(int sqlType, String typeName, int columnSize, int decimalDigits, String productName) {
 		String name = typeName == null ? "" : typeName.toUpperCase(Locale.ROOT)
 						.replaceAll("\\(.*?\\)", "")
 						.replaceAll("\\s+", " ")
 						.trim();
-		if (declaredTypes) {
+		if (SQLITE.equals(productName)) {
 			return columnType(declaredType(name, sqlType), columnSize, decimalDigits);
+		}
+		if (TIMESTAMP.equals(name) && INSTANT_TIMESTAMPS.contains(productName)) {
+			return Instant.class;
 		}
 		Class<?> type = TYPE_NAMES.get(name);
 
@@ -280,15 +293,15 @@ final class MetaDataColumn {
 
 		private final Collection<MetaDataPrimaryKeyColumn> primaryKeyColumns;
 		private final List<MetaDataForeignKeyColumn> foreignKeyColumns;
-		private final boolean declaredTypes;
+		private final String productName;
 
 		private Boolean generatedColumnReported;
 
 		ColumnPacker(Collection<MetaDataPrimaryKeyColumn> primaryKeyColumns, List<MetaDataForeignKeyColumn> foreignKeyColumns,
-								 boolean declaredTypes) {
+								 String productName) {
 			this.primaryKeyColumns = primaryKeyColumns;
 			this.foreignKeyColumns = foreignKeyColumns;
-			this.declaredTypes = declaredTypes;
+			this.productName = productName;
 		}
 
 		@Override
@@ -301,7 +314,7 @@ final class MetaDataColumn {
 			int columnSize = columnSize(resultSet.getInt("COLUMN_SIZE"));
 			String columnName = resultSet.getString("COLUMN_NAME");
 			String typeName = resultSet.getString("TYPE_NAME");
-			Class<?> columnType = columnType(dataType, typeName, columnSize, decimalDigits, declaredTypes);
+			Class<?> columnType = columnType(dataType, typeName, columnSize, decimalDigits, productName);
 			try {
 				return new MetaDataColumn(columnName, dataType, typeName, columnType,
 								resultSet.getInt("ORDINAL_POSITION"),
@@ -323,7 +336,7 @@ final class MetaDataColumn {
 		// none for a SQLite column without a declared size, one declared as large being indistinguishable, the length of a
 		// SQLite column not enforced in any case
 		private int columnSize(int columnSize) {
-			return declaredTypes && columnSize == SQLITE_NO_SIZE ? 0 : columnSize;
+			return SQLITE.equals(productName) && columnSize == SQLITE_NO_SIZE ? 0 : columnSize;
 		}
 
 		// IS_GENERATEDCOLUMN was added in JDBC 4.1, older drivers do not report it, mssql-jdbc 6.4 for one
