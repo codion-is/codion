@@ -36,6 +36,7 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -69,11 +70,13 @@ final class DerbyDatabase extends AbstractDatabase {
 	private static final Map<Integer, GetValue<?>> GETTERS = Map.of(
 					Types.DATE, new GetLocalDate(),
 					Types.TIME, new GetLocalTime(),
-					Types.TIMESTAMP, new GetLocalDateTime());
+					Types.TIMESTAMP, new GetLocalDateTime(),
+					Types.TIMESTAMP_WITH_TIMEZONE, new GetOffsetDateTime());
 	private static final Map<Integer, SetValue<?>> SETTERS = Map.of(
 					Types.DATE, new SetLocalDate(),
 					Types.TIME, new SetLocalTime(),
-					Types.TIMESTAMP, new SetLocalDateTime());
+					Types.TIMESTAMP, new SetLocalDateTime(),
+					Types.TIMESTAMP_WITH_TIMEZONE, new SetOffsetDateTime());
 
 	DerbyDatabase(String url) {
 		super(url);
@@ -120,6 +123,8 @@ final class DerbyDatabase extends AbstractDatabase {
 	 * Derby does not support java.time, the temporal values are read via {@link Date}, {@link Time} and {@link Timestamp}.
 	 * <p>A {@link Timestamp} has its fields computed in UTC, which skips no local time, where in the default time zone a
 	 * local date time falling into a daylight saving gap was moved forward.
+	 * <p>Derby has no type for an offset, an {@link OffsetDateTime} being kept in a {@code timestamp} as its instant in
+	 * UTC, and read in UTC, the offset it was written with not kept.
 	 */
 	@Override
 	public GetValue<?> getter(int sqlType) {
@@ -264,6 +269,34 @@ final class DerbyDatabase extends AbstractDatabase {
 			}
 			else {
 				statement.setTimestamp(index, timestamp(value), utc());
+			}
+		}
+	}
+
+	/**
+	 * Derby has no type for an offset, an {@link OffsetDateTime} being kept in a {@code timestamp} as its instant in UTC,
+	 * the fields computed in UTC, and read in UTC.
+	 */
+	private static final class GetOffsetDateTime implements GetValue<OffsetDateTime> {
+
+		@Override
+		public @Nullable OffsetDateTime get(ResultSet resultSet, int index) throws SQLException {
+			Timestamp timestamp = resultSet.getTimestamp(index, utc());
+
+			return timestamp == null ? null : localDateTime(timestamp).atOffset(ZoneOffset.UTC);
+		}
+	}
+
+	// the instant in UTC, see GetOffsetDateTime
+	private static final class SetOffsetDateTime implements SetValue<OffsetDateTime> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable OffsetDateTime value) throws SQLException {
+			if (value == null) {
+				statement.setTimestamp(index, null);
+			}
+			else {
+				statement.setTimestamp(index, timestamp(value.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()), utc());
 			}
 		}
 	}

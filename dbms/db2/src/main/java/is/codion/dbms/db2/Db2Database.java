@@ -37,6 +37,7 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -57,6 +58,7 @@ final class Db2Database extends AbstractDatabase {
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
 	private static final Map<Integer, GetValue<?>> GETTERS = new HashMap<>();
 	private static final SetValue<LocalDateTime> SET_LOCAL_DATE_TIME = new SetLocalDateTime();
+	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetOffsetDateTime();
 	private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
 
 	static {
@@ -71,6 +73,7 @@ final class Db2Database extends AbstractDatabase {
 		GETTERS.put(Types.DATE, new GetLocalDate());
 		GETTERS.put(Types.TIME, new GetLocalTime());
 		GETTERS.put(Types.TIMESTAMP, new GetLocalDateTime());
+		GETTERS.put(Types.TIMESTAMP_WITH_TIMEZONE, new GetOffsetDateTime());
 	}
 
 	private static final String APPLICATION_NAME = "ApplicationName";
@@ -151,11 +154,19 @@ final class Db2Database extends AbstractDatabase {
 	/**
 	 * A {@link LocalDateTime} is set via {@link Timestamp}, with its fields computed in UTC, which skips no local time,
 	 * where the driver computes them in the JVM's zone, a local date time falling into a daylight saving gap being
-	 * moved forward.
+	 * moved forward. Db2 has no type for an offset, an {@link OffsetDateTime} being kept in a {@code timestamp} as its
+	 * instant in UTC, and read in UTC, the offset it was written with not kept.
 	 */
 	@Override
 	public SetValue<?> setter(int sqlType) {
-		return sqlType == Types.TIMESTAMP ? SET_LOCAL_DATE_TIME : super.setter(sqlType);
+		switch (sqlType) {
+			case Types.TIMESTAMP:
+				return SET_LOCAL_DATE_TIME;
+			case Types.TIMESTAMP_WITH_TIMEZONE:
+				return SET_OFFSET_DATE_TIME;
+			default:
+				return super.setter(sqlType);
+		}
 	}
 
 	/**
@@ -252,6 +263,31 @@ final class Db2Database extends AbstractDatabase {
 			}
 			else {
 				statement.setTimestamp(index, timestamp(value), utc());
+			}
+		}
+	}
+
+	// Db2 has no type for an offset, an OffsetDateTime kept in a timestamp as its instant in UTC, and read in UTC
+	private static final class GetOffsetDateTime implements GetValue<OffsetDateTime> {
+
+		@Override
+		public @Nullable OffsetDateTime get(ResultSet resultSet, int index) throws SQLException {
+			Timestamp timestamp = resultSet.getTimestamp(index, utc());
+
+			return timestamp == null ? null : localDateTime(timestamp).atOffset(ZoneOffset.UTC);
+		}
+	}
+
+	// the instant in UTC, see GetOffsetDateTime
+	private static final class SetOffsetDateTime implements SetValue<OffsetDateTime> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable OffsetDateTime value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.TIMESTAMP);
+			}
+			else {
+				statement.setTimestamp(index, timestamp(value.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime()), utc());
 			}
 		}
 	}

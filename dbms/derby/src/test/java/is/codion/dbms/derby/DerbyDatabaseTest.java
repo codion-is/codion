@@ -41,6 +41,8 @@ import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -122,6 +124,29 @@ public class DerbyDatabaseTest {
 		assertNull(database.getter(Types.DATE).get(resultSet, 2));
 		assertEquals(LocalTime.of(13, 45, 30), database.getter(Types.TIME).get(resultSet, 1));
 		assertEquals(LocalDateTime.of(2026, 9, 26, 13, 45, 30, 123_456_000), database.getter(Types.TIMESTAMP).get(resultSet, 1));
+	}
+
+	@Test
+	void offsetDateTimeInATimestamp() throws SQLException {
+		// no type of its own for an offset, an instant kept in UTC in a timestamp, its fields computed in UTC, before 1582 too
+		OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00:15.123456+09:00");
+		OffsetDateTime berlin = OffsetDateTime.parse("1000-01-01T12:00+01:00");
+		DerbyDatabase database = new DerbyDatabase(URL);
+		List<LocalDateTime> stored = new ArrayList<>();
+		PreparedStatement statement = ProxyBuilder.of(PreparedStatement.class)
+						.method("setTimestamp", List.of(int.class, Timestamp.class, Calendar.class), parameters ->
+										stored.add(fields((Timestamp) parameters.arguments().get(1), (Calendar) parameters.arguments().get(2))))
+						.build();
+		((SetValue<OffsetDateTime>) database.setter(Types.TIMESTAMP_WITH_TIMEZONE)).set(statement, 1, tokyo);
+		((SetValue<OffsetDateTime>) database.setter(Types.TIMESTAMP_WITH_TIMEZONE)).set(statement, 1, berlin);
+		assertEquals(List.of(LocalDateTime.of(2026, 1, 15, 3, 0, 15, 123_456_000), LocalDateTime.of(1000, 1, 1, 11, 0)), stored);
+		ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
+						.method("getTimestamp", List.of(int.class, Calendar.class), parameters -> (Integer) parameters.arguments().get(0) <= stored.size() ?
+										timestamp(stored.get((Integer) parameters.arguments().get(0) - 1), (Calendar) parameters.arguments().get(1)) : null)
+						.build();
+		assertEquals(tokyo.withOffsetSameInstant(ZoneOffset.UTC), database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 1));
+		assertEquals(berlin.withOffsetSameInstant(ZoneOffset.UTC), database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 2));
+		assertNull(database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 3));
 	}
 
 	@Test
