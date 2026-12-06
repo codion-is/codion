@@ -567,8 +567,9 @@ public final class ImagePane extends JPanel {
 		 * Clears any image set via {@link #image(BufferedImage)}.
 		 * @param imagePath the path to the image to initially display
 		 * @return this builder
+		 * @throws UncheckedIOException in case the image can't be read
 		 */
-		Builder image(String imagePath) throws IOException;
+		Builder image(String imagePath);
 
 		/**
 		 * Clears any value set via {@link #value(Object)}.
@@ -584,8 +585,9 @@ public final class ImagePane extends JPanel {
 		 * @param format the format name
 		 * @return this builder
 		 * @throws IllegalArgumentException in case no image writer was found for the given format
+		 * @throws UncheckedIOException in case the image can't be read
 		 */
-		Builder image(BufferedImage image, String format) throws IOException;
+		Builder image(BufferedImage image, String format);
 
 		/**
 		 * Sets the overlay painter that will be called after the image is painted but before the navigation image.
@@ -1785,8 +1787,13 @@ public final class ImagePane extends JPanel {
 		private boolean nullable = true;
 
 		@Override
-		public Builder image(String imagePath) throws IOException {
-			return value(readAllBytes(Path.of(requireNonNull(imagePath))));
+		public Builder image(String imagePath) {
+			try {
+				return value(readAllBytes(Path.of(requireNonNull(imagePath))));
+			}
+			catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
 		}
 
 		@Override
@@ -1796,10 +1803,15 @@ public final class ImagePane extends JPanel {
 		}
 
 		@Override
-		public Builder image(BufferedImage image, String format) throws IOException {
-			value(readImage(requireNonNull(image), requireNonNull(format)));
-			this.image = null;
-			return this;
+		public Builder image(BufferedImage image, String format) {
+			try {
+				value(readImage(requireNonNull(image), requireNonNull(format)));
+				this.image = null;
+				return this;
+			}
+			catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
 		}
 
 		@Override

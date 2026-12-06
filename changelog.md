@@ -20,6 +20,7 @@ Codion Change Log
 - FilterModel.ItemSource added, providing the items in two steps: prepare() is called by refresh() on the thread refreshing, before it returns, where what the fetch is based on is read, and returns the fetch, performed in the background when refreshing asynchronously, a delay or not. Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, take one via items(ItemSource), beside items(Supplier). A prepare which throws is a failed refresh.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
+- ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
