@@ -46,6 +46,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -371,6 +372,9 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 			else if (type.equals(OffsetDateTime.class)) {
 				cellEditor = COMPONENT_STEP.component(new OffsetDateTimeFieldSupplier()).build();
 			}
+			else if (type.equals(Instant.class)) {
+				cellEditor = COMPONENT_STEP.component(new InstantFieldSupplier()).build();
+			}
 			else if (type.equals(String.class)) {
 				cellEditor = COMPONENT_STEP.component(new StringFieldSupplier()).build();
 			}
@@ -430,6 +434,13 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 			@Override
 			public ComponentValue<TemporalField<OffsetDateTime>, OffsetDateTime> get() {
 				return offsetDateTimeField().buildValue();
+			}
+		}
+
+		private static final class InstantFieldSupplier implements Supplier<ComponentValue<TemporalField<Instant>, Instant>> {
+			@Override
+			public ComponentValue<TemporalField<Instant>, Instant> get() {
+				return instantField().buildValue();
 			}
 		}
 

@@ -40,6 +40,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Rectangle;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -372,6 +373,7 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private static final LocalDateFormatter DATE_FORMATTER = new LocalDateFormatter();
 		private static final LocalDateTimeFormatter DATE_TIME_FORMATTER = new LocalDateTimeFormatter();
 		private static final OffsetDateTimeFormatter OFFSET_DATE_TIME_FORMATTER = new OffsetDateTimeFormatter();
+		private static final InstantFormatter INSTANT_FORMATTER = new InstantFormatter();
 		private static final DefaultFormatter<Object> FORMATTER = new DefaultFormatter<>();
 
 		private final Collection<Customizer<R, C>> customizers = new ArrayList<>();
@@ -485,6 +487,9 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 			else if (type.equals(OffsetDateTime.class)) {
 				return (Function<T, String>) OFFSET_DATE_TIME_FORMATTER;
 			}
+			else if (type.equals(Instant.class)) {
+				return (Function<T, String>) INSTANT_FORMATTER;
+			}
 
 			return (Function<T, String>) FORMATTER;
 		}
@@ -543,6 +548,20 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		@Override
 		public String apply(OffsetDateTime offsetDateTime) {
 			return offsetDateTime == null ? "" : formatter.format(offsetDateTime);
+		}
+	}
+
+	private static final class InstantFormatter implements Function<Instant, String> {
+
+		private final DateTimeFormatter formatter;
+
+		private InstantFormatter() {
+			this.formatter = ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow()).withZone(ZoneId.systemDefault());
+		}
+
+		@Override
+		public String apply(Instant instant) {
+			return instant == null ? "" : formatter.format(instant);
 		}
 	}
 

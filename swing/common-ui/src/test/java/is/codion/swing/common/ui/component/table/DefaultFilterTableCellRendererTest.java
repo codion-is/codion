@@ -28,6 +28,7 @@ import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
 import java.awt.Color;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -166,6 +167,38 @@ public final class DefaultFilterTableCellRendererTest {
 						.build();
 		JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
 		assertEquals(tokyo.atZoneSameInstant(ZoneId.systemDefault())
+						.format(DateTimeFormatter.ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow())), cell.getText());
+	}
+
+	@Test
+	void instantShownInTheDisplayZone() {
+		// the JVM's zone, the tests running in America/St_Johns, -03:30
+		Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+		SwingFilterTableModel<Instant, Integer> model = SwingFilterTableModel.<Instant, Integer>builder()
+						.columns(new TableColumns<Instant, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return singletonList(0);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return Instant.class;
+							}
+
+							@Override
+							public Object value(Instant row, Integer identifier) {
+								return row;
+							}
+						})
+						.items(() -> singletonList(instant))
+						.build();
+		model.items().refresh();
+		FilterTable<Instant, Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
+		assertEquals(instant.atZone(ZoneId.systemDefault())
 						.format(DateTimeFormatter.ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow())), cell.getText());
 	}
 

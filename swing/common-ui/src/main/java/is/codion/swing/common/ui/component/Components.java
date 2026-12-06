@@ -73,6 +73,7 @@ import java.awt.BorderLayout;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -279,6 +280,13 @@ public final class Components {
 	 */
 	public static TemporalField.Builder<OffsetDateTime> offsetDateTimeField() {
 		return TemporalField.builder().type(OffsetDateTime.class);
+	}
+
+	/**
+	 * @return a {@link Instant} based {@link TemporalField} builder
+	 */
+	public static TemporalField.Builder<Instant> instantField() {
+		return TemporalField.builder().type(Instant.class);
 	}
 
 	/**

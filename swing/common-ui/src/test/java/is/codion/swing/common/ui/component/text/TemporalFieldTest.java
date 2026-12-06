@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -194,6 +195,69 @@ public final class TemporalFieldTest {
 		for (String pattern : new String[] {"HH:mm X", "HH:mm x", "HH:mm XXXX", "HH:mm xxxxx", "HH:mm ZZZZ", "HH:mm ZZZZZ", "HH:mm O", "HH:mm OOOO"}) {
 			assertThrows(IllegalArgumentException.class, () -> offsetDateTimeField(pattern), pattern);
 		}
+	}
+
+	@Test
+	void instant() {
+		inZone(NEW_YORK, () -> {
+			TemporalField<Instant> field = instantField("dd-MM-yyyy HH:mm");
+			// typed in the display zone
+			field.setText("15-01-2026 12:00");
+			assertEquals(Instant.parse("2026-01-15T17:00:00Z"), field.get());
+			// a new value, the earlier of the two 01:30 of the autumn change
+			field.setText("01-11-2026 01:30");
+			assertEquals(Instant.parse("2026-11-01T05:30:00Z"), field.get());
+			// shown in the display zone
+			Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+			field.set(instant);
+			assertEquals("14-01-2026 22:00", field.getText());
+			assertEquals(instant, field.get());
+			// the second, shown as the first, read back as itself
+			Instant second = Instant.parse("2026-11-01T06:30:00Z");
+			field.set(second);
+			assertEquals("01-11-2026 01:30", field.getText());
+			assertEquals(second, field.get());
+			// the spring change skips from 02:00 to 03:00
+			field.setText("08-03-2026 02:30");
+			assertNull(field.get());
+			// an offset in the pattern, the display zone's shown, one typed taken as typed
+			field = instantField("dd-MM-yyyy HH:mm xxx");
+			field.set(instant);
+			assertEquals("14-01-2026 22:00 -05:00", field.getText());
+			assertEquals(instant, field.get());
+			field.setText("15-01-2026 12:00 +09:00");
+			assertEquals(instant, field.get());
+		});
+	}
+
+	@Test
+	void instantAdjustedInTheDisplayZone() {
+		inZone(NEW_YORK, () -> {
+			TemporalField<Instant> field = TemporalField.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.adjustable(true)
+							.build();
+			// the day before the autumn change, the day, month and year under the caret
+			field.set(Instant.parse("2026-10-31T16:00:00Z"));
+			field.setCaretPosition(0);
+			perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+			assertEquals("01-11-2026 12:00", field.getText());
+			assertEquals(Instant.parse("2026-11-01T17:00:00Z"), field.get());
+			field.setCaretPosition(3);
+			perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+			assertEquals("01-12-2026 12:00", field.getText());
+			field.setCaretPosition(6);
+			perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+			assertEquals("01-12-2027 12:00", field.getText());
+		});
+	}
+
+	private static TemporalField<Instant> instantField(String dateTimePattern) {
+		return TemporalField.builder()
+						.type(Instant.class)
+						.dateTimePattern(dateTimePattern)
+						.build();
 	}
 
 	private static TemporalField<OffsetDateTime> offsetDateTimeField(String dateTimePattern) {

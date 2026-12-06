@@ -50,6 +50,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import java.time.Instant;
 
 import static is.codion.swing.framework.ui.component.EntityComponents.entityComponents;
 import static org.junit.jupiter.api.Assertions.*;
@@ -256,6 +257,15 @@ public final class EntityComponentsTest {
 		entityComponents.textField(Detail.OFFSET)
 						.link(editor.value(Detail.OFFSET))
 						.buildValue();
+		Instant instant = Instant.parse("2026-01-15T03:00:00Z");
+		editor.value(Detail.INSTANT).set(instant);
+		ComponentValue<JTextField, Instant> instantValue = entityComponents.textField(Detail.INSTANT)
+						.link(editor.value(Detail.INSTANT))
+						.buildValue();
+		assertEquals(instant, instantValue.get());
+		// the attribute definition's text
+		assertEquals(editor.entityDefinition().attributes().definition(Detail.INSTANT).formatted(instant),
+						instantValue.component().getText());
 	}
 
 	@Test

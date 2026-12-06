@@ -44,6 +44,7 @@ import javax.swing.event.DocumentEvent.EventType;
 import javax.swing.text.MaskFormatter;
 import java.text.ParseException;
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -78,6 +79,9 @@ import static java.util.ResourceBundle.getBundle;
  * brought to the offset of the value last set, the one being edited, which the field can not show, a new value
  * getting the offset of the zone. In the hour a zone repeats, the value being edited reads back as itself.
  * Adjusted, it is adjusted in that zone, a day keeping the time shown across a change of the zone's offset.
+ * <p>
+ * An {@link Instant} is shown, typed and adjusted in the JVM's zone the same way, an offset in the pattern showing
+ * the zone's, an offset typed taken as typed.
  * @param <T> the temporal type
  * @see #builder()
  */
@@ -199,8 +203,11 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	public @Nullable T get() {
 		try {
 			if (dateTimeParser instanceof OffsetDateTimeParser) {
-				return (T) ((OffsetDateTimeParser) dateTimeParser).parse(getText(), formatter,
+				return (T) OffsetDateTimeParser.parse(getText(), formatter,
 								edited instanceof OffsetDateTime ? (OffsetDateTime) edited : null);
+			}
+			if (dateTimeParser instanceof InstantParser) {
+				return (T) InstantParser.parse(getText(), formatter, edited instanceof Instant ? (Instant) edited : null);
 			}
 
 			return dateTimeParser.parse(getText(), formatter);
@@ -257,8 +264,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	}
 
 	/**
-	 * An OffsetDateTime shown in the zone of the formatter is adjusted in that zone, a day keeping the time shown
-	 * across a change of the zone's offset, and brought back to its own offset.
+	 * An OffsetDateTime or Instant shown in the zone of the formatter is adjusted in that zone, a day keeping the time
+	 * shown across a change of the zone's offset, an OffsetDateTime brought back to its own offset.
 	 */
 	private T plus(T temporal, int amount, ChronoUnit chronoUnit) {
 		ZoneId zone = formatter.getZone();
@@ -267,6 +274,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 			return (T) offsetDateTime.atZoneSameInstant(zone).plus(amount, chronoUnit)
 							.toOffsetDateTime().withOffsetSameInstant(offsetDateTime.getOffset());
+		}
+		if (zone != null && temporal instanceof Instant) {
+			return (T) ((Instant) temporal).atZone(zone).plus(amount, chronoUnit).toInstant();
 		}
 
 		return (T) temporal.plus(amount, chronoUnit);
@@ -361,7 +371,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 			/**
 			 * A builder for {@link TemporalField}.
-			 * This builder supports: {@link LocalTime}, {@link LocalDate}, {@link LocalDateTime}, {@link OffsetDateTime},<br>
+			 * This builder supports: {@link LocalTime}, {@link LocalDate}, {@link LocalDateTime}, {@link OffsetDateTime}, {@link Instant},<br>
 			 * for other {@link Temporal} types use {@link Builder#dateTimeParser} to supply a {@link DateTimeParser} instance,
 			 * building one without it throwing an {@link IllegalStateException}.
 			 * @param type the temporal type class
@@ -486,7 +496,10 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		@Override
 		public Builder<T> dateTimePattern(String dateTimePattern) {
 			Mask patternMask = new Mask(requireNonNull(dateTimePattern));
-			this.dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault());
+			this.dateTimeFormatter = type.equals(Instant.class) ?
+							// an Instant shown in the zone, an offset in the pattern showing the zone's
+							DateTimeFormatter.ofPattern(patternMask.pattern).withZone(ZoneId.systemDefault()) :
+							LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault());
 			this.dateTimePattern = patternMask.pattern;
 			this.mask = patternMask;
 			return this;
@@ -569,6 +582,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			}
 			else if (type.equals(OffsetDateTime.class)) {
 				return (DateTimeParser<T>) new OffsetDateTimeParser();
+			}
+			else if (type.equals(Instant.class)) {
+				return (DateTimeParser<T>) new InstantParser();
 			}
 
 			return null;
@@ -734,7 +750,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		 * so that the second one reads back as itself, and the value is brought to the offset of the edited value,
 		 * which the text could not show.
 		 */
-		private OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited) {
+		private static OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited) {
 			try {
 				return OffsetDateTime.parse(text, formatter);
 			}
@@ -753,6 +769,27 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 				return edited == null ? offsetDateTime : offsetDateTime.withOffsetSameInstant(edited.getOffset());
 			}
+		}
+	}
+
+	private static final class InstantParser implements DateTimeParser<Instant> {
+
+		@Override
+		public Instant parse(CharSequence text, DateTimeFormatter formatter) {
+			return parse(text, formatter, null);
+		}
+
+		/**
+		 * Parsed as an OffsetDateTime, the edited value being the edited instant in the zone of the formatter,
+		 * so that in the hour a zone repeats it reads back as itself.
+		 */
+		private static Instant parse(CharSequence text, DateTimeFormatter formatter, @Nullable Instant edited) {
+			ZoneId zone = formatter.getZone();
+			if (zone == null) {
+				zone = ZoneId.systemDefault();
+			}
+
+			return OffsetDateTimeParser.parse(text, formatter, edited == null ? null : edited.atZone(zone).toOffsetDateTime()).toInstant();
 		}
 	}
 }

@@ -27,6 +27,7 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.Property;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -97,6 +98,7 @@ public final class TestDomain extends DomainModel {
 		Column<Integer> INT_ITEMS = TYPE.integerColumn("int_items");
 		Property<Integer> INT_DERIVED = TYPE.integerProperty("int_derived");
 		Column<EnumType> ENUM_TYPE = TYPE.column("enum_type", EnumType.class);
+		Column<Instant> INSTANT = TYPE.instantColumn("instant");
 
 		enum EnumType {
 			ONE, TWO, THREE
@@ -188,7 +190,10 @@ public final class TestDomain extends DomainModel {
 														.caption(Detail.INT_DERIVED.name()),
 										Detail.ENUM_TYPE.as()
 														.column()
-														.caption(Detail.ENUM_TYPE.name()))
+														.caption(Detail.ENUM_TYPE.name()),
+										Detail.INSTANT.as()
+														.column()
+														.caption(Detail.INSTANT.name()))
 						.selectTable(DETAIL_SELECT_TABLE_NAME)
 						.orderBy(ascending(Detail.STRING))
 						.smallDataset(true)

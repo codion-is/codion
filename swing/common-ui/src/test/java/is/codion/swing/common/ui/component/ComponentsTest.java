@@ -93,6 +93,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -300,6 +301,19 @@ public final class ComponentsTest {
 		Value<OffsetDateTime> value = Value.nullable(now);
 		ComponentValue<TemporalField<OffsetDateTime>, OffsetDateTime> componentValue =
 						Components.offsetDateTimeField()
+										.dateTimePattern("dd-MM-yyyy HH:mm.ss")
+										.focusLostBehaviour(JFormattedTextField.COMMIT)
+										.link(value)
+										.buildValue();
+		assertEquals(now.truncatedTo(ChronoUnit.SECONDS), componentValue.get());
+	}
+
+	@Test
+	void instantField() {
+		Instant now = Instant.now();
+		Value<Instant> value = Value.nullable(now);
+		ComponentValue<TemporalField<Instant>, Instant> componentValue =
+						Components.instantField()
 										.dateTimePattern("dd-MM-yyyy HH:mm.ss")
 										.focusLostBehaviour(JFormattedTextField.COMMIT)
 										.link(value)

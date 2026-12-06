@@ -234,7 +234,7 @@ public class EntityTablePanelTest {
 	void editableAttributesExcludesDerivedAndDenormalizedAttributes() {
 		SwingEntityTableModel tableModel = new SwingEntityTableModel(Detail.TYPE, CONNECTION);
 		new EntityTablePanel(tableModel, config -> config.editable(attributes -> {
-			assertEquals(14, attributes.size());
+			assertEquals(15, attributes.size());
 			assertFalse(attributes.contains(Detail.MASTER_NAME));
 			assertFalse(attributes.contains(Detail.MASTER_CODE));
 			assertFalse(attributes.contains(Detail.INT_DERIVED));
