@@ -37,6 +37,7 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import org.junit.jupiter.api.AfterEach;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -108,6 +109,9 @@ public class DomainTest implements AutoCloseable {
 	/**
 	 * Runs the insert/update/select/delete tests for the given entityType, within a
 	 * transaction which is rolled back, leaving the connection ready for the next call.
+	 * The values inserted and updated are compared with those selected afterwards, a {@link BigDecimal}
+	 * regardless of its scale and an {@link OffsetDateTime} by its instant, a database keeping the instant
+	 * alone returning it in an offset of its own.
 	 * @param entityType the type of the entity to test
 	 * @throws DatabaseException in case of an exception
 	 */
@@ -290,6 +294,10 @@ public class DomainTest implements AutoCloseable {
 		}
 		else if (columnDefinition.attribute().type().isByteArray() && columnDefinition.selected()) {
 			assertArrayEquals((byte[]) originalValue, (byte[]) updatedValue, message);
+		}
+		else if (columnDefinition.attribute().type().isOffsetDateTime() && originalValue != null && updatedValue != null) {
+			// by instant, a database keeping the instant alone returning it in an offset of its own
+			assertTrue(((OffsetDateTime) originalValue).isEqual((OffsetDateTime) updatedValue), message);
 		}
 		else {
 			assertEquals(originalValue, updatedValue, message);
