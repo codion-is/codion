@@ -222,6 +222,7 @@ public sealed interface AttributeDefinition<T>
 	/**
 	 * Returns a string representation of the given value formatted with this attributes format.
 	 * If no format is available {@link Object#toString()} is used. By default, null values result in an empty string.
+	 * A temporal value is formatted with {@link #dateTimeFormatter()}.
 	 * @param value the value to format.
 	 * @return the value formatted as a string
 	 */
@@ -283,6 +284,9 @@ public sealed interface AttributeDefinition<T>
 
 	/**
 	 * Returns the date time formatter used when presenting and inputting values for this attribute.
+	 * An {@link java.time.OffsetDateTime} is shown in the zone of the JVM using this definition, unless the pattern
+	 * shows an offset, the value then shown in its own offset, see
+	 * {@link LocaleDateTimePattern#dateTimeFormatter(String, java.time.ZoneId)}.
 	 * @return the DateTimeFormatter for this attribute or an empty Optional if this is not a date/time based attribute
 	 */
 	Optional<DateTimeFormatter> dateTimeFormatter();

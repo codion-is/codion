@@ -37,9 +37,11 @@ import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 import static java.util.Collections.emptyMap;
 import static org.junit.jupiter.api.Assertions.*;
@@ -308,6 +310,34 @@ public final class AttributeDefinitionTest {
 		finally {
 			Locale.setDefault(locale);
 		}
+	}
+
+	@Test
+	void offsetDateTimeShownInTheDisplayZone() throws IOException, ClassNotFoundException {
+		OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
+		AttributeDefinition<OffsetDateTime> definition = ENTITY_TYPE.offsetDateTimeColumn("taken").as().column()
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.build();
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			// the zone of the JVM showing it
+			TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+			assertEquals("14-01-2026 22:00", definition.formatted(tokyo));
+			assertEquals("14-01-2026 22:00", definition.dateTimeFormatter().orElseThrow().format(tokyo));
+			byte[] serialized = Serializer.serialize(definition);
+			// as received by a client in another zone
+			TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+			definition = Serializer.deserialize(serialized);
+			assertEquals("15-01-2026 08:30", definition.formatted(tokyo));
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
+		// an offset in the pattern, shown in its own offset
+		AttributeDefinition<OffsetDateTime> recorded = ENTITY_TYPE.offsetDateTimeColumn("recorded").as().column()
+						.dateTimePattern("dd-MM-yyyy HH:mm XXX")
+						.build();
+		assertEquals("15-01-2026 12:00 +09:00", recorded.formatted(tokyo));
 	}
 
 	@Test

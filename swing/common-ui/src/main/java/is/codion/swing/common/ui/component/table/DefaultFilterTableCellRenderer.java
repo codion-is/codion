@@ -44,6 +44,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
+import static is.codion.common.utilities.format.LocaleDateTimePattern.dateTimeFormatter;
 import static is.codion.swing.common.ui.color.Colors.darker;
 import static is.codion.swing.common.ui.color.Colors.shade;
 import static java.time.format.DateTimeFormatter.ofPattern;
@@ -535,12 +537,12 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private final DateTimeFormatter formatter;
 
 		private OffsetDateTimeFormatter() {
-			this.formatter = ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow());
+			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault());
 		}
 
 		@Override
-		public String apply(OffsetDateTime localDate) {
-			return localDate == null ? "" : formatter.format(localDate);
+		public String apply(OffsetDateTime offsetDateTime) {
+			return offsetDateTime == null ? "" : formatter.format(offsetDateTime);
 		}
 	}
 

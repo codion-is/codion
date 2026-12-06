@@ -19,14 +19,19 @@
 package is.codion.swing.common.ui.component.table;
 
 import is.codion.common.model.component.table.FilterTableModel.TableColumns;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
 import java.awt.Color;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -130,6 +135,38 @@ public final class DefaultFilterTableCellRendererTest {
 		assertSame(red, customizers.get(1));
 		assertSame(blue, customizers.get(2));
 		assertThrows(UnsupportedOperationException.class, customizers::clear);
+	}
+
+	@Test
+	void offsetDateTimeShownInTheDisplayZone() {
+		// the JVM's zone, the tests running in America/St_Johns, -03:30
+		OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
+		SwingFilterTableModel<OffsetDateTime, Integer> model = SwingFilterTableModel.<OffsetDateTime, Integer>builder()
+						.columns(new TableColumns<OffsetDateTime, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return singletonList(0);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return OffsetDateTime.class;
+							}
+
+							@Override
+							public Object value(OffsetDateTime row, Integer identifier) {
+								return row;
+							}
+						})
+						.items(() -> singletonList(tokyo))
+						.build();
+		model.items().refresh();
+		FilterTable<OffsetDateTime, Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
+		assertEquals(tokyo.atZoneSameInstant(ZoneId.systemDefault())
+						.format(DateTimeFormatter.ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow())), cell.getText());
 	}
 
 	private static void assertShaded(Color color, Color shaded, boolean lighter) {

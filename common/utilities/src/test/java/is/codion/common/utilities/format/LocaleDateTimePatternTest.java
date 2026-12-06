@@ -20,10 +20,14 @@ package is.codion.common.utilities.format;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static is.codion.common.utilities.format.LocaleDateTimePattern.dateTimeFormatter;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class LocaleDateTimePatternTest {
 
@@ -71,5 +75,24 @@ public final class LocaleDateTimePatternTest {
 		assertNotNull(pattern.formatter());
 		pattern.datePattern();
 		pattern.dateTimePattern();
+	}
+
+	@Test
+	void zonedDateTimeFormatter() {
+		ZoneId newYork = ZoneId.of("America/New_York");
+		OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
+		// a value holding an instant shown in the zone
+		assertEquals("14-01-2026 22:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork).format(tokyo));
+		// an offset in the pattern, shown in its own offset
+		assertEquals("15-01-2026 12:00 +09:00", dateTimeFormatter("dd-MM-yyyy HH:mm XXX", newYork).format(tokyo));
+		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm xx", newYork).format(tokyo));
+		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm Z", newYork).format(tokyo));
+		assertEquals(DateTimeFormatter.ofPattern("HH:mm O").format(tokyo), dateTimeFormatter("HH:mm O", newYork).format(tokyo));
+		// a quoted letter is no offset, and an escaped quote starts no literal
+		assertEquals("14-01-2026 22:00 Z", dateTimeFormatter("dd-MM-yyyy HH:mm 'Z'", newYork).format(tokyo));
+		assertEquals("15-01-2026 12:00 '+0900'", dateTimeFormatter("dd-MM-yyyy HH:mm ''Z''", newYork).format(tokyo));
+		// a value without an instant shown as it is
+		assertEquals("15-01-2026 12:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork).format(LocalDateTime.of(2026, 1, 15, 12, 0)));
+		assertThrows(IllegalArgumentException.class, () -> dateTimeFormatter("dd-MM-yyyy HH:mm bb", newYork));
 	}
 }

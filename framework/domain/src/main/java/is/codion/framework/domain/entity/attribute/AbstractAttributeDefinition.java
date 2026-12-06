@@ -35,6 +35,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.Format;
 import java.text.NumberFormat;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
 import java.util.Comparator;
@@ -279,7 +280,11 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 	private @Nullable DateTimeFormatter dateTimeFormatterInternal() {
 		if (dateTimeFormatter == null) {
 			String pattern = dateTimePatternInternal();
-			dateTimeFormatter = pattern == null ? null : ofPattern(pattern);
+			if (pattern != null) {
+				// an instant shown in the zone of the JVM using this definition, a client's for one received from a server
+				dateTimeFormatter = attribute().type().isOffsetDateTime() ?
+								LocaleDateTimePattern.dateTimeFormatter(pattern, ZoneId.systemDefault()) : ofPattern(pattern);
+			}
 		}
 
 		return dateTimeFormatter;

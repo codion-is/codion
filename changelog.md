@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.97
+### is.codion.common.utilities
+- LocaleDateTimePattern.dateTimeFormatter(String, ZoneId) added, a formatter showing a value holding an instant in the given zone, unless the pattern shows an offset, the value then shown in its own offset.
 ### is.codion.common.model
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared by its instant, as a query condition compares it, where equal, in and the between operators refused a value of the same instant in another offset, a filter on a value typed in a time zone other than the one the database returns its values in accepting nothing.
 - ConditionModel.change() added, performing changes to the operator, the operands and the states as a single change to the condition, changed() notified once, the condition not enabled or disabled automatically by them.
@@ -21,6 +23,7 @@ Codion Change Log
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
+- FilterTableCellRenderer bug fixed, an OffsetDateTime is now shown in the JVM's zone by default, as TemporalField shows it, where it was shown in its own offset.
 ### is.codion.framework.domain
 - ForeignKey.notEqualTo() and notIn() bug fixed, a foreign key based on more than one column now differs when any of its columns does, where every column had to differ, notIn() of two references selecting those two and none of the others.
 - ForeignKey.isNull(), a foreign key based on more than one column is now null when any of its columns is, as Entity has it and as the complement of isNotNull(), where every column had to be null, a reference missing a column being neither null nor not null.
@@ -28,6 +31,7 @@ Codion Change Log
 - ColumnConditions.escape() added, escaping the wildcards and the escape character of a like pattern.
 - Column.inIgnoreCase() and notInIgnoreCase() now take values of the type of the column, a Character as well as a String, as equalToIgnoreCase() does, where they took a String only. A column which is neither String nor Character based throws IllegalStateException.
 - ColumnConditions.pattern() added, the like pattern for text as typed, % its one wildcard, as the condition models and the search model have it.
+- AttributeDefinition bug fixed, an OffsetDateTime is now shown in the zone of the JVM using the definition, a client's for one received from a server, unless its pattern shows an offset, where it was shown in its own offset, a table cell, a copy or an export showing one time and TemporalField another, outside UTC an offset timestamp from PostgreSQL in UTC's wall clock.
 ### is.codion.framework.domain.test
 - DomainTest bug fixed, an OffsetDateTime now compared with the value selected by its instant, where every offset timestamp column failed on a database keeping the instant alone, PostgreSQL for example, outside UTC, the value selected being in another offset than the one inserted.
 ### is.codion.framework.json.domain

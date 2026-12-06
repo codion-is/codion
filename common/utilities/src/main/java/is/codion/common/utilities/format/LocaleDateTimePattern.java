@@ -24,6 +24,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -117,6 +119,7 @@ public final class LocaleDateTimePattern implements Serializable {
 	private static final String HOURS_MINUTES = "HH:mm";
 	private static final String HOURS_MINUTES_SECONDS = "HH:mm:ss";
 	private static final String HOURS_MINUTES_SECONDS_MILLISECONDS = "HH:mm:ss.SSS";
+	private static final String OFFSET_LETTERS = "XxOZ";
 
 	private final String delimiter;
 	private final boolean fourDigitYear;
@@ -177,6 +180,40 @@ public final class LocaleDateTimePattern implements Serializable {
 	 */
 	public static Builder builder() {
 		return new Builder();
+	}
+
+	/**
+	 * Returns a formatter for the given pattern, showing a value holding an instant, an {@link OffsetDateTime}
+	 * for example, in the given zone, unless the pattern shows an offset, with {@code X}, {@code x}, {@code O} or
+	 * {@code Z}, the value then being shown in its own offset, the one it was recorded with. A value without an
+	 * instant, a {@link java.time.LocalDateTime} for example, is shown as it is.
+	 * <p>Not for an {@link java.time.OffsetTime}, which holds an offset but no instant, a zone of a fixed offset
+	 * other than its own failing to format it.
+	 * @param pattern the pattern
+	 * @param zone the zone to show a value holding an instant in
+	 * @return a new {@link DateTimeFormatter}
+	 * @throws IllegalArgumentException in case the pattern is invalid
+	 */
+	public static DateTimeFormatter dateTimeFormatter(String pattern, ZoneId zone) {
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern(requireNonNull(pattern));
+
+		return showsOffset(pattern) ? formatter : formatter.withZone(requireNonNull(zone));
+	}
+
+	// a letter outside a quoted literal, two quotes being one quote, either way
+	private static boolean showsOffset(String pattern) {
+		boolean quoted = false;
+		for (int i = 0; i < pattern.length(); i++) {
+			char character = pattern.charAt(i);
+			if (character == '\'') {
+				quoted = !quoted;
+			}
+			else if (!quoted && OFFSET_LETTERS.indexOf(character) >= 0) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
