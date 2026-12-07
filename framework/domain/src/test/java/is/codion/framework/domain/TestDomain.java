@@ -590,6 +590,7 @@ public final class TestDomain extends DomainModel {
 		Column<Integer> COL1 = TYPE.integerColumn("col1");
 		Column<Integer> COL2 = TYPE.integerColumn("col2");
 		Column<Integer> COL3 = TYPE.integerColumn("col3");
+		Column<byte[]> DATA = TYPE.byteArrayColumn("data");
 	}
 
 	void noPKEntity() {
@@ -600,6 +601,8 @@ public final class TestDomain extends DomainModel {
 										NoPk.COL2.as()
 														.column(),
 										NoPk.COL3.as()
+														.column(),
+										NoPk.DATA.as()
 														.column())
 						.build());
 	}

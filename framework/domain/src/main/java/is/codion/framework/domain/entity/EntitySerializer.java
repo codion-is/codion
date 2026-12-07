@@ -146,7 +146,6 @@ final class EntitySerializer {
 		}
 		key.columns = unmodifiableList(key.columns);
 		key.values = unmodifiableMap(key.values);
-		key.singleIntegerKey = valueCount == 1 && singleIntegerKey(key);
 		key.hashCodeDirty = true;
 	}
 
@@ -184,9 +183,5 @@ final class EntitySerializer {
 			stream.writeObject(attribute.name());
 			stream.writeObject(key.values.get(attribute));
 		}
-	}
-
-	private static boolean singleIntegerKey(CompositeColumnKey key) {
-		return key.columns.size() == 1 && key.columns.get(0).type().isInteger();
 	}
 }

@@ -19,7 +19,6 @@
 package is.codion.framework.domain.entity;
 
 import is.codion.framework.domain.entity.attribute.Column;
-import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -34,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.function.Function;
 
 import static java.util.Collections.unmodifiableList;
 import static java.util.Collections.unmodifiableMap;
@@ -48,7 +48,6 @@ final class CompositeColumnKey implements Entity.Key, Serializable {
 	List<Column<?>> columns;
 	boolean primary;
 	Map<Column<?>, @Nullable Object> values;
-	boolean singleIntegerKey;
 	private @Nullable Integer cachedHashCode = null;
 	boolean hashCodeDirty = true;
 	EntityDefinition definition;
@@ -59,9 +58,6 @@ final class CompositeColumnKey implements Entity.Key, Serializable {
 		this.columns = unmodifiableList(new ArrayList<>(values.keySet()));
 		this.definition = definition;
 		this.primary = primary;
-		if (!this.columns.isEmpty()) {
-			this.singleIntegerKey = columns.size() == 1 && columns.get(0).type().isInteger();
-		}
 	}
 
 	@Override
@@ -143,23 +139,24 @@ final class CompositeColumnKey implements Entity.Key, Serializable {
 				Column<?> column = columns.get(0);
 				Column<?> otherColumn = otherKey.columns.get(0);
 
-				return Objects.equals(values.get(column), otherKey.values.get(otherColumn)) && column.equals(otherColumn);
+				return Objects.deepEquals(values.get(column), otherKey.values.get(otherColumn)) && column.equals(otherColumn);
 			}
 
-			return values.equals(otherKey.values);
+			return valuesEqual(otherKey);
 		}
 		if (object instanceof SingleColumnKey && columns.size() == 1) {
 			SingleColumnKey singleColumnKey = (SingleColumnKey) object;
 			Column<?> column = columns.get(0);
 
-			return column.equals(singleColumnKey.column) && Objects.equals(values.get(column), singleColumnKey.value);
+			return column.equals(singleColumnKey.column) && Objects.deepEquals(values.get(column), singleColumnKey.value);
 		}
 
 		return false;
 	}
 
 	/**
-	 * @return a hash code based on the values of this key, for single integer keys the hash code is simply the key value.
+	 * @return a hash code based on the values of this key, for single integer keys the hash code is simply the key value,
+	 * an array value hashing on its contents
 	 */
 	@Override
 	public int hashCode() {
@@ -186,43 +183,56 @@ final class CompositeColumnKey implements Entity.Key, Serializable {
 		return get(column) != null;
 	}
 
-	private @Nullable Integer computeHashCode() {
-		if (values.isEmpty()) {
+	/**
+	 * Computes the hash code of a key of the given columns, null if the key is not present: one with no columns, a single
+	 * column holding null, or a column which is not nullable holding null. A single value hashes as a {@link SingleColumnKey}
+	 * does, the key of more than one column on the sum of its values, an array on its contents.
+	 * Shared with {@link DefaultEntity}, for the pseudo key of an entity without a primary key.
+	 * @param definition the entity definition
+	 * @param columns the key columns
+	 * @param values provides the value of each column
+	 * @return the hash code, null if the key is not present
+	 */
+	static @Nullable Integer computeHashCode(EntityDefinition definition, List<Column<?>> columns, Function<Column<?>, @Nullable Object> values) {
+		if (columns.isEmpty()) {
 			return null;
 		}
-		if (columns.size() > 1) {
-			return computeMultipleValueHashCode();
+		if (columns.size() == 1) {
+			Object value = values.apply(columns.get(0));
+
+			return value == null ? null : SingleColumnKey.computeHashCode(value);
 		}
-
-		return computeSingleValueHashCode();
-	}
-
-	private @Nullable Integer computeMultipleValueHashCode() {
 		int hash = 0;
-		for (int i = 0; i < columns.size(); i++) {
-			ColumnDefinition<?> columnDefinition = definition.columns().definition(columns.get(i));
-			Object value = values.get(columnDefinition.attribute());
-			if (!columnDefinition.nullable() && value == null) {
-				return null;
+		for (Column<?> column : columns) {
+			Object value = values.apply(column);
+			if (value == null) {
+				if (!definition.columns().definition(column).nullable()) {
+					return null;
+				}
 			}
-			if (value != null) {
-				hash = hash + value.hashCode();
+			else {
+				hash = hash + SingleColumnKey.computeHashCode(value);
 			}
 		}
 
 		return hash;
 	}
 
-	private @Nullable Integer computeSingleValueHashCode() {
-		Object value = value();
-		if (value == null) {
-			return null;
+	private @Nullable Integer computeHashCode() {
+		return computeHashCode(definition, columns, values::get);
+	}
+
+	private boolean valuesEqual(CompositeColumnKey key) {
+		if (values.size() != key.values.size()) {
+			return false;
 		}
-		else if (singleIntegerKey) {
-			return (Integer) value;
+		for (Map.Entry<Column<?>, @Nullable Object> entry : values.entrySet()) {
+			if (!key.values.containsKey(entry.getKey()) || !Objects.deepEquals(entry.getValue(), key.values.get(entry.getKey()))) {
+				return false;
+			}
 		}
 
-		return value.hashCode();
+		return true;
 	}
 
 	private void assertSingleValueKey() {

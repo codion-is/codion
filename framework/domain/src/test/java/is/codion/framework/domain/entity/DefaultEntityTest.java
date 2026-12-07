@@ -795,6 +795,64 @@ public class DefaultEntityTest {
 		}
 
 		@Test
+		@DisplayName("entity no primary key equals another holding the same column values, arrays by content")
+		void noPrimaryKey_equality() throws Exception {
+			Entity noPk = noPk(new byte[] {1, 2});
+			Entity same = noPk(new byte[] {1, 2});
+			assertEquals(noPk, same);
+			assertEquals(noPk.hashCode(), same.hashCode());
+			assertEquals(noPk.primaryKey(), same.primaryKey());
+			assertEquals(noPk.primaryKey().hashCode(), same.primaryKey().hashCode());
+			assertEquals(noPk.hashCode(), noPk.primaryKey().hashCode());
+
+			assertNotEquals(noPk, noPk(new byte[] {1, 3}));
+			assertNotEquals(noPk.primaryKey(), noPk(new byte[] {1, 3}).primaryKey());
+
+			Entity data = ENTITIES.entity(NoPk.TYPE).build();
+			data.remove(NoPk.COL1);
+			data.remove(NoPk.COL2);
+			data.remove(NoPk.COL3);
+			data.set(NoPk.DATA, new byte[] {1, 2});
+			Entity.Key dataKey = ENTITIES.key(NoPk.TYPE).with(NoPk.DATA, new byte[] {1, 2}).build();
+			assertEquals(dataKey, data.primaryKey());
+			assertEquals(data.primaryKey(), dataKey);
+			assertEquals(dataKey.hashCode(), data.primaryKey().hashCode());
+
+			// a column present in one only
+			Entity missingColumn = noPk(new byte[] {1, 2});
+			missingColumn.remove(NoPk.COL3);
+			assertNotEquals(noPk, missingColumn);
+			assertNotEquals(missingColumn, noPk);
+
+			// a value set after the hash code and the key were computed
+			Entity modified = noPk(new byte[] {1, 2});
+			assertEquals(noPk.hashCode(), modified.hashCode());
+			modified.primaryKey();
+			modified.set(NoPk.COL3, 4);
+			assertNotEquals(noPk, modified);
+			Entity built = noPk.copy().builder().with(NoPk.COL3, 4).build();
+			assertEquals(built, modified);
+			assertEquals(built.hashCode(), modified.hashCode());
+			assertEquals(4, modified.primaryKey().get(NoPk.COL3));
+			modified.set(NoPk.COL3, 3);
+			assertEquals(noPk, modified);
+			assertEquals(noPk.hashCode(), modified.hashCode());
+			modified.remove(NoPk.COL3);
+			assertEquals(missingColumn, modified);
+			assertEquals(missingColumn.hashCode(), modified.hashCode());
+			modified.set(noPk);
+			assertEquals(noPk, modified);
+			assertEquals(noPk.hashCode(), modified.hashCode());
+
+			assertEquals(noPk, noPk.immutable());
+			assertEquals(noPk.hashCode(), noPk.immutable().hashCode());
+			List<Object> deserializedList = Serializer.deserialize(Serializer.serialize(singletonList(noPk)));
+			Entity deserialized = (Entity) deserializedList.get(0);
+			assertEquals(noPk, deserialized);
+			assertEquals(noPk.hashCode(), deserialized.hashCode());
+		}
+
+		@Test
 		@DisplayName("entity basic operations work correctly")
 		void entity_basicOperations() {
 			Entity referencedEntityValue = createTestMaster(2L, TEST_MASTER_NAME, 7);
@@ -1633,6 +1691,15 @@ public class DefaultEntityTest {
 						.with(Detail.TIMESTAMP, timestampValue)
 						.with(Detail.BOOLEAN, booleanValue)
 						.with(Detail.MASTER_FK, entityValue)
+						.build();
+	}
+
+	private static Entity noPk(byte[] data) {
+		return ENTITIES.entity(NoPk.TYPE)
+						.with(NoPk.COL1, 1)
+						.with(NoPk.COL2, 2)
+						.with(NoPk.COL3, 3)
+						.with(NoPk.DATA, data)
 						.build();
 	}
 }

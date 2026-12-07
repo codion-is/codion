@@ -47,6 +47,8 @@ Codion Change Log
 - ColumnConditions.pattern() added, the like pattern for text as typed, % its one wildcard, as the condition models and the search model have it.
 - AttributeDefinition bug fixed, an OffsetDateTime is now shown in the zone of the JVM using the definition, a client's for one received from a server, unless its pattern shows an offset, where it was shown in its own offset, a table cell, a copy or an export showing one time and TemporalField another, outside UTC an offset timestamp from PostgreSQL in UTC's wall clock.
 - EntityType.instantColumn() and instantProperty() added, along with Attribute.DataType.isInstant(), an Instant column read and written as an OffsetDateTime in UTC by default, a converter of its own, an Instant shown in the zone of the JVM showing it.
+- Entity bug fixed, an entity without a primary key now equals another holding an equal array value, compared by its contents where it was by identity, and its hash code now follows a column value set, where the one computed before was kept; equals() and hashCode() no longer build and keep its pseudo key, a copy of every column value.
+- Entity.Key bug fixed, an array value is now compared and hashed by its contents, where it was by identity.
 ### is.codion.framework.domain.test
 - DomainTest bug fixed, an OffsetDateTime now compared with the value selected by its instant, where every offset timestamp column failed on a database keeping the instant alone, PostgreSQL for example, outside UTC, the value selected being in another offset than the one inserted.
 - AbstractEntityFactory now creates a value for an Instant attribute.

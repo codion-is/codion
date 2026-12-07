@@ -27,6 +27,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Objects;
 
@@ -120,12 +121,12 @@ final class SingleColumnKey implements Entity.Key, Serializable {
 		if (object instanceof SingleColumnKey) {
 			SingleColumnKey that = (SingleColumnKey) object;
 
-			return Objects.equals(value, that.value) && Objects.equals(column, that.column);
+			return Objects.deepEquals(value, that.value) && Objects.equals(column, that.column);
 		}
 		if (object instanceof CompositeColumnKey) {
 			CompositeColumnKey that = (CompositeColumnKey) object;
 
-			return that.columns.size() == 1 && column.equals(that.column()) && Objects.equals(value, that.value());
+			return that.columns.size() == 1 && column.equals(that.column()) && Objects.deepEquals(value, that.value());
 		}
 
 		return false;
@@ -137,14 +138,19 @@ final class SingleColumnKey implements Entity.Key, Serializable {
 	}
 
 	/**
-	 * Must match {@code CompositeColumnKey.computeSingleValueHashCode}: a single-column key hashes on its value
-	 * alone (the integer value directly for integer keys), since {@code key.copy()} converts a single-column
-	 * composite key to a {@link SingleColumnKey} and the two must agree - equal keys must have equal hash codes.
+	 * Used by {@code CompositeColumnKey.computeHashCode()} for each value: a single-column key hashes on its value
+	 * alone (the integer value directly for integer keys), since {@code key.copy()} converts a single-column composite
+	 * key to a {@link SingleColumnKey} and the two must agree - equal keys must have equal hash codes. An array hashes
+	 * on its contents, as {@link Objects#deepEquals(Object, Object)} compares it.
 	 * @param value the key value
 	 * @return the hash code for the given single-column key value
 	 */
 	static int computeHashCode(@Nullable Object value) {
-		return value instanceof Integer ? (int) value : value == null ? 0 : value.hashCode();
+		if (value == null) {
+			return 0;
+		}
+
+		return value.getClass().isArray() ? Arrays.deepHashCode(new Object[] {value}) : value.hashCode();
 	}
 
 	@Override

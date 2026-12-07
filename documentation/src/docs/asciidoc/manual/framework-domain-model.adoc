@@ -406,9 +406,6 @@ It is recommended that entities have a primary key defined, that is, one or more
 
 The primary key defined in the domain model does not have to correspond to an actual table primary (or unique) key, although that is of course preferable.
 
-If no primary key columns are specified, *equals()* will not work (since it is based on the primary key).
-You can still use the *Entity.equalValues()* method to check if all values are equal in two entities without primary keys.
-
 [source,java,indent=0]
 ----
 include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=primaryKey]
@@ -420,6 +417,16 @@ In case of composite primary keys you simply specify the primary key index.
 ----
 include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=compositePrimaryKey]
 ----
+
+A primary key column which may hold null, as a view's outer join may leave it, must be declared *nullable(true)*, otherwise an entity holding null there has no primary key, equals no other entity and is taken for a new one.
+
+An entity which is only viewed, one based on a view without a reliable key for example, can do without a primary key.
+If no primary key columns are specified, the {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/Entity.html#primaryKey()[primary key] is a pseudo key of all the column values, so two entities are equal when they hold the same column values, arrays compared by their contents.
+A row selected again equals the one selected before as long as its values haven't changed, so a table keeps its selection across a refresh, although rows identical in every column can't be told apart.
+The World demo's grouped *Continent* entity, see <<_group_by, Group by>>, has no primary key.
+An entity which is a master in a master-detail relationship, referenced by a foreign key or edited needs a primary key.
+
+The {url-javadoc}{framework-domain}/is/codion/framework/domain/entity/Entity.html#valuesEqual(is.codion.framework.domain.entity.Entity)[Entity.valuesEqual()] method checks whether two entities hold equal values for every attribute, with or without a primary key.
 
 === Subquery
 

@@ -68,6 +68,8 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	private @Nullable String toStringCache;
 	private @Nullable Map<ForeignKey, Key> foreignKeyCache;
 	private @Nullable Key primaryKey;
+	// the hash code of an entity without a primary key, null until computed and after a column value changes
+	private @Nullable Integer pseudoKeyHashCode;
 
 	protected DefaultEntity(EntityDefinition definition) {
 		this.definition = requireNonNull(definition);
@@ -98,6 +100,10 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 
 	@Override
 	public final Key primaryKey() {
+		if (keyless()) {
+			// not kept, a copy of every column value, equals() and hashCode() doing without it
+			return createPseudoPrimaryKey(false);
+		}
 		if (primaryKey == null) {
 			primaryKey = createPrimaryKey(false);
 		}
@@ -221,6 +227,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 				primaryKey = null;
 			}
 			if (attribute instanceof Column) {
+				pseudoKeyHashCode = null;
 				definition.foreignKeys().definitions((Column<?>) attribute)
 								.forEach(foreignKeyDefinition -> {
 									//the cached key is derived from the reference column, invalidate it and drop any now-invalid entity value
@@ -282,13 +289,25 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	/**
+	 * An entity without a primary key equals another when their pseudo keys are equal, compared here without building
+	 * them: the same columns present, holding equal values, an array compared by its contents.
 	 * @param obj the object to compare with
 	 * @return true if the given object is an Entity and its primary key is equal to this ones
 	 * @see #valuesEqual(Entity)
 	 */
 	@Override
 	public final boolean equals(Object obj) {
-		return this == obj || obj instanceof Entity && primaryKey().equals(((Entity) obj).primaryKey());
+		if (this == obj) {
+			return true;
+		}
+		if (!(obj instanceof DefaultEntity)) {
+			return false;
+		}
+		if (keyless()) {
+			return pseudoKeyEqual((DefaultEntity) obj);
+		}
+
+		return primaryKey().equals(((Entity) obj).primaryKey());
 	}
 
 	/**
@@ -302,10 +321,22 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 	}
 
 	/**
-	 * Returns the hash code of the primary key
+	 * Returns the hash code of the primary key, of an entity without one the hash code its pseudo key has, computed
+	 * without building it and kept until a column value changes
 	 */
 	@Override
 	public final int hashCode() {
+		if (keyless()) {
+			Integer hashCode = pseudoKeyHashCode;
+			if (hashCode == null) {
+				Integer computed = CompositeColumnKey.computeHashCode(definition, presentColumns(), values::get);
+				hashCode = computed == null ? 0 : computed;
+				pseudoKeyHashCode = hashCode;
+			}
+
+			return hashCode;
+		}
+
 		return primaryKey().hashCode();
 	}
 
@@ -397,6 +428,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		values.clear();
 		originalValues = null;
 		primaryKey = null;
+		pseudoKeyHashCode = null;
 		foreignKeyCache = null;
 		toStringCache = null;
 	}
@@ -587,6 +619,7 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		if (columnDefinition.primaryKey()) {
 			primaryKey = null;
 		}
+		pseudoKeyHashCode = null;
 		if (definition.foreignKeys().contains(columnDefinition.attribute())) {
 			removeInvalidForeignKeyValues(columnDefinition.attribute(), newValue);
 		}
@@ -727,16 +760,45 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 
 	private CompositeColumnKey createPseudoPrimaryKey(boolean originalValues) {
 		Map<Column<?>, @Nullable Object> allColumnValues = new HashMap<>();
-		values.keySet().stream()
-						.map(attribute -> definition.attributes().definition(attribute))
-						.filter(ColumnDefinition.class::isInstance)
-						.map(attributeDefinition -> (ColumnDefinition<?>) attributeDefinition)
-						.forEach(columnDefinition ->
-										allColumnValues.put(columnDefinition.attribute(), originalValues ?
-														original(columnDefinition.attribute()) :
-														values.get(columnDefinition.attribute())));
+		for (Column<?> column : presentColumns()) {
+			allColumnValues.put(column, originalValues ? original(column) : values.get(column));
+		}
 
 		return new CompositeColumnKey(definition, allColumnValues, false);
+	}
+
+	private boolean keyless() {
+		return definition.primaryKey().columns().isEmpty();
+	}
+
+	// the columns of a pseudo key, those present
+	private List<Column<?>> presentColumns() {
+		List<Column<?>> columns = new ArrayList<>();
+		for (Column<?> column : definition.columns().get()) {
+			if (values.containsKey(column)) {
+				columns.add(column);
+			}
+		}
+
+		return columns;
+	}
+
+	// As CompositeColumnKey.equals() compares the pseudo keys, without building them
+	private boolean pseudoKeyEqual(DefaultEntity entity) {
+		if (!definition.type().equals(entity.definition.type()) || hashCode() != entity.hashCode()) {
+			return false;
+		}
+		List<Column<?>> columns = presentColumns();
+		for (Column<?> column : definition.columns().get()) {
+			boolean present = values.containsKey(column);
+			if (present != entity.values.containsKey(column)
+							|| present && !Objects.deepEquals(values.get(column), entity.values.get(column))) {
+				return false;
+			}
+		}
+
+		// a pseudo key which isn't present equals no other
+		return CompositeColumnKey.computeHashCode(definition, columns, values::get) != null;
 	}
 
 	private SingleColumnKey createSingleColumnPrimaryKey(Column<?> column, boolean originalValues) {

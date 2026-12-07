@@ -413,6 +413,8 @@ public sealed interface Entity extends Comparable<Entity> permits DefaultEntity 
 	 * <p>
 	 * <b>Pseudo Primary Key Behavior:</b>
 	 * <ul>
+	 *   <li><b>Equality:</b> The entity equals another of its type with the same columns present, holding equal values,
+	 *       an array compared by its contents, so a row selected again equals the one selected before</li>
 	 *   <li><b>Update/Delete:</b> Operations work correctly when the pseudo key uniquely identifies a single row</li>
 	 *   <li><b>Identical Rows:</b> If multiple rows have identical column values, delete by key throws
 	 *       {@code DeleteException} since the pseudo key cannot distinguish between them</li>
