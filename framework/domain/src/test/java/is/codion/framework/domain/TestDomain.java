@@ -63,6 +63,7 @@ public final class TestDomain extends DomainModel {
 		employee();
 		keyTest();
 		noPKEntity();
+		noPKGenerated();
 		transientModifies();
 		transientModifiesNot();
 		nullString();
@@ -603,6 +604,26 @@ public final class TestDomain extends DomainModel {
 										NoPk.COL3.as()
 														.column(),
 										NoPk.DATA.as()
+														.column())
+						.build());
+	}
+
+	public interface NoPkGenerated {
+		EntityType TYPE = DOMAIN.entityType("no_pk_generated");
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> DATA = TYPE.stringColumn("data");
+		Column<String> INFO = TYPE.stringColumn("info");
+	}
+
+	void noPKGenerated() {
+		add(NoPkGenerated.TYPE.as()
+						.attributes(
+										NoPkGenerated.ID.as()
+														.column()
+														.generator(sequence("no_pk_generated_seq")),
+										NoPkGenerated.DATA.as()
+														.column(),
+										NoPkGenerated.INFO.as()
 														.column())
 						.build());
 	}

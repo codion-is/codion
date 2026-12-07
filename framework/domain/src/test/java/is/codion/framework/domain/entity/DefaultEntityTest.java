@@ -32,6 +32,7 @@ import is.codion.framework.domain.TestDomain.ForeignKeyLazyColumn;
 import is.codion.framework.domain.TestDomain.InvalidDerived;
 import is.codion.framework.domain.TestDomain.Master;
 import is.codion.framework.domain.TestDomain.NoPk;
+import is.codion.framework.domain.TestDomain.NoPkGenerated;
 import is.codion.framework.domain.TestDomain.NonCachedToString;
 import is.codion.framework.domain.TestDomain.NonInsertableUpdatable;
 import is.codion.framework.domain.TestDomain.NullString;
@@ -792,6 +793,43 @@ public class DefaultEntityTest {
 			Entity.Key originalKey = noPk.originalPrimaryKey();
 			assertTrue(originalKey.present());
 			assertFalse(originalKey.primary());
+		}
+
+		@Test
+		@DisplayName("entity no primary key exists once its generated columns hold values")
+		void noPrimaryKey_existsGenerated() {
+			Entity built = ENTITIES.entity(NoPkGenerated.TYPE)
+							.with(NoPkGenerated.DATA, "data")
+							.with(NoPkGenerated.INFO, "info")
+							.build();
+			assertFalse(built.exists());
+
+			EntityDefinition definition = ENTITIES.definition(NoPkGenerated.TYPE);
+			Map<Attribute<?>, Object> values = new HashMap<>();
+			values.put(NoPkGenerated.ID, 1);
+			values.put(NoPkGenerated.DATA, "data");
+			values.put(NoPkGenerated.INFO, "info");
+			assertTrue(definition.entity(values).exists());
+			values.put(NoPkGenerated.ID, null);
+			assertFalse(definition.entity(values).exists());
+
+			// as the editor creates its defaults
+			Entity defaults = definition.entity();
+			defaults.set(NoPkGenerated.ID, null);
+			defaults.set(NoPkGenerated.DATA, null);
+			defaults.set(NoPkGenerated.INFO, null);
+			defaults.save();
+			assertFalse(defaults.exists());
+
+			// a generated value set later, after an insert, is not original
+			Entity inserted = definition.entity(values);
+			inserted.set(NoPkGenerated.ID, 2);
+			assertFalse(inserted.exists());
+			inserted.save();
+			assertTrue(inserted.exists());
+
+			// without generated columns the original pseudo key decides
+			assertTrue(noPk(new byte[] {1}).exists());
 		}
 
 		@Test

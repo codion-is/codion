@@ -534,6 +534,10 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		 * Sets the predicate to use when checking if an entity of this type exists in the database.
 		 * The default predicate returns true if the entity has a non-null original primary key,
 		 * which is a best-guess about an entity existing in a database.
+		 * <p>For an entity without a primary key, it returns true if the generated columns selected by default,
+		 * those the database fills on insert, all hold a value in their original state. Without generated columns,
+		 * it returns true if the original pseudo key is present, which a new entity's may well be, so an entity of
+		 * such a type which is inserted needs a predicate of its own to tell a new one from one selected.
 		 * <p>Must be serializable where clients fetch the entity definitions from a server, see {@link Builder}.
 		 * @param exists the entity exists predicate
 		 * @return this {@link Builder} instance
