@@ -47,7 +47,6 @@ import is.codion.framework.model.EntityEditModel;
 import is.codion.framework.model.EntityEditor.EditorTask.Result;
 import is.codion.framework.model.EntityTableModel;
 import is.codion.swing.common.model.action.DelayedAction;
-import is.codion.swing.common.model.component.list.FilterListSelection;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.swing.common.ui.Utilities;
 import is.codion.swing.common.ui.ancestor.Ancestor;
@@ -695,9 +694,13 @@ public class EntityTablePanel extends JPanel {
 	 * @see Config#deleteConfirmer(Confirmer)
 	 */
 	public final void deleteSelected() {
-		if (!configuration.confirmDelete || confirmDelete()) {
+		List<Entity> entities = model.selection().items().get()
+						.stream()
+						.map(Entity::immutable)
+						.collect(toList());
+		if (!configuration.confirmDelete || confirmDelete(entities)) {
 			Dialogs.progressWorker()
-						.task(model.editor().tasks().delete(model.selection().items().get())::perform)
+						.task(model.editor().tasks().delete(entities)::perform)
 						.title(EDIT_PANEL_MESSAGES.getString("deleting"))
 						.owner(this)
 						.onResult(Result::handle)
@@ -951,11 +954,12 @@ public class EntityTablePanel extends JPanel {
 	}
 
 	/**
+	 * @param entities the entities to be deleted
 	 * @return true if confirmed
 	 * @see Config#deleteConfirmer(Confirmer)
 	 */
-	protected final boolean confirmDelete() {
-		return configuration.deleteConfirmer.confirm(this);
+	protected final boolean confirmDelete(Collection<Entity> entities) {
+		return configuration.deleteConfirmer.confirm(requireNonNull(entities), this);
 	}
 
 	final @Nullable EntityTableExportPanel exportPanel() {
@@ -1846,16 +1850,9 @@ public class EntityTablePanel extends JPanel {
 
 	private static final class DeleteConfirmer implements Confirmer {
 
-		private final FilterListSelection<?> selection;
-
-		private DeleteConfirmer(FilterListSelection<?> selection) {
-			this.selection = selection;
-		}
-
 		@Override
-		public boolean confirm(JComponent dialogOwner) {
-			return confirm(dialogOwner, FrameworkMessages.confirmDelete(
-							selection.count()), FrameworkMessages.delete());
+		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
+			return confirm(dialogOwner, FrameworkMessages.confirmDelete(entities.size()), FrameworkMessages.delete());
 		}
 	}
 
@@ -2198,7 +2195,7 @@ public class EntityTablePanel extends JPanel {
 			this.editable = valueSet(editableAttributes());
 			this.editable.addValidator(new EditMenuAttributeValidator(entityDefinition));
 			this.editComponents = new HashMap<>();
-			this.deleteConfirmer = new DeleteConfirmer(tablePanel.model.selection());
+			this.deleteConfirmer = new DeleteConfirmer();
 		}
 
 		private Config(Config config) {

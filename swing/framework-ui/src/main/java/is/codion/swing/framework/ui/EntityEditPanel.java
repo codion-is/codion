@@ -497,24 +497,30 @@ public abstract class EntityEditPanel extends JPanel {
 	}
 
 	/**
+	 * @param entities the entities to be inserted
 	 * @return true if confirmed
+	 * @see Config#insertConfirmer(Confirmer)
 	 */
-	protected final boolean confirmInsert() {
-		return configuration.insertConfirmer.confirm(this);
+	protected final boolean confirmInsert(Collection<Entity> entities) {
+		return configuration.insertConfirmer.confirm(requireNonNull(entities), this);
 	}
 
 	/**
+	 * @param entities the entities to be updated
 	 * @return true if confirmed
+	 * @see Config#updateConfirmer(Confirmer)
 	 */
-	protected final boolean confirmUpdate() {
-		return configuration.updateConfirmer.confirm(this);
+	protected final boolean confirmUpdate(Collection<Entity> entities) {
+		return configuration.updateConfirmer.confirm(requireNonNull(entities), this);
 	}
 
 	/**
+	 * @param entities the entities to be deleted
 	 * @return true if confirmed
+	 * @see Config#deleteConfirmer(Confirmer)
 	 */
-	protected final boolean confirmDelete() {
-		return configuration.deleteConfirmer.confirm(this);
+	protected final boolean confirmDelete(Collection<Entity> entities) {
+		return configuration.deleteConfirmer.confirm(requireNonNull(entities), this);
 	}
 
 	/**
@@ -1554,10 +1560,13 @@ public abstract class EntityEditPanel extends JPanel {
 
 		/**
 		 * Returns true if the action is confirmed, presents a confirmation dialog to the user if required.
+		 * <p>The entities are immutable copies of the ones to insert, update or delete, an updated one
+		 * keeping its original values, so {@link Entity#modified(Attribute)} tells what the update changes.
+		 * @param entities the entities to insert, update or delete
 		 * @param dialogOwner the owner for the dialog
 		 * @return true if the action is confirmed
 		 */
-		boolean confirm(JComponent dialogOwner);
+		boolean confirm(Collection<Entity> entities, JComponent dialogOwner);
 
 		/**
 		 * Shows a confirmation dialog
@@ -2110,7 +2119,7 @@ public abstract class EntityEditPanel extends JPanel {
 
 		@Override
 		public void execute() throws EntityValidationException {
-			if (!confirm || editPanel.confirmInsert()) {
+			if (!confirm || editPanel.confirmInsert(singleton(editPanel.editor().entity().get()))) {
 				EditorTask<Entity> task = editPanel.editor().tasks().insert();
 				Dialogs.progressWorker()
 								.task(task::perform)
@@ -2208,7 +2217,7 @@ public abstract class EntityEditPanel extends JPanel {
 
 		@Override
 		public void execute() throws EntityValidationException {
-			if (!confirm || editPanel.confirmUpdate()) {
+			if (!confirm || editPanel.confirmUpdate(singleton(editPanel.editor().entity().get()))) {
 				EditorTask<Entity> task = editPanel.editor().tasks().update();
 				Dialogs.progressWorker()
 								.task(task::perform)
@@ -2293,7 +2302,7 @@ public abstract class EntityEditPanel extends JPanel {
 
 		@Override
 		public void execute() {
-			if (!confirm || editPanel.confirmDelete()) {
+			if (!confirm || editPanel.confirmDelete(singleton(editPanel.editor().entity().get()))) {
 				Dialogs.progressWorker()
 								.task(editPanel.editor().tasks().delete()::perform)
 								.title(MESSAGES.getString("deleting"))
@@ -2440,7 +2449,7 @@ public abstract class EntityEditPanel extends JPanel {
 	private static final class InsertConfirmer implements Confirmer {
 
 		@Override
-		public boolean confirm(JComponent dialogOwner) {
+		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
 			return confirm(dialogOwner, FrameworkMessages.confirmInsert(), FrameworkMessages.insert());
 		}
 	}
@@ -2448,7 +2457,7 @@ public abstract class EntityEditPanel extends JPanel {
 	private static final class UpdateConfirmer implements Confirmer {
 
 		@Override
-		public boolean confirm(JComponent dialogOwner) {
+		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
 			return confirm(dialogOwner, FrameworkMessages.confirmUpdate(), FrameworkMessages.update());
 		}
 	}
@@ -2456,8 +2465,8 @@ public abstract class EntityEditPanel extends JPanel {
 	private static final class DeleteConfirmer implements Confirmer {
 
 		@Override
-		public boolean confirm(JComponent dialogOwner) {
-			return confirm(dialogOwner, FrameworkMessages.confirmDelete(1), FrameworkMessages.delete());
+		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
+			return confirm(dialogOwner, FrameworkMessages.confirmDelete(entities.size()), FrameworkMessages.delete());
 		}
 	}
 }

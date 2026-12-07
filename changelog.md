@@ -103,6 +103,8 @@ Codion Change Log
 - EntityServerAdmin.resetConnectionPoolStatistics(), collectPoolCheckOutTimes() and collectPoolCheckOutTimes(String, boolean) removed.
 ### is.codion.framework.servlet
 - EntityService bug fixed, a request from an authenticated client refused before its body was read, its session lost for example, now has the rest of its body read before the refusal is sent, where Jetty reset the stream, a client still sending the body over HTTP/2 getting an IOException instead of the refusal.
+### is.codion.swing.framework.ui
+- EntityEditPanel.Confirmer.confirm() now receives the entities to insert, update or delete, EntityEditPanel.confirmInsert(), confirmUpdate() and confirmDelete() and EntityTablePanel.confirmDelete() taking them, and EntityTablePanel.deleteSelected() now deletes the entities confirmed, where it read the selection again after the confirmation.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, a LocalDateTime is now set and read as a Timestamp with its fields computed in UTC, which skips no local time, where the driver computed them in the JVM's zone, a value the zone skips in its spring change, 02:30 when clocks go from 02:00 to 03:00, stored and read as 03:30.
 - Db2Database, an OffsetDateTime is now kept in a timestamp as its instant in UTC, its fields computed in UTC, and read back in UTC, where writing one was refused, Db2 having no type for an offset.
