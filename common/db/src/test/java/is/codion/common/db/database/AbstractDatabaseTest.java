@@ -92,6 +92,27 @@ public final class AbstractDatabaseTest {
 			// Just verify it doesn't throw
 			assertDoesNotThrow(() -> database.exception(new SQLException("Test error"), Operation.OTHER));
 		}
+
+		@Test
+		@DisplayName("Queries are counted, reading the statistics changing nothing")
+		void statistics() {
+			Database.QueryCounter counter = database.queryCounter();
+			counter.select();
+			counter.select();
+			counter.insert();
+			counter.update();
+			counter.delete();
+			Database.Statistics first = database.statistics();
+			Database.Statistics second = database.statistics();
+			assertEquals(2, first.selects());
+			assertEquals(1, first.inserts());
+			assertEquals(1, first.updates());
+			assertEquals(1, first.deletes());
+			assertEquals(5, first.queries());
+			assertEquals(first.queries(), second.queries());
+			assertEquals(first.selects(), second.selects());
+			assertTrue(second.timestamp() >= first.timestamp());
+		}
 	}
 
 	@Nested

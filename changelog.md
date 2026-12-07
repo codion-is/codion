@@ -30,6 +30,7 @@ Codion Change Log
 - ConnectionPoolStatistics and Database.Statistics bug fixed, a rate per second is now counted in a long between collections, where an int overflowed in a pool or a database whose statistics nothing collected for long enough.
 - ConnectionPoolState.size() bug fixed, a snapshot state now holds the number of connections in the pool, where it held the number available.
 - ConnectionPoolWrapper.statistics() no longer changes anything, the counts running from the pool's creation, each reader deriving its rates and averages over its own interval, where reading reset the rates and consumed the check-out times, two readers, the server monitor and a JMX scrape for example, each seeing whatever window the other left. ConnectionPoolStatistics.requestsPerSecond(), failedRequestsPerSecond(), averageTime(), minimumTime(), maximumTime() and resetTime() removed, checkOutTime() added, the total check-out time. ConnectionPoolWrapper.resetStatistics() and collectCheckOutTimes() removed, check-out times now always collected.
+- Database.statistics() no longer changes anything, the counts running from the database's creation, each reader deriving its rates over its own interval, where reading reset them, two readers each seeing whatever window the other left. Database.Statistics now holds the counts, queries(), selects(), inserts(), updates() and deletes(), where it held rates per second. Database.QueryCounter.other() removed, nothing counting through it. Database.COUNT_QUERIES removed, queries now always counted.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
@@ -115,6 +116,7 @@ Codion Change Log
 - SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
 ### is.codion.tools.monitor.model
 - ConnectionPoolMonitor, the rates and the average check-out time are now derived from two consecutive readings, over the monitor's own interval, the minimum and maximum check-out times no longer charted. resetStatistics() now resets the monitor's own counts(), added, leaving the pool's statistics as they are. collectCheckOutTimes() removed, checkOutTimeCollection() renamed checkOutTimeDataset().
+- DatabaseMonitor, the query rates are now derived from two consecutive readings, over the monitor's own interval, the other per second, always 0, no longer charted. queriesPerSecondCollection() renamed queriesPerSecondDataset().
 
 ## 0.18.96
 ### is.codion.common.reactive

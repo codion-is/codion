@@ -110,15 +110,6 @@ public interface Database extends ConnectionFactory {
 	PropertyValue<Integer> CONNECTION_VALIDITY_CHECK_TIMEOUT = integerValue("codion.db.validityCheckTimeout", 2);
 
 	/**
-	 * Specifies whether database queries should be counted for collecting statistics.
-	 * <ul>
-	 * <li>Value type: Boolean
-	 * <li>Default value: false
-	 * </ul>
-	 */
-	PropertyValue<Boolean> COUNT_QUERIES = booleanValue("codion.db.countQueries", false);
-
-	/**
 	 * Specifies the default login timeout (in seconds).
 	 * <p>Applied JVM-wide via {@link java.sql.DriverManager#setLoginTimeout(int)} when the {@link Database}
 	 * implementation is loaded, affecting all JDBC usage in the process, not only Codion's.
@@ -334,9 +325,9 @@ public interface Database extends ConnectionFactory {
 	QueryCounter queryCounter();
 
 	/**
-	 * Returns statistics collected via {@link #queryCounter()}.
-	 * Note that calling this method resets the counter.
-	 * @return collected statistics.
+	 * Returns the statistics collected via {@link #queryCounter()}, counted from this database's creation.
+	 * @return the collected statistics
+	 * @see Statistics
 	 */
 	Statistics statistics();
 
@@ -453,47 +444,40 @@ public interface Database extends ConnectionFactory {
 		 * Count one delete query
 		 */
 		void delete();
-
-		/**
-		 * Count one query which does not fall under select, insert, delete or update
-		 */
-		void other();
 	}
 
 	/**
-	 * Encapsulates basic database usage statistics.
+	 * Basic database usage statistics.
+	 * <p>The counts only grow, from the database's creation, and reading them changes nothing, so each reader
+	 * derives the rates over its own interval from two of its own readings: the difference in a count over the
+	 * seconds between their {@link #timestamp()}s.
 	 */
 	interface Statistics {
 
 		/**
-		 * @return the number of queries being run per second
+		 * @return the number of queries, the selects, inserts, updates and deletes together
 		 */
-		int queriesPerSecond();
+		long queries();
 
 		/**
-		 * @return the number of delete queries being run per second
+		 * @return the number of select queries
 		 */
-		int deletesPerSecond();
+		long selects();
 
 		/**
-		 * @return the number of insert queries being run per second
+		 * @return the number of insert queries
 		 */
-		int insertsPerSecond();
+		long inserts();
 
 		/**
-		 * @return the number of select queries being run per second
+		 * @return the number of update queries
 		 */
-		int selectsPerSecond();
+		long updates();
 
 		/**
-		 * @return the number of update queries being run per second
+		 * @return the number of delete queries
 		 */
-		int updatesPerSecond();
-
-		/**
-		 * @return the number of queries, not falling under select, insert, update or delete, being run per second
-		 */
-		int otherPerSecond();
+		long deletes();
 
 		/**
 		 * @return the timestamp of these statistics

@@ -47,7 +47,6 @@ application {
         "-Xmx512m",
         "-Dcodion.db.url=jdbc:h2:mem:h2db",
         "-Dcodion.db.initScripts=$scriptPaths",
-        "-Dcodion.db.countQueries=true",
         "-Dcodion.server.pool.users=scott:tiger",
         "-Dcodion.server.port=2222",
         "-Dcodion.server.admin.port=2223",

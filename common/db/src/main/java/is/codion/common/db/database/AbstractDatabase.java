@@ -178,7 +178,7 @@ public abstract class AbstractDatabase implements Database {
 
 	@Override
 	public final Statistics statistics() {
-		return queryCounter.collectAndResetStatistics();
+		return queryCounter.statistics();
 	}
 
 	@Override
@@ -625,75 +625,34 @@ public abstract class AbstractDatabase implements Database {
 
 	private static final class DefaultQueryCounter implements QueryCounter {
 
-		private static final double THOUSAND = 1000d;
-
-		private final AtomicLong queriesPerSecondTime = new AtomicLong(System.currentTimeMillis());
-		// counted between collections, which may be far apart where nothing monitors the database
-		private final AtomicLong queriesPerSecondCounter = new AtomicLong();
-		private final AtomicLong selectsPerSecondCounter = new AtomicLong();
-		private final AtomicLong insertsPerSecondCounter = new AtomicLong();
-		private final AtomicLong updatesPerSecondCounter = new AtomicLong();
-		private final AtomicLong deletesPerSecondCounter = new AtomicLong();
-		private final AtomicLong otherPerSecondCounter = new AtomicLong();
-
-		private final boolean enabled = COUNT_QUERIES.getOrThrow();
+		private final AtomicLong selects = new AtomicLong();
+		private final AtomicLong inserts = new AtomicLong();
+		private final AtomicLong updates = new AtomicLong();
+		private final AtomicLong deletes = new AtomicLong();
 
 		@Override
 		public void select() {
-			if (enabled) {
-				selectsPerSecondCounter.incrementAndGet();
-				queriesPerSecondCounter.incrementAndGet();
-			}
+			selects.incrementAndGet();
 		}
 
 		@Override
 		public void insert() {
-			if (enabled) {
-				insertsPerSecondCounter.incrementAndGet();
-				queriesPerSecondCounter.incrementAndGet();
-			}
+			inserts.incrementAndGet();
 		}
 
 		@Override
 		public void update() {
-			if (enabled) {
-				updatesPerSecondCounter.incrementAndGet();
-				queriesPerSecondCounter.incrementAndGet();
-			}
+			updates.incrementAndGet();
 		}
 
 		@Override
 		public void delete() {
-			if (enabled) {
-				deletesPerSecondCounter.incrementAndGet();
-				queriesPerSecondCounter.incrementAndGet();
-			}
+			deletes.incrementAndGet();
 		}
 
-		@Override
-		public void other() {
-			if (enabled) {
-				otherPerSecondCounter.incrementAndGet();
-				queriesPerSecondCounter.incrementAndGet();
-			}
-		}
-
-		private Database.Statistics collectAndResetStatistics() {
-			long currentTime = System.currentTimeMillis();
-			double seconds = (currentTime - queriesPerSecondTime.getAndSet(currentTime)) / THOUSAND;
-			if (seconds > 0) {
-				int queriesPerSecond = (int) (queriesPerSecondCounter.getAndSet(0) / seconds);
-				int selectsPerSecond = (int) (selectsPerSecondCounter.getAndSet(0) / seconds);
-				int insertsPerSecond = (int) (insertsPerSecondCounter.getAndSet(0) / seconds);
-				int deletesPerSecond = (int) (deletesPerSecondCounter.getAndSet(0) / seconds);
-				int updatesPerSecond = (int) (updatesPerSecondCounter.getAndSet(0) / seconds);
-				int otherPerSecond = (int) (otherPerSecondCounter.getAndSet(0) / seconds);
-
-				return new DefaultDatabaseStatistics(currentTime, queriesPerSecond, selectsPerSecond,
-								insertsPerSecond, deletesPerSecond, updatesPerSecond, otherPerSecond);
-			}
-
-			return new DefaultDatabaseStatistics();
+		private Database.Statistics statistics() {
+			return new DefaultDatabaseStatistics(System.currentTimeMillis(),
+							selects.get(), inserts.get(), updates.get(), deletes.get());
 		}
 	}
 
@@ -706,57 +665,42 @@ public abstract class AbstractDatabase implements Database {
 		private static final long serialVersionUID = 1;
 
 		private final long timestamp;
-		private final int queriesPerSecond;
-		private final int selectsPerSecond;
-		private final int insertsPerSecond;
-		private final int deletesPerSecond;
-		private final int updatesPerSecond;
-		private final int otherPerSecond;
+		private final long selects;
+		private final long inserts;
+		private final long updates;
+		private final long deletes;
 
-		private DefaultDatabaseStatistics() {
-			this(0, 0, 0, 0, 0, 0, 0);
-		}
-
-		private DefaultDatabaseStatistics(long timestamp, int queriesPerSecond, int selectsPerSecond,
-																			int insertsPerSecond, int deletesPerSecond, int updatesPerSecond,
-																			int otherPerSecond) {
+		private DefaultDatabaseStatistics(long timestamp, long selects, long inserts, long updates, long deletes) {
 			this.timestamp = timestamp;
-			this.queriesPerSecond = queriesPerSecond;
-			this.selectsPerSecond = selectsPerSecond;
-			this.insertsPerSecond = insertsPerSecond;
-			this.deletesPerSecond = deletesPerSecond;
-			this.updatesPerSecond = updatesPerSecond;
-			this.otherPerSecond = otherPerSecond;
+			this.selects = selects;
+			this.inserts = inserts;
+			this.updates = updates;
+			this.deletes = deletes;
 		}
 
 		@Override
-		public int queriesPerSecond() {
-			return queriesPerSecond;
+		public long queries() {
+			return selects + inserts + updates + deletes;
 		}
 
 		@Override
-		public int deletesPerSecond() {
-			return deletesPerSecond;
+		public long selects() {
+			return selects;
 		}
 
 		@Override
-		public int insertsPerSecond() {
-			return insertsPerSecond;
+		public long inserts() {
+			return inserts;
 		}
 
 		@Override
-		public int selectsPerSecond() {
-			return selectsPerSecond;
+		public long updates() {
+			return updates;
 		}
 
 		@Override
-		public int updatesPerSecond() {
-			return updatesPerSecond;
-		}
-
-		@Override
-		public int otherPerSecond() {
-			return otherPerSecond;
+		public long deletes() {
+			return deletes;
 		}
 
 		@Override

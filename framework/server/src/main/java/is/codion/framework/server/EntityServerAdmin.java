@@ -156,10 +156,9 @@ public interface EntityServerAdmin extends ServerAdmin {
 	ConnectionPoolStatistics connectionPoolStatistics(String username, long since) throws RemoteException;
 
 	/**
-	 * Returns the statistics gathered via {@link Database#queryCounter()}.
-	 * @return a {@link Database.Statistics} object containing query statistics collected since
-	 * the last time this function was called.
+	 * @return the statistics gathered via {@link Database#queryCounter()}, counted from the database's creation
 	 * @throws RemoteException in case of an exception
+	 * @see Database#statistics()
 	 */
 	Database.Statistics databaseStatistics() throws RemoteException;
 

@@ -244,9 +244,8 @@ public class EntityServer extends AbstractServer<AbstractServerEntityConnection,
 	}
 
 	/**
-	 * Returns the statistics gathered via {@link Database#countQuery(String)}.
-	 * @return a {@link Database.Statistics} object containing query statistics collected since
-	 * the last time this function was called.
+	 * @return the statistics gathered via {@link Database#queryCounter()}
+	 * @see Database#statistics()
 	 */
 	final Database.Statistics databaseStatistics() {
 		return database.statistics();

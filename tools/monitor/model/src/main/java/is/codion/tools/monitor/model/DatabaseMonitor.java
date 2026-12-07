@@ -26,6 +26,7 @@ import is.codion.framework.server.EntityServerAdmin;
 import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
+import org.jspecify.annotations.Nullable;
 
 import java.rmi.RemoteException;
 import java.util.concurrent.TimeUnit;
@@ -33,9 +34,13 @@ import java.util.concurrent.TimeUnit;
 import static java.util.Objects.requireNonNull;
 
 /**
- * A DatabaseMonitor
+ * A DatabaseMonitor.
+ * <p>The query rates charted are derived from two consecutive readings of the database's cumulative statistics,
+ * over this monitor's own update interval.
  */
 public final class DatabaseMonitor {
+
+	private static final double THOUSAND = 1_000d;
 
 	private final EntityServerAdmin server;
 	private final PoolMonitor poolMonitor;
@@ -44,9 +49,10 @@ public final class DatabaseMonitor {
 	private final XYSeries insertsPerSecond = new XYSeries("Inserts per second");
 	private final XYSeries updatesPerSecond = new XYSeries("Updates per second");
 	private final XYSeries deletesPerSecond = new XYSeries("Deletes per second");
-	private final XYSeries otherPerSecond = new XYSeries("Other per second");
 	private final XYSeriesCollection queriesPerSecondCollection = new XYSeriesCollection();
 	private final TaskScheduler updateScheduler;
+
+	private Database.@Nullable Statistics previous;
 
 	/**
 	 * Instantiates a new {@link DatabaseMonitor} for the given server
@@ -62,7 +68,6 @@ public final class DatabaseMonitor {
 		this.queriesPerSecondCollection.addSeries(insertsPerSecond);
 		this.queriesPerSecondCollection.addSeries(updatesPerSecond);
 		this.queriesPerSecondCollection.addSeries(deletesPerSecond);
-		this.queriesPerSecondCollection.addSeries(otherPerSecond);
 		this.updateScheduler = TaskScheduler.builder()
 						.task(this::doUpdateStatistics)
 						.interval(updateRate, TimeUnit.SECONDS)
@@ -93,27 +98,32 @@ public final class DatabaseMonitor {
 		insertsPerSecond.clear();
 		updatesPerSecond.clear();
 		deletesPerSecond.clear();
-		otherPerSecond.clear();
 	}
 
 	/**
-	 * Updates the database usage statistics
+	 * Updates the database usage statistics, charting the rates since the previous update
 	 * @throws RemoteException in case of an exception
 	 */
-	public void updateStatistics() throws RemoteException {
-		Database.Statistics dbStats = server.databaseStatistics();
-		queriesPerSecond.add(dbStats.timestamp(), dbStats.queriesPerSecond());
-		selectsPerSecond.add(dbStats.timestamp(), dbStats.selectsPerSecond());
-		insertsPerSecond.add(dbStats.timestamp(), dbStats.insertsPerSecond());
-		updatesPerSecond.add(dbStats.timestamp(), dbStats.updatesPerSecond());
-		deletesPerSecond.add(dbStats.timestamp(), dbStats.deletesPerSecond());
-		otherPerSecond.add(dbStats.timestamp(), dbStats.otherPerSecond());
+	public synchronized void updateStatistics() throws RemoteException {
+		Database.Statistics current = server.databaseStatistics();
+		if (previous != null) {
+			double seconds = (current.timestamp() - previous.timestamp()) / THOUSAND;
+			if (seconds > 0) {
+				long timestamp = current.timestamp();
+				queriesPerSecond.add(timestamp, (current.queries() - previous.queries()) / seconds);
+				selectsPerSecond.add(timestamp, (current.selects() - previous.selects()) / seconds);
+				insertsPerSecond.add(timestamp, (current.inserts() - previous.inserts()) / seconds);
+				updatesPerSecond.add(timestamp, (current.updates() - previous.updates()) / seconds);
+				deletesPerSecond.add(timestamp, (current.deletes() - previous.deletes()) / seconds);
+			}
+		}
+		previous = current;
 	}
 
 	/**
-	 * @return the graph series collection for the number of queries
+	 * @return the dataset for the number of queries per second
 	 */
-	public XYDataset queriesPerSecondCollection() {
+	public XYDataset queriesPerSecondDataset() {
 		return queriesPerSecondCollection;
 	}
 

@@ -55,7 +55,7 @@ public final class DatabaseMonitorPanel extends JPanel {
 	 */
 	public DatabaseMonitorPanel(DatabaseMonitor model) {
 		this.model = requireNonNull(model);
-		this.queriesPerSecondChart.getXYPlot().setDataset(model.queriesPerSecondCollection());
+		this.queriesPerSecondChart.getXYPlot().setDataset(model.queriesPerSecondDataset());
 		ChartUtil.linkColors(this, queriesPerSecondChart);
 		initializeUI();
 	}
