@@ -56,7 +56,8 @@ public class FrameworkMessagesTest {
 		FrameworkMessages.confirmExitTitle();
 		FrameworkMessages.modifiedWarning();
 		FrameworkMessages.modifiedWarningTitle();
-		FrameworkMessages.confirmUpdate();
+		FrameworkMessages.confirmUpdate(42);
+		FrameworkMessages.confirmUpdate(1);
 		FrameworkMessages.confirmDelete(42);
 		FrameworkMessages.confirmDelete(1);
 		FrameworkMessages.confirmInsert();

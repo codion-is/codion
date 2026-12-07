@@ -647,7 +647,10 @@ public class EntityTablePanel extends JPanel {
 	 * Displays a selection dialog for selecting an attribute to edit and
 	 * retrieves a new value via input dialog and performs an update on the selected entities
 	 * assigning the value to the attribute
+	 * <p>If update confirmation is enabled, confirmation is requested first using
+	 * the {@link Confirmer} specified via {@link Config#updateConfirmer(Confirmer)}.
 	 * @see Config#editComponent(Attribute, EditComponent)
+	 * @see Config#confirmUpdate(boolean)
 	 */
 	public final void editAttribute() {
 		List<AttributeDefinition<?>> sortedDefinitions = configuration.editable.get().stream()
@@ -666,8 +669,11 @@ public class EntityTablePanel extends JPanel {
 	/**
 	 * Retrieves a new value via input dialog and performs an update on the selected entities
 	 * assigning the value to the attribute
+	 * <p>If update confirmation is enabled, confirmation is requested first using
+	 * the {@link Confirmer} specified via {@link Config#updateConfirmer(Confirmer)}.
 	 * @param attribute the attribute which value to edit
 	 * @see Config#editComponent(Attribute, EditComponent)
+	 * @see Config#confirmUpdate(boolean)
 	 */
 	public final void editAttribute(Attribute<?> attribute) {
 		requireNonNull(attribute);
@@ -947,10 +953,15 @@ public class EntityTablePanel extends JPanel {
 	 * @return a edit dialog builder
 	 */
 	protected <T> EditAttributeDialogBuilder<T> editDialogBuilder(Attribute<T> attribute) {
-		return editAttributeDialog(model.editor(), attribute)
+		EditAttributeDialogBuilder<T> builder = editAttributeDialog(model.editor(), attribute)
 						.owner(this)
 						.component((EditComponent<?, T>) configuration.editComponents
 										.getOrDefault(attribute, editComponent(attribute)));
+		if (configuration.confirmUpdate) {
+			builder.confirmer(configuration.updateConfirmer);
+		}
+
+		return builder;
 	}
 
 	/**
@@ -1856,6 +1867,14 @@ public class EntityTablePanel extends JPanel {
 		}
 	}
 
+	private static final class UpdateConfirmer implements Confirmer {
+
+		@Override
+		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
+			return confirm(dialogOwner, FrameworkMessages.confirmUpdate(entities.size()), FrameworkMessages.update());
+		}
+	}
+
 	private static final class ReplaceIfNull implements UnaryOperator<Controls> {
 
 		private final Supplier<Controls> controls;
@@ -2131,6 +2150,17 @@ public class EntityTablePanel extends JPanel {
 		public static final PropertyValue<Boolean> CONFIRM_DELETE =
 						booleanValue(EntityTablePanel.class.getName() + ".confirmDelete", true);
 
+		/**
+		 * Indicates whether the panel should ask for confirmation before updating the entities edited via
+		 * {@link EntityTablePanel#editAttribute(Attribute)}
+		 * <ul>
+		 * <li>Value type: Boolean
+		 * <li>Default value: false
+		 * </ul>
+		 */
+		public static final PropertyValue<Boolean> CONFIRM_UPDATE =
+						booleanValue(EntityTablePanel.class.getName() + ".confirmUpdate", false);
+
 		private static final Function<SwingEntityTableModel, String> DEFAULT_STATUS_MESSAGE = new DefaultStatusMessage();
 
 		private final EntityTablePanel tablePanel;
@@ -2169,7 +2199,9 @@ public class EntityTablePanel extends JPanel {
 		private boolean refreshProgressBar = REFRESH_PROGRESS_BAR.getOrThrow();
 		private int refreshProgressBarDelay = REFRESH_PROGRESS_BAR_DELAY.getOrThrow();
 		private boolean confirmDelete = CONFIRM_DELETE.getOrThrow();
-		private Confirmer deleteConfirmer;
+		private Confirmer deleteConfirmer = new DeleteConfirmer();
+		private boolean confirmUpdate = CONFIRM_UPDATE.getOrThrow();
+		private Confirmer updateConfirmer = new UpdateConfirmer();
 		private boolean includeSearchField = true;
 		private boolean includeStatusPanel = true;
 		private boolean closeAddDialog = false;
@@ -2195,7 +2227,6 @@ public class EntityTablePanel extends JPanel {
 			this.editable = valueSet(editableAttributes());
 			this.editable.addValidator(new EditMenuAttributeValidator(entityDefinition));
 			this.editComponents = new HashMap<>();
-			this.deleteConfirmer = new DeleteConfirmer();
 		}
 
 		private Config(Config config) {
@@ -2236,6 +2267,8 @@ public class EntityTablePanel extends JPanel {
 			this.refreshProgressBarDelay = config.refreshProgressBarDelay;
 			this.confirmDelete = config.confirmDelete;
 			this.deleteConfirmer = config.deleteConfirmer;
+			this.confirmUpdate = config.confirmUpdate;
+			this.updateConfirmer = config.updateConfirmer;
 			this.includeToolBar = config.includeToolBar;
 			this.conditionPanelFactory = config.conditionPanelFactory;
 			this.conditionPanels = config.conditionPanels;
@@ -2518,6 +2551,27 @@ public class EntityTablePanel extends JPanel {
 		 */
 		public Config deleteConfirmer(Confirmer deleteConfirmer) {
 			this.deleteConfirmer = requireNonNull(deleteConfirmer);
+			return this;
+		}
+
+		/**
+		 * @param confirmUpdate whether to confirm before updating the entities edited via {@link EntityTablePanel#editAttribute(Attribute)}
+		 * @return this Config instance
+		 * @see #updateConfirmer(Confirmer)
+		 * @see #CONFIRM_UPDATE
+		 */
+		public Config confirmUpdate(boolean confirmUpdate) {
+			this.confirmUpdate = confirmUpdate;
+			return this;
+		}
+
+		/**
+		 * @param updateConfirmer the update confirmer, receiving the entities the edit modifies
+		 * @return this Config instance
+		 * @see #confirmUpdate(boolean)
+		 */
+		public Config updateConfirmer(Confirmer updateConfirmer) {
+			this.updateConfirmer = requireNonNull(updateConfirmer);
 			return this;
 		}
 

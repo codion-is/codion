@@ -303,10 +303,11 @@ public final class FrameworkMessages {
 	}
 
 	/**
+	 * @param count the number of records about to be updated
 	 * @return confirm update
 	 */
-	public static String confirmUpdate() {
-		return get(CONFIRM_UPDATE);
+	public static String confirmUpdate(int count) {
+		return format(get(CONFIRM_UPDATE), count);
 	}
 
 	/**

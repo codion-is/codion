@@ -35,6 +35,7 @@ import is.codion.swing.common.ui.dialog.DialogBuilder;
 import is.codion.swing.common.ui.dialog.Dialogs;
 import is.codion.swing.framework.model.SwingEntityEditor;
 import is.codion.swing.framework.model.SwingEntityTableModel;
+import is.codion.swing.framework.ui.EntityEditPanel.Confirmer;
 import is.codion.swing.framework.ui.component.EditComponent;
 
 import org.jspecify.annotations.Nullable;
@@ -134,6 +135,15 @@ public final class EntityDialogs {
 		 * @return this builder
 		 */
 		EditAttributeDialogBuilder<T> defaultValue(Function<Collection<Entity>, ? extends T> defaultValue);
+
+		/**
+		 * <p>Requests confirmation before updating, the confirmer receiving the entities the edit modifies,
+		 * cancelling leaving the dialog open.
+		 * <p>By default, no confirmation is requested.
+		 * @param confirmer the confirmer
+		 * @return this builder
+		 */
+		EditAttributeDialogBuilder<T> confirmer(Confirmer confirmer);
 
 		/**
 		 * Displays a dialog for editing a single attribute for the given entity
@@ -264,6 +274,7 @@ public final class EntityDialogs {
 
 		private EditComponent<?, T> editComponent;
 		private Function<Collection<Entity>, ? extends T> defaultValue = new DefaultValue();
+		private @Nullable Confirmer confirmer;
 
 		private DefaultEditAttributeDialogBuilder(SwingEntityEditor editor, Attribute<T> attribute) {
 			this.editor = requireNonNull(editor);
@@ -280,6 +291,12 @@ public final class EntityDialogs {
 		@Override
 		public EditAttributeDialogBuilder<T> defaultValue(Function<Collection<Entity>, ? extends T> defaultValue) {
 			this.defaultValue = requireNonNull(defaultValue);
+			return this;
+		}
+
+		@Override
+		public EditAttributeDialogBuilder<T> confirmer(Confirmer confirmer) {
+			this.confirmer = requireNonNull(confirmer);
 			return this;
 		}
 
@@ -305,7 +322,7 @@ public final class EntityDialogs {
 			EditAttributePanel<T> editPanel =
 							new EditAttributePanel<>(editor, entities, attribute, componentValue,
 											editComponent.caption(editor.entityDefinition()
-															.attributes().definition(attribute)).orElse(null));
+															.attributes().definition(attribute)).orElse(null), confirmer);
 			configure(Dialogs.okCancel()
 							.component(editPanel))
 							.title(FrameworkMessages.edit())

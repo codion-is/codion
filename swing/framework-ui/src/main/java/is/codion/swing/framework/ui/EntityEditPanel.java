@@ -2458,7 +2458,7 @@ public abstract class EntityEditPanel extends JPanel {
 
 		@Override
 		public boolean confirm(Collection<Entity> entities, JComponent dialogOwner) {
-			return confirm(dialogOwner, FrameworkMessages.confirmUpdate(), FrameworkMessages.update());
+			return confirm(dialogOwner, FrameworkMessages.confirmUpdate(entities.size()), FrameworkMessages.update());
 		}
 	}
 

@@ -252,7 +252,7 @@ is/codion/framework/i18n/FrameworkMessages_is_IS.properties
 |confirm_exit|Are you sure you want to close the application?|Ertu viss um að þú viljir hætta?
 |confirm_exit_title|Exit?|Hætta?
 |confirm_insert|Insert record?|Vista færslu?
-|confirm_update|Update record?|Uppfæra færslu?
+|confirm_update|Update {0, choice, 1#record\|1<{0, number, integer} records}?|Uppfæra {0, choice, 1#færslu\|1<{0, number, integer} færslur}?
 |delete|Delete|Eyða
 |delete_current_tip|Delete current record|Eyða færslu
 |delete_mnemonic|D|E

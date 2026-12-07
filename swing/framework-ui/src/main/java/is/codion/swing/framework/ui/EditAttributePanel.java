@@ -36,6 +36,7 @@ import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.dialog.Dialogs;
 import is.codion.swing.framework.model.SwingEntityEditor;
+import is.codion.swing.framework.ui.EntityEditPanel.Confirmer;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -47,6 +48,7 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JTextField;
 import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -78,15 +80,17 @@ final class EditAttributePanel<T> extends JPanel {
 	private final State updating = State.state();
 	private final JPanel componentPanel;
 	private final JProgressBar progressBar;
+	private final @Nullable Confirmer confirmer;
 
 	EditAttributePanel(SwingEntityEditor editor, Collection<Entity> entities, Attribute<T> attribute,
-										 ComponentValue<?, T> componentValue, @Nullable String caption) {
+										 ComponentValue<?, T> componentValue, @Nullable String caption, @Nullable Confirmer confirmer) {
 		setLayout(borderLayout());
 		setBorder(createEmptyBorder(GAP.getOrThrow(), GAP.getOrThrow(), 0, GAP.getOrThrow()));
 		this.editor = editor;
 		this.attribute = attribute;
 		this.entities = entities;
 		this.componentValue = componentValue;
+		this.confirmer = confirmer;
 		this.componentPanel = createComponentPanel(caption);
 		this.progressBar = createProgressBar();
 		configureComponent(componentValue);
@@ -117,15 +121,22 @@ final class EditAttributePanel<T> extends JPanel {
 						.collect(toList());
 		T value = componentValue.get();
 		toUpdate.forEach(entity -> editor.value(attribute).set(entity, value));
+		List<Entity> modified = toUpdate.stream()
+						.filter(Entity::modified)
+						.collect(toList());
+		//confirmed before the task is created, which notifies the before-update consumers
+		if (confirmer != null && !confirmer.confirm(modified.stream()
+						.map(Entity::immutable)
+						.collect(toList()), this)) {
+			return;
+		}
 		EditorTask<Collection<Entity>> task;
 		try {
 			//the task is created before the updating state is armed, tasks().update() validates and
 			//notifies the before-update consumers synchronously, before any worker exists. Both controls
 			//of this modal dialog are disabled while updating, so a throw with the state armed would
 			//leave no way of closing it
-			task = editor.tasks().update(toUpdate.stream()
-							.filter(Entity::modified)
-							.collect(toList()));
+			task = editor.tasks().update(modified);
 		}
 		catch (EntityValidationException e) {
 			handleValidationException(e);

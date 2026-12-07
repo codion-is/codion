@@ -31,7 +31,11 @@ import is.codion.swing.framework.ui.TestDomain.Employee;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JTextField;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,7 +56,7 @@ public final class EditAttributePanelTest {
 		ComponentValue<JTextField, String> componentValue = Components.stringField().buildValue();
 
 		EditAttributePanel<String> panel =
-						new EditAttributePanel<>(editor, singletonList(employee), Employee.NAME, componentValue, "Name");
+						new EditAttributePanel<>(editor, singletonList(employee), Employee.NAME, componentValue, "Name", null);
 		componentValue.set("MODIFIED");
 		assertTrue(panel.update().enabled().orElseThrow().is());
 
@@ -67,6 +71,45 @@ public final class EditAttributePanelTest {
 		//the throw would have left the dialog with no way of closing it, freezing the application
 		assertTrue(panel.cancel().enabled().orElseThrow().is());
 		assertTrue(panel.update().enabled().orElseThrow().is());
+	}
+
+	@Test
+	void confirmer() {
+		SwingEntityEditor editor = new SwingEntityEditor(Employee.TYPE, CONNECTION);
+		Entity blake = CONNECTION.selectSingle(Employee.NAME.equalTo("BLAKE"));
+		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
+		ComponentValue<JTextField, String> componentValue = Components.stringField().buildValue();
+		List<Entity> confirming = new ArrayList<>();
+		AtomicBoolean confirm = new AtomicBoolean();
+
+		EditAttributePanel<String> panel =
+						new EditAttributePanel<>(editor, asList(blake, king), Employee.NAME, componentValue, "Name",
+										(entities, dialogOwner) -> {
+											confirming.addAll(entities);
+											return confirm.get();
+										});
+		//modifies KING alone
+		componentValue.set("BLAKE");
+		AtomicBoolean updating = new AtomicBoolean();
+		editor.events().before().update().addConsumer(entities -> updating.set(true));
+
+		panel.performUpdate();
+		assertFalse(updating.get());
+		assertEquals(1, confirming.size());
+		Entity confirmed = confirming.get(0);
+		assertEquals(king.primaryKey(), confirmed.primaryKey());
+		assertFalse(confirmed.mutable());
+		assertTrue(confirmed.modified(Employee.NAME));
+		assertEquals("KING", confirmed.original(Employee.NAME));
+		assertTrue(panel.update().enabled().orElseThrow().is());
+
+		confirm.set(true);
+		//stops the update before the worker, keeping the test data as is
+		editor.events().before().update().addConsumer(entities -> {
+			throw new IllegalStateException();
+		});
+		assertThrows(IllegalStateException.class, panel::performUpdate);
+		assertTrue(updating.get());
 	}
 
 	@Test
