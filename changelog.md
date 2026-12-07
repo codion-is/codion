@@ -28,6 +28,7 @@ Codion Change Log
 - ConnectionPoolStatistics.created(), destroyed(), requests() and failedRequests() now return long, where an int, counting since the last reset, overflowed in a pool running long enough, at a thousand requests a second in under four weeks.
 - ConnectionPoolStatistics.averageTime() bug fixed, the check-out times are now summed in a long, where an int overflowed once the average exceeded about 215 ms, the average then negative.
 - ConnectionPoolStatistics and Database.Statistics bug fixed, a rate per second is now counted in a long between collections, where an int overflowed in a pool or a database whose statistics nothing collected for long enough.
+- ConnectionPoolState.size() bug fixed, a snapshot state now holds the number of connections in the pool, where it held the number available.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.

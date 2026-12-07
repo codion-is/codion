@@ -35,6 +35,7 @@ import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
+import static java.lang.System.currentTimeMillis;
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 
@@ -168,7 +169,9 @@ public abstract class AbstractConnectionPoolWrapper<T> implements ConnectionPool
 	 * @return the updated state
 	 */
 	final DefaultConnectionPoolState updateState(DefaultConnectionPoolState state) {
-		return state.set(System.currentTimeMillis(), available(), inUse(), waiting());
+		int inUse = inUse();
+
+		return state.set(currentTimeMillis(), available() + inUse, inUse, waiting());
 	}
 
 	/**

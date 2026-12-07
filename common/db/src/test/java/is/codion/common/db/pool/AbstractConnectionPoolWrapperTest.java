@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -216,6 +217,27 @@ public final class AbstractConnectionPoolWrapperTest {
 			assertTrue(state.inUse() >= 0);
 			assertTrue(state.waiting() >= 0);
 			assertTrue(state.timestamp() > 0);
+		}
+
+		@Test
+		@DisplayName("A snapshot state's size is the number of connections in the pool")
+		void snapshotStateSize() throws SQLException, InterruptedException {
+			poolWrapper.maximumPoolSize(4);
+			List<Connection> connections = new ArrayList<>();
+			for (int i = 0; i < 3; i++) {
+				connections.add(poolWrapper.connection(testUser));
+			}
+			poolWrapper.collectSnapshotStatistics(true);
+			Thread.sleep(STATISTICS_WAIT_TIME_MS);
+			List<ConnectionPoolState> snapshot = poolWrapper.statistics(0).snapshot();
+			assertFalse(snapshot.isEmpty());
+			ConnectionPoolState state = snapshot.get(snapshot.size() - 1);
+			assertEquals(3, state.inUse());
+			//the size includes the connections in use, where it was the number available, at most one here
+			assertTrue(state.size() >= state.inUse());
+			for (Connection connection : connections) {
+				connection.close();
+			}
 		}
 
 		@Test
