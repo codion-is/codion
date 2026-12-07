@@ -44,6 +44,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.SwingUtilities;
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -68,6 +69,7 @@ import static java.util.Objects.requireNonNull;
  * A ServerMonitor.
  * <p>The service requests per second charted are derived from two consecutive readings of the server's cumulative
  * request count, over this monitor's own update interval.
+ * <p>The statistics are read on the update thread and the chart datasets updated on the Event Dispatch Thread.
  */
 public final class ServerMonitor {
 
@@ -503,21 +505,13 @@ public final class ServerMonitor {
 		try {
 			if (!shutdown) {
 				ServerStatistics statistics = server.statistics(lastStatisticsUpdateTime);
-				long timestamp = statistics.timestamp();
-				lastStatisticsUpdateTime = timestamp;
+				ServerStatistics previous = previousStatistics;
+				previousStatistics = statistics;
+				lastStatisticsUpdateTime = statistics.timestamp();
 				connectionLimitValue.set(statistics.connectionLimit());
 				connectionCountValue.set(statistics.connectionCount());
 				memoryUsageValue.set(memoryUsageFormatted(statistics.usedMemory()));
-				addRequestsPerSecond(statistics);
-				maxMemorySeries.add(timestamp, statistics.maximumMemory() / K / K);
-				totalMemorySeries.add(timestamp, statistics.totalMemory() / K / K);
-				usedMemorySeries.add(timestamp, statistics.usedMemory() / K / K);
-				systemLoadSeries.add(timestamp, statistics.systemCpuLoad() * 100);
-				processLoadSeries.add(timestamp, statistics.processCpuLoad() * 100);
-				connectionCountSeries.add(timestamp, statistics.connectionCount());
-				connectionLimitSeries.add(timestamp, statistics.connectionLimit());
-				addThreadStatistics(timestamp, statistics.threadStatistics());
-				addGCInfo(statistics.gcEvents());
+				SwingUtilities.invokeLater(() -> addStatistics(previous, statistics));
 				status.set(REACHABLE);
 			}
 		}
@@ -526,10 +520,24 @@ public final class ServerMonitor {
 		}
 	}
 
-	private void addRequestsPerSecond(ServerStatistics statistics) {
-		ServerStatistics previous = previousStatistics;
-		previousStatistics = statistics;
-		if (previous != null && previous.requestCount() >= 0) {
+	private void addStatistics(@Nullable ServerStatistics previous, ServerStatistics statistics) {
+		long timestamp = statistics.timestamp();
+		if (previous != null) {
+			addRequestsPerSecond(previous, statistics);
+		}
+		maxMemorySeries.add(timestamp, statistics.maximumMemory() / K / K);
+		totalMemorySeries.add(timestamp, statistics.totalMemory() / K / K);
+		usedMemorySeries.add(timestamp, statistics.usedMemory() / K / K);
+		systemLoadSeries.add(timestamp, statistics.systemCpuLoad() * 100);
+		processLoadSeries.add(timestamp, statistics.processCpuLoad() * 100);
+		connectionCountSeries.add(timestamp, statistics.connectionCount());
+		connectionLimitSeries.add(timestamp, statistics.connectionLimit());
+		addThreadStatistics(timestamp, statistics.threadStatistics());
+		addGCInfo(statistics.gcEvents());
+	}
+
+	private void addRequestsPerSecond(ServerStatistics previous, ServerStatistics statistics) {
+		if (previous.requestCount() >= 0) {
 			double seconds = (statistics.timestamp() - previous.timestamp()) / THOUSAND;
 			long requests = statistics.requestCount() - previous.requestCount();
 			if (seconds > 0 && requests >= 0) {

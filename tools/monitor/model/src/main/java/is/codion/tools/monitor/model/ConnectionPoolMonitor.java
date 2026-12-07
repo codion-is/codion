@@ -32,6 +32,7 @@ import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.Nullable;
 
+import javax.swing.SwingUtilities;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -43,6 +44,8 @@ import static java.util.Objects.requireNonNull;
  * A ConnectionPoolMonitor.
  * <p>The rates and the average check-out time charted are derived from two consecutive readings of the pool's
  * cumulative statistics, over this monitor's own update interval.
+ * <p>The statistics are read on the update thread, and the chart datasets and {@link #connectionPoolStatistics()}
+ * updated on the Event Dispatch Thread, {@link #statisticsUpdated()} notified there once they have been.
  */
 public final class ConnectionPoolMonitor {
 
@@ -54,6 +57,7 @@ public final class ConnectionPoolMonitor {
 	private final ConnectionPoolWrapper connectionPool;
 	private volatile @Nullable ConnectionPoolStatistics poolStatistics;
 	private volatile @Nullable ConnectionPoolStatistics resetStatistics;
+	private @Nullable ConnectionPoolStatistics previousStatistics;
 
 	private final Value<Integer> pooledConnectionTimeoutValue;
 	private final Value<Integer> pooledCleanupIntervalValue;
@@ -271,7 +275,7 @@ public final class ConnectionPoolMonitor {
 	}
 
 	/**
-	 * Notified on the thread updating the statistics, not the Event Dispatch Thread.
+	 * Notified on the Event Dispatch Thread, once the chart datasets have been updated.
 	 * @return a sensor notified each time the statistics are updated
 	 */
 	public Sensor statisticsUpdated() {
@@ -293,14 +297,27 @@ public final class ConnectionPoolMonitor {
 	}
 
 	private void updateStatistics() {
-		ConnectionPoolStatistics previous = poolStatistics;
 		ConnectionPoolStatistics statistics = connectionPool.statistics(lastStatisticsUpdateTime);
+		ConnectionPoolStatistics previous = previousStatistics;
+		previousStatistics = statistics;
+		lastStatisticsUpdateTime = statistics.timestamp();
+		int minimumPoolSize = connectionPool.minimumPoolSize();
+		int maximumPoolSize = connectionPool.maximumPoolSize();
+		pooledConnectionTimeoutValue.set(connectionPool.idleTimeout());
+		pooledCleanupIntervalValue.set(connectionPool.cleanupInterval());
+		minimumPoolSizeValue.set(minimumPoolSize);
+		maximumPoolSizeValue.set(maximumPoolSize);
+		maximumValue.set(connectionPool.maximumCheckOutTime());
+		SwingUtilities.invokeLater(() -> addStatistics(previous, statistics, minimumPoolSize, maximumPoolSize));
+	}
+
+	private void addStatistics(@Nullable ConnectionPoolStatistics previous, ConnectionPoolStatistics statistics,
+														 int minimumPoolSize, int maximumPoolSize) {
 		poolStatistics = statistics;
 		long timestamp = statistics.timestamp();
-		lastStatisticsUpdateTime = timestamp;
 		poolSizeSeries.add(timestamp, statistics.size());
-		minimumPoolSizeSeries.add(timestamp, connectionPool.minimumPoolSize());
-		maximumPoolSizeSeries.add(timestamp, connectionPool.maximumPoolSize());
+		minimumPoolSizeSeries.add(timestamp, minimumPoolSize);
+		maximumPoolSizeSeries.add(timestamp, maximumPoolSize);
 		inPoolSeries.add(timestamp, statistics.available());
 		inUseSeries.add(timestamp, statistics.inUse());
 		if (previous != null) {
@@ -322,11 +339,6 @@ public final class ConnectionPoolMonitor {
 			this.snapshotStatisticsCollection.addSeries(snapshotInUseSeries);
 			this.snapshotStatisticsCollection.addSeries(snapshotWaitingSeries);
 		}
-		pooledConnectionTimeoutValue.set(connectionPool.idleTimeout());
-		pooledCleanupIntervalValue.set(connectionPool.cleanupInterval());
-		minimumPoolSizeValue.set(connectionPool.minimumPoolSize());
-		maximumPoolSizeValue.set(connectionPool.maximumPoolSize());
-		maximumValue.set(connectionPool.maximumCheckOutTime());
 		statisticsUpdated.run();
 	}
 

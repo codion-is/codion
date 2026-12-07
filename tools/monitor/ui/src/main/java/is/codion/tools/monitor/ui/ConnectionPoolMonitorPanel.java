@@ -32,7 +32,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -170,7 +169,7 @@ public final class ConnectionPoolMonitorPanel extends JPanel {
 	}
 
 	private void bindEvents() {
-		model.statisticsUpdated().addListener(() -> SwingUtilities.invokeLater(this::updateView));
+		model.statisticsUpdated().addListener(this::updateView);
 	}
 
 	private JPanel configurationPanel() {

@@ -26,11 +26,14 @@ import is.codion.common.utilities.user.User;
 import org.jfree.data.xy.XYDataset;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.SwingUtilities;
+import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,18 +42,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 public final class ConnectionPoolMonitorTest {
 
 	@Test
-	void ratesFromTwoReadings() throws InterruptedException {
+	void ratesFromTwoReadings() throws InterruptedException, InvocationTargetException {
 		// two seconds apart: 100 requests, 4 of them failed, 5,000 microseconds spent checking out
 		StubPool pool = new StubPool(asList(
 						new Statistics(1_000, 10, 1, 2_000),
 						new Statistics(3_000, 110, 5, 7_000)));
 		ConnectionPoolMonitor monitor = new ConnectionPoolMonitor(pool, 1);
+		List<Boolean> notifiedOnEdt = new CopyOnWriteArrayList<>();
+		monitor.statisticsUpdated().addListener(() -> notifiedOnEdt.add(SwingUtilities.isEventDispatchThread()));
 		try {
 			XYDataset requests = monitor.requestsPerSecondDataset();
 			long timeout = System.currentTimeMillis() + 5_000;
 			while (requests.getItemCount(0) == 0 && System.currentTimeMillis() < timeout) {
 				Thread.sleep(50);
 			}
+			// the datasets are updated on the Event Dispatch Thread, wait for the update in progress
+			SwingUtilities.invokeAndWait(() -> {});
+			assertFalse(notifiedOnEdt.isEmpty());
+			assertFalse(notifiedOnEdt.contains(false));
 			assertEquals(1, requests.getItemCount(0));
 			assertEquals(3_000, requests.getXValue(0, 0));
 			assertEquals(50, requests.getYValue(0, 0));

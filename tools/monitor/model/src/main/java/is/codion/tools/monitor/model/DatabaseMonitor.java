@@ -28,6 +28,7 @@ import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.Nullable;
 
+import javax.swing.SwingUtilities;
 import java.rmi.RemoteException;
 import java.util.concurrent.TimeUnit;
 
@@ -37,6 +38,7 @@ import static java.util.Objects.requireNonNull;
  * A DatabaseMonitor.
  * <p>The query rates charted are derived from two consecutive readings of the database's cumulative statistics,
  * over this monitor's own update interval.
+ * <p>The statistics are read on the update thread and the chart dataset updated on the Event Dispatch Thread.
  */
 public final class DatabaseMonitor {
 
@@ -106,18 +108,11 @@ public final class DatabaseMonitor {
 	 */
 	public synchronized void updateStatistics() throws RemoteException {
 		Database.Statistics current = server.databaseStatistics();
-		if (previous != null) {
-			double seconds = (current.timestamp() - previous.timestamp()) / THOUSAND;
-			if (seconds > 0) {
-				long timestamp = current.timestamp();
-				queriesPerSecond.add(timestamp, (current.queries() - previous.queries()) / seconds);
-				selectsPerSecond.add(timestamp, (current.selects() - previous.selects()) / seconds);
-				insertsPerSecond.add(timestamp, (current.inserts() - previous.inserts()) / seconds);
-				updatesPerSecond.add(timestamp, (current.updates() - previous.updates()) / seconds);
-				deletesPerSecond.add(timestamp, (current.deletes() - previous.deletes()) / seconds);
-			}
-		}
+		Database.Statistics last = previous;
 		previous = current;
+		if (last != null) {
+			SwingUtilities.invokeLater(() -> addRates(last, current));
+		}
 	}
 
 	/**
@@ -132,6 +127,18 @@ public final class DatabaseMonitor {
 	 */
 	public Value<Integer> updateInterval() {
 		return updateScheduler.interval();
+	}
+
+	private void addRates(Database.Statistics previous, Database.Statistics current) {
+		double seconds = (current.timestamp() - previous.timestamp()) / THOUSAND;
+		if (seconds > 0) {
+			long timestamp = current.timestamp();
+			queriesPerSecond.add(timestamp, (current.queries() - previous.queries()) / seconds);
+			selectsPerSecond.add(timestamp, (current.selects() - previous.selects()) / seconds);
+			insertsPerSecond.add(timestamp, (current.inserts() - previous.inserts()) / seconds);
+			updatesPerSecond.add(timestamp, (current.updates() - previous.updates()) / seconds);
+			deletesPerSecond.add(timestamp, (current.deletes() - previous.deletes()) / seconds);
+		}
 	}
 
 	private void doUpdateStatistics() {
