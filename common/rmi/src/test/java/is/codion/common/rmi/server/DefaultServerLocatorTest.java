@@ -20,7 +20,8 @@ package is.codion.common.rmi.server;
 
 import is.codion.common.utilities.user.User;
 
-import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.rmi.NotBoundException;
@@ -33,76 +34,48 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Test suite for DefaultServerLocator (Server.Locator).
- * Tests server discovery through RMI registry with improved stability.
- * Note: Original "flaky test" issue addressed by proper cleanup and unique naming.
  */
 public class DefaultServerLocatorTest {
 
 	private static final String SERVER_NAME = "DefaultServerLocatorTestServer";
 
-	//the servers bind themselves into a registry of their own when started, the tests binding them into the default one
-	private final ServerConfiguration configuration = ServerConfiguration.builder()
-					.port(12345)
-					.registryPort(12347)
-					.serverName(SERVER_NAME)
-					.sslEnabled(false)
-					.objectInputFilterFactoryRequired(false)
-					.build();
-	private final AbstractServer<Remote, ServerAdmin> server;
+	//started once, a server started for each test failing now and then on CI to bind the port of the one the test
+	//before shut down, the port not yet released
+	private static AbstractServer<Remote, ServerAdmin> server;
 
-	public DefaultServerLocatorTest() throws RemoteException {
-		this.server = new TestServer(configuration);
-		this.server.start();
+	@BeforeAll
+	static void setUp() throws RemoteException {
+		//the servers bind themselves into a registry of their own when started, the tests binding them into the default one
+		server = new TestServer(ServerConfiguration.builder()
+						.port(12345)
+						.registryPort(12347)
+						.serverName(SERVER_NAME)
+						.sslEnabled(false)
+						.objectInputFilterFactoryRequired(false)
+						.build());
+		server.start();
+	}
+
+	@AfterAll
+	static void tearDown() {
+		server.shutdown();
 	}
 
 	@Test
-	@DisplayName("Server locator functionality test - fixed flaky behavior")
 	void findServer() throws RemoteException, NotBoundException {
-		Registry registry = null;
-		boolean serverBound = false;
-
+		Registry registry = Server.Locator.registry(Registry.REGISTRY_PORT);
+		registry.rebind(SERVER_NAME, server);
 		try {
-			registry = Server.Locator.registry(Registry.REGISTRY_PORT);
-			registry.rebind(SERVER_NAME, server);
-			serverBound = true;
-
-			// Should not find server with wrong port
+			//not found on another port
 			assertThrows(NotBoundException.class, Server.Locator.builder()
-						.hostname("localhost")
-						.namePrefix(SERVER_NAME)
-						.registryPort(Registry.REGISTRY_PORT)
-						.port(42)::locate);
-
-			Server<Remote, ServerAdmin> foundServer = Server.Locator.builder()
 							.hostname("localhost")
 							.namePrefix(SERVER_NAME)
 							.registryPort(Registry.REGISTRY_PORT)
-							.port(-1)
-							.locate();
-			assertNotNull(foundServer);
-
+							.port(42)::locate);
+			assertNotNull(locate());
 		}
 		finally {
-			// Improved cleanup: systematic cleanup in reverse order
-			if (registry != null && serverBound) {
-				try {
-					registry.unbind(SERVER_NAME);
-				}
-				catch (Exception e) {
-					// Log but don't fail on cleanup issues
-					System.err.println("Warning: Failed to unbind server during cleanup: " + e.getMessage());
-				}
-			}
-
-			if (server != null) {
-				try {
-					server.shutdown();
-				}
-				catch (Exception e) {
-					// Log but don't fail on cleanup issues  
-					System.err.println("Warning: Failed to shutdown server during cleanup: " + e.getMessage());
-				}
-			}
+			unbind(registry, SERVER_NAME);
 		}
 	}
 
@@ -132,7 +105,6 @@ public class DefaultServerLocatorTest {
 			unbind(registry, fullServerName);
 			unbind(registry, SERVER_NAME);
 			fullServer.shutdown();
-			server.shutdown();
 		}
 	}
 
