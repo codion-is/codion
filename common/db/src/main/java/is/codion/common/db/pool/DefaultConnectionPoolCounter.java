@@ -36,6 +36,7 @@ final class DefaultConnectionPoolCounter {
 	private static final int SNAPSHOT_COLLECTION_INTERVAL_MS = 10;
 
 	private final AbstractConnectionPoolWrapper<?> connectionPool;
+	private final int snapshotSize;
 	private final LinkedList<DefaultConnectionPoolState> snapshotStatistics = new LinkedList<>();
 	private volatile boolean collectSnapshotStatistics = false;
 	private final TaskScheduler snapshotStatisticsCollector = TaskScheduler.builder()
@@ -51,7 +52,16 @@ final class DefaultConnectionPoolCounter {
 	private final AtomicLong checkOutTimeNanoseconds = new AtomicLong();
 
 	DefaultConnectionPoolCounter(AbstractConnectionPoolWrapper<?> connectionPool) {
+		this(connectionPool, SNAPSHOT_STATS_SIZE);
+	}
+
+	/**
+	 * @param connectionPool the connection pool
+	 * @param snapshotSize the number of states the snapshot holds
+	 */
+	DefaultConnectionPoolCounter(AbstractConnectionPoolWrapper<?> connectionPool, int snapshotSize) {
 		this.connectionPool = connectionPool;
+		this.snapshotSize = snapshotSize;
 	}
 
 	boolean isCollectSnapshotStatistics() {
@@ -60,8 +70,11 @@ final class DefaultConnectionPoolCounter {
 
 	void setCollectSnapshotStatistics(boolean collectSnapshotStatistics) {
 		synchronized (snapshotStatistics) {
+			if (this.collectSnapshotStatistics == collectSnapshotStatistics) {
+				return;
+			}
 			if (collectSnapshotStatistics) {
-				IntStream.range(0, SNAPSHOT_STATS_SIZE).forEach(i -> snapshotStatistics.add(new DefaultConnectionPoolState()));
+				IntStream.range(0, snapshotSize).forEach(i -> snapshotStatistics.add(new DefaultConnectionPoolState()));
 				snapshotStatisticsCollector.start();
 			}
 			else {

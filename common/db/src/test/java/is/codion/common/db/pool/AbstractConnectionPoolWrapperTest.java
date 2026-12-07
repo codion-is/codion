@@ -237,6 +237,22 @@ public final class AbstractConnectionPoolWrapperTest {
 		}
 
 		@Test
+		@DisplayName("Enabling snapshot statistics again leaves the snapshot size as it is")
+		void snapshotEnabledTwice() throws InterruptedException {
+			DefaultConnectionPoolCounter counter = new DefaultConnectionPoolCounter((AbstractConnectionPoolWrapper<?>) poolWrapper, 5);
+			counter.setCollectSnapshotStatistics(true);
+			counter.setCollectSnapshotStatistics(true);
+			long timeout = System.currentTimeMillis() + 5_000;
+			while (counter.collectStatistics(0).snapshot().size() < 5 && System.currentTimeMillis() < timeout) {
+				Thread.sleep(10);
+			}
+			// fifteen more collections, a collection every 10 ms, which would have filled ten states
+			Thread.sleep(150);
+			assertEquals(5, counter.collectStatistics(0).snapshot().size());
+			counter.close();
+		}
+
+		@Test
 		@DisplayName("statistics(0) excludes pre-allocated empty snapshot states")
 		void statisticsSinceEpochExcludesEmptyStates() throws SQLException, InterruptedException {
 			poolWrapper.collectSnapshotStatistics(true);
