@@ -23,6 +23,8 @@ Codion Change Log
 - FilterModel.ItemSource added, providing the items in two steps: prepare() is called by refresh() on the thread refreshing, before it returns, where what the fetch is based on is read, and returns the fetch, performed in the background when refreshing asynchronously, a delay or not. Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, take one via items(ItemSource), beside items(Supplier). A prepare which throws is a failed refresh.
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared at the precision of its pattern as it is displayed, in the JVM's zone, where the value and the operand were each truncated in their own offset, a filter disagreeing with the query across offsets, a value in the hour or the day displayed not accepted.
 - ConditionModel, an Instant is now compared at the precision of its pattern as it is displayed, in the JVM's zone, as an OffsetDateTime is, its pattern LocaleDateTimePattern.DATE_TIME_PATTERN by default.
+### is.codion.common.rmi
+- ServerAdmin.ServerStatistics.requestsPerSecond() replaced by requestCount(), the number of service requests served since the server started, each reader deriving the rate over its own interval, where the rate was computed every 2.5 seconds, a monitor polling every 5 seconds seeing only every other window. AbstractServerAdmin.requestsPerSecond() replaced by requestCount().
 ### is.codion.common.db
 - Database.instance() now compares the URL configured with the one its instance was created from, not the instance's url(), which the database implementation may add parameters to.
 - ConnectionPoolStatistics.created(), destroyed(), requests() and failedRequests() now return long, where an int, counting since the last reset, overflowed in a pool running long enough, at a thousand requests a second in under four weeks.
@@ -117,6 +119,7 @@ Codion Change Log
 ### is.codion.tools.monitor.model
 - ConnectionPoolMonitor, the rates and the average check-out time are now derived from two consecutive readings, over the monitor's own interval, the minimum and maximum check-out times no longer charted. resetStatistics() now resets the monitor's own counts(), added, leaving the pool's statistics as they are. collectCheckOutTimes() removed, checkOutTimeCollection() renamed checkOutTimeDataset().
 - DatabaseMonitor, the query rates are now derived from two consecutive readings, over the monitor's own interval, the other per second, always 0, no longer charted. queriesPerSecondCollection() renamed queriesPerSecondDataset().
+- ServerMonitor, the service requests per second are now derived from two consecutive readings, over the monitor's own interval.
 
 ## 0.18.96
 ### is.codion.common.reactive

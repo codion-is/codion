@@ -18,42 +18,24 @@
  */
 package is.codion.framework.server;
 
-import is.codion.common.utilities.scheduler.TaskScheduler;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
-
-import static java.lang.System.currentTimeMillis;
 
 /**
  * The single in-server source of the server-wide operation metrics, shared by all remote connections:
- * the cumulative request count, the current request rate and the per-operation latency. Both the
+ * the cumulative request count and the per-operation latency. Both the
  * {@link is.codion.common.rmi.server.ServerAdmin} RMI feed and, when enabled, the JMX MBeans project
- * from this one model, so nothing is computed twice.
+ * from this one model, so nothing is computed twice. Both only grow, each reader deriving its rates.
  */
 final class ServerMetrics {
 
 	static final ServerMetrics INSTANCE = new ServerMetrics();
 
-	private static final int REQUESTS_PER_SECOND_UPDATE_INTERVAL = 2_500;
-	private static final double THOUSAND = 1_000d;
-
 	private final AtomicLong requestCount = new AtomicLong();
-	private final AtomicLong requestsPerSecondTime = new AtomicLong(currentTimeMillis());
-	private final AtomicInteger requestsPerSecond = new AtomicInteger();
-	private final AtomicInteger requestsPerSecondCounter = new AtomicInteger();
 	private final Map<String, OperationLatency> latencies = new ConcurrentHashMap<>();
 
-	private ServerMetrics() {
-		TaskScheduler.builder()
-						.task(this::updateRequestsPerSecond)
-						.interval(REQUESTS_PER_SECOND_UPDATE_INTERVAL, TimeUnit.MILLISECONDS)
-						.name("ServerMetrics request counter")
-						.start();
-	}
+	private ServerMetrics() {}
 
 	/**
 	 * Records a completed operation.
@@ -62,7 +44,6 @@ final class ServerMetrics {
 	 */
 	void record(String operation, long nanoseconds) {
 		requestCount.incrementAndGet();
-		requestsPerSecondCounter.incrementAndGet();
 		latencies.computeIfAbsent(operation, name -> new OperationLatency()).record(nanoseconds);
 	}
 
@@ -74,24 +55,9 @@ final class ServerMetrics {
 	}
 
 	/**
-	 * @return the number of requests served per second
-	 */
-	int requestsPerSecond() {
-		return requestsPerSecond.get();
-	}
-
-	/**
 	 * @return the per-operation latency histograms, keyed by operation name
 	 */
 	Map<String, OperationLatency> latencies() {
 		return latencies;
-	}
-
-	private void updateRequestsPerSecond() {
-		long current = currentTimeMillis();
-		double seconds = (current - requestsPerSecondTime.getAndSet(current)) / THOUSAND;
-		if (seconds > 0) {
-			requestsPerSecond.set((int) (requestsPerSecondCounter.getAndSet(0) / seconds));
-		}
 	}
 }

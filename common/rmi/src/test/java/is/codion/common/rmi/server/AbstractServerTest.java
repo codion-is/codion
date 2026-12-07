@@ -263,7 +263,7 @@ public class AbstractServerTest {
 		serverStatistics.connectionLimit();
 		serverStatistics.processCpuLoad();
 		serverStatistics.systemCpuLoad();
-		serverStatistics.requestsPerSecond();
+		serverStatistics.requestCount();
 		serverStatistics.timestamp();
 	}
 

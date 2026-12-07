@@ -144,9 +144,12 @@ public interface ServerAdmin extends Remote {
 		long totalMemory();
 
 		/**
-		 * @return requests per second
+		 * The number of service requests served since the server started. It only grows, so a reader derives the
+		 * requests per second over its own interval from two of its own readings: the difference in this over the
+		 * seconds between their {@link #timestamp()}s.
+		 * @return the number of service requests served, or a negative value if the server does not count them
 		 */
-		int requestsPerSecond();
+		long requestCount();
 
 		/**
 		 * @return the system cpu load, a fraction between 0.0 and 1.0, or a negative value if not available

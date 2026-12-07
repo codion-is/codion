@@ -273,8 +273,8 @@ public abstract class AbstractServerEntityConnection implements Remote {
 		}
 	}
 
-	static int requestsPerSecond() {
-		return ServerMetrics.INSTANCE.requestsPerSecond();
+	static long requestCount() {
+		return ServerMetrics.INSTANCE.requestCount();
 	}
 
 	private final class DefaultServerEntityResultIterator extends UnicastRemoteObject implements ServerEntityResultIterator {

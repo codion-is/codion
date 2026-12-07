@@ -121,7 +121,7 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 	@Override
 	public final ServerStatistics statistics(long since) throws RemoteException {
 		return new DefaultServerStatistics(System.currentTimeMillis(), connectionCount(), connectionLimit(),
-						usedMemory(), maxMemory(), totalMemory(), requestsPerSecond(), systemCpuLoad(),
+						usedMemory(), maxMemory(), totalMemory(), requestCount(), systemCpuLoad(),
 						processCpuLoad(), threadStatistics(), gcEvents(since));
 	}
 
@@ -147,9 +147,11 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 	}
 
 	/**
-	 * @return the number of service requests per second
+	 * Returns -1 by default, for a server which does not count its service requests.
+	 * @return the number of service requests served since the server started
+	 * @see ServerStatistics#requestCount()
 	 */
-	protected int requestsPerSecond() {
+	protected long requestCount() {
 		return -1;
 	}
 
@@ -226,7 +228,7 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 		private final long usedMemory;
 		private final long maximumMemory;
 		private final long totalMemory;
-		private final int requestsPerSecond;
+		private final long requestCount;
 		private final double systemCpuLoad;
 		private final double processCpuLoad;
 		private final ThreadStatistics threadStatistics;
@@ -234,7 +236,7 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 
 		private DefaultServerStatistics(long timestamp, int connectionCount, int connectionLimit,
 																		long usedMemory, long maximumMemory, long totalMemory,
-																		int requestsPerSecond, double systemCpuLoad, double processCpuLoad,
+																		long requestCount, double systemCpuLoad, double processCpuLoad,
 																		ThreadStatistics threadStatistics, List<GcEvent> gcEvents) {
 			this.timestamp = timestamp;
 			this.connectionCount = connectionCount;
@@ -242,7 +244,7 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 			this.usedMemory = usedMemory;
 			this.maximumMemory = maximumMemory;
 			this.totalMemory = totalMemory;
-			this.requestsPerSecond = requestsPerSecond;
+			this.requestCount = requestCount;
 			this.systemCpuLoad = systemCpuLoad;
 			this.processCpuLoad = processCpuLoad;
 			this.threadStatistics = threadStatistics;
@@ -280,8 +282,8 @@ public abstract class AbstractServerAdmin extends UnicastRemoteObject implements
 		}
 
 		@Override
-		public int requestsPerSecond() {
-			return requestsPerSecond;
+		public long requestCount() {
+			return requestCount;
 		}
 
 		@Override

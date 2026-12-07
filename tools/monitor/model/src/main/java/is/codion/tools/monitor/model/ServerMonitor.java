@@ -24,6 +24,7 @@ import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.rmi.server.Server;
 import is.codion.common.rmi.server.ServerAdmin;
+import is.codion.common.rmi.server.ServerAdmin.ServerStatistics;
 import is.codion.common.rmi.server.ServerInformation;
 import is.codion.common.rmi.server.exception.ServerAuthenticationException;
 import is.codion.common.utilities.format.LocaleDateTimePattern;
@@ -64,7 +65,9 @@ import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
 /**
- * A ServerMonitor
+ * A ServerMonitor.
+ * <p>The service requests per second charted are derived from two consecutive readings of the server's cumulative
+ * request count, over this monitor's own update interval.
  */
 public final class ServerMonitor {
 
@@ -72,6 +75,7 @@ public final class ServerMonitor {
 	private static final Format MEMORY_USAGE_FORMAT = NumberFormat.getIntegerInstance();
 	private static final long GB = 1073741824;
 	private static final double K = 1024;
+	private static final double THOUSAND = 1_000d;
 	private static final String GC_EVENT_PREFIX = "GC ";
 	private static final String DOMAIN = "Domain";
 	private static final String REACHABLE = "Reachable";
@@ -137,6 +141,7 @@ public final class ServerMonitor {
 	private final XYSeriesCollection systemLoadCollection = new XYSeriesCollection();
 
 	private long lastStatisticsUpdateTime = System.currentTimeMillis();
+	private @Nullable ServerStatistics previousStatistics;
 
 	/**
 	 * Instantiates a new {@link ServerMonitor}
@@ -497,13 +502,13 @@ public final class ServerMonitor {
 	private void updateStatistics() {
 		try {
 			if (!shutdown) {
-				ServerAdmin.ServerStatistics statistics = server.statistics(lastStatisticsUpdateTime);
+				ServerStatistics statistics = server.statistics(lastStatisticsUpdateTime);
 				long timestamp = statistics.timestamp();
 				lastStatisticsUpdateTime = timestamp;
 				connectionLimitValue.set(statistics.connectionLimit());
 				connectionCountValue.set(statistics.connectionCount());
 				memoryUsageValue.set(memoryUsageFormatted(statistics.usedMemory()));
-				connectionRequestsPerSecondSeries.add(timestamp, statistics.requestsPerSecond());
+				addRequestsPerSecond(statistics);
 				maxMemorySeries.add(timestamp, statistics.maximumMemory() / K / K);
 				totalMemorySeries.add(timestamp, statistics.totalMemory() / K / K);
 				usedMemorySeries.add(timestamp, statistics.usedMemory() / K / K);
@@ -518,6 +523,18 @@ public final class ServerMonitor {
 		}
 		catch (RemoteException ignored) {
 			status.set(UNREACHABLE);
+		}
+	}
+
+	private void addRequestsPerSecond(ServerStatistics statistics) {
+		ServerStatistics previous = previousStatistics;
+		previousStatistics = statistics;
+		if (previous != null && previous.requestCount() >= 0) {
+			double seconds = (statistics.timestamp() - previous.timestamp()) / THOUSAND;
+			long requests = statistics.requestCount() - previous.requestCount();
+			if (seconds > 0 && requests >= 0) {
+				connectionRequestsPerSecondSeries.add(statistics.timestamp(), requests / seconds);
+			}
 		}
 	}
 

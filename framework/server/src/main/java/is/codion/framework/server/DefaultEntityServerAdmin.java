@@ -269,7 +269,7 @@ final class DefaultEntityServerAdmin extends AbstractServerAdmin implements Enti
 	}
 
 	@Override
-	protected int requestsPerSecond() {
-		return AbstractServerEntityConnection.requestsPerSecond();
+	protected long requestCount() {
+		return AbstractServerEntityConnection.requestCount();
 	}
 }
