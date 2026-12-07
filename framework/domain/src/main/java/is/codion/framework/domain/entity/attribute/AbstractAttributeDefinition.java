@@ -281,17 +281,8 @@ abstract sealed class AbstractAttributeDefinition<T> implements AttributeDefinit
 		if (dateTimeFormatter == null) {
 			String pattern = dateTimePatternInternal();
 			if (pattern != null) {
-				// an instant shown in the zone of the JVM using this definition, a client's for one received from a server,
-				// an Instant always, having no offset of its own to show
-				if (attribute().type().isOffsetDateTime()) {
-					dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(pattern, ZoneId.systemDefault());
-				}
-				else if (attribute().type().isInstant()) {
-					dateTimeFormatter = ofPattern(pattern).withZone(ZoneId.systemDefault());
-				}
-				else {
-					dateTimeFormatter = ofPattern(pattern);
-				}
+				// an instant shown in the zone of the JVM using this definition, a client's for one received from a server
+				dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(pattern, ZoneId.systemDefault(), attribute().type().get());
 			}
 		}
 

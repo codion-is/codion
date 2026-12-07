@@ -20,9 +20,12 @@ package is.codion.common.utilities.format;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.OffsetTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -82,17 +85,24 @@ public final class LocaleDateTimePatternTest {
 		ZoneId newYork = ZoneId.of("America/New_York");
 		OffsetDateTime tokyo = OffsetDateTime.parse("2026-01-15T12:00+09:00");
 		// a value holding an instant shown in the zone
-		assertEquals("14-01-2026 22:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork).format(tokyo));
+		assertEquals("14-01-2026 22:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork, OffsetDateTime.class).format(tokyo));
+		assertEquals("14-01-2026 22:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork, ZonedDateTime.class)
+						.format(tokyo.atZoneSameInstant(ZoneId.of("Asia/Tokyo"))));
 		// an offset in the pattern, shown in its own offset
-		assertEquals("15-01-2026 12:00 +09:00", dateTimeFormatter("dd-MM-yyyy HH:mm XXX", newYork).format(tokyo));
-		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm xx", newYork).format(tokyo));
-		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm Z", newYork).format(tokyo));
-		assertEquals(DateTimeFormatter.ofPattern("HH:mm O").format(tokyo), dateTimeFormatter("HH:mm O", newYork).format(tokyo));
+		assertEquals("15-01-2026 12:00 +09:00", dateTimeFormatter("dd-MM-yyyy HH:mm XXX", newYork, OffsetDateTime.class).format(tokyo));
+		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm xx", newYork, OffsetDateTime.class).format(tokyo));
+		assertEquals("15-01-2026 12:00 +0900", dateTimeFormatter("dd-MM-yyyy HH:mm Z", newYork, OffsetDateTime.class).format(tokyo));
+		assertEquals(DateTimeFormatter.ofPattern("HH:mm O").format(tokyo), dateTimeFormatter("HH:mm O", newYork, OffsetDateTime.class).format(tokyo));
 		// a quoted letter is no offset, and an escaped quote starts no literal
-		assertEquals("14-01-2026 22:00 Z", dateTimeFormatter("dd-MM-yyyy HH:mm 'Z'", newYork).format(tokyo));
-		assertEquals("15-01-2026 12:00 '+0900'", dateTimeFormatter("dd-MM-yyyy HH:mm ''Z''", newYork).format(tokyo));
-		// a value without an instant shown as it is
-		assertEquals("15-01-2026 12:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork).format(LocalDateTime.of(2026, 1, 15, 12, 0)));
-		assertThrows(IllegalArgumentException.class, () -> dateTimeFormatter("dd-MM-yyyy HH:mm bb", newYork));
+		assertEquals("14-01-2026 22:00 Z", dateTimeFormatter("dd-MM-yyyy HH:mm 'Z'", newYork, OffsetDateTime.class).format(tokyo));
+		assertEquals("15-01-2026 12:00 '+0900'", dateTimeFormatter("dd-MM-yyyy HH:mm ''Z''", newYork, OffsetDateTime.class).format(tokyo));
+		// an instant always in the zone, an offset in the pattern showing the zone's, having none of its own
+		Instant instant = tokyo.toInstant();
+		assertEquals("14-01-2026 22:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork, Instant.class).format(instant));
+		assertEquals("14-01-2026 22:00 -05:00", dateTimeFormatter("dd-MM-yyyy HH:mm XXX", newYork, Instant.class).format(instant));
+		// a value without an instant shown as it is, an offset time in its own offset
+		assertEquals("15-01-2026 12:00", dateTimeFormatter("dd-MM-yyyy HH:mm", newYork, LocalDateTime.class).format(LocalDateTime.of(2026, 1, 15, 12, 0)));
+		assertEquals("12:00", dateTimeFormatter("HH:mm", ZoneId.of("UTC"), OffsetTime.class).format(tokyo.toOffsetTime()));
+		assertThrows(IllegalArgumentException.class, () -> dateTimeFormatter("dd-MM-yyyy HH:mm bb", newYork, OffsetDateTime.class));
 	}
 }

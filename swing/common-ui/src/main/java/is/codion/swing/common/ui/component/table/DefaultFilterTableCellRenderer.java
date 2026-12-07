@@ -542,7 +542,7 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private final DateTimeFormatter formatter;
 
 		private OffsetDateTimeFormatter() {
-			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault());
+			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), OffsetDateTime.class);
 		}
 
 		@Override
@@ -556,7 +556,7 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private final DateTimeFormatter formatter;
 
 		private InstantFormatter() {
-			this.formatter = ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow()).withZone(ZoneId.systemDefault());
+			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), Instant.class);
 		}
 
 		@Override

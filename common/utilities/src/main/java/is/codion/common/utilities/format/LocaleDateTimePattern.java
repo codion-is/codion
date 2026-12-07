@@ -24,8 +24,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -183,21 +185,27 @@ public final class LocaleDateTimePattern implements Serializable {
 	}
 
 	/**
-	 * Returns a formatter for the given pattern, showing a value holding an instant, an {@link OffsetDateTime}
-	 * for example, in the given zone, unless the pattern shows an offset, with {@code X}, {@code x}, {@code O} or
-	 * {@code Z}, the value then being shown in its own offset, the one it was recorded with. A value without an
-	 * instant, a {@link java.time.LocalDateTime} for example, is shown as it is.
-	 * <p>Not for an {@link java.time.OffsetTime}, which holds an offset but no instant, a zone of a fixed offset
-	 * other than its own failing to format it.
+	 * Returns a formatter for the given pattern and the type of the values it formats, showing a value holding an
+	 * instant in the given zone: an {@link Instant} always, an offset in the pattern showing the zone's, it having none
+	 * of its own, and an {@link OffsetDateTime} or a {@link ZonedDateTime} unless the pattern shows an offset, with
+	 * {@code X}, {@code x}, {@code O} or {@code Z}, the value then being shown in its own offset, the one it was
+	 * recorded with. A value of another type, holding no instant, a {@link java.time.LocalDateTime} or an
+	 * {@link java.time.OffsetTime} for example, is shown as it is.
 	 * @param pattern the pattern
 	 * @param zone the zone to show a value holding an instant in
+	 * @param type the type of the values formatted
 	 * @return a new {@link DateTimeFormatter}
 	 * @throws IllegalArgumentException in case the pattern is invalid
 	 */
-	public static DateTimeFormatter dateTimeFormatter(String pattern, ZoneId zone) {
+	public static DateTimeFormatter dateTimeFormatter(String pattern, ZoneId zone, Class<?> type) {
 		DateTimeFormatter formatter = DateTimeFormatter.ofPattern(requireNonNull(pattern));
+		requireNonNull(zone);
+		if (requireNonNull(type).equals(Instant.class) || (type.equals(OffsetDateTime.class)
+						|| type.equals(ZonedDateTime.class)) && !showsOffset(pattern)) {
+			return formatter.withZone(zone);
+		}
 
-		return showsOffset(pattern) ? formatter : formatter.withZone(requireNonNull(zone));
+		return formatter;
 	}
 
 	// a letter outside a quoted literal, two quotes being one quote, either way

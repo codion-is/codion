@@ -4,6 +4,7 @@ Codion Change Log
 ## 0.18.97
 ### is.codion.common.utilities
 - LocaleDateTimePattern.dateTimeFormatter(String, ZoneId) added, a formatter showing a value holding an instant in the given zone, unless the pattern shows an offset, the value then shown in its own offset.
+- LocaleDateTimePattern.dateTimeFormatter() now takes the type of the values formatted, an Instant always shown in the zone, an offset in the pattern showing the zone's, an OffsetDateTime or a ZonedDateTime unless the pattern shows an offset, a value of another type, an OffsetTime for example, shown as it is.
 ### is.codion.common.model
 - ConditionModel.accepts() bug fixed, an OffsetDateTime is now compared by its instant, as a query condition compares it, where equal, in and the between operators refused a value of the same instant in another offset, a filter on a value typed in a time zone other than the one the database returns its values in accepting nothing.
 - ConditionModel.change() added, performing changes to the operator, the operands and the states as a single change to the condition, changed() notified once, the condition not enabled or disabled automatically by them.

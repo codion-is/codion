@@ -285,9 +285,8 @@ public sealed interface AttributeDefinition<T>
 	/**
 	 * Returns the date time formatter used when presenting and inputting values for this attribute.
 	 * An {@link java.time.OffsetDateTime} is shown in the zone of the JVM using this definition, unless the pattern
-	 * shows an offset, the value then shown in its own offset, see
-	 * {@link LocaleDateTimePattern#dateTimeFormatter(String, java.time.ZoneId)}. An {@link java.time.Instant} is
-	 * always shown in that zone, having no offset of its own.
+	 * shows an offset, the value then shown in its own offset, and an {@link java.time.Instant} always in that zone,
+	 * having no offset of its own, see {@link LocaleDateTimePattern#dateTimeFormatter(String, java.time.ZoneId, Class)}.
 	 * @return the DateTimeFormatter for this attribute or an empty Optional if this is not a date/time based attribute
 	 */
 	Optional<DateTimeFormatter> dateTimeFormatter();

@@ -74,7 +74,7 @@ import static java.util.ResourceBundle.getBundle;
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
  * <p>
  * An {@link OffsetDateTime} is shown in the JVM's zone, unless the pattern shows an offset, see
- * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId)}.
+ * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId, Class)}.
  * Typed without an offset, it is a local date and time in that zone, one the zone skips refused, and is
  * brought to the offset of the value last set, the one being edited, which the field can not show, a new value
  * getting the offset of the zone. A time in an hour the zone repeats is the earlier of the two, unless the value
@@ -565,10 +565,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		@Override
 		public Builder<T> dateTimePattern(String dateTimePattern) {
 			Mask patternMask = new Mask(requireNonNull(dateTimePattern));
-			this.dateTimeFormatter = type.equals(Instant.class) ?
-							// an Instant shown in the zone, an offset in the pattern showing the zone's
-							DateTimeFormatter.ofPattern(patternMask.pattern).withZone(ZoneId.systemDefault()) :
-							LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault());
+			this.dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault(), type);
 			this.dateTimePattern = patternMask.pattern;
 			this.mask = patternMask;
 			return this;
