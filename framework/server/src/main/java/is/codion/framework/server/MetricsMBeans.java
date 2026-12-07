@@ -189,22 +189,22 @@ final class MetricsMBeans {
 		}
 
 		@Override
-		public int getRequests() {
+		public long getRequests() {
 			return statistics().requests();
 		}
 
 		@Override
-		public int getFailedRequests() {
+		public long getFailedRequests() {
 			return statistics().failedRequests();
 		}
 
 		@Override
-		public int getCreated() {
+		public long getCreated() {
 			return statistics().created();
 		}
 
 		@Override
-		public int getDestroyed() {
+		public long getDestroyed() {
 			return statistics().destroyed();
 		}
 

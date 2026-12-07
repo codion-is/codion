@@ -234,6 +234,22 @@ public final class AbstractConnectionPoolWrapperTest {
 		}
 
 		@Test
+		@DisplayName("The average check-out time doesn't overflow")
+		void averageCheckOutTime_noOverflow() {
+			DefaultConnectionPoolCounter counter = new DefaultConnectionPoolCounter((AbstractConnectionPoolWrapper<?>) poolWrapper);
+			counter.setCollectCheckOutTimes(true);
+			// ten thousand check-outs of 300 ms, in microseconds, summing to more than an int holds
+			for (int i = 0; i < 10_000; i++) {
+				counter.addCheckOutTime(300_000);
+			}
+			ConnectionPoolStatistics statistics = counter.collectStatistics(-1);
+			assertEquals(300_000, statistics.averageTime());
+			assertEquals(300_000, statistics.minimumTime());
+			assertEquals(300_000, statistics.maximumTime());
+			counter.close();
+		}
+
+		@Test
 		@DisplayName("Statistics reset works correctly")
 		void poolWrapper_resetStatistics_shouldWork() throws SQLException {
 			poolWrapper.collectSnapshotStatistics(true);

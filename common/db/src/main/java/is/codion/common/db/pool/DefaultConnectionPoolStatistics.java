@@ -35,14 +35,14 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 	private long timestamp;
 	private int inUse;
 	private int available;
-	private int created;
-	private int destroyed;
+	private long created;
+	private long destroyed;
 
 	private List<ConnectionPoolState> snapshot = emptyList();
 	private long resetTime;
-	private int requests;
+	private long requests;
 	private int requestsPerSecond;
-	private int failedRequests;
+	private long failedRequests;
 	private int failedRequestsPerSecond;
 	private int averageTime = 0;
 	private int minimumTime = 0;
@@ -71,22 +71,22 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 	}
 
 	@Override
-	public int created() {
+	public long created() {
 		return created;
 	}
 
 	@Override
-	public int destroyed() {
+	public long destroyed() {
 		return destroyed;
 	}
 
 	@Override
-	public int requests() {
+	public long requests() {
 		return requests;
 	}
 
 	@Override
-	public int failedRequests() {
+	public long failedRequests() {
 		return failedRequests;
 	}
 
@@ -141,15 +141,15 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 		this.timestamp = timestamp;
 	}
 
-	void created(int created) {
+	void created(long created) {
 		this.created = created;
 	}
 
-	void destroyed(int destroyed) {
+	void destroyed(long destroyed) {
 		this.destroyed = destroyed;
 	}
 
-	void requests(int requests) {
+	void requests(long requests) {
 		this.requests = requests;
 	}
 
@@ -173,7 +173,7 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 		this.resetTime = resetTime;
 	}
 
-	void failedRequests(int failedRequests) {
+	void failedRequests(long failedRequests) {
 		this.failedRequests = failedRequests;
 	}
 

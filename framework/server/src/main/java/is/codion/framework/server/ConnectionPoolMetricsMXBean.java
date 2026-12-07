@@ -48,22 +48,22 @@ public interface ConnectionPoolMetricsMXBean {
 	/**
 	 * @return the cumulative number of connection requests since the last reset
 	 */
-	int getRequests();
+	long getRequests();
 
 	/**
 	 * @return the cumulative number of failed connection requests since the last reset
 	 */
-	int getFailedRequests();
+	long getFailedRequests();
 
 	/**
 	 * @return the cumulative number of connections created since the last reset
 	 */
-	int getCreated();
+	long getCreated();
 
 	/**
 	 * @return the cumulative number of connections destroyed since the last reset
 	 */
-	int getDestroyed();
+	long getDestroyed();
 
 	/**
 	 * The average connection check-out time in microseconds, 0 unless check-out time collection is

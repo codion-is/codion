@@ -22,7 +22,6 @@ import is.codion.common.utilities.scheduler.TaskScheduler;
 
 import java.util.LinkedList;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
 
@@ -51,12 +50,13 @@ final class DefaultConnectionPoolCounter {
 
 	private final AtomicLong resetDate = new AtomicLong(System.currentTimeMillis());
 	private final AtomicLong requestsPerSecondTime = new AtomicLong(resetDate.get());
-	private final AtomicInteger connectionsCreated = new AtomicInteger();
-	private final AtomicInteger connectionsDestroyed = new AtomicInteger();
-	private final AtomicInteger connectionRequests = new AtomicInteger();
-	private final AtomicInteger requestsPerSecondCounter = new AtomicInteger();
-	private final AtomicInteger connectionRequestsFailed = new AtomicInteger();
-	private final AtomicInteger requestsFailedPerSecondCounter = new AtomicInteger();
+	private final AtomicLong connectionsCreated = new AtomicLong();
+	private final AtomicLong connectionsDestroyed = new AtomicLong();
+	private final AtomicLong connectionRequests = new AtomicLong();
+	// counted between collections, which may be far apart where nothing monitors the pool
+	private final AtomicLong requestsPerSecondCounter = new AtomicLong();
+	private final AtomicLong connectionRequestsFailed = new AtomicLong();
+	private final AtomicLong requestsFailedPerSecondCounter = new AtomicLong();
 
 	DefaultConnectionPoolCounter(AbstractConnectionPoolWrapper<?> connectionPool) {
 		this.connectionPool = connectionPool;
@@ -166,7 +166,7 @@ final class DefaultConnectionPoolCounter {
 	}
 
 	private void populateCheckOutTime(DefaultConnectionPoolStatistics statistics) {
-		int total = 0;
+		long total = 0;
 		int min = -1;
 		int max = -1;
 		synchronized (checkOutTimes) {
@@ -184,7 +184,7 @@ final class DefaultConnectionPoolCounter {
 					max = Math.max(max, time);
 				}
 			}
-			statistics.averageTime(total / checkOutTimes.size());
+			statistics.averageTime((int) (total / checkOutTimes.size()));
 			statistics.minimumTime(min);
 			statistics.maximumTime(max);
 			checkOutTimes.clear();

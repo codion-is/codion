@@ -25,6 +25,9 @@ Codion Change Log
 - ConditionModel, an Instant is now compared at the precision of its pattern as it is displayed, in the JVM's zone, as an OffsetDateTime is, its pattern LocaleDateTimePattern.DATE_TIME_PATTERN by default.
 ### is.codion.common.db
 - Database.instance() now compares the URL configured with the one its instance was created from, not the instance's url(), which the database implementation may add parameters to.
+- ConnectionPoolStatistics.created(), destroyed(), requests() and failedRequests() now return long, where an int, counting since the last reset, overflowed in a pool running long enough, at a thousand requests a second in under four weeks.
+- ConnectionPoolStatistics.averageTime() bug fixed, the check-out times are now summed in a long, where an int overflowed once the average exceeded about 215 ms, the average then negative.
+- ConnectionPoolStatistics and Database.Statistics bug fixed, a rate per second is now counted in a long between collections, where an int overflowed in a pool or a database whose statistics nothing collected for long enough.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
@@ -88,6 +91,8 @@ Codion Change Log
 - DefaultSelect.equals() bug fixed, limit and offset now compared using Objects.equals(). 
 ### is.codion.framework.db.local
 - LocalEntityConnection bug fixed, optimistic locking now compares an OffsetDateTime by its instant, where an entity inserted or updated without being selected, holding a value in another offset than the one a database keeping the instant alone returns it in, PostgreSQL in UTC for example, failed its next update as modified.
+### is.codion.framework.server
+- ConnectionPoolMetricsMXBean.getRequests(), getFailedRequests(), getCreated() and getDestroyed() now return long, as EntityServerMetricsMXBean.getRequestCount() does.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, a LocalDateTime is now set and read as a Timestamp with its fields computed in UTC, which skips no local time, where the driver computed them in the JVM's zone, a value the zone skips in its spring change, 02:30 when clocks go from 02:00 to 03:00, stored and read as 03:30.
 - Db2Database, an OffsetDateTime is now kept in a timestamp as its instant in UTC, its fields computed in UTC, and read back in UTC, where writing one was refused, Db2 having no type for an offset.

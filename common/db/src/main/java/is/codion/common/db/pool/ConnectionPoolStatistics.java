@@ -54,12 +54,12 @@ public interface ConnectionPoolStatistics {
 	/**
 	 * @return the number of connections created by the pool
 	 */
-	int created();
+	long created();
 
 	/**
 	 * @return the number of idle connections destroyed by the pool
 	 */
-	int destroyed();
+	long destroyed();
 
 	/**
 	 * @return the last time stats were reset
@@ -69,7 +69,7 @@ public interface ConnectionPoolStatistics {
 	/**
 	 * @return the number of connection requests since last reset
 	 */
-	int requests();
+	long requests();
 
 	/**
 	 * @return the number of connection requests per second
@@ -79,7 +79,7 @@ public interface ConnectionPoolStatistics {
 	/**
 	 * @return the number of failed connection requests since last reset
 	 */
-	int failedRequests();
+	long failedRequests();
 
 	/**
 	 * @return the number of failed connection requests per second

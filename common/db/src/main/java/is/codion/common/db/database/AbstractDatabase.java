@@ -59,7 +59,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static java.util.Collections.unmodifiableList;
@@ -629,12 +628,13 @@ public abstract class AbstractDatabase implements Database {
 		private static final double THOUSAND = 1000d;
 
 		private final AtomicLong queriesPerSecondTime = new AtomicLong(System.currentTimeMillis());
-		private final AtomicInteger queriesPerSecondCounter = new AtomicInteger();
-		private final AtomicInteger selectsPerSecondCounter = new AtomicInteger();
-		private final AtomicInteger insertsPerSecondCounter = new AtomicInteger();
-		private final AtomicInteger updatesPerSecondCounter = new AtomicInteger();
-		private final AtomicInteger deletesPerSecondCounter = new AtomicInteger();
-		private final AtomicInteger otherPerSecondCounter = new AtomicInteger();
+		// counted between collections, which may be far apart where nothing monitors the database
+		private final AtomicLong queriesPerSecondCounter = new AtomicLong();
+		private final AtomicLong selectsPerSecondCounter = new AtomicLong();
+		private final AtomicLong insertsPerSecondCounter = new AtomicLong();
+		private final AtomicLong updatesPerSecondCounter = new AtomicLong();
+		private final AtomicLong deletesPerSecondCounter = new AtomicLong();
+		private final AtomicLong otherPerSecondCounter = new AtomicLong();
 
 		private final boolean enabled = COUNT_QUERIES.getOrThrow();
 
