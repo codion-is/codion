@@ -833,6 +833,36 @@ public class DefaultEntityTest {
 		}
 
 		@Test
+		@DisplayName("entity no primary key from a new builder holds the values given unmodified")
+		void noPrimaryKey_builderUnmodified() {
+			Entity noPk = noPk(new byte[] {1, 2});
+			assertFalse(noPk.modified());
+			assertEquals(noPk.primaryKey(), noPk.originalPrimaryKey());
+			noPk.revert();
+			assertEquals(1, noPk.get(NoPk.COL1));
+			noPk.set(NoPk.COL1, 5);
+			assertTrue(noPk.modified(NoPk.COL1));
+			assertEquals(1, noPk.original(NoPk.COL1));
+			noPk.revert();
+			assertEquals(1, noPk.get(NoPk.COL1));
+
+			// a column given no value is initialized to null, unmodified
+			Entity partial = ENTITIES.entity(NoPk.TYPE)
+							.with(NoPk.COL1, 1)
+							.build();
+			assertTrue(partial.contains(NoPk.COL2));
+			assertNull(partial.get(NoPk.COL2));
+			assertFalse(partial.modified());
+
+			// a copy builder records a change from the value copied
+			Entity copy = noPk.copy().builder()
+							.with(NoPk.COL2, 7)
+							.build();
+			assertTrue(copy.modified(NoPk.COL2));
+			assertEquals(2, copy.original(NoPk.COL2));
+		}
+
+		@Test
 		@DisplayName("entity no primary key equals another holding the same column values, arrays by content")
 		void noPrimaryKey_equality() throws Exception {
 			Entity noPk = noPk(new byte[] {1, 2});

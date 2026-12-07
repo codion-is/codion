@@ -21,17 +21,22 @@ package is.codion.framework.domain.entity;
 import is.codion.framework.domain.entity.Entity.Key;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
+import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.Property;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static java.util.Collections.EMPTY_MAP;
+import static java.util.Collections.emptyList;
 import static java.util.Objects.requireNonNull;
 
 final class DefaultEntityBuilder implements Entity.Builder {
@@ -40,6 +45,8 @@ final class DefaultEntityBuilder implements Entity.Builder {
 	private final Map<Attribute<?>, @Nullable Object> values;
 	private final Map<Attribute<?>, @Nullable Object> originalValues;
 	private final Map<Attribute<?>, @Nullable Object> builderValues = new LinkedHashMap<>();
+	// the columns of an entity without a primary key a new builder initializes to null
+	private final Collection<Column<?>> initialized;
 
 	DefaultEntityBuilder(Key key) {
 		this(requireNonNull(key).definition());
@@ -52,7 +59,7 @@ final class DefaultEntityBuilder implements Entity.Builder {
 		//safe only because originalValues is never mutated in place while empty; a defaulted original
 		//value replaces it with a mutable map first (see setOriginalValue)
 		this.originalValues = EMPTY_MAP;
-		initialize();
+		this.initialized = initialize();
 	}
 
 	DefaultEntityBuilder(EntityDefinition definition, Map<Attribute<?>, Object> values,
@@ -63,6 +70,7 @@ final class DefaultEntityBuilder implements Entity.Builder {
 		this.values.keySet().removeIf(attribute ->
 						attribute instanceof Property && definition.attributes().definition(attribute).derived());
 		this.originalValues = originalValues == null ? EMPTY_MAP : new HashMap<>(originalValues);
+		this.initialized = emptyList();
 	}
 
 	@Override
@@ -124,6 +132,8 @@ final class DefaultEntityBuilder implements Entity.Builder {
 	public Entity build() {
 		Entity entity = definition.entity(values, originalValues);
 		builderValues.forEach((attribute, value) -> entity.set((Attribute<Object>) attribute, value));
+		// a value given replaces the null initialized, which the entity never held, so it is no change
+		initialized.forEach(entity::save);
 
 		return entity;
 	}
@@ -139,19 +149,29 @@ final class DefaultEntityBuilder implements Entity.Builder {
 		}
 	}
 
-	private void initialize() {
-		// For entities without primary keys, we must initialize all non-generated columns to null
+	/**
+	 * Initializes the non-generated primary key columns to null, of an entity without a primary key all its
+	 * non-generated columns, which its pseudo key comprises.
+	 * @return the columns initialized of an entity without a primary key, an empty list for one with a primary key
+	 */
+	private Collection<Column<?>> initialize() {
 		if (definition.primaryKey().columns().isEmpty()) {
+			List<Column<?>> columns = new ArrayList<>();
 			definition.columns().definitions().stream()
 							.filter(columnDefinition -> !columnDefinition.generated())
-							.forEach(columnDefinition -> values.put(columnDefinition.attribute(), null));
-		}// Initialize non-generated PK columns to null
-		else {
-			definition.primaryKey().columns().stream()
-							.map(column -> definition.columns().definition(column))
-							.filter(columnDefinition -> !columnDefinition.generated())
-							.forEach(columnDefinition -> values.put(columnDefinition.attribute(), null));
+							.forEach(columnDefinition -> {
+								values.put(columnDefinition.attribute(), null);
+								columns.add(columnDefinition.attribute());
+							});
+
+			return columns;
 		}
+		definition.primaryKey().columns().stream()
+						.map(column -> definition.columns().definition(column))
+						.filter(columnDefinition -> !columnDefinition.generated())
+						.forEach(columnDefinition -> values.put(columnDefinition.attribute(), null));
+
+		return emptyList();
 	}
 
 	private static <T> boolean nonGeneratedPrimaryKeyColumn(AttributeDefinition<T> attributeDefinition) {
