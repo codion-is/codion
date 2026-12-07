@@ -226,6 +226,8 @@ public final class EntityService implements AuxiliaryServer {
 	private static final String PARAMETER = "parameter";
 	private static final String INTERNAL_ERROR = "Internal server error";
 	private static final String TRANSACTION_LOST = "The transaction has been rolled back, the session it was open in having been lost";
+	private static final int DISCARD_BUFFER_SIZE = 8192;
+	private static final String AUTHENTICATED = "authenticated";
 
 	private final EntitiesHandler entitiesHandler = new EntitiesHandler();
 	private final CloseHandler closeHandler = new CloseHandler();
@@ -1029,7 +1031,10 @@ public final class EntityService implements AuxiliaryServer {
 		clientLocale(context).ifPresent(request::locale);
 		clientTimeZone(context).ifPresent(request::timeZone);
 
-		return server.connect(request.build());
+		ServerEntityConnection connection = server.connect(request.build());
+		context.attribute(AUTHENTICATED, true);
+
+		return connection;
 	}
 
 	private final class JavalinConfigurer implements Consumer<JavalinConfig> {
@@ -1288,6 +1293,9 @@ public final class EntityService implements AuxiliaryServer {
 	 * routes for the operations which carry no payload being wired to the serial handler.
 	 */
 	private void handleException(Context context, Exception exception) {
+		if (Boolean.TRUE.equals(context.attribute(AUTHENTICATED))) {
+			discardRequestBody(context);
+		}
 		ErrorKind kind = errorKind(exception);
 		String correlationId = UUID.randomUUID().toString();
 		log(kind, exception, correlationId);
@@ -1298,6 +1306,26 @@ public final class EntityService implements AuxiliaryServer {
 		}
 		else {
 			context.result(exceptionResult(serial(exception)));
+		}
+	}
+
+	/**
+	 * Reads and discards what remains of the request body, a request refused before its body was read, its session
+	 * lost for example, otherwise having its stream reset, which a client still sending the body reports as an
+	 * IOException, the response refusing it discarded.
+	 * <p>Only for an authenticated client, one refused before authenticating keeping the reset, so the server never
+	 * waits on the body of a client it has not authenticated, one sending it slowly holding a request thread.
+	 */
+	private static void discardRequestBody(Context context) {
+		try {
+			InputStream input = context.req().getInputStream();
+			byte[] buffer = new byte[DISCARD_BUFFER_SIZE];
+			while (input.read(buffer) != -1) {
+				//discarded
+			}
+		}
+		catch (IOException | RuntimeException e) {
+			LOG.debug("Exception while discarding the request body", e);
 		}
 	}
 

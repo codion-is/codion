@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -415,6 +416,28 @@ abstract class AbstractHttpEntityConnectionTest {
 			lost.rollbackTransaction();
 			assertFalse(lost.transactionOpen());
 			assertEquals(0, lost.count(where(Department.ID.in(70L, 71L))));
+		}
+		finally {
+			lost.close();
+		}
+	}
+
+	@Test
+	void refusedBeforeTheBodyIsRead() {
+		EntityConnection lost = builder.build();
+		try {
+			lost.startTransaction();
+			server.disconnect(lost.id());
+			//refused before the server reads the body, which is larger than the server receives unread, the refusal
+			//reaching the client, rather than an IOException from the stream being reset under a body still being sent
+			char[] name = new char[4_000_000];
+			Arrays.fill(name, 'x');
+			Entity department = lost.entities().entity(Department.TYPE)
+							.with(Department.ID, 71L)
+							.with(Department.NAME, new String(name))
+							.build();
+			assertThrows(DatabaseException.class, () -> lost.insert(department));
+			lost.rollbackTransaction();
 		}
 		finally {
 			lost.close();
