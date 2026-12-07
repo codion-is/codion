@@ -1,6 +1,8 @@
 Codion Change Log
 =================
 
+## 0.18.98
+
 ## 0.18.97
 ### is.codion.common.utilities
 - LocaleDateTimePattern.dateTimeFormatter(String, ZoneId) added, a formatter showing a value holding an instant in the given zone, unless the pattern shows an offset, the value then shown in its own offset.
