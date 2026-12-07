@@ -121,6 +121,8 @@ Codion Change Log
 - ConnectionPoolMonitor, the rates and the average check-out time are now derived from two consecutive readings, over the monitor's own interval, the minimum and maximum check-out times no longer charted. resetStatistics() now resets the monitor's own counts(), added, leaving the pool's statistics as they are. collectCheckOutTimes() removed, checkOutTimeCollection() renamed checkOutTimeDataset().
 - DatabaseMonitor, the query rates are now derived from two consecutive readings, over the monitor's own interval, the other per second, always 0, no longer charted. queriesPerSecondCollection() renamed queriesPerSecondDataset().
 - ServerMonitor, the service requests per second are now derived from two consecutive readings, over the monitor's own interval.
+### is.codion.tools.monitor.ui
+- ConnectionPoolMonitorPanel bug fixed, the statistics fields are now updated on the Event Dispatch Thread, where they were set on the monitor's update thread.
 
 ## 0.18.96
 ### is.codion.common.reactive

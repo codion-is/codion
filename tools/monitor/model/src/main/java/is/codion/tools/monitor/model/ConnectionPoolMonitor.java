@@ -271,6 +271,7 @@ public final class ConnectionPoolMonitor {
 	}
 
 	/**
+	 * Notified on the thread updating the statistics, not the Event Dispatch Thread.
 	 * @return a sensor notified each time the statistics are updated
 	 */
 	public Sensor statisticsUpdated() {
