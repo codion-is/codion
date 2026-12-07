@@ -164,8 +164,8 @@ import static javax.swing.SwingUtilities.isLeftMouseButton;
  * the component value at once, while the image is cleared until decoded, the latest bytes winning. So code needing the
  * image does not belong after the bytes are set, where there is no image yet to zoom or translate coordinates on, but in
  * a callback, see {@link ImageValue#set(byte[], Consumer)}, or a listener on {@link #image()}. See also
- * {@link ImageValue#set(byte[])}, {@link #async()}, {@link #decoding()} and {@link #exception()}. Loading the bytes, from a database or over the network, remains the application's to do in
- * the background.
+ * {@link ImageValue#set(byte[])}, {@link #async()}, {@link #decoding()} and {@link #exception()}. Loading the bytes, from a
+ * database or over the network, remains the application's to do in the background.
  * <b>Cell Renderers</b>
  * An {@link ImagePane} is made for viewing an image, zooming and panning, and makes a heavy cell renderer: each cell
  * painted copies its bytes and decodes them whole, the image then drawn scaled down without smoothing. For displaying

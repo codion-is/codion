@@ -441,7 +441,7 @@ public final class ImagePaneTest {
 	}
 
 	@Test
-	void builder() throws IOException {
+	void builder() {
 		ImagePane panel = ImagePane.builder()
 						.image(TEST_IMAGE_PATH)
 						.zoomDevice(ZoomDevice.MOUSE_BUTTON)
@@ -777,7 +777,7 @@ public final class ImagePaneTest {
 	}
 
 	@Test
-	void zoomValueNegativeThrows() throws IOException {
+	void zoomValueNegativeThrows() {
 		ImagePane panel = ImagePane.builder()
 						.image(TEST_IMAGE_PATH)
 						.navigable(false)
