@@ -181,13 +181,9 @@ public final class AbstractConnectionPoolWrapperTest {
 				statistics.inUse();
 				statistics.created();
 				statistics.destroyed();
-				statistics.averageTime();
-				statistics.requestsPerSecond();
+				statistics.requests();
 				statistics.failedRequests();
-				statistics.failedRequestsPerSecond();
-				statistics.maximumTime();
-				statistics.minimumTime();
-				statistics.resetTime();
+				statistics.checkOutTime();
 				statistics.size();
 			});
 		}
@@ -256,37 +252,40 @@ public final class AbstractConnectionPoolWrapperTest {
 		}
 
 		@Test
-		@DisplayName("The average check-out time doesn't overflow")
-		void averageCheckOutTime_noOverflow() {
+		@DisplayName("The check-out time is summed in microseconds")
+		void checkOutTime() {
 			DefaultConnectionPoolCounter counter = new DefaultConnectionPoolCounter((AbstractConnectionPoolWrapper<?>) poolWrapper);
-			counter.setCollectCheckOutTimes(true);
-			// ten thousand check-outs of 300 ms, in microseconds, summing to more than an int holds
+			// ten thousand check-outs of 300 ms, in nanoseconds
 			for (int i = 0; i < 10_000; i++) {
-				counter.addCheckOutTime(300_000);
+				counter.addCheckOutTime(300_000_000);
 			}
-			ConnectionPoolStatistics statistics = counter.collectStatistics(-1);
-			assertEquals(300_000, statistics.averageTime());
-			assertEquals(300_000, statistics.minimumTime());
-			assertEquals(300_000, statistics.maximumTime());
+			assertEquals(3_000_000_000L, counter.collectStatistics(-1).checkOutTime());
+			// check-outs under a microsecond each still add up
+			for (int i = 0; i < 1_000; i++) {
+				counter.addCheckOutTime(500);
+			}
+			assertEquals(3_000_000_500L, counter.collectStatistics(-1).checkOutTime());
 			counter.close();
 		}
 
 		@Test
-		@DisplayName("Statistics reset works correctly")
-		void poolWrapper_resetStatistics_shouldWork() throws SQLException {
-			poolWrapper.collectSnapshotStatistics(true);
-
-			// Generate some statistics
+		@DisplayName("Reading the statistics changes nothing")
+		void statisticsReadOnly() throws SQLException {
 			for (int i = 0; i < 5; i++) {
 				poolWrapper.connection(testUser).close();
 			}
-
-			// Reset statistics
-			assertDoesNotThrow(() -> poolWrapper.resetStatistics());
-
-			// Statistics should be reset (new start time)
-			ConnectionPoolStatistics newStats = poolWrapper.statistics(System.currentTimeMillis());
-			assertNotNull(newStats);
+			ConnectionPoolStatistics first = poolWrapper.statistics(-1);
+			ConnectionPoolStatistics second = poolWrapper.statistics(-1);
+			assertTrue(first.requests() >= 5);
+			assertEquals(first.requests(), second.requests());
+			assertEquals(first.failedRequests(), second.failedRequests());
+			assertEquals(first.created(), second.created());
+			assertEquals(first.destroyed(), second.destroyed());
+			assertEquals(first.checkOutTime(), second.checkOutTime());
+			poolWrapper.connection(testUser).close();
+			ConnectionPoolStatistics third = poolWrapper.statistics(-1);
+			assertEquals(first.requests() + 1, third.requests());
+			assertTrue(third.checkOutTime() >= first.checkOutTime());
 		}
 	}
 }

@@ -120,12 +120,6 @@ final class DefaultEntityServerAdmin extends AbstractServerAdmin implements Enti
 	}
 
 	@Override
-	public void resetConnectionPoolStatistics(String username) {
-		LOG.info("resetConnectionPoolStatistics({})", username);
-		server.database().connectionPool(username).resetStatistics();
-	}
-
-	@Override
 	public boolean collectPoolSnapshotStatistics(String username) {
 		return server.database().connectionPool(username).collectSnapshotStatistics();
 	}
@@ -134,17 +128,6 @@ final class DefaultEntityServerAdmin extends AbstractServerAdmin implements Enti
 	public void collectPoolSnapshotStatistics(String username, boolean snapshotStatistics) {
 		LOG.info("collectPoolSnapshotStatistics({}, {})", username, snapshotStatistics);
 		server.database().connectionPool(username).collectSnapshotStatistics(snapshotStatistics);
-	}
-
-	@Override
-	public boolean collectPoolCheckOutTimes(String username) throws RemoteException {
-		return server.database().connectionPool(username).collectCheckOutTimes();
-	}
-
-	@Override
-	public void collectPoolCheckOutTimes(String username, boolean collectCheckOutTimes) throws RemoteException {
-		LOG.info("collectPoolCheckOutTimes({}, {})", username, collectCheckOutTimes);
-		server.database().connectionPool(username).collectCheckOutTimes(collectCheckOutTimes);
 	}
 
 	@Override

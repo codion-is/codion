@@ -25,7 +25,7 @@ This registers three kinds of MBean on the platform MBean server:
 | ObjectName | Attributes |
 |------------|------------|
 | `is.codion:type=EntityServer` | `RequestCount`, `ConnectionCount`, `ConnectionLimit` |
-| `is.codion:type=ConnectionPool,username=<user>` | `Size`, `Available`, `InUse`, `Requests`, `FailedRequests`, `Created`, `Destroyed`, `AverageCheckOutTime` |
+| `is.codion:type=ConnectionPool,username=<user>` | `Size`, `Available`, `InUse`, `Requests`, `FailedRequests`, `Created`, `Destroyed`, `CheckOutTime` |
 | `is.codion:type=OperationLatency,operation=<op>` | `Count`, `Sum`, `Buckets` (a duration histogram, one MBean per operation type as it is first served) |
 
 The JVM's own thread/GC/CPU/memory numbers are standard platform MXBeans and are exported separately (see below),
@@ -74,12 +74,12 @@ by operation type and pool username.
 | `codion_server_requests_total` | counter | | Total requests since startup |
 | `codion_server_connections` | gauge | | Connected clients |
 | `codion_server_connection_limit` | gauge | | `-1` if unlimited |
-| `codion_connection_pool_requests_total` | counter | `username` | Reset by the monitor's reset action |
+| `codion_connection_pool_requests_total` | counter | `username` | Since the pool's creation |
 | `codion_connection_pool_failed_requests_total` | counter | `username` | |
 | `codion_connection_pool_created_total` | counter | `username` | |
 | `codion_connection_pool_destroyed_total` | counter | `username` | |
 | `codion_connection_pool_size` / `_available` / `_in_use` | gauge | `username` | |
-| `codion_connection_pool_checkout_time_seconds` | gauge | `username` | Average; 0 unless check-out time collection is enabled |
+| `codion_connection_pool_checkout_seconds_total` | counter | `username` | Total check-out time; the average is its `rate()` over the requests' |
 | `codion_operation_latency_seconds_bucket` | histogram | `operation`, `le` | `histogram_quantile()` for percentiles |
 | `codion_operation_latency_seconds_count` / `_sum` | | `operation` | |
 
@@ -91,8 +91,8 @@ histogram_quantile(0.99, sum by (le, operation) (rate(codion_operation_latency_s
 
 ## Notes
 
-- **Counter resets:** the pool counters are reset by the server monitor's *reset pool statistics* action.
-  Prometheus's `rate()` handles counter resets, but avoid using that reset while continuously scraping.
+- **Counters:** the pool counters run from the pool's creation and nothing resets them, the server monitor's reset
+  being its own, so any number of scrapers and monitors read the same pool without disturbing one another.
 - **Security:** the MBeans are local to the JVM and nothing is exposed until the exporter agent is attached.
   Keep the exporter's HTTP endpoint firewalled/ops-scoped — do not expose it publicly. No JMX remote connector
   is involved.

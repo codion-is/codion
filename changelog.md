@@ -29,6 +29,7 @@ Codion Change Log
 - ConnectionPoolStatistics.averageTime() bug fixed, the check-out times are now summed in a long, where an int overflowed once the average exceeded about 215 ms, the average then negative.
 - ConnectionPoolStatistics and Database.Statistics bug fixed, a rate per second is now counted in a long between collections, where an int overflowed in a pool or a database whose statistics nothing collected for long enough.
 - ConnectionPoolState.size() bug fixed, a snapshot state now holds the number of connections in the pool, where it held the number available.
+- ConnectionPoolWrapper.statistics() no longer changes anything, the counts running from the pool's creation, each reader deriving its rates and averages over its own interval, where reading reset the rates and consumed the check-out times, two readers, the server monitor and a JMX scrape for example, each seeing whatever window the other left. ConnectionPoolStatistics.requestsPerSecond(), failedRequestsPerSecond(), averageTime(), minimumTime(), maximumTime() and resetTime() removed, checkOutTime() added, the total check-out time. ConnectionPoolWrapper.resetStatistics() and collectCheckOutTimes() removed, check-out times now always collected.
 ### is.codion.swing.common.ui
 - SVGIcons bug fixed, icons now start with the Button.foreground color of the look and feel current when they are created, where they started with that of the look and feel current when SVGIcons was first used, until the next look and feel change. SVGIcons.COLOR no longer has a default value.
 - ImagePane.Builder.image() now throws UncheckedIOException instead of IOException.
@@ -94,6 +95,8 @@ Codion Change Log
 - LocalEntityConnection bug fixed, optimistic locking now compares an OffsetDateTime by its instant, where an entity inserted or updated without being selected, holding a value in another offset than the one a database keeping the instant alone returns it in, PostgreSQL in UTC for example, failed its next update as modified.
 ### is.codion.framework.server
 - ConnectionPoolMetricsMXBean.getRequests(), getFailedRequests(), getCreated() and getDestroyed() now return long, as EntityServerMetricsMXBean.getRequestCount() does.
+- ConnectionPoolMetricsMXBean.getAverageCheckOutTime() replaced by getCheckOutTime(), the total check-out time in seconds, the exporter configuration and the Grafana dashboard deriving the average from it, where the average covered whatever window the last reader left.
+- EntityServerAdmin.resetConnectionPoolStatistics(), collectPoolCheckOutTimes() and collectPoolCheckOutTimes(String, boolean) removed.
 ### is.codion.dbms.db2
 - Db2Database bug fixed, a LocalDateTime is now set and read as a Timestamp with its fields computed in UTC, which skips no local time, where the driver computed them in the JVM's zone, a value the zone skips in its spring change, 02:30 when clocks go from 02:00 to 03:00, stored and read as 03:30.
 - Db2Database, an OffsetDateTime is now kept in a timestamp as its instant in UTC, its fields computed in UTC, and read back in UTC, where writing one was refused, Db2 having no type for an offset.
@@ -110,6 +113,8 @@ Codion Change Log
 - SQLiteDatabase bug fixed, an OffsetDateTime is now written in UTC by default, its text comparing and ordering as the instants do, where written in its own offset its text compared as text across offsets, a condition with an operand in another offset not finding the row and an order or range across offsets wrong; its offset is lost, as on PostgreSQL, SQLiteDatabaseFactory.KEEP_OFFSETS added to keep it.
 ### is.codion.dbms.sqlserver
 - SQLServerDatabase bug fixed, a LocalTime is now bound as its text, which the server reads as a time, where the driver sent it as a datetime unless the URL specified sendTimeAsDatetime=false: every condition on a time column failed, the data types time and datetime being incompatible, and a time inserted or updated was stored to the 1/300 of a second of a datetime, 23:59:59.999 as 00:00:00.
+### is.codion.tools.monitor.model
+- ConnectionPoolMonitor, the rates and the average check-out time are now derived from two consecutive readings, over the monitor's own interval, the minimum and maximum check-out times no longer charted. resetStatistics() now resets the monitor's own counts(), added, leaving the pool's statistics as they are. collectCheckOutTimes() removed, checkOutTimeCollection() renamed checkOutTimeDataset().
 
 ## 0.18.96
 ### is.codion.common.reactive

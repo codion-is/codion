@@ -508,7 +508,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "codion_connection_pool_checkout_time_seconds{username=~\"$username\"}",
+          "expr": "rate(codion_connection_pool_checkout_seconds_total{username=~\"$username\"}[$__rate_interval]) / rate(codion_connection_pool_requests_total{username=~\"$username\"}[$__rate_interval])",
           "range": true,
           "refId": "B",
           "legendFormat": "checkout {{username}}"

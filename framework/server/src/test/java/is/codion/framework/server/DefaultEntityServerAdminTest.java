@@ -70,11 +70,8 @@ public final class DefaultEntityServerAdminTest {
 			EntityServerAdmin admin = new DefaultEntityServerAdmin(server, configuration);
 			admin.tracingEnabled(connectionRequest.connectionId(), true);
 			assertTrue(admin.tracingEnabled(connectionRequest.connectionId()));
-			admin.resetConnectionPoolStatistics(SCOTT);
 			admin.collectPoolSnapshotStatistics(SCOTT, true);
 			assertTrue(admin.collectPoolSnapshotStatistics(SCOTT));
-			admin.collectPoolCheckOutTimes(SCOTT, true);
-			assertTrue(admin.collectPoolCheckOutTimes(SCOTT));
 			assertNotNull(admin.connectionPoolStatistics(SCOTT, System.currentTimeMillis()));
 			admin.connectionPoolCleanupInterval(SCOTT, 10);
 			assertEquals(0, admin.connectionPoolCleanupInterval(SCOTT));//not configurable for hikari

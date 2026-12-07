@@ -410,7 +410,7 @@ This registers three kinds of MBean on the platform MBean server:
 |`RequestCount`, `ConnectionCount`, `ConnectionLimit`
 
 |`is.codion:type=ConnectionPool,username=<user>`
-|`Size`, `Available`, `InUse`, `Requests`, `FailedRequests`, `Created`, `Destroyed`, `AverageCheckOutTime`
+|`Size`, `Available`, `InUse`, `Requests`, `FailedRequests`, `Created`, `Destroyed`, `CheckOutTime`
 
 |`is.codion:type=OperationLatency,operation=<op>`
 |`Count`, `Sum`, `Buckets` (a duration histogram, one MBean per operation type as it is first served)

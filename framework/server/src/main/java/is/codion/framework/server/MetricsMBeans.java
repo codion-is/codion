@@ -55,7 +55,7 @@ final class MetricsMBeans {
 	/**
 	 * The connection pool statistics are cached for this many milliseconds so that reading all the
 	 * attributes of a pool MBean during a single scrape triggers a single {@link ConnectionPoolWrapper#statistics(long)}
-	 * call, which shares its per-second counters and check-out time buffer with the RMI admin feed.
+	 * call, the attributes of a scrape then coming from the same reading.
 	 */
 	private static final long STATISTICS_CACHE = 1_000;
 
@@ -164,6 +164,8 @@ final class MetricsMBeans {
 
 	private static final class ConnectionPoolMetrics implements ConnectionPoolMetricsMXBean {
 
+		private static final double MICROSECONDS_IN_SECOND = 1_000_000d;
+
 		private final ConnectionPoolWrapper connectionPool;
 
 		private ConnectionPoolStatistics statistics;
@@ -209,8 +211,8 @@ final class MetricsMBeans {
 		}
 
 		@Override
-		public long getAverageCheckOutTime() {
-			return statistics().averageTime();
+		public double getCheckOutTime() {
+			return statistics().checkOutTime() / MICROSECONDS_IN_SECOND;
 		}
 
 		private synchronized ConnectionPoolStatistics statistics() {

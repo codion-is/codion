@@ -27,28 +27,33 @@ import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.scheduler.TaskScheduler;
 
-import org.jfree.data.xy.IntervalXYDataset;
 import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
-import org.jfree.data.xy.YIntervalSeries;
-import org.jfree.data.xy.YIntervalSeriesCollection;
+import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * A ConnectionPoolMonitor
+ * A ConnectionPoolMonitor.
+ * <p>The rates and the average check-out time charted are derived from two consecutive readings of the pool's
+ * cumulative statistics, over this monitor's own update interval.
  */
 public final class ConnectionPoolMonitor {
+
+	private static final double THOUSAND = 1_000d;
 
 	private final Event statisticsUpdated = Event.event();
 
 	private final String username;
 	private final ConnectionPoolWrapper connectionPool;
-	private ConnectionPoolStatistics poolStatistics;
+	private volatile @Nullable ConnectionPoolStatistics poolStatistics;
+	private volatile @Nullable ConnectionPoolStatistics resetStatistics;
 
 	private final Value<Integer> pooledConnectionTimeoutValue;
 	private final Value<Integer> pooledCleanupIntervalValue;
@@ -56,7 +61,6 @@ public final class ConnectionPoolMonitor {
 	private final Value<Integer> maximumPoolSizeValue;
 	private final Value<Integer> maximumValue;
 	private final State collectSnapshotStatisticsState;
-	private final State collectCheckOutTimesState;
 
 	private final XYSeries poolSizeSeries = new XYSeries("Size");
 	private final XYSeries minimumPoolSizeSeries = new XYSeries("Min. size");
@@ -68,8 +72,8 @@ public final class ConnectionPoolMonitor {
 	private final XYSeries failedRequestsPerSecond = new XYSeries("Failed requests/sec");
 	private final XYSeries connectionRequestsPerSecond = new XYSeries("Requests/sec");
 	private final XYSeriesCollection connectionRequestsPerSecondCollection = new XYSeriesCollection();
-	private final YIntervalSeries averageTime = new YIntervalSeries("Average check out time (μs)");
-	private final YIntervalSeriesCollection checkOutTimeCollection = new YIntervalSeriesCollection();
+	private final XYSeries averageTime = new XYSeries("Average check out time (μs)");
+	private final XYSeriesCollection checkOutTimeCollection = new XYSeriesCollection();
 
 	private final TaskScheduler updateScheduler;
 
@@ -110,8 +114,6 @@ public final class ConnectionPoolMonitor {
 						.build();
 		this.collectSnapshotStatisticsState = State.state(connectionPool.collectSnapshotStatistics());
 		this.collectSnapshotStatisticsState.addConsumer(connectionPool::collectSnapshotStatistics);
-		this.collectCheckOutTimesState = State.state(connectionPool.collectCheckOutTimes());
-		this.collectCheckOutTimesState.addConsumer(connectionPool::collectCheckOutTimes);
 
 		this.statisticsCollection.addSeries(inPoolSeries);
 		this.statisticsCollection.addSeries(inUseSeries);
@@ -135,10 +137,31 @@ public final class ConnectionPoolMonitor {
 	}
 
 	/**
-	 * @return the latest pool statistics
+	 * @return the latest pool statistics, null before the first update
 	 */
-	public ConnectionPoolStatistics connectionPoolStatistics() {
+	public @Nullable ConnectionPoolStatistics connectionPoolStatistics() {
 		return poolStatistics;
+	}
+
+	/**
+	 * @return the pool's counts since this monitor's last {@link #resetStatistics()}, or since the pool's creation
+	 */
+	public Counts counts() {
+		ConnectionPoolStatistics statistics = poolStatistics;
+		if (statistics == null) {
+			return new DefaultCounts(0, 0, 0, 0, null);
+		}
+		ConnectionPoolStatistics reset = resetStatistics;
+		if (reset == null) {
+			return new DefaultCounts(statistics.requests(), statistics.failedRequests(),
+							statistics.created(), statistics.destroyed(), null);
+		}
+
+		return new DefaultCounts(statistics.requests() - reset.requests(),
+						statistics.failedRequests() - reset.failedRequests(),
+						statistics.created() - reset.created(),
+						statistics.destroyed() - reset.destroyed(),
+						Instant.ofEpochMilli(reset.timestamp()));
 	}
 
 	/**
@@ -212,17 +235,18 @@ public final class ConnectionPoolMonitor {
 	}
 
 	/**
-	 * @return the dataset for the connection check out time
+	 * @return the dataset for the average connection check out time
 	 */
-	public IntervalXYDataset checkOutTimeCollection() {
+	public XYDataset checkOutTimeDataset() {
 		return checkOutTimeCollection;
 	}
 
 	/**
-	 * Resets all collected pool statistics
+	 * Resets this monitor's {@link #counts()}, which then run from the latest statistics. The pool's own
+	 * statistics are not affected, nor what any other reader sees.
 	 */
 	public void resetStatistics() {
-		connectionPool.resetStatistics();
+		resetStatistics = poolStatistics;
 	}
 
 	/**
@@ -247,13 +271,6 @@ public final class ConnectionPoolMonitor {
 	}
 
 	/**
-	 * @return the {@link State} controlling whether checkout times are collected
-	 */
-	public State collectCheckOutTimes() {
-		return collectCheckOutTimesState;
-	}
-
-	/**
 	 * @return a sensor notified each time the statistics are updated
 	 */
 	public Sensor statisticsUpdated() {
@@ -275,19 +292,20 @@ public final class ConnectionPoolMonitor {
 	}
 
 	private void updateStatistics() {
-		poolStatistics = connectionPool.statistics(lastStatisticsUpdateTime);
-		long timestamp = poolStatistics.timestamp();
+		ConnectionPoolStatistics previous = poolStatistics;
+		ConnectionPoolStatistics statistics = connectionPool.statistics(lastStatisticsUpdateTime);
+		poolStatistics = statistics;
+		long timestamp = statistics.timestamp();
 		lastStatisticsUpdateTime = timestamp;
-		poolSizeSeries.add(timestamp, poolStatistics.size());
+		poolSizeSeries.add(timestamp, statistics.size());
 		minimumPoolSizeSeries.add(timestamp, connectionPool.minimumPoolSize());
 		maximumPoolSizeSeries.add(timestamp, connectionPool.maximumPoolSize());
-		inPoolSeries.add(timestamp, poolStatistics.available());
-		inUseSeries.add(timestamp, poolStatistics.inUse());
-		connectionRequestsPerSecond.add(timestamp, poolStatistics.requestsPerSecond());
-		failedRequestsPerSecond.add(timestamp, poolStatistics.failedRequestsPerSecond());
-		averageTime.add(timestamp, poolStatistics.averageTime(),
-						poolStatistics.minimumTime(), poolStatistics.maximumTime());
-		List<ConnectionPoolState> snapshotStatistics = poolStatistics.snapshot();
+		inPoolSeries.add(timestamp, statistics.available());
+		inUseSeries.add(timestamp, statistics.inUse());
+		if (previous != null) {
+			addRates(previous, statistics);
+		}
+		List<ConnectionPoolState> snapshotStatistics = statistics.snapshot();
 		if (!snapshotStatistics.isEmpty()) {
 			XYSeries snapshotInPoolSeries = new XYSeries("In pool");
 			XYSeries snapshotInUseSeries = new XYSeries("In use");
@@ -309,5 +327,90 @@ public final class ConnectionPoolMonitor {
 		maximumPoolSizeValue.set(connectionPool.maximumPoolSize());
 		maximumValue.set(connectionPool.maximumCheckOutTime());
 		statisticsUpdated.run();
+	}
+
+	private void addRates(ConnectionPoolStatistics previous, ConnectionPoolStatistics current) {
+		double seconds = (current.timestamp() - previous.timestamp()) / THOUSAND;
+		if (seconds > 0) {
+			long timestamp = current.timestamp();
+			long requests = current.requests() - previous.requests();
+			connectionRequestsPerSecond.add(timestamp, requests / seconds);
+			failedRequestsPerSecond.add(timestamp, (current.failedRequests() - previous.failedRequests()) / seconds);
+			averageTime.add(timestamp, requests == 0 ? 0 : (current.checkOutTime() - previous.checkOutTime()) / (double) requests);
+		}
+	}
+
+	/**
+	 * The pool's counts since a monitor's last reset, or since the pool's creation.
+	 * @see #counts()
+	 */
+	public interface Counts {
+
+		/**
+		 * @return the number of connection requests, failed ones included
+		 */
+		long requests();
+
+		/**
+		 * @return the number of failed connection requests
+		 */
+		long failedRequests();
+
+		/**
+		 * @return the number of connections created
+		 */
+		long created();
+
+		/**
+		 * @return the number of connections destroyed
+		 */
+		long destroyed();
+
+		/**
+		 * @return the time of the monitor's last reset, an empty Optional if the counts run from the pool's creation
+		 */
+		Optional<Instant> since();
+	}
+
+	private static final class DefaultCounts implements Counts {
+
+		private final long requests;
+		private final long failedRequests;
+		private final long created;
+		private final long destroyed;
+		private final @Nullable Instant since;
+
+		private DefaultCounts(long requests, long failedRequests, long created, long destroyed, @Nullable Instant since) {
+			this.requests = requests;
+			this.failedRequests = failedRequests;
+			this.created = created;
+			this.destroyed = destroyed;
+			this.since = since;
+		}
+
+		@Override
+		public long requests() {
+			return requests;
+		}
+
+		@Override
+		public long failedRequests() {
+			return failedRequests;
+		}
+
+		@Override
+		public long created() {
+			return created;
+		}
+
+		@Override
+		public long destroyed() {
+			return destroyed;
+		}
+
+		@Override
+		public Optional<Instant> since() {
+			return Optional.ofNullable(since);
+		}
 	}
 }

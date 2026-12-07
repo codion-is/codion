@@ -235,36 +235,6 @@ public final class PoolMonitor {
 		}
 
 		@Override
-		public boolean collectCheckOutTimes() {
-			try {
-				return server.collectPoolCheckOutTimes(user.username());
-			}
-			catch (RemoteException e) {
-				throw new RuntimeException(e);
-			}
-		}
-
-		@Override
-		public void collectCheckOutTimes(boolean collectCheckOutTimes) {
-			try {
-				server.collectPoolCheckOutTimes(user.username(), collectCheckOutTimes);
-			}
-			catch (RemoteException e) {
-				throw new RuntimeException(e);
-			}
-		}
-
-		@Override
-		public void resetStatistics() {
-			try {
-				server.resetConnectionPoolStatistics(user.username());
-			}
-			catch (RemoteException e) {
-				throw new RuntimeException(e);
-			}
-		}
-
-		@Override
 		public Connection connection(User user) {
 			return null;
 		}

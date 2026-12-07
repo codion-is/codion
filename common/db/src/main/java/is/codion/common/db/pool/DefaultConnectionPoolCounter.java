@@ -32,31 +32,23 @@ import static java.util.stream.Collectors.toList;
  */
 final class DefaultConnectionPoolCounter {
 
-	private static final double THOUSAND = 1000d;
 	private static final int SNAPSHOT_STATS_SIZE = 1000;
 	private static final int SNAPSHOT_COLLECTION_INTERVAL_MS = 10;
-	private static final int CHECK_OUT_TIMES_MAX_SIZE = 10000;
 
 	private final AbstractConnectionPoolWrapper<?> connectionPool;
-	private final LinkedList<Integer> checkOutTimes = new LinkedList<>();
 	private final LinkedList<DefaultConnectionPoolState> snapshotStatistics = new LinkedList<>();
 	private volatile boolean collectSnapshotStatistics = false;
-	private volatile boolean collectCheckOutTimes = false;
 	private final TaskScheduler snapshotStatisticsCollector = TaskScheduler.builder()
 					.task(new StatisticsCollector())
 					.interval(SNAPSHOT_COLLECTION_INTERVAL_MS, TimeUnit.MILLISECONDS)
 					.name("Connection pool counter")
 					.build();
 
-	private final AtomicLong resetDate = new AtomicLong(System.currentTimeMillis());
-	private final AtomicLong requestsPerSecondTime = new AtomicLong(resetDate.get());
 	private final AtomicLong connectionsCreated = new AtomicLong();
 	private final AtomicLong connectionsDestroyed = new AtomicLong();
 	private final AtomicLong connectionRequests = new AtomicLong();
-	// counted between collections, which may be far apart where nothing monitors the pool
-	private final AtomicLong requestsPerSecondCounter = new AtomicLong();
 	private final AtomicLong connectionRequestsFailed = new AtomicLong();
-	private final AtomicLong requestsFailedPerSecondCounter = new AtomicLong();
+	private final AtomicLong checkOutTimeNanoseconds = new AtomicLong();
 
 	DefaultConnectionPoolCounter(AbstractConnectionPoolWrapper<?> connectionPool) {
 		this.connectionPool = connectionPool;
@@ -80,28 +72,8 @@ final class DefaultConnectionPoolCounter {
 		}
 	}
 
-	boolean isCollectCheckOutTimes() {
-		return collectCheckOutTimes;
-	}
-
-	void setCollectCheckOutTimes(boolean collectCheckOutTimes) {
-		synchronized (checkOutTimes) {
-			if (!collectCheckOutTimes) {
-				checkOutTimes.clear();
-			}
-			this.collectCheckOutTimes = collectCheckOutTimes;
-		}
-	}
-
-	void addCheckOutTime(int time) {
-		if (collectCheckOutTimes) {
-			synchronized (checkOutTimes) {
-				checkOutTimes.add(time);
-				if (checkOutTimes.size() > CHECK_OUT_TIMES_MAX_SIZE) {
-					checkOutTimes.removeFirst();
-				}
-			}
-		}
+	void addCheckOutTime(long nanoseconds) {
+		checkOutTimeNanoseconds.addAndGet(nanoseconds);
 	}
 
 	void incrementConnectionsDestroyedCounter() {
@@ -114,45 +86,22 @@ final class DefaultConnectionPoolCounter {
 
 	void incrementFailedRequestCounter() {
 		connectionRequestsFailed.incrementAndGet();
-		requestsFailedPerSecondCounter.incrementAndGet();
 	}
 
 	void incrementRequestCounter() {
 		connectionRequests.incrementAndGet();
-		requestsPerSecondCounter.incrementAndGet();
-	}
-
-	void resetStatistics() {
-		connectionsCreated.set(0);
-		connectionsDestroyed.set(0);
-		connectionRequests.set(0);
-		connectionRequestsFailed.set(0);
-		requestsPerSecondCounter.set(0);
-		requestsFailedPerSecondCounter.set(0);
-		requestsPerSecondTime.set(System.currentTimeMillis());
-		synchronized (checkOutTimes) {
-			checkOutTimes.clear();
-		}
-		resetDate.set(System.currentTimeMillis());
 	}
 
 	ConnectionPoolStatistics collectStatistics(long since) {
 		DefaultConnectionPoolStatistics statistics = new DefaultConnectionPoolStatistics();
-		long current = System.currentTimeMillis();
-		statistics.timestamp(current);
-		statistics.resetTime(resetDate.get());
+		statistics.timestamp(System.currentTimeMillis());
 		statistics.available(connectionPool.available());
 		statistics.inUse(connectionPool.inUse());
 		statistics.created(connectionsCreated.get());
 		statistics.destroyed(connectionsDestroyed.get());
 		statistics.requests(connectionRequests.get());
 		statistics.failedRequests(connectionRequestsFailed.get());
-		double seconds = (current - requestsPerSecondTime.getAndSet(current)) / THOUSAND;
-		if (seconds > 0) {
-			statistics.requestsPerSecond((int) (requestsPerSecondCounter.getAndSet(0) / seconds));
-			statistics.failedRequestsPerSecond((int) (requestsFailedPerSecondCounter.getAndSet(0) / seconds));
-		}
-		populateCheckOutTime(statistics);
+		statistics.checkOutTime(TimeUnit.NANOSECONDS.toMicros(checkOutTimeNanoseconds.get()));
 		if (collectSnapshotStatistics && since >= 0) {
 			synchronized (snapshotStatistics) {
 				statistics.snapshot(snapshotStatistics.stream()
@@ -165,32 +114,6 @@ final class DefaultConnectionPoolCounter {
 		return statistics;
 	}
 
-	private void populateCheckOutTime(DefaultConnectionPoolStatistics statistics) {
-		long total = 0;
-		int min = -1;
-		int max = -1;
-		synchronized (checkOutTimes) {
-			if (checkOutTimes.isEmpty()) {
-				return;
-			}
-			for (Integer time : checkOutTimes) {
-				total += time;
-				if (min == -1) {
-					min = time;
-					max = time;
-				}
-				else {
-					min = Math.min(min, time);
-					max = Math.max(max, time);
-				}
-			}
-			statistics.averageTime((int) (total / checkOutTimes.size()));
-			statistics.minimumTime(min);
-			statistics.maximumTime(max);
-			checkOutTimes.clear();
-		}
-	}
-
 	/**
 	 * Cleans up resources associated with statistics collection.
 	 * Should be called when the connection pool is closed to prevent resource leaks.
@@ -199,9 +122,6 @@ final class DefaultConnectionPoolCounter {
 		snapshotStatisticsCollector.stop();
 		synchronized (snapshotStatistics) {
 			snapshotStatistics.clear();
-		}
-		synchronized (checkOutTimes) {
-			checkOutTimes.clear();
 		}
 	}
 

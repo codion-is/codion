@@ -51,11 +51,10 @@ rules:
     name: codion_connection_pool_in_use
     labels: { username: "$1" }
     type: GAUGE
-  - pattern: 'is.codion<type=ConnectionPool, username=(.+)><>AverageCheckOutTime'
-    name: codion_connection_pool_checkout_time_seconds
+  - pattern: 'is.codion<type=ConnectionPool, username=(.+)><>CheckOutTime'
+    name: codion_connection_pool_checkout_seconds_total
     labels: { username: "$1" }
-    valueFactor: 0.000001
-    type: GAUGE
+    type: COUNTER
   # ---- Codion operation latency histogram (seconds) ----
   - pattern: 'is.codion<type=OperationLatency, operation=(.+), key=(.+)><>Buckets'
     name: codion_operation_latency_seconds_bucket

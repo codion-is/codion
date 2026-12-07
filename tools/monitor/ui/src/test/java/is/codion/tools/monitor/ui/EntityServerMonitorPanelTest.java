@@ -39,6 +39,9 @@ import org.junit.jupiter.api.Test;
 import java.rmi.registry.LocateRegistry;
 import java.util.Collections;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public class EntityServerMonitorPanelTest {
 
 	private static final User UNIT_TEST_USER =
@@ -74,11 +77,13 @@ public class EntityServerMonitorPanelTest {
 		databaseMonitor.updateInterval().set(1);
 		ConnectionPoolMonitor poolMonitor = databaseMonitor.connectionPoolMonitor().connectionPoolInstanceMonitors().iterator().next();
 		poolMonitor.collectSnapshotStatistics().set(true);
-		poolMonitor.collectCheckOutTimes().set(true);
 		poolMonitor.updateInterval().set(1);
 
 		Thread.sleep(1000);
 		poolMonitor.resetStatistics();
+		ConnectionPoolMonitor.Counts counts = poolMonitor.counts();
+		assertEquals(0, counts.requests());
+		assertTrue(counts.since().isPresent());
 		poolMonitor.clearStatistics();
 		serverMonitor.shutdown();
 		Thread.sleep(500);

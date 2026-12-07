@@ -21,7 +21,11 @@ package is.codion.common.db.pool;
 import java.util.List;
 
 /**
- * An interface encapsulating database connection pool statistics
+ * Database connection pool statistics.
+ * <p>The counts only grow, from the pool's creation, and reading them changes nothing, so each reader derives a
+ * rate or an average over its own interval from two of its own readings: the requests per second as the difference
+ * in {@link #requests()} over the seconds between their {@link #timestamp()}s, the average check-out time as the
+ * difference in {@link #checkOutTime()} over the difference in {@link #requests()}.
  */
 public interface ConnectionPoolStatistics {
 
@@ -62,42 +66,19 @@ public interface ConnectionPoolStatistics {
 	long destroyed();
 
 	/**
-	 * @return the last time stats were reset
-	 */
-	long resetTime();
-
-	/**
-	 * @return the number of connection requests since last reset
+	 * @return the number of connection requests, failed ones included
 	 */
 	long requests();
 
 	/**
-	 * @return the number of connection requests per second
-	 */
-	int requestsPerSecond();
-
-	/**
-	 * @return the number of failed connection requests since last reset
+	 * @return the number of failed connection requests
 	 */
 	long failedRequests();
 
 	/**
-	 * @return the number of failed connection requests per second
+	 * The total time spent checking out connections, waiting for one included, over all {@link #requests()},
+	 * failed ones included.
+	 * @return the total check-out time in microseconds
 	 */
-	int failedRequestsPerSecond();
-
-	/**
-	 * @return the average check-out time in microseconds
-	 */
-	long averageTime();
-
-	/**
-	 * @return the minimum check-out time in microseconds
-	 */
-	long minimumTime();
-
-	/**
-	 * @return the maximum check-out time in microseconds
-	 */
-	long maximumTime();
+	long checkOutTime();
 }

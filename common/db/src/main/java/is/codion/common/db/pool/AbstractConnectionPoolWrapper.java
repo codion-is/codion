@@ -32,7 +32,6 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import static java.lang.System.currentTimeMillis;
@@ -86,8 +85,7 @@ public abstract class AbstractConnectionPoolWrapper<T> implements ConnectionPool
 			throw new IllegalStateException("Connection pool for user '" + this.user.username() + "' has been closed");
 		}
 		checkConnectionPoolCredentials(user);
-		boolean collectCheckOutTime = counter.isCollectCheckOutTimes();
-		long startTime = collectCheckOutTime ? System.nanoTime() : 0;
+		long startTime = System.nanoTime();
 		try {
 			counter.incrementRequestCounter();
 
@@ -98,15 +96,8 @@ public abstract class AbstractConnectionPoolWrapper<T> implements ConnectionPool
 			throw new DatabaseException(e, "Failed to fetch connection from pool for user: " + user.username());
 		}
 		finally {
-			if (collectCheckOutTime) {
-				counter.addCheckOutTime((int) TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startTime));
-			}
+			counter.addCheckOutTime(System.nanoTime() - startTime);
 		}
-	}
-
-	@Override
-	public final void resetStatistics() {
-		counter.resetStatistics();
 	}
 
 	@Override
@@ -117,16 +108,6 @@ public abstract class AbstractConnectionPoolWrapper<T> implements ConnectionPool
 	@Override
 	public final void collectSnapshotStatistics(boolean collectSnapshotStatistics) {
 		counter.setCollectSnapshotStatistics(collectSnapshotStatistics);
-	}
-
-	@Override
-	public final boolean collectCheckOutTimes() {
-		return counter.isCollectCheckOutTimes();
-	}
-
-	@Override
-	public final void collectCheckOutTimes(boolean collectCheckOutTimes) {
-		counter.setCollectCheckOutTimes(collectCheckOutTimes);
 	}
 
 	@Override

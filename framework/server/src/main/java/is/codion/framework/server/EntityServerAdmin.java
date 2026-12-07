@@ -148,9 +148,10 @@ public interface EntityServerAdmin extends ServerAdmin {
 
 	/**
 	 * @param username the username
-	 * @param since the time since from which to retrieve pool statistics
-	 * @return the pool statistics
+	 * @param since the time from which to retrieve the snapshot statistics, a negative value for none
+	 * @return the pool statistics, counted from the pool's creation
 	 * @throws RemoteException in case of an exception
+	 * @see is.codion.common.db.pool.ConnectionPoolWrapper#statistics(long)
 	 */
 	ConnectionPoolStatistics connectionPoolStatistics(String username, long since) throws RemoteException;
 
@@ -175,13 +176,6 @@ public interface EntityServerAdmin extends ServerAdmin {
 	void disconnectAllSessions() throws RemoteException;
 
 	/**
-	 * Resets the statistics that have been collected so far
-	 * @param username the username
-	 * @throws RemoteException in case of an exception
-	 */
-	void resetConnectionPoolStatistics(String username) throws RemoteException;
-
-	/**
 	 * @param username the username
 	 * @return true if snapshot statistics should be collected for the given connection pool
 	 * @throws RemoteException in case of an exception
@@ -194,20 +188,6 @@ public interface EntityServerAdmin extends ServerAdmin {
 	 * @throws RemoteException in case of an exception
 	 */
 	void collectPoolSnapshotStatistics(String username, boolean snapshotStatistics) throws RemoteException;
-
-	/**
-	 * @param username the username
-	 * @return true if check out times statistics should be collected for the given connection pool
-	 * @throws RemoteException in case of an exception
-	 */
-	boolean collectPoolCheckOutTimes(String username) throws RemoteException;
-
-	/**
-	 * @param username the username
-	 * @param collectCheckOutTimes true if check out times should be collected for the given connection pool
-	 * @throws RemoteException in case of an exception
-	 */
-	void collectPoolCheckOutTimes(String username, boolean collectCheckOutTimes) throws RemoteException;
 
 	/**
 	 * @return a map containing each domain name and its entity definitions

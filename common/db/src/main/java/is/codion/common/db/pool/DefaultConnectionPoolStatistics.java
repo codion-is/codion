@@ -39,14 +39,9 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 	private long destroyed;
 
 	private List<ConnectionPoolState> snapshot = emptyList();
-	private long resetTime;
 	private long requests;
-	private int requestsPerSecond;
 	private long failedRequests;
-	private int failedRequestsPerSecond;
-	private int averageTime = 0;
-	private int minimumTime = 0;
-	private int maximumTime = 0;
+	private long checkOutTime;
 
 	DefaultConnectionPoolStatistics() {}
 
@@ -91,38 +86,13 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 	}
 
 	@Override
-	public int failedRequestsPerSecond() {
-		return failedRequestsPerSecond;
-	}
-
-	@Override
-	public int requestsPerSecond() {
-		return requestsPerSecond;
-	}
-
-	@Override
-	public long averageTime() {
-		return averageTime;
-	}
-
-	@Override
-	public long minimumTime() {
-		return minimumTime;
-	}
-
-	@Override
-	public long maximumTime() {
-		return maximumTime;
+	public long checkOutTime() {
+		return checkOutTime;
 	}
 
 	@Override
 	public int size() {
 		return inUse + available;
-	}
-
-	@Override
-	public long resetTime() {
-		return resetTime;
 	}
 
 	void snapshot(List<ConnectionPoolState> snapshot) {
@@ -153,31 +123,11 @@ final class DefaultConnectionPoolStatistics implements ConnectionPoolStatistics,
 		this.requests = requests;
 	}
 
-	void requestsPerSecond(int requestsPerSecond) {
-		this.requestsPerSecond = requestsPerSecond;
-	}
-
-	void averageTime(int averageTime) {
-		this.averageTime = averageTime;
-	}
-
-	void minimumTime(int minimumTime) {
-		this.minimumTime = minimumTime;
-	}
-
-	void maximumTime(int maximumTime) {
-		this.maximumTime = maximumTime;
-	}
-
-	void resetTime(long resetTime) {
-		this.resetTime = resetTime;
-	}
-
 	void failedRequests(long failedRequests) {
 		this.failedRequests = failedRequests;
 	}
 
-	void failedRequestsPerSecond(int failedRequestsPerSecond) {
-		this.failedRequestsPerSecond = failedRequestsPerSecond;
+	void checkOutTime(long checkOutTime) {
+		this.checkOutTime = checkOutTime;
 	}
 }

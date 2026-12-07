@@ -117,18 +117,12 @@ public interface ConnectionPoolWrapper {
 
 	/**
 	 * Retrieves usage statistics for the connection pool.
-	 * <p>Note that this is a destructive read: it resets the per-second counters and consumes the collected
-	 * check-out times. The {@code since} parameter only filters the snapshot statistics list; the counters
-	 * ignore it. Concurrent monitoring clients polling the same pool will steal each other's data.
-	 * @param since the time from which the snapshot statistics should be retrieved
+	 * The {@code since} parameter only filters the snapshot statistics list.
+	 * @param since the time from which the snapshot statistics should be retrieved, a negative value for none
 	 * @return connection pool usage statistics
+	 * @see ConnectionPoolStatistics
 	 */
 	ConnectionPoolStatistics statistics(long since);
-
-	/**
-	 * Resets the collected usage statistics
-	 */
-	void resetStatistics();
 
 	/**
 	 * Returns true if snapshot statistics are being collected.
@@ -145,20 +139,6 @@ public interface ConnectionPoolWrapper {
 	 * @see ConnectionPoolStatistics#snapshot()
 	 */
 	void collectSnapshotStatistics(boolean collectSnapshotStatistics);
-
-	/**
-	 * Returns true if connection check out times are being collected.
-	 * @return true if connection check out times should be collected
-	 * @see #statistics(long)
-	 */
-	boolean collectCheckOutTimes();
-
-	/**
-	 * Specifies whether to collect connection check out times.
-	 * @param collectCheckOutTimes the value
-	 * @see #statistics(long)
-	 */
-	void collectCheckOutTimes(boolean collectCheckOutTimes);
 
 	/**
 	 * Returns the pool cleanup interval in milliseconds.

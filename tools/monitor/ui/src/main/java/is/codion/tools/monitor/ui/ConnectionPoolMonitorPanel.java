@@ -26,7 +26,6 @@ import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.plot.PlotOrientation;
-import org.jfree.chart.renderer.xy.DeviationRenderer;
 import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
 
 import javax.swing.JLabel;
@@ -37,7 +36,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.text.NumberFormat;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -118,13 +116,18 @@ public final class ConnectionPoolMonitorPanel extends JPanel {
 
 	private void updateView() {
 		ConnectionPoolStatistics statistics = model.connectionPoolStatistics();
-		poolSizeField.setText(format.format(statistics.size()));
-		createdField.setText(format.format(statistics.created()));
-		destroyedField.setText(format.format(statistics.destroyed()));
-		resetTimeField.setText(dateTimeFormatter.format(LocalDateTime.ofInstant(Instant.ofEpochMilli(statistics.resetTime()), ZoneId.systemDefault())));
-		requestedField.setText(format.format(statistics.requests()));
-		double prc = statistics.failedRequests() / (double) statistics.requests() * HUNDRED;
-		failedField.setText(format.format(statistics.failedRequests()) + (prc > 0 ? " (" + format.format(prc) + "%)" : ""));
+		if (statistics != null) {
+			poolSizeField.setText(format.format(statistics.size()));
+		}
+		ConnectionPoolMonitor.Counts counts = model.counts();
+		createdField.setText(format.format(counts.created()));
+		destroyedField.setText(format.format(counts.destroyed()));
+		resetTimeField.setText(counts.since()
+						.map(since -> dateTimeFormatter.format(LocalDateTime.ofInstant(since, ZoneId.systemDefault())))
+						.orElse(""));
+		requestedField.setText(format.format(counts.requests()));
+		double prc = counts.failedRequests() / (double) counts.requests() * HUNDRED;
+		failedField.setText(format.format(counts.failedRequests()) + (prc > 0 ? " (" + format.format(prc) + "%)" : ""));
 		if (model.datasetContainsData()) {
 			inPoolSnapshotChart.getXYPlot().setDataset(model.snapshotDataset());
 		}
@@ -141,14 +144,10 @@ public final class ConnectionPoolMonitorPanel extends JPanel {
 
 	private void initializeCharts(ConnectionPoolMonitor model) {
 		JFreeChart checkOutTimeChart = ChartFactory.createXYStepChart(null,
-						null, null, model.checkOutTimeCollection(), PlotOrientation.VERTICAL, true, true, false);
+						null, null, model.checkOutTimeDataset(), PlotOrientation.VERTICAL, true, true, false);
 		setColors(checkOutTimeChart);
 		checkOutTimePanel = new ChartPanel(checkOutTimeChart);
 		checkOutTimePanel.setBorder(createEtchedBorder());
-
-		DeviationRenderer devRenderer = new DeviationRenderer();
-		devRenderer.setDefaultShapesVisible(false);
-		checkOutTimeChart.getXYPlot().setRenderer(devRenderer);
 
 		inPoolChart.getXYPlot().setDataset(model.inPoolDataset());
 		XYLineAndShapeRenderer renderer = (XYLineAndShapeRenderer) inPoolChart.getXYPlot().getRenderer();
@@ -158,7 +157,7 @@ public final class ConnectionPoolMonitorPanel extends JPanel {
 		renderer.setSeriesPaint(3, Color.GREEN);
 		renderer.setSeriesPaint(4, Color.MAGENTA);
 		requestsPerSecondChart.getXYPlot().setDataset(model.requestsPerSecondDataset());
-		checkOutTimeChart.getXYPlot().setDataset(model.checkOutTimeCollection());
+		checkOutTimeChart.getXYPlot().setDataset(model.checkOutTimeDataset());
 		setColors(inPoolSnapshotChart);
 		setColors(inPoolChart);
 		setColors(requestsPerSecondChart);
@@ -241,9 +240,6 @@ public final class ConnectionPoolMonitorPanel extends JPanel {
 						.add(checkBox()
 										.link(model.collectSnapshotStatistics())
 										.text("Snapshot"))
-						.add(checkBox()
-										.link(model.collectCheckOutTimes())
-										.text("Check out times"))
 						.add(button()
 										.control(command(model::clearStatistics))
 										.text("Clear"))

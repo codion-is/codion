@@ -23,10 +23,9 @@ package is.codion.framework.server;
  * {@code is.codion:type=ConnectionPool,username=<username>} on the platform MBean server when
  * {@link EntityServerConfiguration#JMX} is enabled.
  * <p>
- * The counters ({@link #getRequests()}, {@link #getFailedRequests()}, {@link #getCreated()} and
- * {@link #getDestroyed()}) are cumulative but are reset by
- * {@link EntityServerAdmin#resetConnectionPoolStatistics(String)}, so a consumer deriving rates
- * must tolerate counter resets (the Prometheus {@code rate()} function does).
+ * The counters ({@link #getRequests()}, {@link #getFailedRequests()}, {@link #getCreated()},
+ * {@link #getDestroyed()} and {@link #getCheckOutTime()}) are cumulative from the pool's creation, a consumer
+ * deriving rates and averages from them, with the Prometheus {@code rate()} function for example.
  */
 public interface ConnectionPoolMetricsMXBean {
 
@@ -46,29 +45,29 @@ public interface ConnectionPoolMetricsMXBean {
 	int getInUse();
 
 	/**
-	 * @return the cumulative number of connection requests since the last reset
+	 * @return the cumulative number of connection requests, failed ones included
 	 */
 	long getRequests();
 
 	/**
-	 * @return the cumulative number of failed connection requests since the last reset
+	 * @return the cumulative number of failed connection requests
 	 */
 	long getFailedRequests();
 
 	/**
-	 * @return the cumulative number of connections created since the last reset
+	 * @return the cumulative number of connections created
 	 */
 	long getCreated();
 
 	/**
-	 * @return the cumulative number of connections destroyed since the last reset
+	 * @return the cumulative number of connections destroyed
 	 */
 	long getDestroyed();
 
 	/**
-	 * The average connection check-out time in microseconds, 0 unless check-out time collection is
-	 * enabled via {@link EntityServerAdmin#collectPoolCheckOutTimes(String, boolean)}.
-	 * @return the average check-out time in microseconds
+	 * The cumulative time spent checking out connections, over all {@link #getRequests()}, the average check-out
+	 * time over an interval being the increase in this over the increase in {@link #getRequests()}.
+	 * @return the total check-out time in seconds
 	 */
-	long getAverageCheckOutTime();
+	double getCheckOutTime();
 }
