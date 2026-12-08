@@ -21,6 +21,7 @@ package is.codion.framework.model;
 import is.codion.common.model.component.tree.NodePath;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.Select;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -208,7 +209,7 @@ final class EntityTreeStructure {
 		Select query = select(children.get(foreignKey), condition(foreignKey, foreignKey.in(parents)));
 		List<Reference<?>> references = foreignKey.references();
 		if (references.size() == 1) {
-			return values(references.get(0).column(), conditions(query).build());
+			return values(references.get(0).column(), query);
 		}
 		Set<List<Object>> referenced = new HashSet<>();
 		for (Entity entity : connection.select(conditions(query)
@@ -227,9 +228,13 @@ final class EntityTreeStructure {
 		return referenced;
 	}
 
-	private <T> Set<List<Object>> values(Column<T> column, Select select) {
+	private <T> Set<List<Object>> values(Column<T> column, Select query) {
+		Values.Builder<T> builder = Values.of(column)
+						.where(query.where())
+						.having(query.having());
+		query.timeout().ifPresent(builder::timeout);
 		Set<List<Object>> values = new HashSet<>();
-		connection.select(column, select).forEach(value -> values.add(Collections.<Object>singletonList(value)));
+		connection.values(builder).forEach(value -> values.add(Collections.<Object>singletonList(value)));
 
 		return values;
 	}

@@ -61,6 +61,8 @@ The `EntityConnection.Select`, `EntityConnection.Update`, and `EntityConnection.
 
 {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Count.html#where(is.codion.framework.domain.entity.condition.Condition)[Count.where] returns a {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Count.Builder.html[Count.Builder]
 
+{url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Values.html#of(is.codion.framework.domain.entity.attribute.Column)[Values.of] returns a {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Values.Builder.html[Values.Builder], its `WHERE` condition specified via `where(Condition)`.
+
 === Select
 
 *{url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Select.html[EntityConnection.Select]*::
@@ -89,4 +91,14 @@ Represents the `WHERE` and `HAVING` conditions for counting records, built like 
 [source,java,indent=0]
 ----
 include::{dir-chinook-source}/is/codion/demos/chinook/manual/ConditionDemo.java[tags=count]
+----
+
+=== Values
+
+*{url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Values.html[EntityConnection.Values]*::
+Represents the `WHERE` and `HAVING` conditions for selecting the values of a single column, along with whether the values are distinct, whether nulls are included, *orderBy*, *limit* and *offset*.
+
+[source,java,indent=0]
+----
+include::{dir-chinook-source}/is/codion/demos/chinook/manual/ConditionDemo.java[tags=values]
 ----

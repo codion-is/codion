@@ -712,53 +712,56 @@ public interface EntityConnection extends AutoCloseable {
 	int delete(Condition condition);
 
 	/**
-	 * Selects ordered and distinct non-null values of the given column.
-	 * @param column column
+	 * Selects the distinct non-null values of the given column, ordered by the column.
+	 * @param column the column
 	 * @param <T> the value type
 	 * @return the values of the given column
 	 * @throws DatabaseException in case of a database exception
-	 * @throws IllegalArgumentException in case the given column is not associated with a table column
-	 * @throws UnsupportedOperationException in case the column represents an aggregate value
+	 * @see #values(Values)
 	 */
-	<T> List<T> select(Column<T> column);
+	default <T> List<T> values(Column<T> column) {
+		return values(Values.of(column).build());
+	}
 
 	/**
-	 * Selects distinct non-null values of the given column. The result is ordered by the selected column.
-	 * @param column column
-	 * @param condition the condition
+	 * Selects the distinct non-null values of the given column in the rows matching the given condition,
+	 * ordered by the column.
+	 * @param column the column
+	 * @param condition the WHERE condition
 	 * @param <T> the value type
 	 * @return the values of the given column
 	 * @throws DatabaseException in case of a database exception
-	 * @throws IllegalArgumentException in case the given column is not associated with a table column
-	 * @throws UnsupportedOperationException in case the column represents an aggregate value
+	 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+	 * @see #values(Values)
 	 */
-	<T> List<T> select(Column<T> column, Condition condition);
+	default <T> List<T> values(Column<T> column, Condition condition) {
+		return values(Values.of(column)
+						.where(condition)
+						.build());
+	}
 
 	/**
-	 * Selects distinct non-null values of the given column. If the select provides no
-	 * order by clause the result is ordered by the selected column.
-	 * @param column column
-	 * @param select the select to perform
+	 * Selects the values of a column, those in the rows {@link #select(Select)} would return with the same WHERE and
+	 * HAVING conditions, the entity's select query and GROUP BY included, so aggregate columns are supported.
+	 * @param values the values to select
 	 * @param <T> the value type
-	 * @return the values of the given column
+	 * @return the values of the column, null included in case nulls are, see {@link Values.Builder#nulls(boolean)}
 	 * @throws DatabaseException in case of a database exception
-	 * @throws IllegalArgumentException in case the column and select condition entity types don't match, or the select is for update
-	 * @throws UnsupportedOperationException in case the column represents an aggregate value
+	 * @see Values
 	 */
-	<T> List<T> select(Column<T> column, Select select);
+	<T> List<@Nullable T> values(Values<T> values);
 
 	/**
-	 * Convenience overload accepting a {@link Select.Builder} or any {@link Supplier} of {@link Select},
-	 * removing the need for a trailing {@link Select.Builder#build()} call.
-	 * @param column the column for which to retrieve the values
-	 * @param select the select supplier, typically a {@link Select.Builder}
-	 * @param <T> the column value type
-	 * @return the values of the given column
+	 * Convenience overload accepting a {@link Values.Builder} or any {@link Supplier} of {@link Values},
+	 * removing the need for a trailing {@link Values.Builder#build()} call.
+	 * @param values the values supplier, typically a {@link Values.Builder}
+	 * @param <T> the value type
+	 * @return the values of the column, null included in case nulls are, see {@link Values.Builder#nulls(boolean)}
 	 * @throws DatabaseException in case of a database exception
-	 * @see #select(Column, Select)
+	 * @see #values(Values)
 	 */
-	default <T> List<T> select(Column<T> column, Supplier<Select> select) {
-		return select(column, requireNonNull(select).get());
+	default <T> List<@Nullable T> values(Supplier<Values<T>> values) {
+		return values(requireNonNull(values).get());
 	}
 
 	/**
@@ -1718,6 +1721,171 @@ public interface EntityConnection extends AutoCloseable {
 		 */
 		static Builder having(Condition having) {
 			return new DefaultCount.DefaultBuilder(Condition.all(requireNonNull(having).entityType()), having);
+		}
+	}
+
+	/**
+	 * An interface encapsulating the parameters of a column value query, see {@link EntityConnection#values(Values)}.
+	 * <p>
+	 * The values are those of the column in the rows {@link EntityConnection#select(Select)} would return with the same
+	 * WHERE and HAVING conditions: the entity's select query and GROUP BY apply as they are, so aggregate columns are
+	 * supported. By default the values are distinct, without nulls and ordered by the column. An aggregate column of an
+	 * entity which does not group has a single value, none if the HAVING condition excludes it, neither made distinct
+	 * nor ordered.
+	 * <p>
+	 * A factory for {@link Builder} instances via {@link Values#of(Column)}.
+	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityConnectionSnippets" region = "valuesInterface":
+	 * // The distinct states of the customers in the USA // @start region=valuesInterface
+	 * List<String> states = connection.values(
+	 *         Values.of(Customer.STATE)
+	 *                 .where(Customer.COUNTRY.equalTo("USA")));
+	 *
+	 * // The dates of a customer's ten latest invoices, not distinct
+	 * List<LocalDate> dates = connection.values(
+	 *         Values.of(Invoice.DATE)
+	 *                 .where(Invoice.CUSTOMER_FK.equalTo(customer))
+	 *                 .distinct(false)
+	 *                 .orderBy(OrderBy.descending(Invoice.DATE))
+	 *                 .limit(10)); // @end}
+	 * @param <T> the value type
+	 */
+	interface Values<T> {
+
+		/**
+		 * @return the column
+		 */
+		Column<T> column();
+
+		/**
+		 * @return the WHERE condition
+		 */
+		Condition where();
+
+		/**
+		 * @return the HAVING condition
+		 */
+		Condition having();
+
+		/**
+		 * @return true if only distinct values are selected
+		 */
+		boolean distinct();
+
+		/**
+		 * @return true if null values are included
+		 */
+		boolean nulls();
+
+		/**
+		 * @return the {@link OrderBy}, an empty Optional if none is specified, in which case distinct values are
+		 * ordered by the column, ascending, and values not distinct are not ordered
+		 */
+		Optional<OrderBy> orderBy();
+
+		/**
+		 * @return the LIMIT, an empty Optional for no limit
+		 */
+		OptionalInt limit();
+
+		/**
+		 * @return the OFFSET, an empty Optional for no offset
+		 */
+		OptionalInt offset();
+
+		/**
+		 * @return the query timeout in seconds, an empty {@link OptionalInt} if none has been
+		 * specified, in which case the connection's default query timeout is used (only applicable to local connections)
+		 * @see Builder#timeout(int)
+		 */
+		OptionalInt timeout();
+
+		/**
+		 * Builds a {@link Values} instance.
+		 * @param <T> the value type
+		 */
+		interface Builder<T> extends Supplier<Values<T>> {
+
+			/**
+			 * @param where the WHERE condition
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+			 */
+			Builder<T> where(Condition where);
+
+			/**
+			 * The HAVING condition. Note that this condition
+			 * must be based on aggregate function columns
+			 * @param having the HAVING condition
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+			 * @see ColumnDefinition#aggregate()
+			 */
+			Builder<T> having(Condition having);
+
+			/**
+			 * Default true.
+			 * <p>
+			 * Note that the values of a LOB column, a {@code byte[]} column for example, should be selected with
+			 * {@code distinct(false)}, distinct values being ordered by default, and Oracle, Db2, Derby and HSQLDB
+			 * refusing to compare LOBs, as DISTINCT and ORDER BY require.
+			 * @param distinct true if only distinct values should be selected
+			 * @return this builder instance
+			 */
+			Builder<T> distinct(boolean distinct);
+
+			/**
+			 * Default false.
+			 * @param nulls true if null values should be included
+			 * @return this builder instance
+			 */
+			Builder<T> nulls(boolean nulls);
+
+			/**
+			 * Distinct values can only be ordered by the column itself, most databases refusing to order
+			 * distinct values by another column.
+			 * @param orderBy the {@link OrderBy}, null for the default, see {@link Values#orderBy()}
+			 * @return this builder instance
+			 */
+			Builder<T> orderBy(@Nullable OrderBy orderBy);
+
+			/**
+			 * @param limit the LIMIT, null for no limit
+			 * @return this builder instance
+			 */
+			Builder<T> limit(@Nullable Integer limit);
+
+			/**
+			 * @param offset the OFFSET, null for no offset
+			 * @return this builder instance
+			 */
+			Builder<T> offset(@Nullable Integer offset);
+
+			/**
+			 * By default no per-query timeout is specified and the connection's query timeout is used.
+			 * @param timeout the query timeout in seconds, 0 for no timeout
+			 * @return this builder instance
+			 */
+			Builder<T> timeout(int timeout);
+
+			@Override
+			default Values<T> get() {
+				return build();
+			}
+
+			/**
+			 * @return a new {@link Values} instance based on this builder
+			 * @throws IllegalStateException in case the values are distinct and ordered by another column
+			 */
+			Values<T> build();
+		}
+
+		/**
+		 * @param column the column
+		 * @param <T> the value type
+		 * @return a new {@link Builder} instance, selecting the values of the given column in all rows
+		 */
+		static <T> Builder<T> of(Column<T> column) {
+			return new DefaultValues.DefaultBuilder<>(column);
 		}
 	}
 }

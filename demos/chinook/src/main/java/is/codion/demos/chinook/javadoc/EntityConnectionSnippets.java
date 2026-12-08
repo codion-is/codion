@@ -28,6 +28,7 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.QueryCache;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
@@ -35,6 +36,7 @@ import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -239,5 +241,20 @@ final class EntityConnectionSnippets {
     Entity invoice = connection.selectSingle(
             Select.where(Invoice.ID.equalTo(invoiceId))
                     .forUpdate(Lock.NOWAIT)); // @end
+  }
+
+  void valuesInterface(EntityConnection connection, Entity customer) {
+    // The distinct states of the customers in the USA // @start region=valuesInterface
+    List<String> states = connection.values(
+            Values.of(Customer.STATE)
+                    .where(Customer.COUNTRY.equalTo("USA")));
+
+    // The dates of a customer's ten latest invoices, not distinct
+    List<LocalDate> dates = connection.values(
+            Values.of(Invoice.DATE)
+                    .where(Invoice.CUSTOMER_FK.equalTo(customer))
+                    .distinct(false)
+                    .orderBy(OrderBy.descending(Invoice.DATE))
+                    .limit(10)); // @end
   }
 }

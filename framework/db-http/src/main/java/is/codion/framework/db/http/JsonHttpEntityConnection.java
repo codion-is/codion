@@ -232,17 +232,12 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 	}
 
 	@Override
-	public <T> List<T> select(Column<T> column, Select select) {
-		requireNonNull(column);
-		requireNonNull(select);
-		ObjectNode node = objectMapper.createObjectNode();
-		node.set("column", objectMapper.valueToTree(column.name()));
-		node.set("entityType", objectMapper.valueToTree(column.entityType().name()));
-		node.set("condition", objectMapper.valueToTree(select));
+	public <T> List<@Nullable T> values(Values<T> values) {
+		requireNonNull(values);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("values", node.toString())),
-								objectMapper, objectMapper.getTypeFactory().constructCollectionType(List.class, column.type().get()));
+				return handleJsonResponse(execute(createJsonRequest("values", objectMapper.writeValueAsString(values))),
+								objectMapper, objectMapper.getTypeFactory().constructCollectionType(List.class, values.column().type().get()));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);

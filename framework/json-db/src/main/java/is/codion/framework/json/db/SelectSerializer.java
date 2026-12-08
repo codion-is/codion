@@ -52,15 +52,7 @@ final class SelectSerializer extends StdSerializer<Select> {
 		provider.defaultSerializeValue(select.having(), generator);
 		OrderBy orderBy = select.orderBy().orElse(null);
 		if (orderBy != null) {
-			generator.writeFieldName("orderBy");
-			generator.writeStartArray();
-			for (OrderBy.OrderByColumn orderByColumn : orderBy.columns()) {
-				generator.writeString(orderByColumn.column().name() +
-								":" + (orderByColumn.ascending() ? "asc" : "desc") +
-								":" + orderByColumn.nullOrder().name() +
-								":" + orderByColumn.ignoreCase());
-			}
-			generator.writeEndArray();
+			writeOrderBy(generator, orderBy);
 		}
 		int limit = select.limit().orElse(-1);
 		if (limit != -1) {
@@ -95,6 +87,18 @@ final class SelectSerializer extends StdSerializer<Select> {
 		writeAttributeArray(generator, "include", select.include());
 		writeAttributeArray(generator, "exclude", select.exclude());
 		generator.writeEndObject();
+	}
+
+	static void writeOrderBy(JsonGenerator generator, OrderBy orderBy) throws IOException {
+		generator.writeFieldName("orderBy");
+		generator.writeStartArray();
+		for (OrderBy.OrderByColumn orderByColumn : orderBy.columns()) {
+			generator.writeString(orderByColumn.column().name() +
+							":" + (orderByColumn.ascending() ? "asc" : "desc") +
+							":" + orderByColumn.nullOrder().name() +
+							":" + orderByColumn.ignoreCase());
+		}
+		generator.writeEndArray();
 	}
 
 	private static void writeAttributeArray(JsonGenerator generator, String fieldName,

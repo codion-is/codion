@@ -942,7 +942,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 			boolean nullable = entityDefinition.columns().definition(column).nullable();
 
 			return FilterComboBoxModel.builder()
-							.items(() -> connection.select(column))
+							.items(() -> connection.values(column))
 							.nullItem(nullable ? createNullItem(column) : null)
 							.nullable(nullable)
 							.build();

@@ -71,7 +71,7 @@ public final class CountryTableModel extends SwingEntityTableModel {
 	private final class CapitalCondition implements Supplier<Condition> {
 		@Override
 		public Condition get() {
-			return City.ID.in(connection().select(Country.CAPITAL));
+			return City.ID.in(connection().values(Country.CAPITAL));
 		}
 	}
 }

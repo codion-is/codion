@@ -21,8 +21,9 @@ package is.codion.framework.db.http;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
+
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -30,7 +31,6 @@ import java.util.Map;
 
 import static is.codion.common.utilities.Serializer.deserialize;
 import static is.codion.common.utilities.Serializer.serialize;
-import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -200,12 +200,11 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 	}
 
 	@Override
-	public <T> List<T> select(Column<T> column, Select select) {
-		requireNonNull(column);
-		requireNonNull(select);
+	public <T> List<@Nullable T> values(Values<T> values) {
+		requireNonNull(values);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("values", serialize(asList(column, select)))));
+				return handleResponse(execute(createRequest("values", serialize(values))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);

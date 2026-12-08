@@ -876,7 +876,7 @@ public class DefaultEntityConditionsTest {
 			for (String location : locations) {
 				if (!location.contains("%")) {
 					condition.set().equalTo(location);
-					assertEquals(singletonList(location), CONNECTION.select(Department.LOCATION, conditions.where()));
+					assertEquals(singletonList(location), CONNECTION.values(Department.LOCATION, conditions.where()));
 				}
 			}
 			condition.operands().wildcard().set(Wildcard.PREFIX_AND_POSTFIX);

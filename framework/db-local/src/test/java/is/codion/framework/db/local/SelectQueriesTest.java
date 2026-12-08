@@ -22,10 +22,12 @@ import is.codion.common.db.database.Database;
 import is.codion.common.db.database.Database.Lock;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.local.TestDomain.Employee;
 import is.codion.framework.db.local.TestDomain.EmpnoDeptno;
 import is.codion.framework.db.local.TestDomain.Job;
 import is.codion.framework.db.local.TestDomain.Master;
+import is.codion.framework.db.local.TestDomain.NextSalary;
 import is.codion.framework.db.local.TestDomain.NoPrimaryKey;
 import is.codion.framework.db.local.TestDomain.Query;
 import is.codion.framework.db.local.TestDomain.QueryColumnsWhereClause;
@@ -376,17 +378,76 @@ public final class SelectQueriesTest {
 		assertTrue(query.contains("GROUP BY job"));
 	}
 
-
 	@Test
-	void testSelectWithoutUsingWhereClause() {
-		SelectQueries.Builder builder = queries.builder(employeeDefinition);
-		Select select = Select.where(Employee.DEPARTMENT.equalTo(10)).build();
+	void values() {
+		ColumnDefinition<Double> salary = employeeDefinition.columns().definition(Employee.SALARY);
+		Values<Double> distinct = Values.of(Employee.SALARY).build();
+		String query = queries.builder(employeeDefinition)
+						.values(distinct, salary, distinct.where(), distinct.having())
+						.build();
+		assertTrue(query.startsWith("SELECT DISTINCT sal\n"));
+		assertTrue(query.endsWith("\nORDER BY sal"));
 
-		// Use select but ignore where clause
-		builder.select(select, false);
+		Values<Double> notDistinct = Values.of(Employee.SALARY).distinct(false).build();
+		query = queries.builder(employeeDefinition)
+						.values(notDistinct, salary, notDistinct.where(), notDistinct.having())
+						.build();
+		assertTrue(query.startsWith("SELECT sal\n"));
+		assertFalse(query.contains("ORDER BY"));
 
-		String query = builder.build();
-		assertFalse(query.contains("WHERE"));
+		// the entity's GROUP BY and HAVING kept, the non-null condition of an aggregate added to the HAVING
+		ColumnDefinition<Double> maxSalary = jobDefinition.columns().definition(Job.MAX_SALARY);
+		Values<Double> aggregate = Values.of(Job.MAX_SALARY).build();
+		query = queries.builder(jobDefinition)
+						.values(aggregate, maxSalary, aggregate.where(), Job.MAX_SALARY.isNotNull())
+						.build();
+		assertTrue(query.startsWith("SELECT DISTINCT max(sal)\n"));
+		assertTrue(query.contains("\nGROUP BY job\n"));
+		assertTrue(query.contains("\nHAVING (job <> 'PRESIDENT') AND (max(sal) IS NOT NULL)\n"));
+		assertTrue(query.endsWith("\nORDER BY max(sal)"));
+
+		// distinct values ordered ignoring case select the upper case as well, most databases requiring an expression
+		// ordering distinct values to be selected
+		ColumnDefinition<String> name = employeeDefinition.columns().definition(Employee.NAME);
+		Values<String> ignoringCase = Values.of(Employee.NAME)
+						.orderBy(OrderBy.builder()
+										.descendingIgnoreCase(Employee.NAME)
+										.build())
+						.build();
+		query = queries.builder(employeeDefinition)
+						.values(ignoringCase, name, ignoringCase.where(), ignoringCase.having())
+						.build();
+		assertTrue(query.startsWith("SELECT DISTINCT ename, UPPER(ename)\n"));
+		assertTrue(query.endsWith("\nORDER BY UPPER(ename) DESC"));
+		Values<String> notDistinctIgnoringCase = Values.of(Employee.NAME)
+						.distinct(false)
+						.orderBy(OrderBy.builder()
+										.ascendingIgnoreCase(Employee.NAME)
+										.build())
+						.build();
+		query = queries.builder(employeeDefinition)
+						.values(notDistinctIgnoringCase, name, notDistinctIgnoringCase.where(), notDistinctIgnoringCase.having())
+						.build();
+		assertTrue(query.startsWith("SELECT ename\n"));
+
+		// an aggregate of an entity which does not group selects one row at most, neither distinct nor ordered
+		EntityDefinition nextSalaryDefinition = testDomain.entities().definition(NextSalary.TYPE);
+		Values<Double> nextSalary = Values.of(NextSalary.SALARY)
+						.orderBy(OrderBy.descending(NextSalary.SALARY))
+						.build();
+		query = queries.builder(nextSalaryDefinition)
+						.values(nextSalary, nextSalaryDefinition.columns().definition(NextSalary.SALARY),
+										nextSalary.where(), NextSalary.SALARY.isNotNull())
+						.build();
+		assertEquals("SELECT coalesce(max(sal), 0) + 1\nFROM employees.employee\nHAVING coalesce(max(sal), 0) + 1 IS NOT NULL", query);
+
+		// the select query's ORDER BY dropped
+		EntityDefinition queryDefinition = testDomain.entities().definition(Query.TYPE);
+		Values<String> names = Values.of(Query.ENAME).distinct(false).build();
+		query = queries.builder(queryDefinition)
+						.values(names, queryDefinition.columns().definition(Query.ENAME), names.where(), names.having())
+						.build();
+		assertEquals("SELECT ename\nFROM employees.employee e", query);
 	}
 
 	@Test

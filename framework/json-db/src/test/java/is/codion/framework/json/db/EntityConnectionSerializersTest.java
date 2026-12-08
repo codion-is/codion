@@ -23,6 +23,7 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
@@ -39,8 +40,7 @@ import java.util.UUID;
 
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_FIRST;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_LAST;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class EntityConnectionSerializersTest {
 
@@ -145,6 +145,46 @@ public final class EntityConnectionSerializersTest {
 
 		assertEquals(count.where(), readCount.where());
 		assertEquals(count.having(), readCount.having());
+	}
+
+	@Test
+	void values() throws JsonProcessingException {
+		Values<String> values = Values.of(Employee.NAME)
+						.where(Employee.EMPNO.equalTo(1))
+						.having(Employee.COMMISSION.greaterThan(200d))
+						.distinct(false)
+						.nulls(true)
+						.orderBy(OrderBy.builder()
+										.descending(NULLS_LAST, Employee.JOB)
+										.ascending(Employee.NAME)
+										.build())
+						.limit(2)
+						.offset(1)
+						.timeout(42)
+						.build();
+
+		String jsonString = mapper.writeValueAsString(values);
+		Values<?> readValues = mapper.readValue(jsonString, Values.class);
+
+		assertEquals(values.column(), readValues.column());
+		assertEquals(values.where(), readValues.where());
+		assertEquals(values.having(), readValues.having());
+		assertFalse(readValues.distinct());
+		assertTrue(readValues.nulls());
+		assertEquals(values.orderBy(), readValues.orderBy());
+		assertEquals(values.limit(), readValues.limit());
+		assertEquals(values.offset(), readValues.offset());
+		assertEquals(values.timeout(), readValues.timeout());
+
+		// the defaults
+		values = Values.of(Employee.NAME).build();
+		readValues = mapper.readValue(mapper.writeValueAsString(values), Values.class);
+		assertTrue(readValues.distinct());
+		assertFalse(readValues.nulls());
+		assertFalse(readValues.orderBy().isPresent());
+		assertFalse(readValues.limit().isPresent());
+		assertFalse(readValues.offset().isPresent());
+		assertFalse(readValues.timeout().isPresent());
 	}
 
 	@Test

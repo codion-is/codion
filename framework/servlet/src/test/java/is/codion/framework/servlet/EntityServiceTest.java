@@ -33,6 +33,7 @@ import is.codion.common.utilities.version.Version;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -311,19 +312,17 @@ public class EntityServiceTest {
 
 	@Test
 	void values() throws Exception {
-		Select select = Select.where(Department.ID.equalTo(10)).build();
+		Values<Integer> select = Values.of(Department.ID)
+						.where(Department.ID.equalTo(10))
+						.build();
 		HttpResponse<byte[]> response = HTTP_CLIENT.send(createRequest("values",
-						BodyPublishers.ofByteArray(Serializer.serialize(asList(Department.ID, select)))), BodyHandlers.ofByteArray());
+						BodyPublishers.ofByteArray(Serializer.serialize(select))), BodyHandlers.ofByteArray());
 		assertEquals(OK, response.statusCode());
 		List<Integer> values = Serializer.deserialize(response.body());
 		assertEquals(10, values.get(0));
 
-		ObjectNode node = OBJECT_MAPPER.createObjectNode();
-		node.set("column", OBJECT_MAPPER.valueToTree(Department.ID.name()));
-		node.set("entityType", OBJECT_MAPPER.valueToTree(Department.ID.entityType().name()));
-		node.set("condition", OBJECT_MAPPER.valueToTree(select));
 		response = HTTP_CLIENT.send(createJsonRequest("values",
-						BodyPublishers.ofString(node.toString())), BodyHandlers.ofByteArray());
+						BodyPublishers.ofString(OBJECT_MAPPER.writeValueAsString(select))), BodyHandlers.ofByteArray());
 		assertEquals(OK, response.statusCode());
 		values = OBJECT_MAPPER.readValue(new String(response.body(), UTF_8), new TypeReference<List<Integer>>() {});
 		assertEquals(10, values.get(0));
@@ -617,7 +616,7 @@ public class EntityServiceTest {
 		//a foreign key is not a column, the request is malformed
 		ObjectNode node = OBJECT_MAPPER.createObjectNode();
 		node.set("column", OBJECT_MAPPER.valueToTree(Employee.DEPARTMENT_FK.name()));
-		node.set("entityType", OBJECT_MAPPER.valueToTree(Employee.TYPE.name()));
+		node.set("where", OBJECT_MAPPER.valueToTree(Condition.all(Employee.TYPE)));
 		HttpResponse<byte[]> response = HTTP_CLIENT.send(createJsonRequest("values",
 						BodyPublishers.ofString(node.toString())), BodyHandlers.ofByteArray());
 		assertEquals(BAD_REQUEST, response.statusCode());

@@ -26,13 +26,13 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.rmi.ServerEntityConnection;
 import is.codion.framework.db.rmi.ServerEntityResultIterator;
 import is.codion.framework.domain.Domain;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
@@ -265,23 +265,9 @@ final class DefaultServerEntityConnection extends AbstractServerEntityConnection
 	}
 
 	@Override
-	public <T> List<T> select(Column<T> column) {
+	public <T> List<@Nullable T> values(Values<T> values) {
 		synchronized (connectionProxy) {
-			return connectionProxy.select(column);
-		}
-	}
-
-	@Override
-	public <T> List<T> select(Column<T> column, Condition condition) {
-		synchronized (connectionProxy) {
-			return connectionProxy.select(column, condition);
-		}
-	}
-
-	@Override
-	public <T> List<T> select(Column<T> column, Select select) {
-		synchronized (connectionProxy) {
-			return connectionProxy.select(column, select);
+			return connectionProxy.values(values);
 		}
 	}
 

@@ -29,7 +29,6 @@ import is.codion.framework.domain.Domain;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
@@ -51,7 +50,6 @@ import java.util.UUID;
 
 import static is.codion.common.utilities.Serializer.deserialize;
 import static is.codion.common.utilities.Serializer.serialize;
-import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.util.Arrays.asList;
 import static java.util.Arrays.copyOf;
@@ -215,20 +213,6 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		}
 
 		return selected.get(0);
-	}
-
-	@Override
-	public final <T> List<T> select(Column<T> column) {
-		return select(requireNonNull(column), Select.all(column.entityType())
-						.orderBy(ascending(column))
-						.build());
-	}
-
-	@Override
-	public final <T> List<T> select(Column<T> column, Condition condition) {
-		return select(column, Select.where(condition)
-						.orderBy(ascending(column))
-						.build());
 	}
 
 	@Override

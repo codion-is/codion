@@ -26,6 +26,7 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
@@ -357,49 +358,54 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	int delete(Condition condition) throws RemoteException;
 
 	/**
-	 * Selects ordered and distinct non-null values of the given column.
+	 * Selects the distinct non-null values of the given column, ordered by the column.
 	 * @param column the column
 	 * @param <T> the value type
-	 * @return all the values of the given column
-	 * @throws RemoteException in case of a remote exception
-	 * @see EntityConnection#select(Column)
-	 */
-	<T> List<T> select(Column<T> column) throws RemoteException;
-
-	/**
-	 * Selects distinct non-null values of the given column.
-	 * @param column column
-	 * @param condition the condition
-	 * @param <T> the value type
 	 * @return the values of the given column
 	 * @throws RemoteException in case of a remote exception
-	 * @see EntityConnection#select(Column, Condition)
+	 * @see EntityConnection#values(Column)
 	 */
-	<T> List<T> select(Column<T> column, Condition condition) throws RemoteException;
+	default <T> List<T> values(Column<T> column) throws RemoteException {
+		return values(Values.of(column).build());
+	}
 
 	/**
-	 * Selects distinct non-null values of the given column.
+	 * Selects the distinct non-null values of the given column in the rows matching the given condition,
+	 * ordered by the column.
 	 * @param column the column
-	 * @param select the select to perform
+	 * @param condition the WHERE condition
 	 * @param <T> the value type
 	 * @return the values of the given column
 	 * @throws RemoteException in case of a remote exception
-	 * @see EntityConnection#select(Column, Select)
+	 * @see EntityConnection#values(Column, Condition)
 	 */
-	<T> List<T> select(Column<T> column, Select select) throws RemoteException;
+	default <T> List<T> values(Column<T> column, Condition condition) throws RemoteException {
+		return values(Values.of(column)
+						.where(condition)
+						.build());
+	}
 
 	/**
-	 * Convenience overload accepting a {@link Select.Builder} or any {@link Supplier} of {@link Select},
-	 * removing the need for a trailing {@link Select.Builder#build()} call.
-	 * @param column the column for which to retrieve the values
-	 * @param select the select supplier, typically a {@link Select.Builder}
-	 * @param <T> the column value type
-	 * @return the values of the given column
+	 * Selects the values of a column.
+	 * @param values the values to select
+	 * @param <T> the value type
+	 * @return the values of the column
 	 * @throws RemoteException in case of a remote exception
-	 * @see #select(Column, Select)
+	 * @see EntityConnection#values(Values)
 	 */
-	default <T> List<T> select(Column<T> column, Supplier<Select> select) throws RemoteException {
-		return select(column, requireNonNull(select).get());
+	<T> List<@Nullable T> values(Values<T> values) throws RemoteException;
+
+	/**
+	 * Convenience overload accepting a {@link Values.Builder} or any {@link Supplier} of {@link Values},
+	 * removing the need for a trailing {@link Values.Builder#build()} call.
+	 * @param values the values supplier, typically a {@link Values.Builder}
+	 * @param <T> the value type
+	 * @return the values of the column
+	 * @throws RemoteException in case of a remote exception
+	 * @see #values(Values)
+	 */
+	default <T> List<@Nullable T> values(Supplier<Values<T>> values) throws RemoteException {
+		return values(requireNonNull(values).get());
 	}
 
 	/**

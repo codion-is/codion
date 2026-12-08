@@ -66,7 +66,7 @@ public final class EntityTreeLeavesTest {
 						.leaves(paths -> {
 							leafQueries.incrementAndGet();
 							//the distinct managers among the given employees, in a single query
-							List<Integer> managers = CONNECTION.select(Employee.MANAGER_ID,
+							List<Integer> managers = CONNECTION.values(Employee.MANAGER_ID,
 											Employee.MANAGER_FK.in(paths.stream()
 															.map(NodePath::item)
 															.collect(toList())));

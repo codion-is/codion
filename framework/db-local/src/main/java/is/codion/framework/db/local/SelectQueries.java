@@ -22,6 +22,7 @@ import is.codion.common.db.database.Database;
 import is.codion.common.db.database.Database.Lock;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
@@ -77,9 +78,19 @@ final class SelectQueries {
 		return selectAttributes;
 	}
 
+	private static boolean ignoresCase(OrderBy orderBy) {
+		return orderBy.columns().stream()
+						.anyMatch(OrderBy.OrderByColumn::ignoreCase);
+	}
+
+	private static String upper(String expression) {
+		return "UPPER(" + expression + ")";
+	}
+
 	final class Builder {
 
 		private static final String SELECT = "SELECT ";
+		private static final String DISTINCT = "DISTINCT ";
 		private static final String WITH = "WITH ";
 		private static final String WITH_RECURSIVE = "WITH RECURSIVE ";
 		private static final String FROM = "FROM ";
@@ -120,10 +131,6 @@ final class SelectQueries {
 		}
 
 		Builder select(Select select) {
-			return select(select, true);
-		}
-
-		Builder select(Select select, boolean useWhereClause) {
 			// First apply any EntitySelectQuery settings (custom columns, from, where, etc.)
 			entitySelectQuery();
 
@@ -134,10 +141,7 @@ final class SelectQueries {
 			}
 			//default from clause is handled by from()
 
-			// Apply WHERE clause from Select unless explicitly disabled (e.g., for value selection)
-			if (useWhereClause) {
-				where(select.where());
-			}
+			where(select.where());
 
 			// Apply GROUP BY from column definitions if not already set by EntitySelectQuery
 			if (groupBy == null) {
@@ -152,6 +156,53 @@ final class SelectQueries {
 			select.forUpdate().ifPresent(this::forUpdate);
 			select.limit().ifPresent(this::limit);
 			select.offset().ifPresent(this::offset);
+
+			return this;
+		}
+
+		/**
+		 * The values of a column in the rows the entity select returns: the entity's select query, its WITH, FROM, WHERE,
+		 * GROUP BY and HAVING, with only the column selected.
+		 * @param values the values
+		 * @param column the column
+		 * @param where the WHERE condition, the column's non-null condition included where required
+		 * @param having the HAVING condition, the aggregate column's non-null condition included where required
+		 * @return this builder
+		 */
+		Builder values(Values<?> values, ColumnDefinition<?> column, Condition where, Condition having) {
+			entitySelectQuery();
+			where(where);
+			if (groupBy == null) {
+				groupBy(groupByClause());
+			}
+			havingCondition(having);
+			// the select query's order by does not apply, it may order by other columns
+			orderBy = null;
+			if (column.aggregate() && nullOrEmpty(groupBy)) {
+				// an aggregate without a GROUP BY selects one row at most, neither distinct nor ordered,
+				// Derby failing on DISTINCT, HAVING and ORDER BY together there
+				columns(column.expression());
+			}
+			else {
+				String columns = column.expression();
+				if (values.distinct()) {
+					columns = DISTINCT + columns;
+					// most databases require an expression ordering distinct values to be selected, the upper case a
+					// function of the value, so the values remain distinct by the value alone
+					if (values.orderBy().map(SelectQueries::ignoresCase).orElse(false)) {
+						columns += ", " + upper(column.expression());
+					}
+				}
+				columns(columns);
+				if (values.orderBy().isPresent()) {
+					setOrderBy(values.orderBy().get());
+				}
+				else if (values.distinct()) {
+					orderBy(column.expression());
+				}
+			}
+			values.limit().ifPresent(this::limit);
+			values.offset().ifPresent(this::offset);
 
 			return this;
 		}
@@ -436,7 +487,7 @@ final class SelectQueries {
 			// Build ORDER BY clause for a single column (e.g., "UPPER(e.ename) DESC NULLS LAST")
 			String columnExpression = entityDefinition.columns().definition(orderByColumn.column()).expression();
 
-			return (orderByColumn.ignoreCase() ? "UPPER(" + columnExpression + ")" : columnExpression) +
+			return (orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression) +
 							(orderByColumn.ascending() ? "" : " DESC") +
 							nullOrderString(orderByColumn.nullOrder());
 		}

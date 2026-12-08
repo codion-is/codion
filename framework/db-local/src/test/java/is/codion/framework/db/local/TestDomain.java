@@ -77,6 +77,7 @@ public final class TestDomain extends DomainModel {
 		operations();
 		empnoDeptno();
 		job();
+		nextSalary();
 		noPkEntity();
 		Report.REPORT_PATH.set("path/to/reports");
 		add(REPORT, new AbstractReport<Object, Map<String, Object>, String>("report.path", false) {
@@ -547,6 +548,29 @@ public final class TestDomain extends DomainModel {
 						.selectQuery(EntitySelectQuery.builder()
 										.having("job <> 'PRESIDENT'")
 										.build())
+						.build());
+	}
+
+	// an aggregate entity which does not group, one row per select, the department only for the condition
+	public interface NextSalary {
+		EntityType TYPE = DOMAIN.entityType("next_salary");
+
+		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
+		Column<Double> SALARY = TYPE.doubleColumn("next_sal");
+	}
+
+	private void nextSalary() {
+		add(NextSalary.TYPE.as()
+						.attributes(
+										NextSalary.DEPARTMENT.as()
+														.column()
+														.selected(false),
+										NextSalary.SALARY.as()
+														.column()
+														.expression("coalesce(max(sal), 0) + 1")
+														.aggregate(true))
+						.table("employees.employee")
+						.readOnly(true)
 						.build());
 	}
 

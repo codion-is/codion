@@ -27,7 +27,6 @@ import is.codion.framework.model.AbstractEntityEditor;
 import is.codion.swing.common.model.component.combobox.SwingFilterComboBoxModel;
 import is.codion.swing.framework.model.component.SwingEntityComboBoxModel;
 
-
 import java.util.Map;
 
 import static java.util.Objects.requireNonNull;
@@ -143,7 +142,7 @@ public final class SwingEntityEditor extends AbstractEntityEditor<SwingEntityEdi
 			boolean nullable = entityDefinition.columns().definition(column).nullable();
 
 			return SwingFilterComboBoxModel.builder()
-							.items(() -> connection.select(column))
+							.items(() -> connection.values(column))
 							.nullItem(nullable ? ComponentModels.createNullItem(column) : null)
 							.nullable(nullable)
 							.build();

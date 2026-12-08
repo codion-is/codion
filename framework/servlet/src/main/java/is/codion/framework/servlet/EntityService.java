@@ -38,6 +38,7 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.exception.DeleteEntityException;
 import is.codion.framework.db.exception.EntityModifiedException;
 import is.codion.framework.db.exception.EntityNotFoundException;
@@ -48,8 +49,6 @@ import is.codion.framework.db.rmi.ServerEntityConnection;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Attribute;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
@@ -666,11 +665,10 @@ public final class EntityService implements AuxiliaryServer {
 		private void serial(Context context) {
 			try {
 				ServerEntityConnection connection = authenticate(context);
-				List<Object> parameters = deserialize(context.req());
-				List<?> values = connection.select((Column<?>) parameters.get(0), (Select) parameters.get(1));
+				Values<?> values = deserialize(context.req());
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(values));
+								.result(serialize(connection.values(values)));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -680,20 +678,11 @@ public final class EntityService implements AuxiliaryServer {
 		private void json(Context context) {
 			try {
 				ServerEntityConnection connection = authenticate(context);
-				Entities entities = connection.entities();
-				ObjectMapper objectMapper = objectMapper(entities);
-				JsonNode jsonNode = objectMapper.readTree(context.req().getInputStream());
-				EntityType entityType = entities.domainType().entityType(jsonNode.get("entityType").asText());
-				Column<?> column = column(entities.definition(entityType).attributes().getOrThrow(jsonNode.get("column").textValue()));
-				Select select = null;
-				JsonNode conditionNode = jsonNode.get("condition");
-				if (conditionNode != null) {
-					select = objectMapper.readValue(conditionNode.toString(), Select.class);
-				}
-				List<?> values = connection.select(column, select);
+				ObjectMapper objectMapper = objectMapper(connection.entities());
+				Values<?> values = objectMapper.readValue(context.req().getInputStream(), Values.class);
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(values));
+								.result(objectMapper.writeValueAsString(connection.values(values)));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -1169,17 +1158,6 @@ public final class EntityService implements AuxiliaryServer {
 		}
 
 		return forwardHeader.split(",")[0];
-	}
-
-	/**
-	 * An attribute name naming a foreign key or a derived attribute is a malformed request, not a server fault.
-	 */
-	private static Column<?> column(Attribute<?> attribute) {
-		if (attribute instanceof Column) {
-			return (Column<?>) attribute;
-		}
-
-		throw new IllegalArgumentException("Attribute " + attribute + " is not a column");
 	}
 
 	private static String domainTypeName(Context context) throws ServerAuthenticationException {

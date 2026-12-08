@@ -28,6 +28,7 @@ import is.codion.demos.chinook.domain.api.Chinook.Playlist.RandomPlaylistParamet
 import is.codion.demos.chinook.domain.api.Chinook.Track.RaisePriceParameters;
 import is.codion.demos.chinook.migration.MigrationManager;
 import is.codion.framework.db.EntityConnection;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
@@ -681,10 +682,11 @@ public final class ChinookImpl extends DomainModel {
 
 		private static List<Long> randomTrackIds(EntityConnection connection, int noOfTracks,
 																						 Collection<Entity> genres) {
-			return connection.select(Track.ID,
-							where(Track.GENRE_FK.in(genres))
-											.orderBy(ascending(Track.RANDOM))
-											.limit(noOfTracks));
+			return connection.values(Values.of(Track.ID)
+							.where(Track.GENRE_FK.in(genres))
+							.distinct(false)
+							.orderBy(ascending(Track.RANDOM))
+							.limit(noOfTracks));
 		}
 	}
 	// end::randomPlaylist[]

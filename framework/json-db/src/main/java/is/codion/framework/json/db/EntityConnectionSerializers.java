@@ -23,21 +23,22 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
 import static java.util.Objects.requireNonNull;
 
 /**
  * The serializers and deserializers of the {@link EntityConnection} operations, {@link Select}, {@link Update},
- * {@link Count} and {@link Savepoint}, added to an {@link EntityObjectMapper} via {@link #configure(EntityObjectMapper.Builder)}.
+ * {@link Count}, {@link Values} and {@link Savepoint}, added to an {@link EntityObjectMapper} via {@link #configure(EntityObjectMapper.Builder)}.
  */
 public final class EntityConnectionSerializers {
 
 	private EntityConnectionSerializers() {}
 
 	/**
-	 * Adds the serializers and deserializers of {@link Select}, {@link Update}, {@link Count} and {@link Savepoint}
-	 * to the given builder.
+	 * Adds the serializers and deserializers of {@link Select}, {@link Update}, {@link Count}, {@link Values} and
+	 * {@link Savepoint} to the given builder.
 	 * @param builder the builder to configure
 	 */
 	public static void configure(EntityObjectMapper.Builder builder) {
@@ -48,6 +49,8 @@ public final class EntityConnectionSerializers {
 						.deserializer(Update.class, new UpdateDeserializer())
 						.serializer(Count.class, new CountSerializer())
 						.deserializer(Count.class, new CountDeserializer())
+						.serializer(Values.class, new ValuesSerializer())
+						.deserializer(Values.class, new ValuesDeserializer())
 						.serializer(Savepoint.class, new SavepointSerializer())
 						.deserializer(Savepoint.class, new SavepointDeserializer());
 	}

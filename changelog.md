@@ -4,6 +4,8 @@ Codion Change Log
 ## 0.18.98
 ### is.codion.common.model
 - Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, items(ItemSource) renamed source(), a Kotlin lambda being ambiguous between it and items(Supplier).
+### is.codion.framework.db
+- EntityConnection.select(Column), select(Column, Condition), select(Column, Select) and select(Column, Supplier) replaced by values(Column), values(Column, Condition), values(Values) and values(Supplier), Values added, specifying the WHERE and HAVING conditions, distinct(), nulls(), orderBy(), limit(), offset() and timeout(), where a Select carried options which did not apply. The values are now those of the column in the rows selecting the entities returns, the entity's GROUP BY kept, where it was replaced by the column's, so aggregate columns are supported, where they threw UnsupportedOperationException.
 ### is.codion.framework.model
 - EntityQueryModel.dataSource() renamed source().
 

@@ -109,7 +109,7 @@ final class SelectDeserializer extends StdDeserializer<Select> {
 		return selectBuilder.build();
 	}
 
-	private static OrderBy deserializeOrderBy(EntityDefinition definition, JsonNode jsonNode) {
+	static OrderBy deserializeOrderBy(EntityDefinition definition, JsonNode jsonNode) {
 		if (jsonNode.isEmpty()) {
 			return null;
 		}

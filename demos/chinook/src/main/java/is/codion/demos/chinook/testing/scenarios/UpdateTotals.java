@@ -39,7 +39,7 @@ public final class UpdateTotals implements Performer<EntityConnection> {
 	@Override
 	public void perform(EntityConnection connection) {
 		Entity customer = connection.selectSingle(Customer.ID.equalTo(randomCustomerId()));
-		List<Long> invoiceIds = connection.select(Invoice.ID, Invoice.CUSTOMER_FK.equalTo(customer));
+		List<Long> invoiceIds = connection.values(Invoice.ID, Invoice.CUSTOMER_FK.equalTo(customer));
 		if (!invoiceIds.isEmpty()) {
 			Entity invoice = connection.selectSingle(Invoice.ID.equalTo(invoiceIds.get(RANDOM.nextInt(invoiceIds.size()))));
 			updateInvoiceLines(connection.select(InvoiceLine.INVOICE_FK.equalTo(invoice)).stream()

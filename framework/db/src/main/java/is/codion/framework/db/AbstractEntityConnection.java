@@ -25,7 +25,6 @@ import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
@@ -342,18 +341,8 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	}
 
 	@Override
-	public final <T> List<T> select(Column<T> column) {
-		return delegate().select(column);
-	}
-
-	@Override
-	public final <T> List<T> select(Column<T> column, Condition condition) {
-		return delegate().select(column, condition);
-	}
-
-	@Override
-	public final <T> List<T> select(Column<T> column, Select select) {
-		return delegate().select(column, select);
+	public final <T> List<@Nullable T> values(Values<T> values) {
+		return delegate().values(values);
 	}
 
 	@Override

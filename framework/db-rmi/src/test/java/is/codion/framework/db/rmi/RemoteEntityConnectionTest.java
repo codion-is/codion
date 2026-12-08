@@ -28,12 +28,14 @@ import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.QueryCache;
 import is.codion.framework.db.EntityConnection.Select;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.rmi.TestDomain.Department;
 import is.codion.framework.db.rmi.TestDomain.Employee;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
+import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.server.EntityServer;
 import is.codion.framework.server.EntityServerAdmin;
@@ -376,20 +378,28 @@ public class RemoteEntityConnectionTest {
 	}
 
 	@Test
-	void selectValues() {
+	void values() {
 		EntityConnection connection = connection();
-		List<String> values = connection.select(Department.NAME);
+		List<String> values = connection.values(Department.NAME);
 		assertEquals(4, values.size());
-		List<Long> ids = connection.select(Department.ID);
+		List<Long> ids = connection.values(Department.ID);
 		assertInstanceOf(Long.class, ids.get(0));
 	}
 
 	@Test
-	void selectColumnWithSelect() {
-		List<String> names = connection().select(Department.NAME,
-						Select.where(Department.LOCATION.equalTo("NEW YORK")).build());
+	void valuesOptions() {
+		List<String> names = connection().values(Values.of(Department.NAME)
+						.where(Department.LOCATION.equalTo("NEW YORK")));
 		assertEquals(1, names.size());
 		assertEquals("ACCOUNTING", names.get(0));
+		List<String> locations = connection().values(Values.of(Department.LOCATION)
+						.distinct(false)
+						.nulls(true)
+						.orderBy(OrderBy.descending(Department.NAME))
+						.limit(2)
+						.offset(1)
+						.timeout(10));
+		assertEquals(2, locations.size());
 	}
 
 	@Test
@@ -460,7 +470,7 @@ public class RemoteEntityConnectionTest {
 		Entity scott = connection.selectSingle(Employee.ID.equalTo(7));
 		scott.set(Employee.DATA, bytes);
 		connection.update(scott);
-		assertArrayEquals(bytes, connection.select(Employee.DATA, key(scott.primaryKey())).get(0));
+		assertArrayEquals(bytes, connection.values(Employee.DATA, key(scott.primaryKey())).get(0));
 	}
 
 	@Test

@@ -58,7 +58,7 @@ public class StoreDatabase {
 						connection.select(Customer.EMAIL.isNull());
 
 		List<String> activeCustomerEmailAddresses =
-						connection.select(Customer.EMAIL,
+						connection.values(Customer.EMAIL,
 										Customer.ACTIVE.equalTo(true));
 
 		List<Entity> activeCustomersWithEmailAddresses =

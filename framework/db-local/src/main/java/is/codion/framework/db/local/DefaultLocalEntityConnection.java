@@ -93,7 +93,6 @@ import static is.codion.framework.domain.entity.Entity.Key.groupByType;
 import static is.codion.framework.domain.entity.Entity.groupByType;
 import static is.codion.framework.domain.entity.Entity.originalPrimaryKeys;
 import static is.codion.framework.domain.entity.Entity.primaryKeys;
-import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.attribute.ForeignKeyDefinition.REFERENCE_DEPTH;
 import static is.codion.framework.domain.entity.condition.Condition.*;
 import static java.lang.String.format;
@@ -703,50 +702,30 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	}
 
 	@Override
-	public <T> List<T> select(Column<T> column) {
-		return select(requireNonNull(column, "column may not be null"), Select.all(column.entityType())
-						.orderBy(ascending(column))
-						.build());
-	}
-
-	@Override
-	public <T> List<T> select(Column<T> column, Condition condition) {
-		return select(column, where(condition)
-						.orderBy(ascending(column))
-						.build());
-	}
-
-	@Override
-	public <T> List<T> select(Column<T> column, Select select) {
-		EntityDefinition entityDefinition = definition(requireNonNull(column, "column may not be null").entityType());
-		if (!requireNonNull(select, SELECT_MAY_NOT_BE_NULL).where().entityType().equals(column.entityType())) {
-			throw new IllegalArgumentException("Condition entity type " + select.where().entityType() +
-							" does not match Column entity type " + column.entityType());
-		}
-		if (select.forUpdate().isPresent()) {
-			throw new IllegalArgumentException("Column values can not be selected for update");
-		}
+	public <T> List<@Nullable T> values(Values<T> values) {
+		Column<T> column = requireNonNull(values, "values may not be null").column();
+		EntityDefinition entityDefinition = definition(column.entityType());
 		ColumnDefinition<T> columnDefinition = entityDefinition.columns().definition(column);
-		if (columnDefinition.aggregate()) {
-			throw new UnsupportedOperationException("Selecting column values is not implemented for aggregate function values");
+		Condition where = values.where();
+		Condition having = values.having();
+		if (!values.nulls()) {
+			// an aggregate can only be tested in the HAVING clause
+			if (columnDefinition.aggregate()) {
+				having = and(having, column.isNotNull());
+			}
+			else {
+				where = and(where, column.isNotNull());
+			}
 		}
-		Condition combinedCondition = and(select.where(), column.isNotNull());
-		SelectQueries.Builder queryBuilder = selectQueries.builder(entityDefinition)
-						.select(select, false)
-						.columns(columnDefinition.expression())
-						.where(combinedCondition)
-						.groupBy(columnDefinition.expression());
-		if (select.orderBy().isEmpty()) {
-			//default to ordering by the selected column, consistent with the other select(Column...) overloads
-			queryBuilder.orderBy(columnDefinition.expression());
-		}
-		String selectQuery = queryBuilder.build();
-		List<Object> statementValues = statementValues(combinedCondition, select.having());
-		List<ColumnDefinition<?>> statementColumns = statementColumns(combinedCondition, select.having());
+		String selectQuery = selectQueries.builder(entityDefinition)
+						.values(values, columnDefinition, where, having)
+						.build();
+		List<Object> statementValues = statementValues(where, having);
+		List<ColumnDefinition<?>> statementColumns = statementColumns(where, having);
 		synchronized (session) {
 			try {
-				List<T> result;
-				try (PreparedStatement statement = prepareStatement(selectQuery, NO_GENERATED_KEYS, select.timeout().orElse(queryTimeout));
+				List<@Nullable T> result;
+				try (PreparedStatement statement = prepareStatement(selectQuery, NO_GENERATED_KEYS, values.timeout().orElse(queryTimeout));
 						 ResultSet resultSet = executeQuery(statement, selectQuery, statementColumns, statementValues)) {
 					result = packResult(columnDefinition, resultSet);
 				}
@@ -1716,7 +1695,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		}
 	}
 
-	private <T> List<T> packResult(ColumnDefinition<T> columnDefinition, ResultSet resultSet) throws SQLException {
+	private <T> List<@Nullable T> packResult(ColumnDefinition<T> columnDefinition, ResultSet resultSet) throws SQLException {
 		SQLException packingException = null;
 		List<@Nullable T> result = new ArrayList<>();
 		session.tracer.enter(PACK_RESULT);

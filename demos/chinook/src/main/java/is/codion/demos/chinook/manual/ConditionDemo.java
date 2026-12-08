@@ -26,6 +26,7 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.condition.Condition;
@@ -110,5 +111,13 @@ final class ConditionDemo {
 		// tag::count[]
 		int count = connection.count(Count.where(Album.COVER.isNotNull()));
 		// end::count[]
+	}
+
+	private static void values(EntityConnection connection) {
+		// tag::values[]
+		List<String> composers = connection.values(Values.of(Track.COMPOSER)
+						.where(Track.MILLISECONDS.greaterThan(600_000))
+						.limit(10));
+		// end::values[]
 	}
 }

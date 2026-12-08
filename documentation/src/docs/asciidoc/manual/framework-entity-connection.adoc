@@ -130,13 +130,14 @@ include::{dir-chinook-source}/is/codion/demos/chinook/manual/EntityConnectionDem
 
 === Selecting values
 
-For selecting the values of a single column.
+For selecting the values of a single column, those in the rows selecting the entities would return, the entity's select query and GROUP BY included, so aggregate columns are supported.
+By default the values are distinct, without nulls and ordered by the column, {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Values.html[Values] configuring otherwise.
 
-{url-entity-connection}#select(is.codion.framework.domain.entity.attribute.Column)[select(Column<T> column)]
+{url-entity-connection}#values(is.codion.framework.domain.entity.attribute.Column)[values(Column<T> column)]
 
-{url-entity-connection}#select(is.codion.framework.domain.entity.attribute.Column,is.codion.framework.domain.entity.condition.Condition)[select(Column<T> column, Condition condition)]
+{url-entity-connection}#values(is.codion.framework.domain.entity.attribute.Column,is.codion.framework.domain.entity.condition.Condition)[values(Column<T> column, Condition condition)]
 
-{url-entity-connection}#select(is.codion.framework.domain.entity.attribute.Column,is.codion.framework.db.EntityConnection.Select)[select(Column<T> column, Select select)]
+{url-entity-connection}#values(is.codion.framework.db.EntityConnection.Values)[values(Values<T> values)]
 
 [source,java,indent=0]
 ----

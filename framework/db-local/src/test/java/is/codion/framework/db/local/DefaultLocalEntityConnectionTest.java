@@ -32,6 +32,7 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.QueryCache;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.db.exception.DeleteEntityException;
 import is.codion.framework.db.exception.EntityModifiedException;
@@ -98,6 +99,7 @@ import static is.codion.framework.db.local.TestDomain.*;
 import static is.codion.framework.domain.entity.Entity.primaryKeys;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_FIRST;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_LAST;
+import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.OrderBy.descending;
 import static is.codion.framework.domain.entity.condition.Condition.*;
 import static java.util.Arrays.asList;
@@ -105,6 +107,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultLocalEntityConnectionTest {
@@ -980,52 +983,177 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void selectValues() {
-		List<String> result = connection.select(Department.DNAME);
+	void values() {
+		List<String> result = connection.values(Department.DNAME);
 		assertEquals("ACCOUNTING", result.get(0));
 		assertEquals("OPERATIONS", result.get(1));
 		assertEquals("RESEARCH", result.get(2));
 		assertEquals("SALES", result.get(3));
 
-		result = connection.select(Department.DNAME, Department.DEPTNO.equalTo(10));
+		result = connection.values(Department.DNAME, Department.DEPTNO.equalTo(10));
 		assertTrue(result.contains("ACCOUNTING"));
 		assertFalse(result.contains("SALES"));
 	}
 
 	@Test
-	void selectValuesCustomQuery() {
-		connection.select(EmpnoDeptno.DEPTNO);
-		connection.select(EmpnoDeptno.EMPLOYEE_NAME);
-		connection.select(EmpnoDeptno.EMPNO);
-		connection.select(EmpnoDeptno.DEPARTMENT_NAME);
+	void valuesCustomQuery() {
+		connection.values(EmpnoDeptno.DEPTNO);
+		connection.values(EmpnoDeptno.EMPLOYEE_NAME);
+		connection.values(EmpnoDeptno.EMPNO);
+		connection.values(EmpnoDeptno.DEPARTMENT_NAME);
 	}
 
 	@Test
-	void selectValuesAggregateColumn() {
-		assertThrows(UnsupportedOperationException.class, () -> connection.select(Job.MAX_SALARY));
+	void valuesAsSelected() {
+		// the values of the column in the rows the entity select returns
+		assertValuesAsSelected(Values.of(Employee.SALARY).build());
+		assertValuesAsSelected(Values.of(Employee.SALARY).distinct(false).build());
+		assertValuesAsSelected(Values.of(Employee.SALARY).where(Employee.DEPARTMENT.equalTo(20)).build());
+		assertValuesAsSelected(Values.of(Employee.COMMISSION).build());
+		assertValuesAsSelected(Values.of(Employee.COMMISSION).nulls(true).build());
+		assertValuesAsSelected(Values.of(Employee.COMMISSION).nulls(true).distinct(false).build());
+		// an aggregate entity, its select query having a HAVING clause of its own
+		assertValuesAsSelected(Values.of(Job.JOB).build());
+		assertValuesAsSelected(Values.of(Job.MAX_SALARY).build());
+		assertValuesAsSelected(Values.of(Job.MAX_SALARY).distinct(false).build());
+		assertValuesAsSelected(Values.of(Job.MAX_SALARY).having(Job.MIN_SALARY.greaterThan(1000d)).build());
+		connection.startTransaction();
+		try {
+			// clerks without commissions, their max commission null
+			connection.update(Update.where(Employee.JOB.equalTo("CLERK"))
+							.set(Employee.COMMISSION, null)
+							.build());
+			assertValuesAsSelected(Values.of(Job.MAX_COMMISSION).build());
+			assertValuesAsSelected(Values.of(Job.MAX_COMMISSION).nulls(true).build());
+			assertValuesAsSelected(Values.of(Job.JOB).having(Job.MAX_COMMISSION.isNull()).build());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+		// an aggregate entity which does not group
+		assertValuesAsSelected(Values.of(NextSalary.SALARY).where(NextSalary.DEPARTMENT.equalTo(10)).build());
+		assertValuesAsSelected(Values.of(NextSalary.SALARY).where(NextSalary.DEPARTMENT.equalTo(99)).build());
+		// a custom select query
+		assertValuesAsSelected(Values.of(EmpnoDeptno.DEPARTMENT_NAME).build());
+		assertValuesAsSelected(Values.of(EmpnoDeptno.EMPLOYEE_NAME).distinct(false).build());
 	}
 
 	@Test
-	void selectValuesIncorrectAttribute() {
-		assertThrows(IllegalArgumentException.class, () -> connection.select(Department.DNAME,
+	void valuesAggregateColumn() {
+		List<Double> maxSalaries = connection.values(Job.MAX_SALARY);
+		assertFalse(maxSalaries.isEmpty());
+		List<Double> sorted = new ArrayList<>(maxSalaries);
+		sorted.sort(null);
+		assertEquals(sorted, maxSalaries);
+		// an aggregate entity which does not group, one row, of a department with employees and of one without
+		assertEquals(singletonList(5001d), connection.values(NextSalary.SALARY, NextSalary.DEPARTMENT.equalTo(10)));
+		assertEquals(singletonList(1d), connection.values(NextSalary.SALARY, NextSalary.DEPARTMENT.equalTo(99)));
+		connection.startTransaction();
+		try {
+			// clerks without commissions, their max commission null
+			connection.update(Update.where(Employee.JOB.equalTo("CLERK"))
+							.set(Employee.COMMISSION, null)
+							.build());
+			// the non-null condition of an aggregate column in the HAVING clause
+			assertFalse(connection.values(Job.MAX_COMMISSION).contains(null));
+			assertTrue(connection.values(Values.of(Job.MAX_COMMISSION).nulls(true)).contains(null));
+			assertEquals(singletonList("CLERK"), connection.values(Values.of(Job.JOB)
+							.having(Job.MAX_COMMISSION.isNull())));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	void valuesNulls() {
+		assertFalse(connection.values(Employee.COMMISSION).contains(null));
+		assertTrue(connection.values(Values.of(Employee.COMMISSION).nulls(true)).contains(null));
+	}
+
+	@Test
+	void valuesNotDistinct() {
+		List<Integer> deptnos = connection.values(Values.of(Employee.DEPARTMENT)
+						.distinct(false)
+						.orderBy(ascending(Employee.NAME)));
+		assertEquals(connection.count(Count.all(Employee.TYPE)), deptnos.size());
+		assertEquals(connection.select(Select.all(Employee.TYPE)
+										.orderBy(ascending(Employee.NAME))
+										.build()).stream()
+						.map(employee -> employee.get(Employee.DEPARTMENT))
+						.collect(toList()), deptnos);
+		// distinct values ordered by another column, refused by most databases
+		assertThrows(IllegalStateException.class, () -> Values.of(Employee.DEPARTMENT)
+						.orderBy(ascending(Employee.NAME))
+						.build());
+	}
+
+	@Test
+	void valuesIgnoringCase() {
+		connection.startTransaction();
+		try {
+			connection.update(Update.where(Employee.NAME.equalTo("BLAKE"))
+							.set(Employee.NAME, "blake")
+							.build());
+			List<String> names = connection.values(Values.of(Employee.NAME)
+							.orderBy(OrderBy.builder()
+											.ascendingIgnoreCase(Employee.NAME)
+											.build()));
+			List<String> sorted = new ArrayList<>(names);
+			sorted.sort(String.CASE_INSENSITIVE_ORDER);
+			assertEquals(sorted, names);
+			assertTrue(names.contains("blake"));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	void valuesIncorrectAttribute() {
+		assertThrows(IllegalArgumentException.class, () -> connection.values(Department.DNAME,
 						Employee.ID.equalTo(1)));
 	}
 
 	@Test
-	void selectValuesLimit() {
-		List<Integer> deptnos = connection.select(Department.DEPTNO, Select.all(Department.TYPE)
+	void valuesLimit() {
+		List<Integer> deptnos = connection.values(Values.of(Department.DEPTNO)
 						.limit(2)
-						.orderBy(descending(Department.DEPTNO))
-						.build());
+						.orderBy(descending(Department.DEPTNO)));
 		assertEquals(40, deptnos.get(0));
 		assertEquals(30, deptnos.get(1));
+		deptnos = connection.values(Values.of(Department.DEPTNO)
+						.limit(2)
+						.offset(1));
+		assertEquals(asList(20, 30), deptnos);
 	}
 
 	@Test
-	void selectValuesDefaultOrdering() {
-		//select(Column, Select) with no order by should default to ordering by the selected column
-		List<Integer> deptnos = connection.select(Department.DEPTNO, Select.all(Department.TYPE).build());
+	void valuesDefaultOrdering() {
+		List<Integer> deptnos = connection.values(Values.of(Department.DEPTNO));
 		assertEquals(asList(10, 20, 30, 40), deptnos);
+	}
+
+	private <T> void assertValuesAsSelected(Values<T> values) {
+		List<T> selected = connection.select(Select.where(values.where())
+										.having(values.having())
+										.build()).stream()
+						.map(entity -> entity.get(values.column()))
+						.filter(value -> values.nulls() || value != null)
+						.collect(toList());
+		if (values.distinct()) {
+			selected = selected.stream()
+							.distinct()
+							.collect(toList());
+		}
+		assertEquals(counts(selected), counts(connection.values(values)), values.toString());
+	}
+
+	private static <T> Map<T, Integer> counts(List<T> values) {
+		Map<T, Integer> counts = new HashMap<>();
+		values.forEach(value -> counts.merge(value, 1, Integer::sum));
+
+		return counts;
 	}
 
 	@Test
@@ -1103,21 +1231,13 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
-	void selectValuesForUpdate() {
-		// distinct values are no rows to lock, most databases refusing the statement, the others locking nothing
-		assertThrows(IllegalArgumentException.class, () -> connection.select(Department.DNAME, Select.all(Department.TYPE)
-						.forUpdate(Lock.WAIT)
-						.build()));
-	}
-
-	@Test
-	void selectValuesTimeout() throws Exception {
+	void valuesTimeout() throws Exception {
 		// a statement reports the timeout of its session, see queryTimeout()
 		try (LocalEntityConnection connection = createConnection();
 				 Statement statement = connection.connection().createStatement()) {
-			connection.select(Department.DNAME, Select.all(Department.TYPE).timeout(5).build());
+			connection.values(Values.of(Department.DNAME).timeout(5));
 			assertEquals(5, statement.getQueryTimeout());
-			connection.select(Department.DNAME);
+			connection.values(Department.DNAME);
 			assertEquals(LocalEntityConnection.QUERY_TIMEOUT.getOrThrow(), statement.getQueryTimeout());
 		}
 	}
@@ -1295,10 +1415,9 @@ public class DefaultLocalEntityConnectionTest {
 				assertEquals(instant.atOffset(ZoneOffset.UTC), resultSet.getObject(1, OffsetDateTime.class));
 			}
 			assertEquals(1, connection.count(where(InstantTest.TAKEN.equalTo(instant))));
-			assertEquals(singletonList(earlier), connection.select(InstantTest.TAKEN, InstantTest.TAKEN.lessThan(instant)));
-			assertEquals(asList(earlier, instant), connection.select(InstantTest.TAKEN, Select.where(InstantTest.TAKEN.isNotNull())
-							.orderBy(OrderBy.ascending(InstantTest.TAKEN))
-							.build()));
+			assertEquals(singletonList(earlier), connection.values(InstantTest.TAKEN, InstantTest.TAKEN.lessThan(instant)));
+			assertEquals(asList(earlier, instant), connection.values(Values.of(InstantTest.TAKEN)
+							.orderBy(OrderBy.ascending(InstantTest.TAKEN))));
 		}
 		finally {
 			connection.delete(keys);
@@ -1897,7 +2016,7 @@ public class DefaultLocalEntityConnectionTest {
 						"Delete with condition should fail on closed connection");
 		assertThrows(DatabaseException.class, () -> closedConnection.select(all(Department.TYPE)),
 						"Select should fail on closed connection");
-		assertThrows(DatabaseException.class, () -> closedConnection.select(Department.DNAME, all(Department.TYPE)),
+		assertThrows(DatabaseException.class, () -> closedConnection.values(Department.DNAME, all(Department.TYPE)),
 						"Select should fail on closed connection");
 		assertThrows(DatabaseException.class, () -> closedConnection.selectSingle(Department.DEPTNO.equalTo(10)),
 						"SelectSingle should fail on closed connection");
@@ -1925,8 +2044,8 @@ public class DefaultLocalEntityConnectionTest {
 		connection.update(scott);
 		scott.save();
 
-		byte[] lazyFromDb = connection.select(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
-		byte[] fromDb = connection.select(Employee.DATA, key(scott.primaryKey())).get(0);
+		byte[] lazyFromDb = connection.values(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
+		byte[] fromDb = connection.values(Employee.DATA, key(scott.primaryKey())).get(0);
 		assertArrayEquals(lazyBytes, lazyFromDb);
 		assertArrayEquals(bytes, fromDb);
 
@@ -1946,7 +2065,7 @@ public class DefaultLocalEntityConnectionTest {
 
 		connection.update(scott);
 
-		lazyFromDb = connection.select(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
+		lazyFromDb = connection.values(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
 		assertArrayEquals(newLazyBytes, lazyFromDb);
 
 		scottFromDb = connection.select(scott.primaryKey());
@@ -2222,7 +2341,7 @@ public class DefaultLocalEntityConnectionTest {
 	@Test
 	void selectValuesWithCte() {
 		// Test selecting single column values from CTE
-		List<String> names = connection.select(QueryWithCte.ENAME);
+		List<String> names = connection.values(QueryWithCte.ENAME);
 		assertFalse(names.isEmpty());
 
 		// All names should be non-null
@@ -2231,7 +2350,7 @@ public class DefaultLocalEntityConnectionTest {
 		}
 
 		// Test with condition
-		List<Integer> levels = connection.select(QueryWithRecursiveCte.LEVEL,
+		List<Integer> levels = connection.values(QueryWithRecursiveCte.LEVEL,
 						QueryWithRecursiveCte.LEVEL.equalTo(1));
 		assertFalse(levels.isEmpty());
 
@@ -3181,9 +3300,9 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	private List<Integer> referenceIds(Condition condition) {
-		return connection.select(PartialReference.ID, Select.where(condition)
-						.orderBy(OrderBy.ascending(PartialReference.ID))
-						.build());
+		return connection.values(Values.of(PartialReference.ID)
+						.where(condition)
+						.orderBy(OrderBy.ascending(PartialReference.ID)));
 	}
 
 	@Test
@@ -3223,8 +3342,8 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	private List<String> locations(Condition condition) {
-		List<String> locations = new ArrayList<>(connection.select(Department.LOC,
-						Select.where(and(Department.DEPTNO.greaterThanOrEqualTo(100), condition)).build()));
+		List<String> locations = new ArrayList<>(connection.values(Department.LOC,
+						and(Department.DEPTNO.greaterThanOrEqualTo(100), condition)));
 		locations.sort(null);
 
 		return locations;

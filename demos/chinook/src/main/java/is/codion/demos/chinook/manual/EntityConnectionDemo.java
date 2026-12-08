@@ -31,6 +31,7 @@ import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Transactional;
 import is.codion.framework.db.EntityConnection.TransactionalResult;
 import is.codion.framework.db.EntityConnection.Update;
+import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entities;
@@ -41,6 +42,7 @@ import is.codion.plugin.jasperreports.JasperReports;
 import net.sf.jasperreports.engine.JasperPrint;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -85,7 +87,7 @@ public final class EntityConnectionDemo {
 						Select.where(Artist.NAME.equalTo("Metallica"))
 										.exclude(Artist.NUMBER_OF_ALBUMS, Artist.NUMBER_OF_TRACKS));
 
-		Long classicalPlaylistId = connection.select(
+		Long classicalPlaylistId = connection.values(
 						Playlist.ID, Playlist.NAME.equalTo("Classical")).get(0);
 
 		List<Entity> nonClassicalTracks = connection.select(
@@ -190,8 +192,15 @@ public final class EntityConnectionDemo {
 		// tag::selectValues[]
 
 		List<String> customerUsStates =
-						connection.select(Customer.STATE,
+						connection.values(Customer.STATE,
 										Customer.COUNTRY.equalTo("USA"));
+
+		// The ten latest invoice dates, not distinct
+		List<LocalDate> invoiceDates =
+						connection.values(Values.of(Invoice.DATE)
+										.distinct(false)
+										.orderBy(descending(Invoice.DATE))
+										.limit(10));
 		// end::selectValues[]
 	}
 
@@ -278,10 +287,10 @@ public final class EntityConnectionDemo {
 		Entity aquaman = connection.selectSingle(
 						Artist.NAME.equalTo("Aquaman"));
 
-		List<Long> aquamanAlbumIds = connection.select(Album.ID,
+		List<Long> aquamanAlbumIds = connection.values(Album.ID,
 						Album.ARTIST_FK.equalTo(aquaman));
 
-		List<Long> aquamanTrackIds = connection.select(Track.ID,
+		List<Long> aquamanTrackIds = connection.values(Track.ID,
 						Track.ALBUM_ID.in(aquamanAlbumIds));
 
 		int playlistTracksDeleted = connection.delete(
