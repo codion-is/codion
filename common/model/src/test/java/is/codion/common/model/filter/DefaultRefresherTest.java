@@ -144,7 +144,7 @@ public final class DefaultRefresherTest {
 	void itemSourcePreparedByEachRefresh() {
 		List<String> steps = new ArrayList<>();
 		AtomicInteger prepared = new AtomicInteger();
-		ItemSource<String> items = () -> {
+		ItemSource<String> source = () -> {
 			//what the fetch is based on is read here
 			int number = prepared.incrementAndGet();
 			steps.add("prepare " + number);
@@ -157,7 +157,7 @@ public final class DefaultRefresherTest {
 		};
 		List<Collection<String>> results = new ArrayList<>();
 		Refresher<String> refresher = Refresher.<String>builder()
-						.items(items)
+						.source(source)
 						.onResult(results::add)
 						.build();
 		refresher.async().set(false);
@@ -165,7 +165,7 @@ public final class DefaultRefresherTest {
 		refresher.refresh();
 		assertEquals(asList("prepare 1", "fetch 1", "prepare 2", "fetch 2"), steps);
 		assertEquals(asList(asList("item 1"), asList("item 2")), results);
-		assertEquals(asList("item 3"), items.prepare().get());
+		assertEquals(asList("item 3"), source.prepare().get());
 	}
 
 	@Test
@@ -173,11 +173,11 @@ public final class DefaultRefresherTest {
 		//a refresh which can not be prepared has failed, as one which can not be fetched
 		List<Exception> exceptions = new ArrayList<>();
 		AtomicInteger results = new AtomicInteger();
-		ItemSource<String> items = () -> {
+		ItemSource<String> source = () -> {
 			throw new IllegalStateException("prepare failed");
 		};
 		Refresher<String> refresher = Refresher.<String>builder()
-						.items(items)
+						.source(source)
 						.onResult(result -> results.incrementAndGet())
 						.onException(exceptions::add)
 						.build();
@@ -193,7 +193,7 @@ public final class DefaultRefresherTest {
 		assertFalse(refresher.active().is());
 		//rethrown by default, as an exception from the supplier is
 		Refresher<String> rethrowing = Refresher.<String>builder()
-						.items(items)
+						.source(source)
 						.build();
 		rethrowing.async().set(false);
 		assertThrows(IllegalStateException.class, rethrowing::refresh);

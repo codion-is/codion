@@ -109,7 +109,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		DefaultConfig configuration = new DefaultConfig(config);
 		this.queryModel = queryModel(editModel, configuration.conditions);
 		this.filterModel = requireNonNull(filterModel)
-						.items(this::prepare)
+						.source(this::prepare)
 						.filters(configuration.filters)
 						.build();
 		bindEvents();

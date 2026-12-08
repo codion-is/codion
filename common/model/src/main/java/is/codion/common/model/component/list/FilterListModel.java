@@ -88,11 +88,11 @@ public interface FilterListModel<T> extends FilterModel<T> {
 
 			/**
 			 * @param <T> the item type
-			 * @param items the item source, prepared where the refresh is asked for and then fetched
+			 * @param source the item source, prepared where the refresh is asked for and then fetched
 			 * @return a new {@link Builder} instance
 			 * @see ItemSource
 			 */
-			<T> Builder<T, ?> items(ItemSource<T> items);
+			<T> Builder<T, ?> source(ItemSource<T> source);
 		}
 
 		/**

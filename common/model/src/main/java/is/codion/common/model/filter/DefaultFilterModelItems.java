@@ -87,7 +87,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		this.listeners = new ArrayList<>(builder.listeners);
 		//the refresher feeds these items, hence built here rather than handed in
 		this.refresher = Refresher.<R>builder()
-						.items(builder.itemSource)
+						.source(builder.source)
 						.onResult(this::set)
 						.onException(builder.onRefreshException)
 						.build();
@@ -819,7 +819,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		private final Collection<ItemsListener> listeners = new ArrayList<>(1);
 		private final Sort<T> sort;
 
-		private @Nullable ItemSource<T> itemSource;
+		private @Nullable ItemSource<T> source;
 		private @Nullable Consumer<Exception> onRefreshException;
 		private IncludePredicate<T> included = new DefaultIncludePredicate<>();
 		private Predicate<? super T> validator = new ValidPredicate<>();
@@ -833,12 +833,12 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		public Builder<T> items(Supplier<Collection<T>> items) {
 			requireNonNull(items);
 			//nothing to prepare, the supplier is the fetch
-			return items(() -> items);
+			return source(() -> items);
 		}
 
 		@Override
-		public Builder<T> items(ItemSource<T> items) {
-			this.itemSource = requireNonNull(items);
+		public Builder<T> source(ItemSource<T> source) {
+			this.source = requireNonNull(source);
 			return this;
 		}
 

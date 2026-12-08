@@ -282,20 +282,21 @@ public interface FilterModel<T> {
 			}
 
 			/**
-			 * Specifies the items supplier for the {@link Refresher} driving {@link Items#refresh()}.
-			 * Without one, refreshing does nothing.
+			 * Specifies the items supplier for the {@link Refresher} driving {@link Items#refresh()},
+			 * replacing any {@link #source(ItemSource) item source}. Without either, refreshing does nothing.
 			 * @param items supplies the items during refresh, in one step, see {@link Refresher.Builder#items(Supplier)}
 			 * @return this builder
 			 */
 			Builder<T> items(Supplier<Collection<T>> items);
 
 			/**
-			 * Specifies the items supplier for the {@link Refresher} driving {@link Items#refresh()}, in two steps.
-			 * @param items the source of the items, prepared and fetched during refresh
+			 * Specifies the item source for the {@link Refresher} driving {@link Items#refresh()}, in two steps,
+			 * replacing any {@link #items(Supplier) items supplier}.
+			 * @param source the source of the items, prepared and fetched during refresh
 			 * @return this builder
 			 * @see ItemSource
 			 */
-			Builder<T> items(ItemSource<T> items);
+			Builder<T> source(ItemSource<T> source);
 
 			/**
 			 * By default, exceptions during refresh are rethrown,
@@ -655,13 +656,15 @@ public interface FilterModel<T> {
 			/**
 			 * Specifies the items in one step: the supplier is called on a background thread when refreshing asynchronously,
 			 * and what it reads it reads then. A fetch to be based on things as they were when the refresh was asked for
-			 * is given as an {@link ItemSource}, which reads them when prepared, see {@link #items(ItemSource)}.
+			 * is given as an {@link ItemSource}, which reads them when prepared, see {@link #source(ItemSource)}.
+			 * Replaces any item source.
 			 * @param items supplies the items during refresh, null for a {@link Refresher} which does nothing
 			 * @return this builder instance
 			 */
 			Builder<T> items(@Nullable Supplier<Collection<T>> items);
 
 			/**
+			 * Specifies the items in two steps, replacing any {@link #items(Supplier) items supplier}.
 			 * <p>The source is prepared by each refresh, on the thread refreshing, see {@link ItemSource}. The supplier it returns
 			 * is called on a background thread when refreshing asynchronously, one call at a time, see
 			 * {@link Refresher#refresh()}. A refresh superseded by another one has its result discarded, but it is not
@@ -671,10 +674,10 @@ public interface FilterModel<T> {
 			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh. Give the
 			 * refresher a {@link Refresher#delay()} where a superseded refresh should not start in the first place.
 			 * <p>An exception from preparing is handled as one from the supplier, see {@link #onException(Consumer)}.
-			 * @param items the source of the items, null for a {@link Refresher} which does nothing
+			 * @param source the source of the items, null for a {@link Refresher} which does nothing
 			 * @return this builder instance
 			 */
-			Builder<T> items(@Nullable ItemSource<T> items);
+			Builder<T> source(@Nullable ItemSource<T> source);
 
 			/**
 			 * @param onResult called with the result on each successful refresh, typically to replace the model items

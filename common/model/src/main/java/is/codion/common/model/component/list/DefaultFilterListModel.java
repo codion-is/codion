@@ -48,8 +48,8 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 		Items.Builder<T> itemsBuilder = Items.builder()
 						.selection(selectionFactory)
 						.sort(sort);
-		if (builder.itemSource != null) {
-			itemsBuilder.items(builder.itemSource);
+		if (builder.source != null) {
+			itemsBuilder.source(builder.source);
 		}
 		if (builder.onRefreshException != null) {
 			itemsBuilder.onRefreshException(builder.onRefreshException);
@@ -163,8 +163,8 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 		}
 
 		@Override
-		public <T> Builder<T, ?> items(ItemSource<T> items) {
-			return new DefaultBuilder<>(items);
+		public <T> Builder<T, ?> source(ItemSource<T> source) {
+			return new DefaultBuilder<>(source);
 		}
 	}
 
@@ -176,8 +176,8 @@ final class DefaultFilterListModel<T> implements FilterListModel<T> {
 			super(items);
 		}
 
-		private DefaultBuilder(ItemSource<T> itemSource) {
-			super(itemSource);
+		private DefaultBuilder(ItemSource<T> source) {
+			super(source);
 		}
 	}
 }

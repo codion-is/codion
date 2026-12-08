@@ -118,8 +118,8 @@ final class DefaultSwingFilterListModel<T> extends AbstractListModel<T> implemen
 		}
 
 		@Override
-		public <T> Builder<T> items(ItemSource<T> items) {
-			return new DefaultBuilder<>(items);
+		public <T> Builder<T> source(ItemSource<T> source) {
+			return new DefaultBuilder<>(source);
 		}
 	}
 

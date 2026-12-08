@@ -67,7 +67,7 @@ public interface SwingFilterListModel<T> extends FilterListModel<T>, ListModel<T
 			<T> Builder<T> items(Supplier<Collection<T>> items);
 
 			@Override
-			<T> Builder<T> items(ItemSource<T> items);
+			<T> Builder<T> source(ItemSource<T> source);
 		}
 
 		@Override

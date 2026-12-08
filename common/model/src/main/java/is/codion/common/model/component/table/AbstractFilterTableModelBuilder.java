@@ -60,7 +60,7 @@ public abstract class AbstractFilterTableModelBuilder<R, C, B extends FilterTabl
 	final List<Consumer<Integer>> indexSelectedListeners = new ArrayList<>();
 	final List<Consumer<List<Integer>>> indexesSelectedListeners = new ArrayList<>();
 
-	@Nullable ItemSource<R> itemSource;
+	@Nullable ItemSource<R> source;
 	Predicate<? super R> validator = DEFAULT_VALID_PREDICATE;
 	@Nullable Consumer<TableConditions.Builder<C>> filters;
 	@Nullable Consumer<Exception> onRefreshException;
@@ -88,12 +88,12 @@ public abstract class AbstractFilterTableModelBuilder<R, C, B extends FilterTabl
 	@Override
 	public final B items(Supplier<Collection<R>> items) {
 		requireNonNull(items);
-		return items(() -> items);
+		return source(() -> items);
 	}
 
 	@Override
-	public final B items(ItemSource<R> items) {
-		this.itemSource = requireNonNull(items);
+	public final B source(ItemSource<R> source) {
+		this.source = requireNonNull(source);
 		return self();
 	}
 

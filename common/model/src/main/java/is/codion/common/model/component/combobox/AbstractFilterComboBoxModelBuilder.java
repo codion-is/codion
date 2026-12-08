@@ -42,7 +42,7 @@ public abstract class AbstractFilterComboBoxModelBuilder<T, B extends FilterComb
 				implements FilterComboBoxModel.Builder<T, B> {
 
 	final @Nullable Collection<? extends T> items;
-	final @Nullable ItemSource<T> itemSource;
+	final @Nullable ItemSource<T> source;
 	final Collection<Consumer<? super @Nullable T>> onSelectedItem = new ArrayList<>(1);
 
 	Predicate<? super T> validator = new ValidPredicate<>();
@@ -60,15 +60,15 @@ public abstract class AbstractFilterComboBoxModelBuilder<T, B extends FilterComb
 	 */
 	protected AbstractFilterComboBoxModelBuilder(Collection<? extends T> items) {
 		this.items = requireNonNull(items);
-		this.itemSource = null;
+		this.source = null;
 	}
 
 	/**
-	 * @param itemSource the item source
+	 * @param source the item source
 	 */
-	protected AbstractFilterComboBoxModelBuilder(ItemSource<T> itemSource) {
+	protected AbstractFilterComboBoxModelBuilder(ItemSource<T> source) {
 		this.items = null;
-		this.itemSource = requireNonNull(itemSource);
+		this.source = requireNonNull(source);
 	}
 
 	@Override

@@ -69,7 +69,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	private final Signal<Collection<T>> resultSignal = Signal.signal();
 	private final Signal<Exception> exceptionSignal = Signal.signal();
 	private final State active = State.state();
-	private final @Nullable ItemSource<T> items;
+	private final @Nullable ItemSource<T> source;
 	private final State async;
 	private final Value<Integer> delay;
 	private final @Nullable Consumer<Collection<T>> onResult;
@@ -82,7 +82,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	private boolean fetching = false;
 
 	private DefaultRefresher(DefaultBuilder<T> builder) {
-		this.items = builder.itemSource;
+		this.source = builder.source;
 		this.async = State.state(FilterModel.ASYNC.getOrThrow());
 		this.delay = Value.builder()
 						.nonNull(0)
@@ -129,13 +129,13 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	}
 
 	private void doRefresh(@Nullable Consumer<Collection<T>> onResult) {
-		if (items == null) {
+		if (source == null) {
 			return;
 		}
 		Supplier<Collection<T>> fetch;
 		try {
 			//prepared here, on the thread refreshing, whichever way the fetch is then performed
-			fetch = requireNonNull(items.prepare());
+			fetch = requireNonNull(source.prepare());
 		}
 		catch (Exception e) {
 			//a refresh which could not be prepared has failed, as one which could not be fetched,
@@ -347,19 +347,19 @@ final class DefaultRefresher<T> implements Refresher<T> {
 
 	static final class DefaultBuilder<T> implements Builder<T> {
 
-		private @Nullable ItemSource<T> itemSource;
+		private @Nullable ItemSource<T> source;
 		private @Nullable Consumer<Collection<T>> onResult;
 		private @Nullable Consumer<Exception> onException;
 
 		@Override
 		public Builder<T> items(@Nullable Supplier<Collection<T>> items) {
-			this.itemSource = items == null ? null : () -> items;
+			this.source = items == null ? null : () -> items;
 			return this;
 		}
 
 		@Override
-		public Builder<T> items(@Nullable ItemSource<T> items) {
-			this.itemSource = items;
+		public Builder<T> source(@Nullable ItemSource<T> source) {
+			this.source = source;
 			return this;
 		}
 

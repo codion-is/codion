@@ -48,7 +48,7 @@ public abstract class AbstractFilterListModelBuilder<T, B extends FilterListMode
 				implements FilterListModel.Builder<T, B> {
 
 	final Collection<? extends T> items;
-	final @Nullable ItemSource<T> itemSource;
+	final @Nullable ItemSource<T> source;
 	final List<Runnable> selectionListeners = new ArrayList<>();
 	final List<Consumer<? super T>> itemSelectedListeners = new ArrayList<>();
 	final List<Consumer<List<T>>> itemsSelectedListeners = new ArrayList<>();
@@ -64,15 +64,15 @@ public abstract class AbstractFilterListModelBuilder<T, B extends FilterListMode
 	 */
 	protected AbstractFilterListModelBuilder(Collection<? extends T> items) {
 		this.items = requireNonNull(items);
-		this.itemSource = null;
+		this.source = null;
 	}
 
 	/**
-	 * @param itemSource the item source
+	 * @param source the item source
 	 */
-	protected AbstractFilterListModelBuilder(ItemSource<T> itemSource) {
+	protected AbstractFilterListModelBuilder(ItemSource<T> source) {
 		this.items = emptyList();
-		this.itemSource = requireNonNull(itemSource);
+		this.source = requireNonNull(source);
 	}
 
 	@Override

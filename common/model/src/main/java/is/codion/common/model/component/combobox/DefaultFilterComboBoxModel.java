@@ -111,8 +111,8 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 		}
 
 		@Override
-		public <T> Builder<T, ?> items(ItemSource<T> items) {
-			return new DefaultBuilder<>(items);
+		public <T> Builder<T, ?> source(ItemSource<T> source) {
+			return new DefaultBuilder<>(source);
 		}
 
 		@Override
@@ -209,7 +209,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				set(builder.items);
 			}
 			refresher = Refresher.<T>builder()
-							.items(builder.itemSource)
+							.source(builder.source)
 							.onResult(this::set)
 							.onException(builder.onRefreshException)
 							.build();

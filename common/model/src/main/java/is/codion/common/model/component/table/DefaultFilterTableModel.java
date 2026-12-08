@@ -84,8 +84,8 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 						.sort(sort)
 						.validator(builder.validator)
 						.included(new DefaultInclude<>(builder.columns, filters));
-		if (builder.itemSource != null) {
-			itemsBuilder.items(builder.itemSource);
+		if (builder.source != null) {
+			itemsBuilder.source(builder.source);
 		}
 		if (builder.onRefreshException != null) {
 			itemsBuilder.onRefreshException(builder.onRefreshException);
