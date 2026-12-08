@@ -57,12 +57,12 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	private final Value<Integer> limit = Value.nullable(LIMIT.get());
 	private final Value<Integer> referenceDepth = Value.nullable();
 	private final Map<ForeignKey, Value<Integer>> foreignKeyReferenceDepth = new HashMap<>();
-	private final Value<DataSource> dataSource;
+	private final Value<DataSource> source;
 
 	DefaultEntityQueryModel(EntityConditions conditions) {
 		// Always from EntityConditions.Builder
 		this.conditions = (DefaultEntityConditions) requireNonNull(conditions);
-		this.dataSource = Value.nonNull(new DefaultDataSource(conditions.connection()));
+		this.source = Value.nonNull(new DefaultDataSource(conditions.connection()));
 		this.entityDefinition = conditions.connection().entities().definition(conditions.entityType());
 		this.conditionEnabled = Value.nonNull(conditions.enabled());
 		this.orderBy = entityDefinition.orderBy()
@@ -140,8 +140,8 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	}
 
 	@Override
-	public Value<DataSource> dataSource() {
-		return dataSource;
+	public Value<DataSource> source() {
+		return source;
 	}
 
 	@Override
@@ -161,7 +161,7 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 		Condition having = conditions.having();
 		Supplier<List<Entity>> fetch = conditionRequired.is() && !conditionEnabled.getOrThrow().is() ?
 						Collections::emptyList :
-						requireNonNull(dataSource.getOrThrow().prepare(select(where, having)));
+						requireNonNull(source.getOrThrow().prepare(select(where, having)));
 
 		// Not under way unless prepared, the data source may throw
 		return new Query(conditions.prepared(where, having), fetch);

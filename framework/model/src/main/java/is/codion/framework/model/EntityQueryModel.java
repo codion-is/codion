@@ -44,10 +44,10 @@ import static is.codion.common.utilities.Configuration.integerValue;
  * is given that {@link Select} and returns the fetch, which a table model refreshing asynchronously performs
  * on a background thread. When the rows are delivered {@link EntityConditions#modified()} becomes relative
  * to the conditions of the {@link Select} they were fetched by.
- * <p>The default data source can be overridden by using {@link #dataSource()}.
+ * <p>The default data source can be overridden by using {@link #source()}.
  * {@snippet class = "is.codion.demos.chinook.javadoc.EntityQueryModelSnippets" region = "dataSource":
  * EntityConnection connection = tableModel.connection(); // @start region=dataSource
- * tableModel.query().dataSource().set(select ->
+ * tableModel.query().source().set(select ->
  *         () -> connection.select(Employee.LASTNAME.equalTo("Peacock"))); // @end}
  * @see EntityTableModel#query()
  */
@@ -97,7 +97,7 @@ public interface EntityQueryModel {
 	 * being fetched by accident, when no condition has been set, which is recommended for queries
 	 * with a large underlying dataset.
 	 * <p>When a condition is required and {@link #conditionEnabled()} is not active there is no query:
-	 * the result is empty and the {@link #dataSource() data source} is not asked, whichever one it is.
+	 * the result is empty and the {@link #source() data source} is not asked, whichever one it is.
 	 * A detail table model relies on this, being configured to require a condition when added to a master model,
 	 * and thereby empty while nothing is selected in the master, see {@link EntityModel.DetailModels}.
 	 * @return a {@link State} controlling whether this query model requires a query condition
@@ -156,7 +156,7 @@ public interface EntityQueryModel {
 	 * A {@link Value} controlling the data source. Use this to replace the default one.
 	 * @return the {@link Value} controlling the data source
 	 */
-	Value<DataSource> dataSource();
+	Value<DataSource> source();
 
 	/**
 	 * Provides the entities of a query, in two steps.

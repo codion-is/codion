@@ -4,6 +4,8 @@ Codion Change Log
 ## 0.18.98
 ### is.codion.common.model
 - Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, items(ItemSource) renamed source(), a Kotlin lambda being ambiguous between it and items(Supplier).
+### is.codion.framework.model
+- EntityQueryModel.dataSource() renamed source().
 
 ## 0.18.97
 ### is.codion.common.utilities

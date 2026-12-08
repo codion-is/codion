@@ -247,7 +247,7 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 		AtomicReference<CountDownLatch> proceed = new AtomicReference<>(new CountDownLatch(1));
 		SwingUtilities.invokeAndWait(() -> {
 			assertTrue(tableModel.items().refresher().async().is());
-			tableModel.query().dataSource().set(select -> {
+			tableModel.query().source().set(select -> {
 				steps.add("prepare, on the event thread: " + SwingUtilities.isEventDispatchThread());
 				CountDownLatch started = fetching.get();
 				CountDownLatch wait = proceed.get();
@@ -324,7 +324,7 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 		SwingUtilities.invokeAndWait(() -> {
 			// a refresh which fails is rethrown on the event thread by default
 			Thread.currentThread().setUncaughtExceptionHandler((thread, exception) -> uncaught.add(exception));
-			tableModel.query().dataSource().set(query -> {
+			tableModel.query().source().set(query -> {
 				if (prepareException.get() != null) {
 					throw prepareException.get();
 				}
@@ -445,7 +445,7 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 		};
 		SwingUtilities.invokeAndWait(() -> {
 			tableModel.items().refresher().delay().set(500);
-			tableModel.query().dataSource().set(query -> {
+			tableModel.query().source().set(query -> {
 				String name = nameCondition.operands().equal().get();
 				prepared.add(name);
 

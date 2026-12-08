@@ -33,7 +33,7 @@ final class EntityQueryModelSnippets {
 
   void dataSource(EntityTableModel<?, ?> tableModel) {
     EntityConnection connection = tableModel.connection(); // @start region=dataSource
-    tableModel.query().dataSource().set(select ->
+    tableModel.query().source().set(select ->
             () -> connection.select(Employee.LASTNAME.equalTo("Peacock"))); // @end
   }
 

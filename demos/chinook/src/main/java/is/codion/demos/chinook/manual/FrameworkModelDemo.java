@@ -317,7 +317,7 @@ public final class FrameworkModelDemo {
 		// tag::customQueryDataSource[]
 		SwingEntityModel customerModel = new SwingEntityModel(Customer.TYPE, connection);
 
-		customerModel.tableModel().query().dataSource().set(select -> {
+		customerModel.tableModel().query().source().set(select -> {
 			// Prepared on the thread refreshing, where anything the query is based on is read.
 			// A custom query with complex joins or database-specific features
 			Select custom = Select.where(customComplexCondition())

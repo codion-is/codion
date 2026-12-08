@@ -201,8 +201,8 @@ public final class DefaultEntityQueryModelTest {
 		assertFalse(conditions.modified().is());
 
 		// A query which fails is no longer under way, modified is relative to the one last delivered again
-		EntityQueryModel.DataSource dataSource = queryModel.dataSource().getOrThrow();
-		queryModel.dataSource().set(select -> () -> {
+		EntityQueryModel.DataSource dataSource = queryModel.source().getOrThrow();
+		queryModel.source().set(select -> () -> {
 			throw new IllegalStateException("fetch failed");
 		});
 		nameCondition.set().equalTo("JONES");
@@ -220,11 +220,11 @@ public final class DefaultEntityQueryModelTest {
 		assertFalse(conditions.modified().is());
 
 		// A query which can not be prepared is never under way, the one which is carries on
-		queryModel.dataSource().set(dataSource);
+		queryModel.source().set(dataSource);
 		nameCondition.set().equalTo("JONES");
 		query = queryModel.prepare();
 		assertFalse(conditions.modified().is());
-		queryModel.dataSource().set(select -> {
+		queryModel.source().set(select -> {
 			throw new IllegalStateException("prepare failed");
 		});
 		assertThrows(IllegalStateException.class, queryModel::prepare);
@@ -253,7 +253,7 @@ public final class DefaultEntityQueryModelTest {
 		AtomicReference<String> elsewhere = new AtomicReference<>("CLERK");
 		List<String> steps = new ArrayList<>();
 		Thread preparing = Thread.currentThread();
-		queryModel.dataSource().set(select -> {
+		queryModel.source().set(select -> {
 			// on the thread asking for the query, with the query as the model has it
 			steps.add("prepare " + (Thread.currentThread() == preparing));
 			assertEquals(conditions.where(), select.where());
@@ -299,7 +299,7 @@ public final class DefaultEntityQueryModelTest {
 		// could before the query was prepared ahead of it: the select it is given is built already,
 		// so the rows are those of the conditions as they were, one query behind
 		String[] job = {"CLERK"};
-		queryModel.dataSource().update(original -> select -> {
+		queryModel.source().update(original -> select -> {
 			conditions.additional().where().set(Employee.JOB.equalTo(job[0]));
 
 			return original.prepare(select);
@@ -314,7 +314,7 @@ public final class DefaultEntityQueryModelTest {
 		entities.forEach(entity -> assertEquals("CLERK", entity.get(Employee.JOB)));
 		assertTrue(conditions.modified().is());
 		// The condition set before the query is asked for is the one queried by
-		queryModel.dataSource().clear();
+		queryModel.source().clear();
 		conditions.additional().where().set(Employee.JOB.equalTo("MANAGER"));
 		entities = queryModel.query();
 		assertFalse(entities.isEmpty());
