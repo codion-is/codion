@@ -8,6 +8,7 @@ Codion Change Log
 - EntityConnection.select(Column), select(Column, Condition), select(Column, Select) and select(Column, Supplier) replaced by values(Column), values(Column, Condition), values(Values) and values(Supplier), Values added, specifying the WHERE and HAVING conditions, distinct(), nulls(), orderBy(), limit(), offset() and timeout(), where a Select carried options which did not apply. The values are now those of the column in the rows selecting the entities returns, the entity's GROUP BY kept, where it was replaced by the column's, so aggregate columns are supported, where they threw UnsupportedOperationException.
 ### is.codion.framework.model
 - EntityQueryModel.dataSource() renamed source().
+- AbstractEntityEditor bug fixed, a detail editor which a load finds empty no longer gets the persisted values, which could make the missing detail present, leaving the master modified as loaded.
 
 ## 0.18.97
 ### is.codion.common.utilities

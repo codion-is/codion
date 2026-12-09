@@ -1276,6 +1276,38 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void persistedDetailValueLeavesLoadedMasterUnmodified() {
+		CONNECTION.startTransaction();
+		try {
+			insertExtra(10, "ten");
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(extraEditor)
+							.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+							.present(extra -> extra.present(DepartmentExtra.DESCRIPTION))
+							.build());
+			EditorValue<String> description = extraEditor.value(DepartmentExtra.DESCRIPTION);
+			description.persist().set(true);
+			Entity ten = CONNECTION.selectSingle(Department.ID.equalTo(10));
+			departmentEditor.entity().set(ten);
+			assertEquals("ten", description.get());
+			// department 20 has no extra, the persisted description would make one present, an insert pending
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(20)));
+			assertNull(description.get());
+			assertFalse(extraEditor.entity().present().is());
+			assertFalse(departmentEditor.entity().modified().is());
+			// a new master, the persisted description carried over to its detail
+			departmentEditor.entity().set(ten);
+			departmentEditor.entity().defaults();
+			assertEquals("ten", description.get());
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void persistResultLeavesMovedOnDetailEditorAlone() throws EntityValidationException {
 		// the detail results of a master persist task replaced the details loaded for the master moved on to
 		CONNECTION.startTransaction();

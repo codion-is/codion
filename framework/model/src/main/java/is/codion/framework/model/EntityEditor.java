@@ -1120,6 +1120,8 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 
 		/**
 		 * <p>Returns a {@link State} controlling whether the last used value for this attribute should persist when defaults are set.
+		 * <p>A detail editor which a load finds empty gets the default values without the persisted ones, which would otherwise
+		 * make the missing detail present, leaving the master modified as loaded, see {@link EditorLink.Builder#clearEmpty(boolean)}.
 		 * <p>For the master foreign key of a detail editor registered via
 		 * {@link DetailEditors#add(EditorLink)} this state is framework-managed: it is held false and
 		 * locked for as long as the editor is registered.

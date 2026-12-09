@@ -852,8 +852,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			supersede();
 			detailsPending = false;
 			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false));
-			setEntity(defaultEntity());
+			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false, true));
+			setEntity(defaultEntity(true));
 			changed.accept(get());
 		}
 
@@ -1016,7 +1016,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			clearPendingDetails();
 		}
 
-		private <T> @Nullable T defaultValue(AttributeDefinition<T> attributeDefinition) {
+		private <T> @Nullable T persistedOrDefaultValue(AttributeDefinition<T> attributeDefinition) {
 			if (value(attributeDefinition.attribute()).persist().is()) {
 				if (attributeDefinition instanceof ForeignKeyDefinition) {
 					return (T) instance.entity((ForeignKey) attributeDefinition.attribute());
@@ -1025,6 +1025,10 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				return instance.get(attributeDefinition.attribute());
 			}
 
+			return defaultValue(attributeDefinition);
+		}
+
+		private <T> @Nullable T defaultValue(AttributeDefinition<T> attributeDefinition) {
 			return value(attributeDefinition.attribute()).defaultValue().getOrThrow().get();
 		}
 
@@ -1061,15 +1065,19 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		/**
 		 * Resets the entity to its defaults, as {@link #defaults()} does but without {@link #changing()}, the detail editors
 		 * reset silently, see {@link #notifyReset(boolean)}.
+		 * <p>A detail editor which a load finds empty gets the default values without the persisted ones, which carry
+		 * over to a new entity, not to the missing detail of an existing master, which they would make present, so that
+		 * loading the master would leave it modified.
 		 * @param notifyChanged true to notify {@link #changed()}, false for {@link #replaced()}
+		 * @param persisted true to include the persisted values, false for the default values only
 		 */
-		private void resetDefaults(boolean notifyChanged) {
+		private void resetDefaults(boolean notifyChanged, boolean persisted) {
 			movedOn();
 			supersede();
 			detailsPending = false;
 			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false));
-			setEntity(defaultEntity());
+			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false, persisted));
+			setEntity(defaultEntity(persisted));
 			notifyReset(notifyChanged);
 		}
 
@@ -1090,16 +1098,19 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		/**
-		 * Creates an entity holding the default values and the persisted ones, each persisted value which isn't null
-		 * applying its propagators, as if it had just been set, in the order of the attributes. A persisted null
+		 * Creates an entity holding the default values and, if requested, the persisted ones, each persisted value which
+		 * isn't null applying its propagators, as if it had just been set, in the order of the attributes. A persisted null
 		 * propagates nothing, the targets keeping their default values.
+		 * @param persisted true to include the persisted values
 		 * @return a new entity holding the default values
 		 */
-		private Entity defaultEntity() {
-			Entity defaultEntity = createEntity(this::defaultValue);
-			entityDefinition.attributes().get().stream()
-							.filter(attribute -> persisted(attribute) && defaultEntity.get(attribute) != null)
-							.forEach(attribute -> editorValue(attribute).propagate(defaultEntity));
+		private Entity defaultEntity(boolean persisted) {
+			Entity defaultEntity = createEntity(persisted ? this::persistedOrDefaultValue : this::defaultValue);
+			if (persisted) {
+				entityDefinition.attributes().get().stream()
+								.filter(attribute -> persisted(attribute) && defaultEntity.get(attribute) != null)
+								.forEach(attribute -> editorValue(attribute).propagate(defaultEntity));
+			}
 			//the derived values are defaults as well
 			defaultEntity.save();
 
@@ -1581,7 +1592,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				return () -> {
 					detail.forEach(Result::handle);
 					if (held.current()) {
-						AbstractEntityEditor.this.entity.resetDefaults(true);
+						AbstractEntityEditor.this.entity.resetDefaults(true, true);
 					}
 					persistEvents.afterDelete(entity);
 
@@ -1660,7 +1671,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				persistence.get().delete(entity, connection);
 				return () -> {
 					if (held.current()) {
-						AbstractEntityEditor.this.entity.resetDefaults(true);
+						AbstractEntityEditor.this.entity.resetDefaults(true, true);
 					}
 					persistEvents.afterDelete(entity);
 
@@ -2618,7 +2629,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 						editor.entity.resetCleared(!replace);
 					}
 					else {
-						editor.entity.resetDefaults(!replace);
+						editor.entity.resetDefaults(!replace, false);
 					}
 
 					return master;
