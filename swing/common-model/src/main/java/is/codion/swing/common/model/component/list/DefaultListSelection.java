@@ -30,6 +30,7 @@ import javax.swing.DefaultListSelectionModel;
 import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 import static is.codion.common.model.selection.MultiSelection.multiSelection;
 import static java.util.Collections.unmodifiableSet;
@@ -50,7 +51,9 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 	private final MultiSelection<R> selection;
 
 	private boolean endingGroup = false;
-	private boolean modeChanging = false;// true while the selection mode changes, the selection already allowed by the new mode
+	//true while DefaultListSelectionModel carries out a mode change or an addition via setSelectionInterval(), a change
+	//notified by the addition already, the selection already allowed by the new mode
+	private boolean delegating = false;
 
 	DefaultListSelection(IncludedItems<R> items) {
 		this.selection = multiSelection(requireNonNull(items), new ListStore());
@@ -139,26 +142,38 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 			}
 			//DefaultListSelectionModel narrows the selection to the mode itself, via setSelectionInterval(),
 			//changing nothing now that the selection is allowed, so changing() is not notified again
-			modeChanging = true;
+			delegating = true;
 			try {
 				super.setSelectionMode(selectionMode);
 			}
 			finally {
-				modeChanging = false;
+				delegating = false;
 			}
 			singleSelection.set(selectionMode == SINGLE_SELECTION);
 		}
 	}
 
+	//the methods below are called by a JTable or JList on every click and arrow key, notifying changing() only when the
+	//selected indexes are to change, a click on a selected row or moving the lead within the selection being no change
+
 	@Override
 	public void addSelectionInterval(int fromIndex, int toIndex) {
-		changing.run();
-		super.addSelectionInterval(fromIndex, toIndex);
+		if (addChanges(fromIndex, toIndex)) {
+			changing.run();
+		}
+		//in single selection, and in single interval selection apart from the selection, carried out via setSelectionInterval()
+		delegating = true;
+		try {
+			super.addSelectionInterval(fromIndex, toIndex);
+		}
+		finally {
+			delegating = false;
+		}
 	}
 
 	@Override
 	public void setSelectionInterval(int fromIndex, int toIndex) {
-		if (!modeChanging) {
+		if (!delegating && setChanges(fromIndex, toIndex)) {
 			changing.run();
 		}
 		super.setSelectionInterval(fromIndex, toIndex);
@@ -166,7 +181,9 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 
 	@Override
 	public void removeSelectionInterval(int fromIndex, int toIndex) {
-		changing.run();
+		if (removeChanges(fromIndex, toIndex)) {
+			changing.run();
+		}
 		super.removeSelectionInterval(fromIndex, toIndex);
 	}
 
@@ -174,13 +191,17 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 	public void setLeadSelectionIndex(int leadIndex) {
 		//shift+click and shift+arrow extension go through here (JTable.changeSelection with extend=true),
 		//changing the anchor-to-lead selection range, so it must fire the changing() veto point too
-		changing.run();
+		if (changes(copy -> copy.setLeadSelectionIndex(leadIndex))) {
+			changing.run();
+		}
 		super.setLeadSelectionIndex(leadIndex);
 	}
 
 	@Override
 	public void clearSelection() {
-		changing.run();
+		if (!isSelectionEmpty()) {
+			changing.run();
+		}
 		super.clearSelection();
 	}
 
@@ -225,6 +246,107 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 		}
 		for (int index = min; index <= max; index++) {
 			if (!isSelectedIndex(index)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Whether setSelectionInterval() changes the selected indexes, selecting the interval, its second index in single selection
+	private boolean setChanges(int fromIndex, int toIndex) {
+		if (fromIndex == -1 || toIndex == -1) {
+			return false;
+		}
+		int from = getSelectionMode() == SINGLE_SELECTION ? toIndex : fromIndex;
+		int min = Math.min(from, toIndex);
+		int max = Math.max(from, toIndex);
+
+		return getMinSelectionIndex() != min || getMaxSelectionIndex() != max || !allSelected(min, max);
+	}
+
+	// Whether addSelectionInterval() changes the selected indexes, setting the interval in single selection, and in single
+	// interval selection unless it touches the selection, adding it otherwise
+	private boolean addChanges(int fromIndex, int toIndex) {
+		if (fromIndex == -1 || toIndex == -1) {
+			return false;
+		}
+		int min = Math.min(fromIndex, toIndex);
+		int max = Math.max(fromIndex, toIndex);
+		if (getSelectionMode() == SINGLE_SELECTION || getSelectionMode() == SINGLE_INTERVAL_SELECTION
+						&& (isSelectionEmpty() || max < getMinSelectionIndex() - 1 || min > getMaxSelectionIndex() + 1)) {
+			return setChanges(fromIndex, toIndex);
+		}
+
+		return !allSelected(min, max);
+	}
+
+	// Whether removeSelectionInterval() changes the selected indexes, removing the interval, to the end of the selection in
+	// a mode allowing a single interval, where it would split it
+	private boolean removeChanges(int fromIndex, int toIndex) {
+		if (fromIndex == -1 || toIndex == -1 || isSelectionEmpty()) {
+			return false;
+		}
+		int min = Math.min(fromIndex, toIndex);
+		int max = Math.max(fromIndex, toIndex);
+		if (getSelectionMode() != MULTIPLE_INTERVAL_SELECTION && min > getMinSelectionIndex() && max < getMaxSelectionIndex()) {
+			max = getMaxSelectionIndex();
+		}
+		int to = Math.min(max, getMaxSelectionIndex());
+		for (int index = Math.max(min, getMinSelectionIndex()); index <= to; index++) {
+			if (isSelectedIndex(index)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	private boolean allSelected(int min, int max) {
+		if (isSelectionEmpty() || min < getMinSelectionIndex() || max > getMaxSelectionIndex()) {
+			return false;
+		}
+		for (int index = min; index <= max; index++) {
+			if (!isSelectedIndex(index)) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	// Whether the given call changes the selected indexes, tried on a copy, DefaultListSelectionModel deciding the outcome
+	// by mode, anchor and lead, for the calls whose outcome depends on the anchor
+	private boolean changes(Consumer<DefaultListSelectionModel> call) {
+		DefaultListSelectionModel copy = new DefaultListSelectionModel();
+		//the mode first, narrowing a selection only when there is one
+		copy.setSelectionMode(getSelectionMode());
+		int max = getMaxSelectionIndex();
+		for (int index = getMinSelectionIndex(); index >= 0 && index <= max; index++) {
+			if (isSelectedIndex(index)) {
+				int end = index;
+				while (end < max && isSelectedIndex(end + 1)) {
+					end++;
+				}
+				copy.addSelectionInterval(index, end);
+				index = end;
+			}
+		}
+		copy.setAnchorSelectionIndex(getAnchorSelectionIndex());
+		copy.moveLeadSelectionIndex(getLeadSelectionIndex());
+		call.accept(copy);
+
+		return !sameSelection(copy);
+	}
+
+	private boolean sameSelection(DefaultListSelectionModel other) {
+		int min = getMinSelectionIndex();
+		int max = getMaxSelectionIndex();
+		if (min != other.getMinSelectionIndex() || max != other.getMaxSelectionIndex()) {
+			return false;
+		}
+		for (int index = min; index >= 0 && index <= max; index++) {
+			if (isSelectedIndex(index) != other.isSelectedIndex(index)) {
 				return false;
 			}
 		}

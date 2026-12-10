@@ -23,6 +23,7 @@ import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JTable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -389,6 +390,120 @@ public class FilterListSelectionTest {
 		testModel.items().restore(asList("B", "C"));
 		assertEquals(asList("B", "C"), testModel.items().get());
 		assertEquals(5, changingCounter.get());
+	}
+
+	@Test
+	void changingOnlyForChanges() {
+		// the ListSelectionModel methods a JTable or JList calls on every click and arrow key, notifying changing()
+		// only when the selected indexes are to change, a lead moving within the selection being no change
+		AtomicInteger changing = new AtomicInteger();
+		testModel.changing().addListener(changing::incrementAndGet);
+		testModel.clearSelection();
+		testModel.removeSelectionInterval(0, 2);
+		assertEquals(0, changing.get());
+
+		testModel.setSelectionInterval(1, 1);
+		assertEquals(1, changing.get());
+		testModel.setSelectionInterval(1, 1);
+		testModel.addSelectionInterval(1, 1);
+		testModel.setLeadSelectionIndex(1);
+		testModel.removeSelectionInterval(0, 0);
+		assertEquals(1, changing.get());
+
+		testModel.addSelectionInterval(0, 1);
+		assertEquals(2, changing.get());
+		testModel.removeSelectionInterval(2, 2);
+		testModel.addSelectionInterval(0, 0);
+		testModel.setSelectionInterval(0, 1);
+		assertEquals(2, changing.get());
+
+		// the anchor at the selected 0, extending to 2 selects it
+		testModel.setLeadSelectionIndex(2);
+		assertEquals(asList(0, 1, 2), testModel.indexes().get());
+		assertEquals(3, changing.get());
+		// the anchor at the unselected 2, extending to 1 deselects it
+		testModel.removeSelectionInterval(2, 2);
+		assertEquals(4, changing.get());
+		testModel.setLeadSelectionIndex(1);
+		assertEquals(singletonList(0), testModel.indexes().get());
+		assertEquals(5, changing.get());
+
+		testModel.clearSelection();
+		assertEquals(6, changing.get());
+		testModel.clearSelection();
+		assertEquals(6, changing.get());
+
+		testModel.singleSelection().set(true);
+		testModel.setSelectionInterval(0, 2);
+		assertEquals(singletonList(2), testModel.indexes().get());
+		assertEquals(7, changing.get());
+		testModel.setSelectionInterval(1, 2);
+		testModel.addSelectionInterval(0, 2);
+		testModel.removeSelectionInterval(0, 1);
+		assertEquals(7, changing.get());
+		// an addition, which DefaultListSelectionModel carries out via setSelectionInterval(), notified once
+		testModel.addSelectionInterval(1, 1);
+		assertEquals(singletonList(1), testModel.indexes().get());
+		assertEquals(8, changing.get());
+
+		// a single interval, an addition next to it extending it, one apart replacing it, a removal within it to its end
+		testModel.singleSelection().set(false);
+		testModel.setSelectionMode(SINGLE_INTERVAL_SELECTION);
+		assertEquals(SINGLE_INTERVAL_SELECTION, testModel.getSelectionMode());
+		testModel.setSelectionInterval(0, 1);
+		assertEquals(9, changing.get());
+		testModel.addSelectionInterval(0, 1);
+		testModel.removeSelectionInterval(2, 2);
+		assertEquals(9, changing.get());
+		testModel.addSelectionInterval(2, 2);
+		assertEquals(asList(0, 1, 2), testModel.indexes().get());
+		assertEquals(10, changing.get());
+		testModel.removeSelectionInterval(1, 1);
+		assertEquals(singletonList(0), testModel.indexes().get());
+		assertEquals(11, changing.get());
+		testModel.addSelectionInterval(2, 2);
+		assertEquals(singletonList(2), testModel.indexes().get());
+		assertEquals(12, changing.get());
+	}
+
+	@Test
+	void changingOnlyForChangesWithJTable() {
+		SwingFilterTableModel<String, Integer> tableModel = SwingFilterTableModel.builder()
+						.columns(new TableColumns<String, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return asList(0, 1);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return String.class;
+							}
+
+							@Override
+							public Object value(String row, Integer identifier) {
+								return row;
+							}
+						})
+						.items(() -> asList("A", "B", "C"))
+						.refresh(true)
+						.build();
+		JTable table = new JTable(tableModel);
+		table.setSelectionModel(tableModel.selection());
+		AtomicInteger changing = new AtomicInteger();
+		tableModel.selection().changing().addListener(changing::incrementAndGet);
+		table.changeSelection(1, 0, false, false);
+		assertEquals(1, changing.get());
+		// a click on the selected row, on another cell of it, and shift+click back to it
+		table.changeSelection(1, 0, false, false);
+		table.changeSelection(1, 1, false, false);
+		table.changeSelection(1, 0, false, true);
+		assertEquals(singletonList(1), tableModel.selection().indexes().get());
+		assertEquals(1, changing.get());
+		// shift+click on another row
+		table.changeSelection(2, 0, false, true);
+		assertEquals(asList(1, 2), tableModel.selection().indexes().get());
+		assertEquals(2, changing.get());
 	}
 
 	@Test

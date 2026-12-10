@@ -7,6 +7,8 @@ Codion Change Log
 - FilterModel.Items.filter() bug fixed, the rows removed or added and the rows updated are now reported, where a change of all rows was, which a JTable answered by clearing the selection before it was restored, notifying the selection listeners twice, an entity table model resetting its editor, losing an edit in progress, and refreshing its details twice. IncludedItems.ItemsListener.changed() removed.
 - FilterModel.Items.clear() bug fixed, the selection is now cleared with the items, where the common selection, with no view removing the indexes deleted, was left holding them.
 - FilterModel.Items.set() bug fixed, the items are now validated before the current ones are cleared, where an invalid item left the model empty.
+### is.codion.swing.common.model
+- FilterListSelection bug fixed, changing() is now notified only when the selected indexes are to change, and once, where a click on a selected row, moving across its cells and clearing an empty selection notified it, and an addition in single selection notified it twice.
 ### is.codion.framework.db
 - EntityConnection.select(Column), select(Column, Condition), select(Column, Select) and select(Column, Supplier) replaced by values(Column), values(Column, Condition), values(Values) and values(Supplier), Values added, specifying the WHERE and HAVING conditions, distinct(), nulls(), orderBy(), limit(), offset() and timeout(), where a Select carried options which did not apply. The values are now those of the column in the rows selecting the entities returns, the entity's GROUP BY kept, where it was replaced by the column's, so aggregate columns are supported, where they threw UnsupportedOperationException.
 ### is.codion.framework.model
