@@ -78,6 +78,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.ChangeEvent;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableColumn;
@@ -104,6 +105,7 @@ import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EventObject;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -418,6 +420,9 @@ public final class FilterTable<R, C> extends JTable {
 
 	private @Nullable TableConditionPanel<C> filterPanel;
 	private @Nullable JTextField searchField;
+	//the row being edited, JTable keeping an edit by its index, see cancelMovedEdit()
+	private @Nullable R edited;
+	private boolean stoppingEdit = false;
 	private @Nullable JPanel columnHeader;
 
 	private FilterTable(DefaultBuilder<R, C> builder) {
@@ -473,6 +478,8 @@ public final class FilterTable<R, C> extends JTable {
 		filters().view().set(builder.filterView);
 		bindEvents(builder);
 		addPropertyChangeListener(TABLE_CELL_EDITOR, new ResizeRowToFitEditor(builder.resizeRowToFitEditor));
+		//once a change of the rows has completed, the events along the way showing the rows part way
+		tableModel.items().included().addListener(this::cancelMovedEdit);
 		if (builder.rowSelection != null) {
 			setRowSelectionAllowed(builder.rowSelection);
 		}
@@ -585,6 +592,34 @@ public final class FilterTable<R, C> extends JTable {
 		return super.isCellEditable(row, column) &&
 						cellEditable.test(model().items().included().get(row),
 										columns().columnAt(column).identifier());
+	}
+
+	@Override
+	public boolean editCellAt(int row, int column, @Nullable EventObject event) {
+		boolean editing = super.editCellAt(row, column, event);
+		if (editing) {
+			edited = tableModel.items().included().get(row);
+		}
+
+		return editing;
+	}
+
+	@Override
+	public void removeEditor() {
+		edited = null;
+		super.removeEditor();
+	}
+
+	@Override
+	public void editingStopped(@Nullable ChangeEvent event) {
+		//the value set in the row being edited, the changes that causes not cancelling anything
+		stoppingEdit = true;
+		try {
+			super.editingStopped(event);
+		}
+		finally {
+			stoppingEdit = false;
+		}
 	}
 
 	@Override
@@ -2371,6 +2406,26 @@ public final class FilterTable<R, C> extends JTable {
 
 			return selection.present().is() &&
 							selection.count() != tableModel.items().included().size();
+		}
+	}
+
+	/**
+	 * Cancels an edit in progress once a change of the rows has left another row at its index, or none, since JTable
+	 * keeps an edit by its index and would set the value in whichever row is there.
+	 */
+	private void cancelMovedEdit() {
+		R row = edited;
+		if (row != null && !stoppingEdit && isEditing()) {
+			int editingRow = getEditingRow();
+			if (editingRow >= tableModel.getRowCount() || !tableModel.items().included().get(editingRow).equals(row)) {
+				TableCellEditor cellEditor = getCellEditor();
+				if (cellEditor != null) {
+					cellEditor.cancelCellEditing();
+				}
+				if (isEditing()) {
+					removeEditor();
+				}
+			}
 		}
 	}
 

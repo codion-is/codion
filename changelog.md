@@ -16,6 +16,8 @@ Codion Change Log
 - FilterListSelection bug fixed, under single selection only the highest of the indexes given is now selected, as by the common selection, where the last one added was, depending on what was selected before, and a restore no longer notifies changing().
 - SwingFilterListModel bug fixed, items updated are now reported as contents changed, where they were reported as removed and added again, a JList deselecting them, and the size not matching the events in between.
 - FilterListSelection bug fixed, setSelectionMode(SINGLE_INTERVAL_SELECTION) under single selection now sets that mode, where it ended in MULTIPLE_INTERVAL_SELECTION.
+### is.codion.swing.common.ui
+- FilterTable bug fixed, an edit in progress is now cancelled once a change of the rows leaves another row at its index, or none, where the value was set in whichever row was there, an entity table updating the wrong entity.
 ### is.codion.framework.db
 - EntityConnection.select(Column), select(Column, Condition), select(Column, Select) and select(Column, Supplier) replaced by values(Column), values(Column, Condition), values(Values) and values(Supplier), Values added, specifying the WHERE and HAVING conditions, distinct(), nulls(), orderBy(), limit(), offset() and timeout(), where a Select carried options which did not apply. The values are now those of the column in the rows selecting the entities returns, the entity's GROUP BY kept, where it was replaced by the column's, so aggregate columns are supported, where they threw UnsupportedOperationException.
 ### is.codion.framework.model

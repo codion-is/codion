@@ -62,6 +62,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
@@ -1151,6 +1152,108 @@ public class FilterTableTest {
 		asList(component.getKeyListeners()).forEach(listener -> listener.keyPressed(event));
 
 		return event.isConsumed();
+	}
+
+	@Test
+	void editCancelledWhenItsRowMoves() {
+		// the rows changed under an edit in progress, the edit of b, at index 1, cancelled when another row or none is
+		// left at the index, where it was set in whichever row was there
+		List<String> cancelled = asList("a", "b", "c", "d", "e");
+		assertEquals(cancelled, editDuringChange(model -> model.items().included().predicate().set(row -> !row.name.equals("a"))));
+		assertEquals(cancelled, editDuringChange(model -> model.items().included().predicate().set(row -> !row.name.equals("b"))));
+		assertEquals(cancelled, editDuringChange(model -> model.sort().descending(0)));
+		assertEquals(asList("a", "b", "c", "d", "e", "z"), editDuringChange(model -> model.items().included().add(0, new EditedRow(5, "z"))));
+		assertEquals(cancelled, editDuringChange(model -> model.items().set(refreshed(model, true))));
+		// b left at its index, the edit carrying on
+		List<String> edited = asList("a", "EDITED", "c", "d", "e");
+		assertEquals(edited, editDuringChange(model -> model.items().included().predicate().set(row -> !row.name.equals("e"))));
+		assertEquals(edited, editDuringChange(model -> model.items().set(refreshed(model, false))));
+	}
+
+	// new instances, equal by id
+	private static List<EditedRow> refreshed(SwingFilterTableModel<EditedRow, Integer> model, boolean reversed) {
+		List<EditedRow> refreshed = model.items().get().stream()
+						.map(row -> new EditedRow(row.id, row.name))
+						.collect(toList());
+		if (reversed) {
+			reverse(refreshed);
+		}
+
+		return refreshed;
+	}
+
+	private static List<String> editDuringChange(Consumer<SwingFilterTableModel<EditedRow, Integer>> change) {
+		List<EditedRow> rows = asList(new EditedRow(0, "a"), new EditedRow(1, "b"), new EditedRow(2, "c"),
+						new EditedRow(3, "d"), new EditedRow(4, "e"));
+		SwingFilterTableModel<EditedRow, Integer> model = SwingFilterTableModel.builder()
+						.columns(new TableColumns<EditedRow, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return singletonList(0);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return String.class;
+							}
+
+							@Override
+							public Object value(EditedRow row, Integer identifier) {
+								return row.name;
+							}
+						})
+						.items(() -> rows)
+						.rowEditor(tableModel -> new SwingFilterTableModel.RowEditor<EditedRow, Integer>() {
+							@Override
+							public boolean editable(EditedRow row, Integer identifier) {
+								return true;
+							}
+
+							@Override
+							public void set(Object value, int rowIndex, EditedRow row, Integer identifier) {
+								row.name = (String) value;
+							}
+						})
+						.refresh(true)
+						.build();
+		FilterTable<EditedRow, Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		table.editCellAt(1, 0);
+		((FilterTableCellEditor<?, String>) table.getCellEditor()).componentValue().set("EDITED");
+
+		change.accept(model);
+
+		if (table.isEditing()) {
+			assertEquals(1, model.items().included().get(table.getEditingRow()).id);
+			assertTrue(table.getCellEditor().stopCellEditing());
+		}
+
+		return model.items().get().stream()
+						.sorted(Comparator.comparing(row -> row.id))
+						.map(row -> row.name)
+						.collect(toList());
+	}
+
+	private static final class EditedRow {
+
+		private final int id;
+		private String name;
+
+		private EditedRow(int id, String name) {
+			this.id = id;
+			this.name = name;
+		}
+
+		@Override
+		public boolean equals(Object object) {
+			return object instanceof EditedRow && ((EditedRow) object).id == id;
+		}
+
+		@Override
+		public int hashCode() {
+			return id;
+		}
 	}
 
 	private static boolean tableModelContainsAll(List<TestRow> rows, boolean includeExcluded,
