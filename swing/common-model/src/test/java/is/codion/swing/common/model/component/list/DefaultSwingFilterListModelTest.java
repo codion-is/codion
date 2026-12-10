@@ -80,7 +80,7 @@ final class DefaultSwingFilterListModelTest {
 		SwingFilterListModel<String> model = SwingFilterListModel.builder()
 						.items(items).build();
 
-		TestListDataListener listener = new TestListDataListener();
+		TestListDataListener listener = new TestListDataListener(model);
 		model.addListDataListener(listener);
 
 		// Add item
@@ -92,40 +92,91 @@ final class DefaultSwingFilterListModelTest {
 		model.items().remove(TWO);
 		assertEquals(1, listener.intervalRemovedCount);
 
-		// Update/replace item
+		// Update/replace item, the contents changed, no row removed or added
 		model.items().replace(ONE, "ONE_UPDATED");
-		assertEquals(2, listener.intervalRemovedCount);
-		assertEquals(2, listener.intervalAddedCount);
+		assertEquals(1, listener.intervalRemovedCount);
+		assertEquals(1, listener.intervalAddedCount);
+		assertEquals(1, listener.contentsChangedCount);
+		assertEquals(0, listener.lastChangedIndex0);
+		assertEquals(0, listener.lastChangedIndex1);
 
 		// Clear all
 		model.items().clear();
-		assertTrue(listener.intervalRemovedCount > 2); // Should fire remove events
+		assertEquals(2, listener.intervalRemovedCount);
 
 		// Add new items after clear
 		model.items().add(asList("New1", "New2"));
 		assertEquals(2, model.getSize()); // 2 new items
+
+		// the rows the events add up to agree with getSize() at every event
+		assertEquals(model.getSize(), listener.size);
+		assertTrue(listener.disagreements.isEmpty(), listener.disagreements.toString());
+	}
+
+	@Test
+	void sortListDataEvents() {
+		SwingFilterListModel<String> model = SwingFilterListModel.builder()
+						.items(asList(ONE, TWO, THREE))
+						.comparator(Text.collator())
+						.build();
+		TestListDataListener listener = new TestListDataListener(model);
+		model.addListDataListener(listener);
+
+		// all the rows changed in place
+		model.sort().descending();
+		assertEquals(0, listener.intervalRemovedCount);
+		assertEquals(0, listener.intervalAddedCount);
+		assertEquals(1, listener.contentsChangedCount);
+		assertEquals(0, listener.lastChangedIndex0);
+		assertEquals(2, listener.lastChangedIndex1);
+		assertTrue(listener.disagreements.isEmpty(), listener.disagreements.toString());
 	}
 
 	private static class TestListDataListener implements ListDataListener {
+
+		private final SwingFilterListModel<String> model;
+		private final List<String> disagreements = new ArrayList<>();
+
 		int intervalAddedCount = 0;
 		int intervalRemovedCount = 0;
 		int contentsChangedCount = 0;
 		int lastAddedIndex = -1;
+		int lastChangedIndex0 = -1;
+		int lastChangedIndex1 = -1;
+		int size;
+
+		private TestListDataListener(SwingFilterListModel<String> model) {
+			this.model = model;
+			this.size = model.getSize();
+		}
 
 		@Override
 		public void intervalAdded(ListDataEvent e) {
 			intervalAddedCount++;
 			lastAddedIndex = e.getIndex0();
+			size += e.getIndex1() - e.getIndex0() + 1;
+			check(e);
 		}
 
 		@Override
 		public void intervalRemoved(ListDataEvent e) {
 			intervalRemovedCount++;
+			size -= e.getIndex1() - e.getIndex0() + 1;
+			check(e);
 		}
 
 		@Override
 		public void contentsChanged(ListDataEvent e) {
 			contentsChangedCount++;
+			lastChangedIndex0 = e.getIndex0();
+			lastChangedIndex1 = e.getIndex1();
+			check(e);
+		}
+
+		private void check(ListDataEvent e) {
+			if (size != model.getSize()) {
+				disagreements.add(e + ": " + size + " rows, getSize() " + model.getSize());
+			}
 		}
 	}
 }

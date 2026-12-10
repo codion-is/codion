@@ -83,8 +83,8 @@ final class DefaultSwingFilterListModel<T> extends AbstractListModel<T> implemen
 
 		@Override
 		public void updated(int firstIndex, int lastIndex) {
-			fireIntervalRemoved(this, firstIndex, lastIndex);
-			fireIntervalAdded(this, firstIndex, lastIndex);
+			//the rows changed in place, where removed and added would have a JList deselect them
+			fireContentsChanged(this, firstIndex, lastIndex);
 		}
 
 		@Override
