@@ -188,8 +188,16 @@ final class DefaultFilterTableSort<R, C> implements FilterTableSort<R, C> {
 			sortingChanged.accept(sorted());
 		}
 
-		private boolean removeSortOrder(C identifier) {
-			return columnSortOrders.removeIf(columnSortOrder -> columnSortOrder.identifier().equals(identifier));
+		private void removeSortOrder(C identifier) {
+			if (columnSortOrders.removeIf(columnSortOrder -> columnSortOrder.identifier().equals(identifier))) {
+				//the priority being the position, the ones after the column removed moving up
+				for (int i = 0; i < columnSortOrders.size(); i++) {
+					ColumnSortOrder<C> columnSortOrder = columnSortOrders.get(i);
+					if (columnSortOrder.priority() != i) {
+						columnSortOrders.set(i, new DefaultColumnSortOrder<>(columnSortOrder.identifier(), columnSortOrder.sortOrder(), i));
+					}
+				}
+			}
 		}
 	}
 

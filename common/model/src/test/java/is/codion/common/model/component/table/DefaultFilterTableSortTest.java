@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static java.util.Arrays.asList;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -59,6 +60,39 @@ public class DefaultFilterTableSortTest {
 			}
 		}
 	});
+
+	@Test
+	void priorities() {
+		// the priority is the position among the columns sorted, a column added again or removed moving the others up
+		model.order(0).set(SortOrder.ASCENDING);
+		model.order(1).add(SortOrder.ASCENDING);
+		model.order(2).add(SortOrder.ASCENDING);
+		assertEquals(asList(0, 1, 2), sortPriorities());
+		assertEquals(asList(0, 1, 2), sortIdentifiers());
+
+		model.order(0).add(SortOrder.DESCENDING);
+		assertEquals(asList(1, 2, 0), sortIdentifiers());
+		assertEquals(asList(0, 1, 2), sortPriorities());
+		assertEquals(2, model.columns().get(0).priority());
+
+		model.order(1).add(SortOrder.UNSORTED);
+		assertEquals(asList(2, 0), sortIdentifiers());
+		assertEquals(asList(0, 1), sortPriorities());
+		assertEquals(0, model.columns().get(2).priority());
+		assertEquals(-1, model.columns().get(1).priority());
+	}
+
+	private List<Integer> sortPriorities() {
+		return model.columns().get().stream()
+						.map(FilterTableSort.ColumnSortOrder::priority)
+						.collect(toList());
+	}
+
+	private List<Integer> sortIdentifiers() {
+		return model.columns().get().stream()
+						.map(FilterTableSort.ColumnSortOrder::identifier)
+						.collect(toList());
+	}
 
 	@Test
 	void setSortOrder() {
