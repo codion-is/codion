@@ -88,8 +88,8 @@ public interface FilterModel<T> {
 	/**
 	 * Manages the items in {@link FilterModel}.
 	 * <p>The items keep the order in which they were set, added and inserted, which filtering and sorting leave
-	 * as is: items included again by a filter take their place in it, and the included items return to it
-	 * once sorting is no longer enabled.
+	 * as is: items included again by a filter take their place in it, items equal by the sort are in it, and the
+	 * included items return to it once sorting is no longer enabled.
 	 * <p>Equal items are allowed. The methods taking an item act on every equal occurrence of it, removing or
 	 * replacing them all, the index based ones of {@link IncludedItems} on the one at the index.
 	 * @param <T> the item type

@@ -130,6 +130,33 @@ public final class DefaultFilterTableModelTest {
 	}
 
 	@Test
+	void tiesInTheOrderOfTheItems() {
+		// rows equal by the sort in the order of the items, whatever the order before
+		FilterTableModel<Row, Integer> model = FilterTableModel.builder()
+						.columns(new RowColumns())
+						.build();
+		Row john = new Row("John", 42);
+		Row mary = new Row("Mary", 42);
+		Row paul = new Row("Paul", 42);
+		Row anna = new Row("Anna", 42);
+		model.items().set(asList(john, mary, paul, anna));
+		model.sort().ascending(NAME);
+		assertEquals(asList(anna, john, mary, paul), model.items().included().get());
+		model.sort().ascending(AGE);
+		assertEquals(asList(john, mary, paul, anna), model.items().included().get());
+		model.sort().descending(AGE);
+		assertEquals(asList(john, mary, paul, anna), model.items().included().get());
+		model.items().included().predicate().set(row -> true);
+		assertEquals(asList(john, mary, paul, anna), model.items().included().get());
+		Row bob = new Row("Bob", 42);
+		model.items().included().add(0, bob);
+		assertEquals(asList(bob, john, mary, paul, anna), model.items().included().get());
+		Row eve = new Row("Eve", 42);
+		model.items().add(eve);
+		assertEquals(asList(bob, john, mary, paul, anna, eve), model.items().included().get());
+	}
+
+	@Test
 	void addNotifiesOnce() {
 		// in a sorted model, once the rows added are sorted
 		FilterTableModel<Row, Integer> model = FilterTableModel.builder()

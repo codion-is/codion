@@ -79,7 +79,11 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	private DefaultFilterModelItems(DefaultBuilder<R> builder) {
 		this.sort = builder.sort;
-		this.entrySort = (entry, other) -> sort.compare(entry.item, other.item);
+		this.entrySort = (entry, other) -> {
+			int comparison = sort.compare(entry.item, other.item);
+
+			return comparison == 0 ? Integer.compare(entry.rank, other.rank) : comparison;
+		};
 		this.validator = builder.validator;
 		this.included = new DefaultIncludedItems(builder.included);
 		this.excluded = new DefaultExcludedItems();
@@ -335,7 +339,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 					}
 				}
 				if (sort.sorted()) {
-					included.entries.sort(entrySort);
+					sortEntries(included.entries);
 				}
 				//the rows removed or added at the end, then the rows updated, rather than a change of all the rows, which
 				//a JTable answers by clearing the selection, ending the group preserveSelection() restores it in
@@ -432,6 +436,19 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Sorts the given included entries, entries equal by the sort in the order of the items, whatever their order before,
+	 * which is sorted as it is, a single item added to sorted ones not sorting them all over.
+	 * @param includedEntries the included entries to sort
+	 */
+	private void sortEntries(List<Entry<R>> includedEntries) {
+		int rank = 0;
+		for (Entry<R> entry : entries) {
+			entry.rank = rank++;
+		}
+		includedEntries.sort(entrySort);
 	}
 
 	private void sortChanged() {
@@ -669,7 +686,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 			if (sort.sorted()) {
 				preserveSelection(() -> {
 					synchronized (lock) {
-						entries.sort(entrySort);
+						sortEntries(entries);
 						notifyReordered();
 					}
 
@@ -840,6 +857,8 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 		private R item;
 		private boolean included;
+		//the position in the order of the items, as of the last sort, breaking ties
+		private int rank;
 
 		private Entry(R item, boolean included) {
 			this.item = item;

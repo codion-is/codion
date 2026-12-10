@@ -9,6 +9,7 @@ Codion Change Log
 - FilterModel.Items.set() bug fixed, the items are now validated before the current ones are cleared, where an invalid item left the model empty.
 - FilterModel.Items.add() bug fixed, in a sorted model the included items now notify once, sorted, where they notified twice, first with the items appended unsorted.
 - FilterModel.IncludedItems.set(int, Object) bug fixed, a selected item replaced now stays selected as its replacement, the selection notified with it, where the selection was not notified, and in a JList the row was deselected. The included items are now sorted after, and a replacement not included is excluded, where it was refused.
+- FilterModel.Items bug fixed, items equal by the sort are now in the order of the items, where they kept the order they were in, a previous sort's until a filter or a refresh.
 ### is.codion.swing.common.model
 - FilterListSelection bug fixed, changing() is now notified only when the selected indexes are to change, and once, where a click on a selected row, moving across its cells and clearing an empty selection notified it, and an addition in single selection notified it twice.
 - FilterListSelection bug fixed, under single selection only the highest of the indexes given is now selected, as by the common selection, where the last one added was, depending on what was selected before, and a restore no longer notifies changing().
