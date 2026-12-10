@@ -467,6 +467,38 @@ public class FilterListSelectionTest {
 	}
 
 	@Test
+	void singleSelectionKeepsHighest() {
+		// under single selection only the highest of the indexes given is selected, as by the common selection,
+		// whatever was selected before, a restore not notifying changing()
+		AtomicInteger changing = new AtomicInteger();
+		testModel.changing().addListener(changing::incrementAndGet);
+		testModel.singleSelection().set(true);
+		testModel.index().set(2);
+		assertEquals(1, changing.get());
+		testModel.indexes().set(asList(0, 2));
+		testModel.indexes().add(0);
+		testModel.indexes().add(singletonList(1));
+		testModel.items().set(asList("A", "C"));
+		testModel.items().add("B");
+		testModel.selectAll();
+		assertEquals(singletonList(2), testModel.indexes().get());
+		assertEquals(1, changing.get());
+
+		testModel.index().set(0);
+		assertEquals(2, changing.get());
+		testModel.selectAll();
+		assertEquals(singletonList(2), testModel.indexes().get());
+		assertEquals(3, changing.get());
+		testModel.indexes().set(asList(0, 1));
+		assertEquals(singletonList(1), testModel.indexes().get());
+		assertEquals(4, changing.get());
+
+		testModel.items().restore(asList("A", "C"));
+		assertEquals(singletonList(2), testModel.indexes().get());
+		assertEquals(4, changing.get());
+	}
+
+	@Test
 	void changingOnlyForChangesWithJTable() {
 		SwingFilterTableModel<String, Integer> tableModel = SwingFilterTableModel.builder()
 						.columns(new TableColumns<String, Integer>() {

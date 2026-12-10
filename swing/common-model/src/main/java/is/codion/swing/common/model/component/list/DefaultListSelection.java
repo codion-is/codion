@@ -28,11 +28,13 @@ import is.codion.common.reactive.value.Value;
 
 import javax.swing.DefaultListSelectionModel;
 import java.util.Collection;
+import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 
 import static is.codion.common.model.selection.MultiSelection.multiSelection;
+import static java.util.Collections.singleton;
 import static java.util.Collections.unmodifiableSet;
 import static java.util.Objects.requireNonNull;
 
@@ -52,7 +54,7 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 
 	private boolean endingGroup = false;
 	//true while DefaultListSelectionModel carries out a mode change or an addition via setSelectionInterval(), a change
-	//notified by the addition already, the selection already allowed by the new mode
+	//notified by the addition or the store already, or a restore not to notify, the selection already allowed by the new mode
 	private boolean delegating = false;
 
 	DefaultListSelection(IncludedItems<R> items) {
@@ -400,10 +402,15 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 		}
 
 		private void set(Collection<Integer> indexes, boolean notifyChanging) {
+			NavigableSet<Integer> target = new TreeSet<>(indexes);
+			if (getSelectionMode() == SINGLE_SELECTION && target.size() > 1) {
+				//the highest, as the common selection selects, DefaultListSelectionModel selecting each one added in turn
+				target = new TreeSet<>(singleton(target.last()));
+			}
 			Set<Integer> current = get();
 			Set<Integer> toRemove = new TreeSet<>(current);
-			toRemove.removeAll(indexes);
-			Set<Integer> toAdd = new TreeSet<>(indexes);
+			toRemove.removeAll(target);
+			Set<Integer> toAdd = new TreeSet<>(target);
 			toAdd.removeAll(current);
 			if (toRemove.isEmpty() && toAdd.isEmpty()) {
 				return;
@@ -417,8 +424,14 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 			for (Integer index : toRemove) {
 				DefaultListSelection.super.removeSelectionInterval(index, index);
 			}
-			for (Integer index : toAdd) {
-				DefaultListSelection.super.addSelectionInterval(index, index);
+			delegating = true;
+			try {
+				for (Integer index : toAdd) {
+					DefaultListSelection.super.addSelectionInterval(index, index);
+				}
+			}
+			finally {
+				delegating = false;
 			}
 			setValueIsAdjusting(wasAdjusting);
 		}
