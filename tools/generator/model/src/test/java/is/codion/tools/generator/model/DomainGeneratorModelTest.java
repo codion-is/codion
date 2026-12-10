@@ -21,11 +21,13 @@ package is.codion.tools.generator.model;
 import is.codion.common.db.database.Database;
 import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
 import is.codion.common.utilities.user.User;
+import is.codion.swing.common.model.component.table.SwingFilterTableModel;
+import is.codion.tools.generator.model.DomainGeneratorModel.EntityColumns;
 import is.codion.tools.generator.model.DomainGeneratorModel.SchemaColumns;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class DomainGeneratorModelTest {
 
@@ -64,6 +66,34 @@ public final class DomainGeneratorModelTest {
 		assertNotNull(model.domainApi().get());
 		assertNotNull(model.domainImpl().get());
 		assertNotNull(model.domainCombined().get());
+	}
+
+	@Test
+	void dto() throws Exception {
+		DomainGeneratorModel model = DomainGeneratorModel.domainGeneratorModel(Database.instance(), UNIT_TEST_USER);
+		model.schemaModel().items().refresh();
+		model.schemaModel().selection().items().set(row -> row.schema().equals("WORLD"));
+		model.populate().execute(PROGRESS);
+		SwingFilterTableModel<EntityRow, String> entities = model.entityModel();
+		entities.items().refresh();
+		model.dtos().set(true);
+		assertFalse(model.domainApi().getOrThrow().contains("record Dto"));
+		int index = entities.items().included().indexOf(entities.items().get().stream()
+						.filter(row -> row.definition.type().name().equalsIgnoreCase("world.city"))
+						.findFirst()
+						.orElseThrow());
+		entities.selection().index().set(index);
+		EntityRow city = entities.selection().item().getOrThrow();
+		int column = entities.columns().identifiers().indexOf(EntityColumns.DTO);
+
+		// as the cell editor sets it
+		entities.setValueAt(true, index, column);
+
+		EntityRow replaced = entities.items().included().get(index);
+		assertNotSame(city, replaced);
+		assertTrue(replaced.dto);
+		assertSame(replaced, entities.selection().item().get());
+		assertTrue(model.domainApi().getOrThrow().contains("record Dto"));
 	}
 
 	@Test

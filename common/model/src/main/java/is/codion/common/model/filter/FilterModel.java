@@ -422,11 +422,14 @@ public interface FilterModel<T> {
 		boolean add(int index, Collection<? extends T> items);
 
 		/**
-		 * <p>Sets the item at the given index. Note that sorting is NOT performed after the item has been set.
-		 * <p>Note that if the item does not pass the {@link IncludedItems#predicate()} this method has no effect.
+		 * <p>Replaces the item at the given index, as a row editor replaces an immutable row, the one at the index alone,
+		 * where {@link Items#replace(Object, Object)} replaces every equal item. The included items are then sorted if
+		 * sorting is enabled.
+		 * <p>A selected item stays selected as its replacement, the selection's item observers being notified with it.
+		 * <p>A replacement not passing the {@link IncludedItems#predicate()} is excluded, and dropped from the selection.
 		 * @param index the index
-		 * @param item the item
-		 * @return true if the item was set, false if it did not pass the {@link IncludedItems#predicate()}
+		 * @param item the replacement
+		 * @return true if the replacement is included, false if it was excluded
 		 * @throws IndexOutOfBoundsException in case the index is out of bounds
 		 * @see IncludedItems#predicate()
 		 */

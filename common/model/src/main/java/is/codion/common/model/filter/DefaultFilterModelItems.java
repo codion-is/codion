@@ -602,18 +602,25 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 		@Override
 		public boolean set(int index, R item) {
-			validate(requireNonNull(item));
-			synchronized (lock) {
-				if (predicate.test(item)) {
-					entries.get(index).item = item;
-					notifyUpdated(index, index);
-					included.notifyChanges();
+			validate(item);
+			get(index);//out of bounds before anything changes
+			//the selected item at the index restored as its replacement, by its position among the selected items, equal
+			//items or the same instance elsewhere told apart that way
+			int position = selection.indexes().get().indexOf(index);
 
-					return true;
+			return TRUE.equals(preserveSelection(() -> {
+				synchronized (lock) {
+					return setInternal(index, item);
 				}
-			}
+			}, selectedItems -> {
+				if (position < 0) {
+					return selectedItems;
+				}
+				List<R> replaced = new ArrayList<>(selectedItems);
+				replaced.set(position, item);
 
-			return false;
+				return replaced;
+			}));
 		}
 
 		@Override
@@ -732,6 +739,25 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 				pendingAdded = null;
 				added.accept(addedItems);
 			}
+		}
+
+		private boolean setInternal(int index, R item) {
+			Entry<R> entry = entries.get(index);
+			entry.item = item;
+			if (predicate.test(item)) {
+				notifyUpdated(index, index);
+				notifyChanges();
+				sort();
+
+				return true;
+			}
+			entries.remove(index);
+			entry.included = false;
+			notifyDeleted(index, index);
+			notifyChanges();
+			excluded.notifyChanges();
+
+			return false;
 		}
 	}
 

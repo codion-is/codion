@@ -20,7 +20,6 @@ package is.codion.swing.common.model.component.table;
 
 import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.model.filter.FilterModel.Items;
-import is.codion.common.reactive.state.State;
 import is.codion.swing.common.model.component.list.FilterListSelection;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel.RowEditor;
 
@@ -514,28 +513,50 @@ public final class DefaultSwingFilterTableModelTest {
 
 	@Test
 	void setItemAt() {
-		AtomicInteger dataChangedEvents = new AtomicInteger();
-		Runnable listener = dataChangedEvents::incrementAndGet;
-		tableModel.items().included().addListener(listener);
-		State selectionChangedState = State.state();
-		tableModel.selection().item().addConsumer(item -> selectionChangedState.set(true));
+		// the row at the index replaced, as a row editor replaces an immutable row, a selected row staying selected
+		// as its replacement, the selection notified with it, and sorted
 		tableModel.items().refresh();
-		assertEquals(1, dataChangedEvents.get());
+		JTable table = new JTable(tableModel);
+		table.setSelectionModel(tableModel.selection());
+		AtomicInteger included = new AtomicInteger();
+		tableModel.items().included().addListener(included::incrementAndGet);
+		List<TestRow> selected = new ArrayList<>();
+		tableModel.selection().item().addConsumer(selected::add);
 		tableModel.selection().item().set(B);
-		TestRow h = new TestRow("h");
-		tableModel.items().included().set(tableModel.items().included().indexOf(B), h);
-		assertEquals(2, dataChangedEvents.get());
-		assertEquals(h, tableModel.selection().item().get());
-		assertTrue(selectionChangedState.is());
-		tableModel.items().included().set(tableModel.items().included().indexOf(h), B);
-		assertEquals(3, dataChangedEvents.get());
+		selected.clear();
 
-		selectionChangedState.set(false);
+		TestRow h = new TestRow("h");
+		assertTrue(tableModel.items().included().set(1, h));
+		assertEquals(1, included.get());
+		assertSame(h, tableModel.selection().item().get());
+		assertEquals(singletonList(h), selected);
+
+		// a row equal to another, the one at the index replaced, the selection staying with it
 		TestRow newB = new TestRow("b");
-		tableModel.items().included().set(tableModel.items().included().indexOf(B), newB);
-		assertFalse(selectionChangedState.is());
-		assertEquals(newB, tableModel.selection().item().get());
-		tableModel.items().included().removeListener(listener);
+		tableModel.items().included().set(3, B);
+		tableModel.items().included().set(1, newB);
+		assertEquals(asList(A, newB, C, B, E), tableModel.items().included().get());
+		assertSame(newB, tableModel.items().included().get(1));
+		assertSame(newB, tableModel.selection().item().get());
+		assertEquals(1, tableModel.selection().index().get());
+		assertEquals(asList(h, newB), selected);
+
+		// sorted, the selection following
+		tableModel.sort().ascending(0);
+		TestRow z = new TestRow("z");
+		tableModel.items().included().set(tableModel.items().included().indexOf(newB), z);
+		assertEquals(asList(A, B, C, E, z), tableModel.items().included().get());
+		assertSame(z, tableModel.selection().item().get());
+		assertEquals(4, tableModel.selection().index().get());
+
+		// a replacement not included excluded, dropped from the selection
+		tableModel.items().included().predicate().set(row -> !row.value.equals("x"));
+		assertFalse(tableModel.items().included().set(4, new TestRow("x")));
+		assertEquals(asList(A, B, C, E), tableModel.items().included().get());
+		assertEquals(singletonList(new TestRow("x")), new ArrayList<>(tableModel.items().excluded().get()));
+		assertFalse(tableModel.selection().present().is());
+
+		assertThrows(IndexOutOfBoundsException.class, () -> tableModel.items().included().set(4, A));
 	}
 
 	@Test
