@@ -482,11 +482,6 @@ public interface FilterModel<T> {
 			 * @param lastIndex the last index, inclusive
 			 */
 			void deleted(int firstIndex, int lastIndex);
-
-			/**
-			 * Called when all items may have changed
-			 */
-			void changed();
 		}
 	}
 

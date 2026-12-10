@@ -153,6 +153,42 @@ public final class DefaultSwingFilterTableModelTest {
 		assertFalse(tableModel.selection().present().is());
 	}
 
+	@Test
+	void filterKeepsSelectionWithJTable() {
+		// A JTable answers a change of all rows by clearing the selection, ending the group the items model restores it in,
+		// so a filter must report the rows removed, added and updated instead, which the JTable re-indexes within the group
+		tableModel.items().refresh();
+		JTable table = new JTable(tableModel);
+		table.setSelectionModel(tableModel.selection());
+		tableModel.selection().item().set(C);
+		AtomicInteger item = new AtomicInteger();
+		AtomicInteger index = new AtomicInteger();
+		AtomicInteger changing = new AtomicInteger();
+		tableModel.selection().item().addListener(item::incrementAndGet);
+		tableModel.selection().index().addListener(index::incrementAndGet);
+		tableModel.selection().changing().addListener(changing::incrementAndGet);
+
+		// fewer rows, C moving
+		tableModel.items().included().predicate().set(row -> row != A && row != D);
+		assertEquals(asList(B, C, E), tableModel.items().included().get());
+		assertEquals(C, tableModel.selection().item().get());
+		assertEquals(1, tableModel.selection().index().get());
+		assertEquals(3, table.getRowCount());
+		// more rows, C moving back
+		tableModel.items().included().predicate().clear();
+		assertEquals(ITEMS, tableModel.items().included().get());
+		assertEquals(C, tableModel.selection().item().get());
+		assertEquals(5, table.getRowCount());
+		// as many rows, C kept
+		tableModel.items().included().predicate().set(row -> row != A);
+		tableModel.items().included().predicate().set(row -> row != B);
+		assertEquals(C, tableModel.selection().item().get());
+
+		assertEquals(0, item.get());
+		assertEquals(3, index.get());
+		assertEquals(0, changing.get());
+	}
+
 	private static SwingFilterTableModel<TestRow, Integer> createTestModel() {
 		return SwingFilterTableModel.builder()
 						.columns(new TestColumns())

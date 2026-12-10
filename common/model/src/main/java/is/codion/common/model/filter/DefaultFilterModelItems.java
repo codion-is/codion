@@ -317,6 +317,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		preserveSelection(() -> {
 			synchronized (lock) {
 				//rebuilt from the entries, so that items included again take their place in the order
+				int previousSize = included.entries.size();
 				included.entries.clear();
 				for (Entry<R> entry : entries) {
 					entry.included = included.predicate.test(entry.item);
@@ -327,9 +328,18 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 				if (sort.sorted()) {
 					included.entries.sort(entrySort);
 				}
-				//the ItemsListener notification is not grouped, unlike the two below: it is how a view learns
-				//the rows changed - and how a JTable comes to clear the selection preserveSelection() restores
-				notifyChanged();
+				//the rows removed or added at the end, then the rows updated, rather than a change of all the rows, which
+				//a JTable answers by clearing the selection, ending the group preserveSelection() restores it in
+				int size = included.entries.size();
+				if (size < previousSize) {
+					notifyDeleted(size, previousSize - 1);
+				}
+				else if (size > previousSize) {
+					notifyInserted(previousSize, size - 1);
+				}
+				if (Math.min(size, previousSize) > 0) {
+					notifyUpdated(0, Math.min(size, previousSize) - 1);
+				}
 				included.notifyChanges();
 				excluded.notifyChanges();
 			}
@@ -462,10 +472,6 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	private void notifyDeleted(int firstIndex, int lastIndex) {
 		listeners.forEach(itemsListener -> itemsListener.deleted(firstIndex, lastIndex));
-	}
-
-	private void notifyChanged() {
-		listeners.forEach(ItemsListener::changed);
 	}
 
 	private void validate(R item) {

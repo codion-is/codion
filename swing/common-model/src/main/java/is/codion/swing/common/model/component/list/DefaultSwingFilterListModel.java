@@ -91,11 +91,6 @@ final class DefaultSwingFilterListModel<T> extends AbstractListModel<T> implemen
 		public void deleted(int firstIndex, int lastIndex) {
 			fireIntervalRemoved(this, firstIndex, lastIndex);
 		}
-
-		@Override
-		public void changed() {
-			fireContentsChanged(this, 0, getSize());
-		}
 	}
 
 	private static final class DefaultItemsStep implements Builder.ItemsStep {

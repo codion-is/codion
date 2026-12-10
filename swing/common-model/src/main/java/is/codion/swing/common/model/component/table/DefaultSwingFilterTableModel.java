@@ -182,11 +182,6 @@ final class DefaultSwingFilterTableModel<R, C> extends AbstractTableModel implem
 		public void deleted(int firstIndex, int lastIndex) {
 			fireTableRowsDeleted(firstIndex, lastIndex);
 		}
-
-		@Override
-		public void changed() {
-			fireTableDataChanged();
-		}
 	}
 
 	private static final class DefaultRowEditor<R, C> implements RowEditor<R, C> {

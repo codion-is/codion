@@ -831,9 +831,6 @@ public class DefaultFilterModelItemsTest {
 			onDeleted.run();
 		}
 
-		@Override
-		public void changed() {}
-
 		private void clear() {
 			inserted.clear();
 			updated.clear();
