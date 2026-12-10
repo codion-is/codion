@@ -24,14 +24,14 @@ import is.codion.common.utilities.Operator;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
 import static java.util.Arrays.asList;
-import static java.util.Collections.singleton;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static java.util.Collections.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultFilterTableModelTest {
 
@@ -126,6 +126,46 @@ public final class DefaultFilterTableModelTest {
 							}
 						})
 						.build());
+	}
+
+	@Test
+	void clearClearsSelection() {
+		// without a view adjusting the selected indexes, clearing the items must clear the selection itself
+		FilterTableModel<Row, Integer> model = FilterTableModel.builder()
+						.columns(new RowColumns())
+						.build();
+		Row mary = new Row("Mary", 33);
+		model.items().set(asList(new Row("John", 42), mary));
+		model.selection().index().set(1);
+		List<Row> notified = new ArrayList<>();
+		model.selection().item().addConsumer(notified::add);
+
+		model.items().clear();
+
+		assertFalse(model.selection().present().is());
+		assertNull(model.selection().index().get());
+		assertEquals(0, model.selection().count());
+		assertEquals(emptyList(), model.values().selected(NAME));
+		assertEquals(singletonList(null), notified);
+	}
+
+	@Test
+	void setValidatesFirst() {
+		// an invalid item leaves the items and the selection as they were
+		FilterTableModel<Row, Integer> model = FilterTableModel.builder()
+						.columns(new RowColumns())
+						.validator(row -> row.age >= 0)
+						.build();
+		Row john = new Row("John", 42);
+		Row mary = new Row("Mary", 33);
+		model.items().set(asList(john, mary));
+		model.selection().item().set(mary);
+
+		assertThrows(IllegalArgumentException.class, () -> model.items().set(asList(new Row("Paul", 22), new Row("Invalid", -1))));
+
+		assertEquals(asList(john, mary), model.items().get());
+		assertSame(mary, model.selection().item().get());
+		assertEquals(1, model.selection().index().get());
 	}
 
 	@Test

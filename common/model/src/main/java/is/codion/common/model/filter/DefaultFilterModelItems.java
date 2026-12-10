@@ -124,10 +124,11 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void set(Collection<? extends R> items) {
-		rejectNulls(items);
+		//before the current items are cleared, an invalid item leaving them as they were
+		validate(items);
 		preserveSelection(() -> {
 			synchronized (lock) {
-				clear();
+				clearInternal();
 				// a replacement, not an addition: these items are the model's new contents, which included().changed() reports.
 				// Reporting them as added as well would have a listener acting on additions treat every refresh as one.
 				addInternal(0, items, false);
@@ -139,8 +140,9 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void add(Collection<? extends R> items) {
+		validate(items);
 		synchronized (lock) {
-			addInternal(included.entries.size(), rejectNulls(items));
+			addInternal(included.entries.size(), items);
 		}
 	}
 
@@ -276,8 +278,9 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void add(R item) {
+		validate(item);
 		synchronized (lock) {
-			addInternal(included.entries.size(), singleton(requireNonNull(item)));
+			addInternal(included.entries.size(), singleton(item));
 		}
 	}
 
@@ -350,18 +353,27 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void clear() {
-		synchronized (lock) {
-			int includedSize = included.entries.size();
-			int excludedSize = excluded.size();
-			entries.clear();
-			included.entries.clear();
-			if (includedSize > 0) {
-				notifyDeleted(0, includedSize - 1);
-				included.notifyChanges();
+		//the selection restored to nothing, a selection without a view removing the indexes deleted holding them otherwise
+		preserveSelection(() -> {
+			synchronized (lock) {
+				clearInternal();
 			}
-			if (excludedSize > 0) {
-				excluded.notifyChanges();
-			}
+
+			return null;
+		});
+	}
+
+	private void clearInternal() {
+		int includedSize = included.entries.size();
+		int excludedSize = excluded.size();
+		entries.clear();
+		included.entries.clear();
+		if (includedSize > 0) {
+			notifyDeleted(0, includedSize - 1);
+			included.notifyChanges();
+		}
+		if (excludedSize > 0) {
+			excluded.notifyChanges();
 		}
 	}
 
@@ -429,11 +441,11 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		return addInternal(index, items, true);
 	}
 
+	// the items validated by the caller, before anything is changed
 	private boolean addInternal(int index, Collection<? extends R> items, boolean notifyAdded) {
 		List<Entry<R>> addedEntries = new ArrayList<>(items.size());
 		List<Entry<R>> includedEntries = new ArrayList<>(items.size());
 		for (R item : items) {
-			validate(item);
 			Entry<R> entry = new Entry<>(item, included.predicate.test(item));
 			addedEntries.add(entry);
 			if (entry.included) {
@@ -472,6 +484,12 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	private void notifyDeleted(int firstIndex, int lastIndex) {
 		listeners.forEach(itemsListener -> itemsListener.deleted(firstIndex, lastIndex));
+	}
+
+	private void validate(Collection<? extends R> items) {
+		for (R item : requireNonNull(items)) {
+			validate(item);
+		}
 	}
 
 	private void validate(R item) {
@@ -558,18 +576,20 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 		@Override
 		public boolean add(int index, Collection<? extends R> items) {
+			validate(items);
 			return TRUE.equals(preserveSelection(() -> {
 				synchronized (lock) {
-					return addInternal(index, rejectNulls(items));
+					return addInternal(index, items);
 				}
 			}));
 		}
 
 		@Override
 		public boolean add(int index, R item) {
+			validate(item);
 			return TRUE.equals(preserveSelection(() -> {
 				synchronized (lock) {
-					return addInternal(index, singleton(requireNonNull(item)));
+					return addInternal(index, singleton(item));
 				}
 			}));
 		}

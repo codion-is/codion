@@ -142,6 +142,8 @@ public interface FilterModel<T> {
 		/**
 		 * Sets the items, replacing the current ones.
 		 * @param items the items
+		 * @throws IllegalArgumentException in case an item is invalid, the current items left as they were
+		 * @see Builder#validator(Predicate)
 		 */
 		void set(Collection<? extends T> items);
 
@@ -207,7 +209,7 @@ public interface FilterModel<T> {
 		void replace(Map<? extends T, ? extends T> replacements);
 
 		/**
-		 * Clears the items
+		 * Clears the items, and the selection with them.
 		 */
 		void clear();
 
