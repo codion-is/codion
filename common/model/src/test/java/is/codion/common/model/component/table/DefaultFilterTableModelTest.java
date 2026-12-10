@@ -25,6 +25,7 @@ import is.codion.common.utilities.Operator;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -126,6 +127,34 @@ public final class DefaultFilterTableModelTest {
 							}
 						})
 						.build());
+	}
+
+	@Test
+	void addNotifiesOnce() {
+		// in a sorted model, once the rows added are sorted
+		FilterTableModel<Row, Integer> model = FilterTableModel.builder()
+						.columns(new RowColumns())
+						.build();
+		model.items().set(asList(new Row("John", 42), new Row("Mary", 33)));
+		model.sort().ascending(AGE);
+		List<List<Row>> included = new ArrayList<>();
+		List<Collection<Row>> added = new ArrayList<>();
+		model.items().included().addConsumer(included::add);
+		model.items().included().added().addConsumer(added::add);
+
+		Row paul = new Row("Paul", 22);
+		model.items().add(paul);
+		assertEquals(1, included.size());
+		assertSame(paul, included.get(0).get(0));
+		assertEquals(singletonList(singletonList(paul)), added);
+
+		Row anna = new Row("Anna", 50);
+		Row bob = new Row("Bob", 10);
+		model.items().add(asList(anna, bob));
+		assertEquals(2, included.size());
+		assertSame(bob, included.get(1).get(0));
+		assertSame(anna, included.get(1).get(4));
+		assertEquals(2, added.size());
 	}
 
 	@Test

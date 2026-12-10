@@ -7,6 +7,7 @@ Codion Change Log
 - FilterModel.Items.filter() bug fixed, the rows removed or added and the rows updated are now reported, where a change of all rows was, which a JTable answered by clearing the selection before it was restored, notifying the selection listeners twice, an entity table model resetting its editor, losing an edit in progress, and refreshing its details twice. IncludedItems.ItemsListener.changed() removed.
 - FilterModel.Items.clear() bug fixed, the selection is now cleared with the items, where the common selection, with no view removing the indexes deleted, was left holding them.
 - FilterModel.Items.set() bug fixed, the items are now validated before the current ones are cleared, where an invalid item left the model empty.
+- FilterModel.Items.add() bug fixed, in a sorted model the included items now notify once, sorted, where they notified twice, first with the items appended unsorted.
 ### is.codion.swing.common.model
 - FilterListSelection bug fixed, changing() is now notified only when the selected indexes are to change, and once, where a click on a selected row, moving across its cells and clearing an empty selection notified it, and an addition in single selection notified it twice.
 ### is.codion.framework.db

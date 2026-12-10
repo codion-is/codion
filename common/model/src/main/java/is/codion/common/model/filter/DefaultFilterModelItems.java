@@ -141,9 +141,12 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 	@Override
 	public void add(Collection<? extends R> items) {
 		validate(items);
-		synchronized (lock) {
-			addInternal(included.entries.size(), items);
-		}
+		//appending moves no selected index, but the notifications are delivered once, after the sort
+		preserveSelection(() -> {
+			synchronized (lock) {
+				return addInternal(included.entries.size(), items);
+			}
+		});
 	}
 
 	@Override
@@ -279,9 +282,12 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 	@Override
 	public void add(R item) {
 		validate(item);
-		synchronized (lock) {
-			addInternal(included.entries.size(), singleton(item));
-		}
+		//appending moves no selected index, but the notifications are delivered once, after the sort
+		preserveSelection(() -> {
+			synchronized (lock) {
+				return addInternal(included.entries.size(), singleton(item));
+			}
+		});
 	}
 
 	@Override
