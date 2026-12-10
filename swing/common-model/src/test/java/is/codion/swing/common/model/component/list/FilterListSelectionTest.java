@@ -83,6 +83,10 @@ public class FilterListSelectionTest {
 		assertTrue(testModel.singleSelection().is());
 		testModel.setSelectionMode(SINGLE_INTERVAL_SELECTION);
 		assertFalse(testModel.singleSelection().is());
+		// the mode set, not the multiple interval one the state not single stands for
+		assertEquals(SINGLE_INTERVAL_SELECTION, testModel.getSelectionMode());
+		testModel.singleSelection().set(false);
+		assertEquals(SINGLE_INTERVAL_SELECTION, testModel.getSelectionMode());
 		testModel.setSelectionMode(MULTIPLE_INTERVAL_SELECTION);
 		assertFalse(testModel.singleSelection().is());
 		testModel.setSelectionMode(SINGLE_SELECTION);

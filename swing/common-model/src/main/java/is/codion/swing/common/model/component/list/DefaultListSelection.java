@@ -59,8 +59,12 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 
 	DefaultListSelection(IncludedItems<R> items) {
 		this.selection = multiSelection(requireNonNull(items), new ListStore());
-		singleSelection.addConsumer(singleSelectionMode ->
-						setSelectionMode(singleSelectionMode ? SINGLE_SELECTION : MULTIPLE_INTERVAL_SELECTION));
+		//only where the state and the mode disagree, a single interval mode set being as much not single as multiple
+		singleSelection.addConsumer(singleSelectionMode -> {
+			if (singleSelectionMode != (getSelectionMode() == SINGLE_SELECTION)) {
+				setSelectionMode(singleSelectionMode ? SINGLE_SELECTION : MULTIPLE_INTERVAL_SELECTION);
+			}
+		});
 	}
 
 	@Override
