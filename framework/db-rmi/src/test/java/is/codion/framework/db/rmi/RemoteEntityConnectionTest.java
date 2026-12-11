@@ -30,6 +30,7 @@ import is.codion.framework.db.EntityConnection.QueryCache;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
+import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.rmi.TestDomain.Department;
 import is.codion.framework.db.rmi.TestDomain.Employee;
@@ -387,6 +388,17 @@ public class RemoteEntityConnectionTest {
 	}
 
 	@Test
+	void value() {
+		assertEquals("ACCOUNTING", connection().value(Department.NAME, Department.ID.equalTo(10L)));
+		assertThrows(EntityNotFoundException.class, () -> connection().value(Department.NAME, Department.ID.equalTo(-1L)));
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection().value(Department.NAME));
+		// ordered, with a limit of one, the first
+		assertEquals("ACCOUNTING", connection().value(Values.of(Department.NAME)
+						.orderBy(OrderBy.ascending(Department.NAME))
+						.limit(1)));
+	}
+
+	@Test
 	void valuesOptions() {
 		List<String> names = connection().values(Values.of(Department.NAME)
 						.where(Department.LOCATION.equalTo("NEW YORK")));
@@ -400,6 +412,10 @@ public class RemoteEntityConnectionTest {
 						.offset(1)
 						.timeout(10));
 		assertEquals(2, locations.size());
+		// distinct not specified, so ordered by another column, not made distinct
+		assertEquals(connection().count(all(Department.TYPE)), connection().values(Values.of(Department.LOCATION)
+						.nulls(true)
+						.orderBy(OrderBy.descending(Department.NAME))).size());
 	}
 
 	@Test
@@ -470,7 +486,7 @@ public class RemoteEntityConnectionTest {
 		Entity scott = connection.selectSingle(Employee.ID.equalTo(7));
 		scott.set(Employee.DATA, bytes);
 		connection.update(scott);
-		assertArrayEquals(bytes, connection.values(Employee.DATA, key(scott.primaryKey())).get(0));
+		assertArrayEquals(bytes, connection.value(Employee.DATA, key(scott.primaryKey())));
 	}
 
 	@Test
@@ -610,11 +626,9 @@ public class RemoteEntityConnectionTest {
 						// the query cache is client-side only, it never crosses the wire
 						.filter(method -> !method.getName().equals("cacheQueries"))
 						.collect(Collectors.toList());
-		if (remoteEntityConnectionMethods.size() != entityConnectionMethods.size()) {
-			fail("Method count mismatch");
-		}
+		// every method crossing the wire, the conveniences, the default methods, running on the client
 		for (Method entityConnectionMethod : entityConnectionMethods) {
-			if (!entityConnectionMethod.getName().equals("iterator") && // these don't have the same return type
+			if (!entityConnectionMethod.isDefault() && !entityConnectionMethod.getName().equals("iterator") && // these don't have the same return type
 							remoteEntityConnectionMethods.stream().noneMatch(remoteConnectionMethod ->
 											remoteConnectionMethod.getReturnType().equals(entityConnectionMethod.getReturnType())
 															&& remoteConnectionMethod.getName().equals(entityConnectionMethod.getName())
@@ -622,6 +636,15 @@ public class RemoteEntityConnectionTest {
 															&& asList(remoteConnectionMethod.getExceptionTypes()).containsAll(asList(entityConnectionMethod.getExceptionTypes())))) {
 				fail(EntityConnection.class.getSimpleName() + " method " + entityConnectionMethod.getName()
 								+ " not found in " + ServerEntityConnection.class.getSimpleName());
+			}
+		}
+		// and none on the server without a counterpart
+		for (Method remoteConnectionMethod : remoteEntityConnectionMethods) {
+			if (entityConnectionMethods.stream().noneMatch(entityConnectionMethod ->
+							entityConnectionMethod.getName().equals(remoteConnectionMethod.getName())
+											&& Arrays.equals(entityConnectionMethod.getParameterTypes(), remoteConnectionMethod.getParameterTypes()))) {
+				fail(ServerEntityConnection.class.getSimpleName() + " method " + remoteConnectionMethod.getName()
+								+ " not found in " + EntityConnection.class.getSimpleName());
 			}
 		}
 	}

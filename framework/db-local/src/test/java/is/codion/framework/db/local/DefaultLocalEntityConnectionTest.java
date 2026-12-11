@@ -1082,8 +1082,12 @@ public class DefaultLocalEntityConnectionTest {
 										.build()).stream()
 						.map(employee -> employee.get(Employee.DEPARTMENT))
 						.collect(toList()), deptnos);
+		// ordered by another column, not distinct unless specified
+		assertEquals(deptnos, connection.values(Values.of(Employee.DEPARTMENT)
+						.orderBy(ascending(Employee.NAME))));
 		// distinct values ordered by another column, refused by most databases
 		assertThrows(IllegalStateException.class, () -> Values.of(Employee.DEPARTMENT)
+						.distinct(true)
 						.orderBy(ascending(Employee.NAME))
 						.build());
 	}
@@ -1107,6 +1111,47 @@ public class DefaultLocalEntityConnectionTest {
 		finally {
 			connection.rollbackTransaction();
 		}
+	}
+
+	@Test
+	void value() {
+		assertEquals("ADAMS", connection.value(Employee.NAME, Employee.ID.equalTo(10)));
+		// a null value told apart from a missing row
+		assertNull(connection.value(Employee.COMMISSION, Employee.ID.equalTo(10)));
+		assertThrows(EntityNotFoundException.class, () -> connection.value(Employee.COMMISSION, Employee.ID.equalTo(-1)));
+		// two rows of the same value are two rows
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection.value(Employee.NAME, Employee.NAME.equalTo("SCOTT")));
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection.value(Department.DNAME));
+		// an aggregate entity which does not group, its only row
+		assertEquals(5001d, connection.value(NextSalary.SALARY));
+		assertEquals(5001d, connection.value(NextSalary.SALARY, NextSalary.DEPARTMENT.equalTo(10)));
+		assertEquals(1d, connection.value(NextSalary.SALARY, NextSalary.DEPARTMENT.equalTo(99)));
+		// an aggregate entity which groups has no row for a group without rows
+		assertThrows(EntityNotFoundException.class, () -> connection.value(Job.MAX_SALARY, Job.JOB.equalTo("NOBODY")));
+		// the HAVING condition
+		assertEquals(2975d, connection.value(Values.of(Job.MAX_SALARY)
+						.where(Job.JOB.equalTo("MANAGER"))
+						.having(Job.MAX_SALARY.greaterThan(2000d))));
+		assertThrows(EntityNotFoundException.class, () -> connection.value(Values.of(Job.MAX_SALARY)
+						.where(Job.JOB.equalTo("MANAGER"))
+						.having(Job.MAX_SALARY.greaterThan(3000d))));
+		// specified as distinct, the value the rows share
+		assertEquals(20, connection.value(Values.of(Employee.DEPARTMENT)
+						.where(Employee.NAME.equalTo("SCOTT"))
+						.distinct(true)));
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection.value(Values.of(Employee.DEPARTMENT)
+						.where(Employee.NAME.equalTo("SCOTT"))));
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection.value(Values.of(Employee.DEPARTMENT)
+						.where(Employee.COMMISSION.equalTo(1500d))
+						.distinct(true)));
+		// specified without nulls, a null value is none
+		assertThrows(EntityNotFoundException.class, () -> connection.value(Values.of(Employee.COMMISSION)
+						.where(Employee.ID.equalTo(10))
+						.nulls(false)));
+		// ordered, with a limit of one, the first
+		assertEquals("KING", connection.value(Values.of(Employee.NAME)
+						.orderBy(descending(Employee.SALARY))
+						.limit(1)));
 	}
 
 	@Test
@@ -1139,9 +1184,9 @@ public class DefaultLocalEntityConnectionTest {
 										.having(values.having())
 										.build()).stream()
 						.map(entity -> entity.get(values.column()))
-						.filter(value -> values.nulls() || value != null)
+						.filter(value -> values.nulls().orElse(false) || value != null)
 						.collect(toList());
-		if (values.distinct()) {
+		if (values.distinct().orElse(true)) {
 			selected = selected.stream()
 							.distinct()
 							.collect(toList());
@@ -2044,8 +2089,8 @@ public class DefaultLocalEntityConnectionTest {
 		connection.update(scott);
 		scott.save();
 
-		byte[] lazyFromDb = connection.values(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
-		byte[] fromDb = connection.values(Employee.DATA, key(scott.primaryKey())).get(0);
+		byte[] lazyFromDb = connection.value(Employee.DATA_LAZY, key(scott.primaryKey()));
+		byte[] fromDb = connection.value(Employee.DATA, key(scott.primaryKey()));
 		assertArrayEquals(lazyBytes, lazyFromDb);
 		assertArrayEquals(bytes, fromDb);
 
@@ -2065,7 +2110,7 @@ public class DefaultLocalEntityConnectionTest {
 
 		connection.update(scott);
 
-		lazyFromDb = connection.values(Employee.DATA_LAZY, key(scott.primaryKey())).get(0);
+		lazyFromDb = connection.value(Employee.DATA_LAZY, key(scott.primaryKey()));
 		assertArrayEquals(newLazyBytes, lazyFromDb);
 
 		scottFromDb = connection.select(scott.primaryKey());

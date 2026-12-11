@@ -45,8 +45,14 @@ final class ValuesSerializer extends StdSerializer<Values> {
 		provider.defaultSerializeValue(values.where(), generator);
 		generator.writeFieldName("having");
 		provider.defaultSerializeValue(values.having(), generator);
-		generator.writeBooleanField("distinct", values.distinct());
-		generator.writeBooleanField("nulls", values.nulls());
+		Boolean distinct = (Boolean) values.distinct().orElse(null);
+		if (distinct != null) {
+			generator.writeBooleanField("distinct", distinct);
+		}
+		Boolean nulls = (Boolean) values.nulls().orElse(null);
+		if (nulls != null) {
+			generator.writeBooleanField("nulls", nulls);
+		}
 		OrderBy orderBy = (OrderBy) values.orderBy().orElse(null);
 		if (orderBy != null) {
 			SelectSerializer.writeOrderBy(generator, orderBy);

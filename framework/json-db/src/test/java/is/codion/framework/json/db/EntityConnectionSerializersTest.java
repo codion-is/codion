@@ -35,12 +35,14 @@ import is.codion.framework.json.domain.EntityObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_FIRST;
 import static is.codion.framework.domain.entity.OrderBy.NullOrder.NULLS_LAST;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 public final class EntityConnectionSerializersTest {
 
@@ -169,18 +171,21 @@ public final class EntityConnectionSerializersTest {
 		assertEquals(values.column(), readValues.column());
 		assertEquals(values.where(), readValues.where());
 		assertEquals(values.having(), readValues.having());
-		assertFalse(readValues.distinct());
-		assertTrue(readValues.nulls());
+		assertEquals(Optional.of(false), readValues.distinct());
+		assertEquals(Optional.of(true), readValues.nulls());
 		assertEquals(values.orderBy(), readValues.orderBy());
 		assertEquals(values.limit(), readValues.limit());
 		assertEquals(values.offset(), readValues.offset());
 		assertEquals(values.timeout(), readValues.timeout());
 
-		// the defaults
+		// the defaults, distinct and nulls not specified, so the method's
 		values = Values.of(Employee.NAME).build();
-		readValues = mapper.readValue(mapper.writeValueAsString(values), Values.class);
-		assertTrue(readValues.distinct());
-		assertFalse(readValues.nulls());
+		jsonString = mapper.writeValueAsString(values);
+		assertFalse(jsonString.contains("distinct"));
+		assertFalse(jsonString.contains("nulls"));
+		readValues = mapper.readValue(jsonString, Values.class);
+		assertFalse(readValues.distinct().isPresent());
+		assertFalse(readValues.nulls().isPresent());
 		assertFalse(readValues.orderBy().isPresent());
 		assertFalse(readValues.limit().isPresent());
 		assertFalse(readValues.offset().isPresent());

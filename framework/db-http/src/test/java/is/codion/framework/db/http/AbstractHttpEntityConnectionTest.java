@@ -371,6 +371,17 @@ abstract class AbstractHttpEntityConnectionTest {
 	}
 
 	@Test
+	void value() {
+		assertEquals("ACCOUNTING", connection.value(Department.NAME, Department.ID.equalTo(10L)));
+		assertThrows(EntityNotFoundException.class, () -> connection.value(Department.NAME, Department.ID.equalTo(-1L)));
+		assertThrows(MultipleEntitiesFoundException.class, () -> connection.value(Department.NAME));
+		// ordered, with a limit of one, the first
+		assertEquals("ACCOUNTING", connection.value(Values.of(Department.NAME)
+						.orderBy(OrderBy.ascending(Department.NAME))
+						.limit(1)));
+	}
+
+	@Test
 	void valuesOptions() {
 		List<String> names = connection.values(Values.of(Department.NAME)
 						.where(Department.LOCATION.equalTo("NEW YORK")));
@@ -384,6 +395,10 @@ abstract class AbstractHttpEntityConnectionTest {
 						.offset(1)
 						.timeout(10));
 		assertEquals(2, locations.size());
+		// distinct not specified, so ordered by another column, not made distinct
+		assertEquals(connection.count(all(Department.TYPE)), connection.values(Values.of(Department.LOCATION)
+						.nulls(true)
+						.orderBy(OrderBy.descending(Department.NAME))).size());
 	}
 
 	@Test
@@ -531,7 +546,7 @@ abstract class AbstractHttpEntityConnectionTest {
 		Entity scott = connection.selectSingle(Employee.ID.equalTo(7));
 		scott.set(Employee.DATA, bytes);
 		connection.update(scott);
-		assertArrayEquals(bytes, connection.values(Employee.DATA, key(scott.primaryKey())).get(0));
+		assertArrayEquals(bytes, connection.value(Employee.DATA, key(scott.primaryKey())));
 	}
 
 	@Test

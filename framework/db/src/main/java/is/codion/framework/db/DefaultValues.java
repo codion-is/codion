@@ -40,8 +40,8 @@ final class DefaultValues<T> implements Values<T>, Serializable {
 	private final Column<T> column;
 	private final Condition where;
 	private final Condition having;
-	private final boolean distinct;
-	private final boolean nulls;
+	private final @Nullable Boolean distinct;
+	private final @Nullable Boolean nulls;
 	private final @Nullable OrderBy orderBy;
 	private final @Nullable Integer limit;
 	private final @Nullable Integer offset;
@@ -75,13 +75,13 @@ final class DefaultValues<T> implements Values<T>, Serializable {
 	}
 
 	@Override
-	public boolean distinct() {
-		return distinct;
+	public Optional<Boolean> distinct() {
+		return Optional.ofNullable(distinct);
 	}
 
 	@Override
-	public boolean nulls() {
-		return nulls;
+	public Optional<Boolean> nulls() {
+		return Optional.ofNullable(nulls);
 	}
 
 	@Override
@@ -118,14 +118,34 @@ final class DefaultValues<T> implements Values<T>, Serializable {
 						", timeout=" + timeout + "}";
 	}
 
+	/**
+	 * @param values the values
+	 * @param <T> the value type
+	 * @return the given values with the defaults of {@link EntityConnection#value(Values)} where not specified, the
+	 * value in each row, null included, and a limit of two where none is specified, enough to tell one value from more
+	 */
+	static <T> Values<T> single(Values<T> values) {
+		DefaultBuilder<T> builder = new DefaultBuilder<>(values.column());
+		builder.where = values.where();
+		builder.having = values.having();
+		builder.distinct = values.distinct().orElse(false);
+		builder.nulls = values.nulls().orElse(true);
+		builder.orderBy = values.orderBy().orElse(null);
+		builder.limit = values.limit().isPresent() ? values.limit().getAsInt() : 2;
+		builder.offset = values.offset().isPresent() ? values.offset().getAsInt() : null;
+		builder.timeout = values.timeout().isPresent() ? values.timeout().getAsInt() : null;
+
+		return new DefaultValues<>(builder);
+	}
+
 	static final class DefaultBuilder<T> implements Values.Builder<T> {
 
 		private final Column<T> column;
 
 		private Condition where;
 		private Condition having;
-		private boolean distinct = true;
-		private boolean nulls = false;
+		private @Nullable Boolean distinct;
+		private @Nullable Boolean nulls;
 		private @Nullable OrderBy orderBy;
 		private @Nullable Integer limit;
 		private @Nullable Integer offset;
@@ -190,7 +210,7 @@ final class DefaultValues<T> implements Values<T>, Serializable {
 
 		@Override
 		public Values<T> build() {
-			if (distinct && orderBy != null && orderBy.columns().stream()
+			if (Boolean.TRUE.equals(distinct) && orderBy != null && orderBy.columns().stream()
 							.anyMatch(orderByColumn -> !orderByColumn.column().equals(column))) {
 				throw new IllegalStateException("Distinct values of " + column + " can only be ordered by the column itself: " + orderBy);
 			}

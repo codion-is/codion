@@ -708,7 +708,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		ColumnDefinition<T> columnDefinition = entityDefinition.columns().definition(column);
 		Condition where = values.where();
 		Condition having = values.having();
-		if (!values.nulls()) {
+		if (!values.nulls().orElse(false)) {
 			// an aggregate can only be tested in the HAVING clause
 			if (columnDefinition.aggregate()) {
 				having = and(having, column.isNotNull());
@@ -718,7 +718,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			}
 		}
 		String selectQuery = selectQueries.builder(entityDefinition)
-						.values(values, columnDefinition, where, having)
+						.values(values, columnDefinition, distinct(values), where, having)
 						.build();
 		List<Object> statementValues = statementValues(where, having);
 		List<ColumnDefinition<?>> statementColumns = statementColumns(where, having);
@@ -2178,6 +2178,14 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		}
 
 		return entity;
+	}
+
+	// distinct unless specified otherwise, or ordered by another column, which distinct values can not be
+	private static boolean distinct(Values<?> values) {
+		return values.distinct().orElseGet(() -> values.orderBy()
+						.map(orderBy -> orderBy.columns().stream()
+										.allMatch(orderByColumn -> orderByColumn.column().equals(values.column())))
+						.orElse(true));
 	}
 
 	private static PreparedStatement setParameterValues(PreparedStatement statement, List<ColumnDefinition<?>> statementColumns,

@@ -383,14 +383,14 @@ public final class SelectQueriesTest {
 		ColumnDefinition<Double> salary = employeeDefinition.columns().definition(Employee.SALARY);
 		Values<Double> distinct = Values.of(Employee.SALARY).build();
 		String query = queries.builder(employeeDefinition)
-						.values(distinct, salary, distinct.where(), distinct.having())
+						.values(distinct, salary, true, distinct.where(), distinct.having())
 						.build();
 		assertTrue(query.startsWith("SELECT DISTINCT sal\n"));
 		assertTrue(query.endsWith("\nORDER BY sal"));
 
 		Values<Double> notDistinct = Values.of(Employee.SALARY).distinct(false).build();
 		query = queries.builder(employeeDefinition)
-						.values(notDistinct, salary, notDistinct.where(), notDistinct.having())
+						.values(notDistinct, salary, false, notDistinct.where(), notDistinct.having())
 						.build();
 		assertTrue(query.startsWith("SELECT sal\n"));
 		assertFalse(query.contains("ORDER BY"));
@@ -399,7 +399,7 @@ public final class SelectQueriesTest {
 		ColumnDefinition<Double> maxSalary = jobDefinition.columns().definition(Job.MAX_SALARY);
 		Values<Double> aggregate = Values.of(Job.MAX_SALARY).build();
 		query = queries.builder(jobDefinition)
-						.values(aggregate, maxSalary, aggregate.where(), Job.MAX_SALARY.isNotNull())
+						.values(aggregate, maxSalary, true, aggregate.where(), Job.MAX_SALARY.isNotNull())
 						.build();
 		assertTrue(query.startsWith("SELECT DISTINCT max(sal)\n"));
 		assertTrue(query.contains("\nGROUP BY job\n"));
@@ -415,7 +415,7 @@ public final class SelectQueriesTest {
 										.build())
 						.build();
 		query = queries.builder(employeeDefinition)
-						.values(ignoringCase, name, ignoringCase.where(), ignoringCase.having())
+						.values(ignoringCase, name, true, ignoringCase.where(), ignoringCase.having())
 						.build();
 		assertTrue(query.startsWith("SELECT DISTINCT ename, UPPER(ename)\n"));
 		assertTrue(query.endsWith("\nORDER BY UPPER(ename) DESC"));
@@ -426,7 +426,7 @@ public final class SelectQueriesTest {
 										.build())
 						.build();
 		query = queries.builder(employeeDefinition)
-						.values(notDistinctIgnoringCase, name, notDistinctIgnoringCase.where(), notDistinctIgnoringCase.having())
+						.values(notDistinctIgnoringCase, name, false, notDistinctIgnoringCase.where(), notDistinctIgnoringCase.having())
 						.build();
 		assertTrue(query.startsWith("SELECT ename\n"));
 
@@ -436,7 +436,7 @@ public final class SelectQueriesTest {
 						.orderBy(OrderBy.descending(NextSalary.SALARY))
 						.build();
 		query = queries.builder(nextSalaryDefinition)
-						.values(nextSalary, nextSalaryDefinition.columns().definition(NextSalary.SALARY),
+						.values(nextSalary, nextSalaryDefinition.columns().definition(NextSalary.SALARY), true,
 										nextSalary.where(), NextSalary.SALARY.isNotNull())
 						.build();
 		assertEquals("SELECT coalesce(max(sal), 0) + 1\nFROM employees.employee\nHAVING coalesce(max(sal), 0) + 1 IS NOT NULL", query);
@@ -445,7 +445,7 @@ public final class SelectQueriesTest {
 		EntityDefinition queryDefinition = testDomain.entities().definition(Query.TYPE);
 		Values<String> names = Values.of(Query.ENAME).distinct(false).build();
 		query = queries.builder(queryDefinition)
-						.values(names, queryDefinition.columns().definition(Query.ENAME), names.where(), names.having())
+						.values(names, queryDefinition.columns().definition(Query.ENAME), false, names.where(), names.having())
 						.build();
 		assertEquals("SELECT ename\nFROM employees.employee e", query);
 	}

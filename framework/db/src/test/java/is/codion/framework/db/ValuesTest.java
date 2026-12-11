@@ -26,6 +26,8 @@ import is.codion.framework.domain.entity.condition.Condition;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class ValuesTest {
@@ -37,8 +39,9 @@ public final class ValuesTest {
 		assertEquals(Department.NAME, values.column());
 		assertEquals(Condition.all(Department.TYPE), values.where());
 		assertEquals(Condition.all(Department.TYPE), values.having());
-		assertTrue(values.distinct());
-		assertFalse(values.nulls());
+		// the method's defaults, values() and value() differing
+		assertFalse(values.distinct().isPresent());
+		assertFalse(values.nulls().isPresent());
 		assertFalse(values.orderBy().isPresent());
 		assertFalse(values.limit().isPresent());
 		assertFalse(values.offset().isPresent());
@@ -59,8 +62,8 @@ public final class ValuesTest {
 						.build();
 
 		assertEquals(where, values.where());
-		assertFalse(values.distinct());
-		assertTrue(values.nulls());
+		assertEquals(Optional.of(false), values.distinct());
+		assertEquals(Optional.of(true), values.nulls());
 		assertEquals(OrderBy.ascending(Department.LOCATION), values.orderBy().orElse(null));
 		assertEquals(10, values.limit().getAsInt());
 		assertEquals(5, values.offset().getAsInt());
@@ -76,12 +79,45 @@ public final class ValuesTest {
 	@Test
 	void distinctOrderedByAnotherColumn() {
 		Values.Builder<String> builder = Values.of(Department.NAME)
+						.distinct(true)
 						.orderBy(OrderBy.ascending(Department.LOCATION));
 		assertThrows(IllegalStateException.class, builder::build);
 		builder.distinct(false).build();
+		// not specified, values() then not making values ordered by another column distinct
 		Values.of(Department.NAME)
+						.orderBy(OrderBy.ascending(Department.LOCATION))
+						.build();
+		Values.of(Department.NAME)
+						.distinct(true)
 						.orderBy(OrderBy.descending(Department.NAME))
 						.build();
+	}
+
+	@Test
+	void single() {
+		// the defaults of value(), every row's value, null included, two at most
+		Values<String> single = DefaultValues.single(Values.of(Department.NAME).build());
+		assertEquals(Optional.of(false), single.distinct());
+		assertEquals(Optional.of(true), single.nulls());
+		assertEquals(2, single.limit().getAsInt());
+		// what is specified kept
+		Condition where = Department.LOCATION.equalTo("New York");
+		single = DefaultValues.single(Values.of(Department.NAME)
+						.where(where)
+						.distinct(true)
+						.nulls(false)
+						.orderBy(OrderBy.descending(Department.NAME))
+						.limit(1)
+						.offset(3)
+						.timeout(42)
+						.build());
+		assertEquals(where, single.where());
+		assertEquals(Optional.of(true), single.distinct());
+		assertEquals(Optional.of(false), single.nulls());
+		assertEquals(OrderBy.descending(Department.NAME), single.orderBy().orElse(null));
+		assertEquals(1, single.limit().getAsInt());
+		assertEquals(3, single.offset().getAsInt());
+		assertEquals(42, single.timeout().getAsInt());
 	}
 
 	@Test

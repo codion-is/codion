@@ -3680,7 +3680,7 @@ public final class AbstractEntityEditorTest {
 		try {
 			Entity jones = CONNECTION.selectSingle(LazyEmployee.ID.equalTo(3));
 			assertFalse(jones.contains(LazyEmployee.DATA));
-			byte[] jonesData = CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3)).get(0);
+			byte[] jonesData = CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3));
 
 			// not populated unless asked for
 			TestEntityEditor editor = new TestEntityEditor(LazyEmployee.TYPE, CONNECTION);
@@ -3706,7 +3706,7 @@ public final class AbstractEntityEditorTest {
 			assertTrue(data.modified().is());
 			assertTrue(editor.entity().modified().is());
 			editor.update();
-			assertArrayEquals(new byte[] {1, 2}, CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3)).get(0));
+			assertArrayEquals(new byte[] {1, 2}, CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3)));
 			assertArrayEquals(new byte[] {1, 2}, data.get());
 			assertFalse(editor.entity().modified().is());
 
@@ -3762,7 +3762,7 @@ public final class AbstractEntityEditorTest {
 			data.set(new byte[] {5});
 			assertTrue(editor.entity().modified().is());
 			editor.update();
-			assertArrayEquals(new byte[] {5}, CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(inserted.get(LazyEmployee.ID))).get(0));
+			assertArrayEquals(new byte[] {5}, CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(inserted.get(LazyEmployee.ID))));
 		}
 		finally {
 			CONNECTION.rollbackTransaction();
@@ -3798,7 +3798,7 @@ public final class AbstractEntityEditorTest {
 		CONNECTION.startTransaction();
 		try {
 			Entity jones = CONNECTION.selectSingle(LazyEmployee.ID.equalTo(3));
-			byte[] jonesData = CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3)).get(0);
+			byte[] jonesData = CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3));
 			TestEntityEditor editor = new TestEntityEditor(LazyEmployee.TYPE, CONNECTION);
 			EditorValue<byte[]> data = editor.value(LazyEmployee.DATA);
 			data.populate().set(true);
@@ -3845,7 +3845,7 @@ public final class AbstractEntityEditorTest {
 
 			// another row is loaded for
 			editor.entity().replace(CONNECTION.selectSingle(LazyEmployee.ID.equalTo(7)));
-			assertArrayEquals(CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(7)).get(0), data.get());
+			assertArrayEquals(CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(7)), data.get());
 		}
 		finally {
 			CONNECTION.rollbackTransaction();
@@ -3856,7 +3856,7 @@ public final class AbstractEntityEditorTest {
 	void populateWhileLoading() {
 		// asynchronous with a UI, the value arrives after the entity is set
 		Entity jones = CONNECTION.selectSingle(LazyEmployee.ID.equalTo(3));
-		byte[] jonesData = CONNECTION.values(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3)).get(0);
+		byte[] jonesData = CONNECTION.value(LazyEmployee.DATA, LazyEmployee.ID.equalTo(3));
 		HoldingEditor editor = new HoldingEditor(LazyEmployee.TYPE, CONNECTION);
 		EditorValue<byte[]> data = editor.value(LazyEmployee.DATA);
 		data.populate().set(true);

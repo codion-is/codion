@@ -743,11 +743,14 @@ public interface EntityConnection extends AutoCloseable {
 	/**
 	 * Selects the values of a column, those in the rows {@link #select(Select)} would return with the same WHERE and
 	 * HAVING conditions, the entity's select query and GROUP BY included, so aggregate columns are supported.
+	 * Unless specified, the values are distinct, unless ordered by another column, and without nulls, see
+	 * {@link Values#distinct()} and {@link Values#nulls()}.
 	 * @param values the values to select
 	 * @param <T> the value type
-	 * @return the values of the column, null included in case nulls are, see {@link Values.Builder#nulls(boolean)}
+	 * @return the values of the column, null included in case nulls are, see {@link Values#nulls()}
 	 * @throws DatabaseException in case of a database exception
 	 * @see Values
+	 * @see #value(Values)
 	 */
 	<T> List<@Nullable T> values(Values<T> values);
 
@@ -762,6 +765,83 @@ public interface EntityConnection extends AutoCloseable {
 	 */
 	default <T> List<@Nullable T> values(Supplier<Values<T>> values) {
 		return values(requireNonNull(values).get());
+	}
+
+	/**
+	 * Selects the value of the given column in the only row there is, an aggregate column of an entity which does not
+	 * group, for example, or a column of a table holding a single row.
+	 * @param column the column
+	 * @param <T> the value type
+	 * @return the value, null in case the value is null
+	 * @throws DatabaseException in case of a database exception
+	 * @throws EntityNotFoundException in case there is no row
+	 * @throws MultipleEntitiesFoundException in case there is more than one row
+	 * @see #value(Values)
+	 */
+	default <T> @Nullable T value(Column<T> column) {
+		return value(Values.of(column).build());
+	}
+
+	/**
+	 * Selects the value of the given column in the single row matching the given condition, as
+	 * {@link #selectSingle(Condition)} selects the row, so a null value is told apart from a missing row.
+	 * @param column the column
+	 * @param condition the WHERE condition
+	 * @param <T> the value type
+	 * @return the value, null in case the value is null
+	 * @throws DatabaseException in case of a database exception
+	 * @throws EntityNotFoundException in case no row matches the condition
+	 * @throws MultipleEntitiesFoundException in case more than one row matches the condition
+	 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+	 * @see #value(Values)
+	 */
+	default <T> @Nullable T value(Column<T> column, Condition condition) {
+		return value(Values.of(column)
+						.where(condition)
+						.build());
+	}
+
+	/**
+	 * Selects a single value, as {@link #selectSingle(Select)} selects a single entity: the one value
+	 * {@link #values(Values)} selects, the defaults aside. Unless specified, the values are those in each row, not
+	 * made distinct, two rows of the same value being two rows, and null included, so a null value is told apart from a
+	 * missing row, see {@link Values#distinct()} and {@link Values#nulls()}. Values not distinct are not ordered,
+	 * unless an order is specified, so the value of a LOB column can be selected on any database.
+	 * <p>
+	 * Specified as distinct, the value is the one the rows share, and ordered with a limit of one, the first.
+	 * @param values the value to select
+	 * @param <T> the value type
+	 * @return the value, null in case the value is null
+	 * @throws DatabaseException in case of a database exception
+	 * @throws EntityNotFoundException in case no value is selected
+	 * @throws MultipleEntitiesFoundException in case more than one value is selected
+	 * @see #values(Values)
+	 */
+	default <T> @Nullable T value(Values<T> values) {
+		List<@Nullable T> selected = values(DefaultValues.single(requireNonNull(values)));
+		if (selected.isEmpty()) {
+			throw new EntityNotFoundException();
+		}
+		if (selected.size() > 1) {
+			throw new MultipleEntitiesFoundException();
+		}
+
+		return selected.get(0);
+	}
+
+	/**
+	 * Convenience overload accepting a {@link Values.Builder} or any {@link Supplier} of {@link Values},
+	 * removing the need for a trailing {@link Values.Builder#build()} call.
+	 * @param values the values supplier, typically a {@link Values.Builder}
+	 * @param <T> the value type
+	 * @return the value, null in case the value is null
+	 * @throws DatabaseException in case of a database exception
+	 * @throws EntityNotFoundException in case no value is selected
+	 * @throws MultipleEntitiesFoundException in case more than one value is selected
+	 * @see #value(Values)
+	 */
+	default <T> @Nullable T value(Supplier<Values<T>> values) {
+		return value(requireNonNull(values).get());
 	}
 
 	/**
@@ -1725,13 +1805,15 @@ public interface EntityConnection extends AutoCloseable {
 	}
 
 	/**
-	 * An interface encapsulating the parameters of a column value query, see {@link EntityConnection#values(Values)}.
+	 * An interface encapsulating the parameters of a column value query, see {@link EntityConnection#values(Values)}
+	 * and {@link EntityConnection#value(Values)}.
 	 * <p>
 	 * The values are those of the column in the rows {@link EntityConnection#select(Select)} would return with the same
 	 * WHERE and HAVING conditions: the entity's select query and GROUP BY apply as they are, so aggregate columns are
-	 * supported. By default the values are distinct, without nulls and ordered by the column. An aggregate column of an
-	 * entity which does not group has a single value, none if the HAVING condition excludes it, neither made distinct
-	 * nor ordered.
+	 * supported. Unless specified, {@link EntityConnection#values(Values)} selects distinct values without nulls,
+	 * ordered by the column, and {@link EntityConnection#value(Values)} the value in each row, null included. An
+	 * aggregate column of an entity which does not group has a single value, none if the HAVING condition excludes it,
+	 * neither made distinct nor ordered.
 	 * <p>
 	 * A factory for {@link Builder} instances via {@link Values#of(Column)}.
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityConnectionSnippets" region = "valuesInterface":
@@ -1767,14 +1849,17 @@ public interface EntityConnection extends AutoCloseable {
 		Condition having();
 
 		/**
-		 * @return true if only distinct values are selected
+		 * @return true if only distinct values are selected, an empty Optional if not specified, in which case
+		 * {@link EntityConnection#values(Values)} selects distinct values, unless ordered by another column, which
+		 * distinct values can not be, and {@link EntityConnection#value(Values)} the value in each row
 		 */
-		boolean distinct();
+		Optional<Boolean> distinct();
 
 		/**
-		 * @return true if null values are included
+		 * @return true if null values are included, an empty Optional if not specified, in which case
+		 * {@link EntityConnection#values(Values)} leaves them out and {@link EntityConnection#value(Values)} includes them
 		 */
-		boolean nulls();
+		Optional<Boolean> nulls();
 
 		/**
 		 * @return the {@link OrderBy}, an empty Optional if none is specified, in which case distinct values are
@@ -1823,18 +1908,18 @@ public interface EntityConnection extends AutoCloseable {
 			Builder<T> having(Condition having);
 
 			/**
-			 * Default true.
+			 * Not specified by default, see {@link Values#distinct()}.
 			 * <p>
-			 * Note that the values of a LOB column, a {@code byte[]} column for example, should be selected with
-			 * {@code distinct(false)}, distinct values being ordered by default, and Oracle, Db2, Derby and HSQLDB
-			 * refusing to compare LOBs, as DISTINCT and ORDER BY require.
+			 * Note that the values of a LOB column, a {@code byte[]} column for example, should be selected by
+			 * {@link EntityConnection#values(Values)} with {@code distinct(false)}, distinct values being ordered by
+			 * default, and Oracle, Db2, Derby and HSQLDB refusing to compare LOBs, as DISTINCT and ORDER BY require.
 			 * @param distinct true if only distinct values should be selected
 			 * @return this builder instance
 			 */
 			Builder<T> distinct(boolean distinct);
 
 			/**
-			 * Default false.
+			 * Not specified by default, see {@link Values#nulls()}.
 			 * @param nulls true if null values should be included
 			 * @return this builder instance
 			 */
@@ -1842,7 +1927,8 @@ public interface EntityConnection extends AutoCloseable {
 
 			/**
 			 * Distinct values can only be ordered by the column itself, most databases refusing to order
-			 * distinct values by another column.
+			 * distinct values by another column, so values ordered by another column are not made distinct,
+			 * unless specified, see {@link #build()}.
 			 * @param orderBy the {@link OrderBy}, null for the default, see {@link Values#orderBy()}
 			 * @return this builder instance
 			 */
@@ -1874,7 +1960,7 @@ public interface EntityConnection extends AutoCloseable {
 
 			/**
 			 * @return a new {@link Values} instance based on this builder
-			 * @throws IllegalStateException in case the values are distinct and ordered by another column
+			 * @throws IllegalStateException in case the values are specified as distinct and ordered by another column
 			 */
 			Values<T> build();
 		}

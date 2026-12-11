@@ -165,11 +165,12 @@ final class SelectQueries {
 		 * GROUP BY and HAVING, with only the column selected.
 		 * @param values the values
 		 * @param column the column
+		 * @param distinct true if the values are distinct, as specified, or by default
 		 * @param where the WHERE condition, the column's non-null condition included where required
 		 * @param having the HAVING condition, the aggregate column's non-null condition included where required
 		 * @return this builder
 		 */
-		Builder values(Values<?> values, ColumnDefinition<?> column, Condition where, Condition having) {
+		Builder values(Values<?> values, ColumnDefinition<?> column, boolean distinct, Condition where, Condition having) {
 			entitySelectQuery();
 			where(where);
 			if (groupBy == null) {
@@ -185,7 +186,7 @@ final class SelectQueries {
 			}
 			else {
 				String columns = column.expression();
-				if (values.distinct()) {
+				if (distinct) {
 					columns = DISTINCT + columns;
 					// most databases require an expression ordering distinct values to be selected, the upper case a
 					// function of the value, so the values remain distinct by the value alone
@@ -197,7 +198,7 @@ final class SelectQueries {
 				if (values.orderBy().isPresent()) {
 					setOrderBy(values.orderBy().get());
 				}
-				else if (values.distinct()) {
+				else if (distinct) {
 					orderBy(column.expression());
 				}
 			}

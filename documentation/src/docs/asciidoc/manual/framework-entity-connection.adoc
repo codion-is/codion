@@ -139,6 +139,16 @@ By default the values are distinct, without nulls and ordered by the column, {ur
 
 {url-entity-connection}#values(is.codion.framework.db.EntityConnection.Values)[values(Values<T> values)]
 
+For selecting the value of a column in a single row, throwing an exception if no row, or more than one, is found, as `selectSingle()` does, so a null value is told apart from a missing row.
+
+{url-entity-connection}#value(is.codion.framework.domain.entity.attribute.Column)[value(Column<T> column)]
+
+{url-entity-connection}#value(is.codion.framework.domain.entity.attribute.Column,is.codion.framework.domain.entity.condition.Condition)[value(Column<T> column, Condition condition)]
+
+The single value takes the same {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.Values.html[Values], the HAVING condition included, but by default selects the value in each row, null included, where `values()` selects distinct values without nulls.
+
+{url-entity-connection}#value(is.codion.framework.db.EntityConnection.Values)[value(Values<T> values)]
+
 [source,java,indent=0]
 ----
 include::{dir-chinook-source}/is/codion/demos/chinook/manual/EntityConnectionDemo.java[tags=selectValues]

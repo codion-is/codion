@@ -87,8 +87,8 @@ public final class EntityConnectionDemo {
 						Select.where(Artist.NAME.equalTo("Metallica"))
 										.exclude(Artist.NUMBER_OF_ALBUMS, Artist.NUMBER_OF_TRACKS));
 
-		Long classicalPlaylistId = connection.values(
-						Playlist.ID, Playlist.NAME.equalTo("Classical")).get(0);
+		Long classicalPlaylistId = connection.value(
+						Playlist.ID, Playlist.NAME.equalTo("Classical"));
 
 		List<Entity> nonClassicalTracks = connection.select(
 						Track.NOT_IN_PLAYLIST.get(Playlist.ID, classicalPlaylistId));
@@ -201,6 +201,17 @@ public final class EntityConnectionDemo {
 										.distinct(false)
 										.orderBy(descending(Invoice.DATE))
 										.limit(10));
+
+		// The state of a single customer, null if the customer has none,
+		// throwing an exception if no customer, or more than one, is found
+		String customerState =
+						connection.value(Customer.STATE, Customer.ID.equalTo(1L));
+
+		// The latest invoice date, the first value when ordered
+		LocalDate latestInvoiceDate =
+						connection.value(Values.of(Invoice.DATE)
+										.orderBy(descending(Invoice.DATE))
+										.limit(1));
 		// end::selectValues[]
 	}
 
