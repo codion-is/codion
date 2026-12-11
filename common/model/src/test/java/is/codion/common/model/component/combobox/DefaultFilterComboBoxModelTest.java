@@ -18,6 +18,7 @@
  */
 package is.codion.common.model.component.combobox;
 
+import is.codion.common.model.CancelException;
 import is.codion.common.model.component.combobox.FilterComboBoxModel.ItemFinder;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.item.Item;
@@ -687,6 +688,34 @@ public final class DefaultFilterComboBoxModelTest {
 		model.items().refresh();
 		//still present, excluded, selected as the refreshed instance
 		assertSame(two, model.selection().item().get());
+	}
+
+	@Test
+	void refreshNotChanging() {
+		List<Item<Integer>> items = new ArrayList<>(asList(item(1, "one"), item(2, "two")));
+		FilterComboBoxModel<Item<Integer>> model = FilterComboBoxModel.builder()
+						.<Item<Integer>>items(() -> new ArrayList<>(items))
+						.build();
+		model.items().refresher().async().set(false);
+		model.items().refresh();
+		model.selection().item().set(model.items().included().get(1));
+		AtomicInteger itemNotified = new AtomicInteger();
+		model.selection().item().addListener(itemNotified::incrementAndGet);
+		//a veto, the selection not to change
+		model.selection().changing().addListener(() -> {
+			throw new CancelException();
+		});
+		Item<Integer> two = item(2, "deux");
+		items.set(1, two);
+		//the same item selected, another instance, not a change of the selection
+		model.items().refresh();
+		assertSame(two, model.selection().item().get());
+		assertTrue(model.selection().present().is());
+		assertEquals(1, itemNotified.get());
+		Item<Integer> deux = item(2, "zwei");
+		model.items().replace(two, deux);
+		assertSame(deux, model.selection().item().get());
+		assertEquals(2, itemNotified.get());
 	}
 
 	@Test

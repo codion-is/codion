@@ -765,9 +765,17 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			}
 		}
 
+		// The selected item replaced, by another instance of the same item, which item() notifies of and changing() does
+		// not, the selection being the same, or by another item, a change of the selection
 		private void replaceWith(T replacement) {
-			selection.selected.item = selection.selected.translator.apply(null);
-			setSelectedItem(replacement);
+			T toSelect = translator.apply(Objects.equals(modelItems.nullItem, replacement) ? null : replacement);
+			if (toSelect != null && toSelect.equals(item)) {
+				item = toSelect;
+				notifyObserver();
+			}
+			else {
+				setSelectedItem(replacement);
+			}
 		}
 	}
 
