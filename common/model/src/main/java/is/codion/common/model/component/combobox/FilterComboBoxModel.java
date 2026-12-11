@@ -255,6 +255,9 @@ public interface FilterComboBoxModel<T> extends FilterModel<T> {
 
 	/**
 	 * The items of a {@link FilterComboBoxModel}.
+	 * <p>The items are distinct: {@link #set(Collection)} keeps the first of equal items, and {@link #add(Object)} of an
+	 * item equal to one in the model replaces it, in its place, as {@link #replace(Object, Object)} does, the item
+	 * replaced not being reported as added.
 	 * <p>
 	 * Note that the {@link #included()} items do not support indexed mutation - the index based
 	 * {@code add}, {@code set} and {@code remove} methods throw {@link UnsupportedOperationException},

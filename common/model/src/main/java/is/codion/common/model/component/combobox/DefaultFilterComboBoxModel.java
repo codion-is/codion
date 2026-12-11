@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -262,40 +264,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 		@Override
 		public void add(T item) {
-			validate(item);
-			synchronized (lock) {
-				if (included.predicate.test(item)) {
-					if (!included.items.contains(item)) {
-						//an item can linger in excluded if its stateful predicate flipped without predicate.set(),
-						//remove it so it does not end up in both partitions
-						boolean wasExcluded = excluded.items.remove(item);
-						addNatural(item);
-						if (wasExcluded) {
-							//back at its natural position
-							includeInternal();
-						}
-						else {
-							//a new item, last in natural order
-							included.items.add(item);
-							included.sortInternal();
-						}
-						included.added.accept(singleton(item));
-						included.notifyChanges();
-						if (wasExcluded) {
-							excluded.notifyChanges();
-						}
-					}
-				}
-				else if (!excluded.items.contains(item)) {
-					boolean wasIncluded = included.items.remove(item);
-					excluded.items.add(item);
-					addNatural(item);
-					excluded.notifyChanges();
-					if (wasIncluded) {
-						included.notifyChanges();
-					}
-				}
-			}
+			add(singleton(requireNonNull(item)));
 		}
 
 		@Override
@@ -303,39 +272,76 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			// All validated before any is added, so a rejected item leaves the model as it was
 			requireNonNull(items).forEach(this::validate);
 			synchronized (lock) {
-				for (T item : items) {
-					add(item);
+				Set<T> present = new HashSet<>(natural);
+				Map<T, T> replacements = new HashMap<>();
+				List<T> added = new ArrayList<>();
+				boolean excludedAdded = false;
+				//of equal items given, the first, as set() keeps
+				for (T item : new LinkedHashSet<>(items)) {
+					if (present.contains(item)) {
+						//an item equal to one in the model replaces it, see replace()
+						replacements.put(item, item);
+					}
+					else {
+						//a new item, last in the order of the items
+						natural.add(item);
+						if (included.predicate.test(item)) {
+							added.add(item);
+						}
+						else {
+							excluded.items.add(item);
+							excludedAdded = true;
+						}
+					}
+				}
+				replaceInternal(replacements);
+				includeInternal();
+				try {
+					replaceSelected(replacements);
+				}
+				finally {
+					//notified even in case a listener vetoes the selection change
+					if (!added.isEmpty()) {
+						included.added.accept(unmodifiableList(added));
+					}
+					if (!added.isEmpty() || !replacements.isEmpty()) {
+						included.notifyChanges();
+					}
+					if (excludedAdded || !replacements.isEmpty()) {
+						excluded.notifyChanges();
+					}
 				}
 			}
 		}
 
 		@Override
 		public void remove(T item) {
-			requireNonNull(item);
-			synchronized (lock) {
-				if (excluded.items.remove(item)) {
-					natural.remove(item);
-					excluded.notifyChanges();
-				}
-				else if (included.items.remove(item)) {
-					natural.remove(item);
-					try {
-						updateSelectedItem(item);
-					}
-					finally {
-						//notified even in case a listener vetoes the selection change
-						included.notifyChanges();
-					}
-				}
-			}
+			remove(singleton(requireNonNull(item)));
 		}
 
 		@Override
 		public void remove(Collection<? extends T> items) {
-			rejectNulls(items);
+			Set<T> toRemove = new HashSet<>(rejectNulls(items));
 			synchronized (lock) {
-				for (T item : items) {
-					remove(item);
+				T selected = selection.selected.item;
+				boolean selectedRemoved = selected != null && toRemove.contains(selected) && included.items.contains(selected);
+				//the null item, first when nullable, is no item
+				boolean includedRemoved = included.items.removeIf(item -> item != null && toRemove.contains(item));
+				boolean excludedRemoved = excluded.items.removeIf(toRemove::contains);
+				natural.removeIf(toRemove::contains);
+				try {
+					if (selectedRemoved) {
+						selectAfterRemoval();
+					}
+				}
+				finally {
+					//notified even in case a listener vetoes the selection change
+					if (includedRemoved) {
+						included.notifyChanges();
+					}
+					if (excludedRemoved) {
+						excluded.notifyChanges();
+					}
 				}
 			}
 		}
@@ -405,33 +411,9 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			// and threading requirements, making extraction to a common utility non-trivial.
 			requireNonNull(items).values().forEach(this::validate);
 			synchronized (lock) {
-				//replaced in place, excluded or included by the predicate
-				for (int i = 0; i < natural.size(); i++) {
-					T item = natural.get(i);
-					T replacement = items.get(item);
-					if (replacement != null) {
-						natural.set(i, replacement);
-						excluded.items.remove(item);
-						if (!included.predicate.test(replacement)) {
-							excluded.items.add(replacement);
-						}
-					}
-				}
-				//in the order of the items, sorted when sorting, items equal by the sort staying in it
+				replaceInternal(items);
 				includeInternal();
-				//the items complete, update the selection if the selected item was among those replaced
-				notifyChanges(() -> {
-					T selectedItem = selection.selected.item;
-					if (selectedItem != null && items.containsKey(selectedItem)) {
-						T replacement = items.get(selectedItem);
-						if (filterSelected && !included.items.contains(replacement)) {
-							selection.selected.setSelectedItem(null);
-						}
-						else {
-							selection.selected.replaceWith(replacement);
-						}
-					}
-				});
+				notifyChanges(() -> replaceSelected(items));
 			}
 		}
 
@@ -478,14 +460,36 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			included.sortInternal();
 		}
 
-		// A new item last in natural order, an existing one replaced in place, the given instance being the current one
-		private void addNatural(T item) {
-			int index = natural.indexOf(item);
-			if (index == -1) {
-				natural.add(item);
+		// Replaces the given items in place, excluded or included by the predicate, followed by includeInternal()
+		private void replaceInternal(Map<? extends T, ? extends T> replacements) {
+			if (replacements.isEmpty()) {
+				return;
 			}
-			else {
-				natural.set(index, item);
+			for (int i = 0; i < natural.size(); i++) {
+				T item = natural.get(i);
+				T replacement = replacements.get(item);
+				if (replacement != null) {
+					natural.set(i, replacement);
+					excluded.items.remove(item);
+					if (!included.predicate.test(replacement)) {
+						excluded.items.add(replacement);
+					}
+				}
+			}
+		}
+
+		// The items complete, the selected item replaced in case it is among those replaced, or the selection cleared,
+		// with filterSelected and the replacement excluded
+		private void replaceSelected(Map<? extends T, ? extends T> replacements) {
+			T selectedItem = selection.selected.item;
+			if (selectedItem != null && replacements.containsKey(selectedItem)) {
+				T replacement = replacements.get(selectedItem);
+				if (filterSelected && !included.items.contains(replacement)) {
+					selection.selected.setSelectedItem(null);
+				}
+				else {
+					selection.selected.replaceWith(replacement);
+				}
 			}
 		}
 
@@ -507,19 +511,14 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			}
 		}
 
-		private void updateSelectedItem(T removedItem) {
-			if (Objects.equals(selection.selected.item, removedItem)) {
-				if (modelItems.nullItem != null || nullable) {
-					//select the null item / sentinel when the model includes null
-					selection.selected.setSelectedItem(null);
-				}
-				else if (!modelItems.included.items.isEmpty()) {
-					selection.selected.setSelectedItem(modelItems.included.items.get(0));
-				}
-				else {
-					//no items remain and there is no null item, clear the now-stale selection
-					selection.selected.setSelectedItem(null);
-				}
+		// The selected item removed from the included items: the null item selected in a nullable model, otherwise the
+		// first item left included, none in case of none
+		private void selectAfterRemoval() {
+			if (nullable || included.items.isEmpty()) {
+				selection.selected.setSelectedItem(null);
+			}
+			else {
+				selection.selected.setSelectedItem(included.items.get(0));
 			}
 		}
 

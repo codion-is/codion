@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -313,17 +314,17 @@ public final class DefaultFilterComboBoxModelTest {
 		model.items().add(ANNA);//included
 		assertEquals(3, includedCounter.get());
 
-		model.items().add(asList(KALLI, SIGGI));//included
-		assertEquals(5, includedCounter.get());
+		model.items().add(asList(KALLI, SIGGI));//included, notified once
+		assertEquals(4, includedCounter.get());
 
 		model.items().remove(BJORN);//excluded
-		assertEquals(5, includedCounter.get());
+		assertEquals(4, includedCounter.get());
 
 		model.items().add(asList(BJORN, TOMAS));//excluded and included
-		assertEquals(6, includedCounter.get());
+		assertEquals(5, includedCounter.get());
 
 		model.items().included().predicate().clear();
-		assertEquals(7, includedCounter.get());
+		assertEquals(6, includedCounter.get());
 	}
 
 	@Test
@@ -771,6 +772,70 @@ public final class DefaultFilterComboBoxModelTest {
 		assertEquals(asList(KALLI, SIGGI), model.items().included().get());
 		assertEquals(5, included.get());
 		assertEquals(4, excluded.get());
+	}
+
+	@Test
+	void addCollectionOnce() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(KALLI, SIGGI))
+						.build();
+		model.items().included().predicate().set(item -> !item.startsWith("x"));
+		AtomicInteger included = new AtomicInteger();
+		model.items().included().addListener(included::incrementAndGet);
+		AtomicInteger excluded = new AtomicInteger();
+		model.items().excluded().addListener(excluded::incrementAndGet);
+		List<Collection<String>> added = new ArrayList<>();
+		model.items().included().added().addConsumer(added::add);
+		model.items().add(asList(TOMAS, "xbob", ANNA, BJORN));
+		assertEquals(asList(ANNA, BJORN, KALLI, SIGGI, TOMAS), model.items().included().get());
+		assertEquals(1, included.get());
+		assertEquals(1, excluded.get());
+		assertEquals(singletonList(asList(TOMAS, ANNA, BJORN)), added);
+	}
+
+	@Test
+	void removeCollectionOnce() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(ANNA, KALLI, SIGGI))
+						.build();
+		model.selection().item().set(KALLI);
+		AtomicInteger included = new AtomicInteger();
+		model.items().included().addListener(included::incrementAndGet);
+		List<String> selected = new ArrayList<>();
+		model.selection().item().addConsumer(selected::add);
+		model.items().remove(asList(KALLI, ANNA));
+		//the first item left selected, not the first one before the rest are removed
+		assertEquals(singletonList(SIGGI), selected);
+		assertEquals(singletonList(SIGGI), model.items().included().get());
+		assertEquals(1, included.get());
+	}
+
+	@Test
+	void addEqualReplaces() {
+		FilterComboBoxModel<Item<Integer>> model = FilterComboBoxModel.builder()
+						.<Item<Integer>>items(() -> emptyList())
+						.comparator(null)
+						.build();
+		model.items().set(asList(item(1, "one"), item(2, "two")));
+		model.items().included().predicate().set(item -> !item.caption().startsWith("x"));
+		model.selection().item().set(model.items().included().get(0));
+		AtomicInteger added = new AtomicInteger();
+		model.items().included().added().addListener(added::incrementAndGet);
+		//an item equal to one in the model replaces it, in its place, selected as it was
+		Item<Integer> uno = item(1, "uno");
+		model.items().add(uno);
+		assertSame(uno, model.items().included().get(0));
+		assertSame(uno, model.selection().item().get());
+		Item<Integer> xtwo = item(2, "xtwo");
+		model.items().add(xtwo);
+		assertEquals(singletonList(uno), model.items().included().get());
+		assertTrue(model.items().excluded().contains(xtwo));
+		Item<Integer> dos = item(2, "dos");
+		model.items().add(dos);
+		assertEquals(asList(uno, dos), model.items().included().get());
+		assertEquals(2, model.items().size());
+		//replacements, not additions
+		assertEquals(0, added.get());
 	}
 
 	@Test
