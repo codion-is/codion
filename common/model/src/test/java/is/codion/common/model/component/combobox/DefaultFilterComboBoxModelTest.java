@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -716,6 +717,60 @@ public final class DefaultFilterComboBoxModelTest {
 		model.items().replace(two, deux);
 		assertSame(deux, model.selection().item().get());
 		assertEquals(2, itemNotified.get());
+	}
+
+	@Test
+	void vetoedSelectionNotifiesTheItems() {
+		List<String> items = new ArrayList<>(asList(ANNA, KALLI, SIGGI));
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.<String>items(() -> new ArrayList<>(items))
+						.filterSelected(true)
+						.build();
+		model.items().refresher().async().set(false);
+		model.items().refresh();
+		AtomicInteger included = new AtomicInteger();
+		model.items().included().addListener(included::incrementAndGet);
+		AtomicInteger excluded = new AtomicInteger();
+		model.items().excluded().addListener(excluded::incrementAndGet);
+		AtomicBoolean veto = new AtomicBoolean();
+		model.selection().changing().addListener(() -> {
+			if (veto.get()) {
+				throw new CancelException();
+			}
+		});
+		//each mutation made and notified, the selection change following it vetoed
+		model.selection().item().set(KALLI);
+		veto.set(true);
+		assertThrows(CancelException.class, () -> model.items().remove(KALLI));
+		assertFalse(model.items().contains(KALLI));
+		assertEquals(1, included.get());
+
+		veto.set(false);
+		model.selection().item().set(SIGGI);
+		veto.set(true);
+		assertThrows(CancelException.class, () -> model.items().replace(SIGGI, TOMAS));
+		assertEquals(asList(ANNA, TOMAS), model.items().included().get());
+		assertEquals(2, included.get());
+		assertEquals(1, excluded.get());
+
+		veto.set(false);
+		model.selection().item().set(ANNA);
+		veto.set(true);
+		//filterSelected, the selected item excluded
+		assertThrows(CancelException.class, () -> model.items().included().predicate().set(item -> !item.equals(ANNA)));
+		assertEquals(singletonList(TOMAS), model.items().included().get());
+		assertEquals(3, included.get());
+		assertEquals(2, excluded.get());
+
+		veto.set(false);
+		model.items().included().predicate().clear();
+		items.remove(ANNA);
+		veto.set(true);
+		//filterSelected, the selected item no longer among the items
+		assertThrows(CancelException.class, () -> model.items().refresh());
+		assertEquals(asList(KALLI, SIGGI), model.items().included().get());
+		assertEquals(5, included.get());
+		assertEquals(4, excluded.get());
 	}
 
 	@Test

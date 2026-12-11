@@ -252,15 +252,11 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				//remove duplicates while preserving the original order
 				natural.addAll(new LinkedHashSet<>(items));
 				filterInternal();
-				if (filterSelected
-								&& selection.selected.item != null
-								&& !included.items.contains(selection.selected.item)) {
-					selection.selected.setSelectedItem(null);
-				}
-				replaceSelectedItem();
 				cleared = items.isEmpty();
-				included.notifyChanges();
-				excluded.notifyChanges();
+				notifyChanges(() -> {
+					filterSelection();
+					replaceSelectedItem();
+				});
 			}
 		}
 
@@ -323,8 +319,13 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				}
 				else if (included.items.remove(item)) {
 					natural.remove(item);
-					updateSelectedItem(item);
-					included.notifyChanges();
+					try {
+						updateSelectedItem(item);
+					}
+					finally {
+						//notified even in case a listener vetoes the selection change
+						included.notifyChanges();
+					}
 				}
 			}
 		}
@@ -379,13 +380,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			synchronized (lock) {
 				if (size() > 0) {
 					filterInternal();
-					if (filterSelected
-									&& selection.selected.item != null
-									&& !included.items.contains(selection.selected.item)) {
-						selection.selected.setSelectedItem(null);
-					}
-					included.notifyChanges();
-					excluded.notifyChanges();
+					notifyChanges(this::filterSelection);
 				}
 			}
 		}
@@ -425,18 +420,18 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				//in the order of the items, sorted when sorting, items equal by the sort staying in it
 				includeInternal();
 				//the items complete, update the selection if the selected item was among those replaced
-				T selectedItem = selection.selected.item;
-				if (selectedItem != null && items.containsKey(selectedItem)) {
-					T replacement = items.get(selectedItem);
-					if (filterSelected && !included.items.contains(replacement)) {
-						selection.selected.setSelectedItem(null);
+				notifyChanges(() -> {
+					T selectedItem = selection.selected.item;
+					if (selectedItem != null && items.containsKey(selectedItem)) {
+						T replacement = items.get(selectedItem);
+						if (filterSelected && !included.items.contains(replacement)) {
+							selection.selected.setSelectedItem(null);
+						}
+						else {
+							selection.selected.replaceWith(replacement);
+						}
 					}
-					else {
-						selection.selected.replaceWith(replacement);
-					}
-				}
-				included.notifyChanges();
-				excluded.notifyChanges();
+				});
 			}
 		}
 
@@ -491,6 +486,24 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			}
 			else {
 				natural.set(index, item);
+			}
+		}
+
+		// Updates the selection after a mutation, then notifies the items, even in case a listener vetoes the selection change
+		private void notifyChanges(Runnable updateSelection) {
+			try {
+				updateSelection.run();
+			}
+			finally {
+				included.notifyChanges();
+				excluded.notifyChanges();
+			}
+		}
+
+		// Clears the selection in case the selected item is not included, with filterSelected
+		private void filterSelection() {
+			if (filterSelected && selection.selected.item != null && !included.items.contains(selection.selected.item)) {
+				selection.selected.setSelectedItem(null);
 			}
 		}
 
