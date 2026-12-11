@@ -20,7 +20,6 @@ package is.codion.framework.db.rmi;
 
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.utilities.user.User;
-import is.codion.common.utilities.version.Version;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Savepoint;
@@ -31,7 +30,6 @@ import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
-import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
@@ -44,18 +42,15 @@ import java.rmi.RemoteException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
-
-import static java.util.Objects.requireNonNull;
 
 /**
  * The {@link EntityConnection} running on the server, as exported to clients over RMI.
  * <p>
  * This is the wire contract, adapted to {@link EntityConnection} on the client side by
  * {@link RemoteEntityConnection}. Each method mirrors its {@link EntityConnection} counterpart, adding
- * {@link RemoteException}; refer to {@link EntityConnection} for the behavioral contract.
+ * {@link RemoteException}; refer to {@link EntityConnection} for the behavioral contract. The default methods of
+ * {@link EntityConnection}, its convenience overloads, have none here, running on the client.
  * <p>
  * Note that this interface can not extend {@link EntityConnection}, RMI requiring every method on a
  * {@link Remote} interface to declare {@link RemoteException}.
@@ -94,26 +89,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	 * @see EntityConnection#clientType()
 	 */
 	String clientType() throws RemoteException;
-
-	/**
-	 * Returns a description of this connection, a database or server name for example.
-	 * <p>Empty unless this connection manages itself, a raw connection knowing nothing of how it was configured.
-	 * @return a description of this connection, an empty {@link Optional} if none is available
-	 * @throws RemoteException in case of an exception
-	 */
-	default Optional<String> description() throws RemoteException {
-		return Optional.empty();
-	}
-
-	/**
-	 * Returns the version of the client this connection belongs to, as reported to the server.
-	 * <p>Empty unless this connection manages itself.
-	 * @return the client version, an empty {@link Optional} if none was specified
-	 * @throws RemoteException in case of an exception
-	 */
-	default Optional<Version> clientVersion() throws RemoteException {
-		return Optional.empty();
-	}
 
 	/**
 	 * @return true if this connection has been established and is valid
@@ -321,18 +296,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	int update(Update update) throws RemoteException;
 
 	/**
-	 * Convenience overload accepting an {@link Update.Builder} or any {@link Supplier} of {@link Update},
-	 * removing the need for a trailing {@link Update.Builder#build()} call.
-	 * @param update the update supplier, typically an {@link Update.Builder}
-	 * @return the number of affected rows
-	 * @throws RemoteException in case of a remote exception
-	 * @see #update(Update)
-	 */
-	default int update(Supplier<Update> update) throws RemoteException {
-		return update(requireNonNull(update).get());
-	}
-
-	/**
 	 * Deletes the entity with the given primary key.
 	 * @param key the primary key of the entity to delete
 	 * @throws RemoteException in case of a remote exception
@@ -358,34 +321,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	int delete(Condition condition) throws RemoteException;
 
 	/**
-	 * Selects the distinct non-null values of the given column, ordered by the column.
-	 * @param column the column
-	 * @param <T> the value type
-	 * @return the values of the given column
-	 * @throws RemoteException in case of a remote exception
-	 * @see EntityConnection#values(Column)
-	 */
-	default <T> List<T> values(Column<T> column) throws RemoteException {
-		return values(Values.of(column).build());
-	}
-
-	/**
-	 * Selects the distinct non-null values of the given column in the rows matching the given condition,
-	 * ordered by the column.
-	 * @param column the column
-	 * @param condition the WHERE condition
-	 * @param <T> the value type
-	 * @return the values of the given column
-	 * @throws RemoteException in case of a remote exception
-	 * @see EntityConnection#values(Column, Condition)
-	 */
-	default <T> List<T> values(Column<T> column, Condition condition) throws RemoteException {
-		return values(Values.of(column)
-						.where(condition)
-						.build());
-	}
-
-	/**
 	 * Selects the values of a column.
 	 * @param values the values to select
 	 * @param <T> the value type
@@ -394,19 +329,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	 * @see EntityConnection#values(Values)
 	 */
 	<T> List<@Nullable T> values(Values<T> values) throws RemoteException;
-
-	/**
-	 * Convenience overload accepting a {@link Values.Builder} or any {@link Supplier} of {@link Values},
-	 * removing the need for a trailing {@link Values.Builder#build()} call.
-	 * @param values the values supplier, typically a {@link Values.Builder}
-	 * @param <T> the value type
-	 * @return the values of the column
-	 * @throws RemoteException in case of a remote exception
-	 * @see #values(Values)
-	 */
-	default <T> List<@Nullable T> values(Supplier<Values<T>> values) throws RemoteException {
-		return values(requireNonNull(values).get());
-	}
 
 	/**
 	 * Selects an entity by key.
@@ -436,18 +358,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	Entity selectSingle(Select select) throws RemoteException;
 
 	/**
-	 * Convenience overload accepting a {@link Select.Builder} or any {@link Supplier} of {@link Select},
-	 * removing the need for a trailing {@link Select.Builder#build()} call.
-	 * @param select the select supplier, typically a {@link Select.Builder}
-	 * @return the entity based on the given select
-	 * @throws RemoteException in case of a remote exception
-	 * @see #selectSingle(Select)
-	 */
-	default Entity selectSingle(Supplier<Select> select) throws RemoteException {
-		return selectSingle(requireNonNull(select).get());
-	}
-
-	/**
 	 * Selects entities based on the given {@code keys}.
 	 * @param keys the keys used in the condition
 	 * @return entities based on {@code keys}
@@ -475,18 +385,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	List<Entity> select(Select select) throws RemoteException;
 
 	/**
-	 * Convenience overload accepting a {@link Select.Builder} or any {@link Supplier} of {@link Select},
-	 * removing the need for a trailing {@link Select.Builder#build()} call.
-	 * @param select the select supplier, typically a {@link Select.Builder}
-	 * @return entities based on the given select
-	 * @throws RemoteException in case of a remote exception
-	 * @see #select(Select)
-	 */
-	default List<Entity> select(Supplier<Select> select) throws RemoteException {
-		return select(requireNonNull(select).get());
-	}
-
-	/**
 	 * Selects the entities that depend on the given entities via (non-soft) foreign keys, mapped to corresponding entityTypes.
 	 * @param entities the entities for which to retrieve dependencies
 	 * @return the entities that depend on {@code entities}
@@ -503,18 +401,6 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	 * @see EntityConnection#count(Count)
 	 */
 	int count(Count count) throws RemoteException;
-
-	/**
-	 * Convenience overload accepting a {@link Count.Builder} or any {@link Supplier} of {@link Count},
-	 * removing the need for a trailing {@link Count.Builder#build()} call.
-	 * @param count the count supplier, typically a {@link Count.Builder}
-	 * @return the number of rows fitting the given count conditions
-	 * @throws RemoteException in case of a remote exception
-	 * @see #count(Count)
-	 */
-	default int count(Supplier<Count> count) throws RemoteException {
-		return count(requireNonNull(count).get());
-	}
 
 	/**
 	 * Fills the given report using a JDBC datasource and returns the result.
@@ -549,16 +435,4 @@ public interface ServerEntityConnection extends Remote, AutoCloseable {
 	 * @see EntityConnection#iterator(Select)
 	 */
 	ServerEntityResultIterator iterator(Select select) throws RemoteException;
-
-	/**
-	 * Convenience overload accepting a {@link Select.Builder} or any {@link Supplier} of {@link Select},
-	 * removing the need for a trailing {@link Select.Builder#build()} call.
-	 * @param select the select supplier, typically a {@link Select.Builder}
-	 * @return an iterator for the given query select
-	 * @throws RemoteException in case of a remote exception
-	 * @see #iterator(Select)
-	 */
-	default ServerEntityResultIterator iterator(Supplier<Select> select) throws RemoteException {
-		return iterator(requireNonNull(select).get());
-	}
 }

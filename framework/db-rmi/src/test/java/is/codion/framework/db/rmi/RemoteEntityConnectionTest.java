@@ -638,8 +638,12 @@ public class RemoteEntityConnectionTest {
 								+ " not found in " + ServerEntityConnection.class.getSimpleName());
 			}
 		}
-		// and none on the server without a counterpart
+		// and none on the server without a counterpart, nor a default, the client running those of EntityConnection
 		for (Method remoteConnectionMethod : remoteEntityConnectionMethods) {
+			if (remoteConnectionMethod.isDefault()) {
+				fail(ServerEntityConnection.class.getSimpleName() + " method " + remoteConnectionMethod.getName()
+								+ " is a default method, which the client never calls");
+			}
 			if (entityConnectionMethods.stream().noneMatch(entityConnectionMethod ->
 							entityConnectionMethod.getName().equals(remoteConnectionMethod.getName())
 											&& Arrays.equals(entityConnectionMethod.getParameterTypes(), remoteConnectionMethod.getParameterTypes()))) {
