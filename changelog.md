@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.98
+### is.codion.common.i18n
+- Hreinsa mnemonic changed from E to H, conflicted with Eyða.
 ### is.codion.common.model
 - Refresher.Builder, Items.Builder and the builders of the filter table, list and combo box models, their Swing counterparts included, items(ItemSource) renamed source(), a Kotlin lambda being ambiguous between it and items(Supplier).
 - FilterModel.Items.filter() bug fixed, the rows removed or added and the rows updated are now reported, where a change of all rows was, which a JTable answered by clearing the selection before it was restored, notifying the selection listeners twice, an entity table model resetting its editor, losing an edit in progress, and refreshing its details twice. IncludedItems.ItemsListener.changed() removed.
