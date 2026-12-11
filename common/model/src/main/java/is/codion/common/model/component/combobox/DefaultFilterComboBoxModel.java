@@ -50,7 +50,6 @@ import static is.codion.common.utilities.Nulls.rejectNulls;
 import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
-import static java.util.stream.Collectors.toMap;
 
 final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
@@ -844,22 +843,29 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 		}
 	}
 
+	// Translates an item, or a value, to the item of the model with that value, none in case of none, the items of the
+	// model set once it is built
 	static final class SelectedItemTranslator<T> implements Function<Object, Item<T>> {
 
-		private final Map<T, Item<T>> itemMap;
+		private @Nullable ComboBoxItems<Item<T>> items;
 
-		SelectedItemTranslator(List<Item<T>> items) {
-			itemMap = items.stream()
-							.collect(toMap(Item::get, Function.identity()));
+		void items(ComboBoxItems<Item<T>> items) {
+			this.items = requireNonNull(items);
 		}
 
 		@Override
-		public Item<T> apply(Object item) {
-			if (item instanceof Item) {
-				return itemMap.get(((Item<T>) item).get());
+		public @Nullable Item<T> apply(@Nullable Object item) {
+			if (item == null || items == null) {
+				return null;
+			}
+			Object value = item instanceof Item ? ((Item<?>) item).get() : item;
+			for (Item<T> candidate : items.get()) {
+				if (Objects.equals(candidate.get(), value)) {
+					return candidate;
+				}
 			}
 
-			return itemMap.get(item);
+			return null;
 		}
 	}
 

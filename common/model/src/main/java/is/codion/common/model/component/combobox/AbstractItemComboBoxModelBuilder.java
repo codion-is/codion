@@ -97,9 +97,9 @@ public abstract class AbstractItemComboBoxModelBuilder<T, B extends ItemComboBox
 
 	@Override
 	public FilterComboBoxModel<Item<T>> build() {
+		SelectedItemTranslator<T> translator = new SelectedItemTranslator<>();
 		FilterComboBoxModel.Builder<Item<T>, ?> builder = DefaultFilterComboBoxModel.builder(items)
-						.translator(new SelectedItemTranslator<>(items))
-						.selectedItem(selectedItem)
+						.translator(translator)
 						.nullItem(nullItem);
 		onSelectedItem.forEach(builder::onSelectedItem);
 		if (!sorted) {
@@ -108,8 +108,12 @@ public abstract class AbstractItemComboBoxModelBuilder<T, B extends ItemComboBox
 		if (comparator != null) {
 			builder.comparator(comparator);
 		}
+		FilterComboBoxModel<Item<T>> model = builder.build();
+		//selecting among the items of the model, as they are at the time
+		translator.items(model.items());
+		model.selection().item().set(selectedItem);
 
-		return builder.build();
+		return model;
 	}
 
 	/**

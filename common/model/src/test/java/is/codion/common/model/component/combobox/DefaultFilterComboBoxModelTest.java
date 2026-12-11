@@ -513,6 +513,28 @@ public final class DefaultFilterComboBoxModelTest {
 	}
 
 	@Test
+	void itemComboBoxCurrentItems() {
+		FilterComboBoxModel<Item<Integer>> model = FilterComboBoxModel.builder()
+						.items(asList(item(1, "one"), item(2, "two")))
+						.selectedValue(2)
+						.build();
+		assertEquals("two", model.selection().item().getOrThrow().caption());
+		//an item added after building
+		Item<Integer> three = item(3, "three");
+		model.items().add(three);
+		model.selection().item().set(item(3, "drei"));
+		assertSame(three, model.selection().item().get());
+		//the items replaced, selected as they are now
+		Item<Integer> uno = item(1, "uno");
+		model.items().set(asList(item(4, "four"), uno));
+		model.selection().item().set(item(1, "one"));
+		assertSame(uno, model.selection().item().get());
+		//an item not among them selects none
+		model.selection().item().set(item(2, "two"));
+		assertNull(model.selection().item().get());
+	}
+
+	@Test
 	void addItemNotDuplicatedAcrossPartitions() {
 		//F7g: an item lingering in excluded whose stateful predicate flips must not end up in both partitions
 		boolean[] hideKalli = {true};
