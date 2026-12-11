@@ -173,6 +173,9 @@ public abstract class AbstractComboBoxBuilder<C extends JComboBox<T>, T, B exten
 		if (comboBoxModel instanceof SwingFilterComboBoxModel && comboBox.isEditable() && moveCaretToFrontOnSelection) {
 			((SwingFilterComboBoxModel<T>) comboBoxModel).selection().item().addConsumer(new MoveCaretToStart<>(comboBox));
 		}
+		if (comboBoxModel instanceof SwingFilterComboBoxModel) {
+			((SwingFilterComboBoxModel<T>) comboBoxModel).items().included().addListener(new PopupSelection(comboBox));
+		}
 		if (renderer != null) {
 			comboBox.setRenderer(renderer);
 		}

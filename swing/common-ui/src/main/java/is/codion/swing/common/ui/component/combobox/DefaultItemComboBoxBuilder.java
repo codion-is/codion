@@ -166,6 +166,7 @@ final class DefaultItemComboBoxBuilder<T> extends AbstractComponentValueBuilder<
 	protected JComboBox<Item<T>> createComponent() {
 		SwingFilterComboBoxModel<Item<T>> itemComboBoxModel = comboBoxModel == null ? createItemComboBoxModel() : comboBoxModel;
 		JComboBox<Item<T>> comboBox = new FocusableComboBox<>(itemComboBoxModel);
+		itemComboBoxModel.items().included().addListener(new PopupSelection(comboBox));
 		if (editor == null) {
 			Completion.builder()
 							.mode(completionMode)

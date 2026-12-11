@@ -81,6 +81,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicToolBarUI;
+import javax.swing.plaf.basic.ComboPopup;
 import javax.swing.tree.DefaultTreeModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -780,6 +781,34 @@ public final class ComponentsTest {
 		assertEquals("combo.name", comboBox.getEditor().getEditorComponent().getName());
 		comboBox.setName("renamed");
 		assertEquals("renamed", comboBox.getEditor().getEditorComponent().getName());
+	}
+
+	@Test
+	void comboBoxPopupFollowsSelection() {
+		SwingFilterComboBoxModel<String> model = SwingFilterComboBoxModel.builder()
+						.items(asList("delta", "echo", "foxtrot"))
+						.build();
+		JComboBox<String> comboBox = Components.comboBox()
+						.model(model)
+						.build();
+		comboBox.setSelectedItem("echo");
+		JList<?> list = ((ComboPopup) comboBox.getUI().getAccessibleChild(comboBox, 0)).getList();
+		assertEquals(1, list.getSelectedIndex());
+		//items sorted before the selected one, the popup highlighting it still, not the item now in its row
+		model.items().add(asList("alpha", "bravo"));
+		assertEquals(3, list.getSelectedIndex());
+		model.items().set(asList("echo", "zulu"));
+		assertEquals(0, list.getSelectedIndex());
+
+		JComboBox<Item<Integer>> itemComboBox = Components.itemComboBox()
+						.items(asList(item(3, "c"), item(4, "d")))
+						.sorted(true)
+						.build();
+		itemComboBox.setSelectedIndex(1);
+		JList<?> itemList = ((ComboPopup) itemComboBox.getUI().getAccessibleChild(itemComboBox, 0)).getList();
+		assertEquals(1, itemList.getSelectedIndex());
+		((SwingFilterComboBoxModel<Item<Integer>>) itemComboBox.getModel()).items().add(item(1, "a"));
+		assertEquals(2, itemList.getSelectedIndex());
 	}
 
 	@Test

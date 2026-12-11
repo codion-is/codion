@@ -27,6 +27,7 @@ Codion Change Log
 - FilterTreeSelection bug fixed, changing() is now notified only when the selected paths are to change, where a click on a selected node, adding a selected path and clearing an empty selection notified it.
 ### is.codion.swing.common.ui
 - FilterTable bug fixed, an edit in progress is now cancelled once a change of the rows leaves another row at its index, or none, where the value was set in whichever row was there, an entity table updating the wrong entity.
+- ComboBoxBuilder and ItemComboBoxBuilder bug fixed, the popup of a combo box over a SwingFilterComboBoxModel now keeps highlighting the selected item when the items change, where it kept highlighting the row, then holding another item, which Enter selected.
 ### is.codion.framework.db
 - EntityConnection.select(Column), select(Column, Condition), select(Column, Select) and select(Column, Supplier) replaced by values(Column), values(Column, Condition), values(Values) and values(Supplier), Values added, specifying the WHERE and HAVING conditions, distinct(), nulls(), orderBy(), limit(), offset() and timeout(), where a Select carried options which did not apply. The values are now those of the column in the rows selecting the entities returns, the entity's GROUP BY kept, where it was replaced by the column's, so aggregate columns are supported, where they threw UnsupportedOperationException.
 ### is.codion.framework.model
