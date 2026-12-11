@@ -33,10 +33,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.ListIterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -412,50 +410,30 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			// and threading requirements, making extraction to a common utility non-trivial.
 			requireNonNull(items).values().forEach(this::validate);
 			synchronized (lock) {
-				Map<T, T> replacements = new HashMap<>(items);
-				items.forEach((item, replacement) -> {
-					int index = natural.indexOf(item);
-					if (index != -1) {
-						natural.set(index, replacement);
-					}
-				});
-				boolean reincluded = false;
-				for (T itemToReplace : items.keySet()) {
-					if (excluded.items.remove(itemToReplace)) {
-						T replacement = replacements.remove(itemToReplace);
-						if (included.predicate.test(replacement)) {
-							//included below, at its natural position
-							reincluded = true;
-						}
-						else {
-							excluded.items.add(replacement);
-						}
-					}
-				}
-				ListIterator<T> iterator = included.items.listIterator();
-				while (!replacements.isEmpty() && iterator.hasNext()) {
-					T item = iterator.next();
-					T replacement = replacements.remove(item);
+				//replaced in place, excluded or included by the predicate
+				for (int i = 0; i < natural.size(); i++) {
+					T item = natural.get(i);
+					T replacement = items.get(item);
 					if (replacement != null) {
-						if (included.predicate.test(replacement)) {
-							iterator.set(replacement);
-						}
-						else {
-							iterator.remove();
+						natural.set(i, replacement);
+						excluded.items.remove(item);
+						if (!included.predicate.test(replacement)) {
 							excluded.items.add(replacement);
 						}
 					}
 				}
-				if (reincluded) {
-					includeInternal();
-				}
-				else {
-					included.sortInternal();
-				}
+				//in the order of the items, sorted when sorting, items equal by the sort staying in it
+				includeInternal();
 				//the items complete, update the selection if the selected item was among those replaced
 				T selectedItem = selection.selected.item;
 				if (selectedItem != null && items.containsKey(selectedItem)) {
-					selection.selected.replaceWith(items.get(selectedItem));
+					T replacement = items.get(selectedItem);
+					if (filterSelected && !included.items.contains(replacement)) {
+						selection.selected.setSelectedItem(null);
+					}
+					else {
+						selection.selected.replaceWith(replacement);
+					}
 				}
 				included.notifyChanges();
 				excluded.notifyChanges();

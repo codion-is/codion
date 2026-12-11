@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -656,6 +657,32 @@ public final class DefaultFilterComboBoxModelTest {
 		model.items().replace(SIGGI, "aaron");
 		//the replacement sorted before the selection notifies
 		assertEquals(singletonList(asList("aaron", ANNA, KALLI)), included);
+	}
+
+	@Test
+	void replaceExcludedFilterSelected() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(ANNA, KALLI))
+						.filterSelected(true)
+						.build();
+		model.items().included().predicate().set(item -> !item.startsWith("x"));
+		model.selection().item().set(KALLI);
+		model.items().replace(KALLI, "xkalli");
+		assertTrue(model.items().excluded().contains("xkalli"));
+		assertNull(model.selection().item().get());
+	}
+
+	@Test
+	void replaceTiesInOrder() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(singletonList("d1"))
+						.comparator(Comparator.comparing(item -> item.charAt(0)))
+						.build();
+		model.items().add("a2");
+		assertEquals(asList("a2", "d1"), model.items().included().get());
+		model.items().replace("d1", "a3");
+		//equal by the sort, in the order of the items, the replacement where the item it replaced was
+		assertEquals(asList("a3", "a2"), model.items().included().get());
 	}
 
 	@BeforeEach
