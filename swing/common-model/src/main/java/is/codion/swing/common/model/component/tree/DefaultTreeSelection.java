@@ -35,11 +35,14 @@ import javax.swing.event.TreeSelectionEvent;
 import javax.swing.tree.DefaultTreeSelectionModel;
 import javax.swing.tree.TreePath;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static is.codion.common.model.selection.MultiSelection.multiSelection;
 import static is.codion.swing.common.model.component.tree.DefaultSwingFilterTreeModel.createTreePath;
+import static java.util.Arrays.asList;
+import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableSet;
 
 /**
@@ -171,9 +174,12 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 		}
 	}
 
+	//the methods below are called by a JTree on every click and arrow key, notifying changing() only when the selected
+	//paths are to change, a click on a selected node being no change
+
 	@Override
 	public void setSelectionPaths(TreePath @Nullable [] paths) {
-		boolean notified = notifyChanging();
+		boolean notified = notifyChanging(setChanges(paths));
 		try {
 			super.setSelectionPaths(paths);
 		}
@@ -184,7 +190,7 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 
 	@Override
 	public void addSelectionPaths(TreePath @Nullable [] paths) {
-		boolean notified = notifyChanging();
+		boolean notified = notifyChanging(addChanges(paths));
 		try {
 			super.addSelectionPaths(paths);
 		}
@@ -195,7 +201,7 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 
 	@Override
 	public void removeSelectionPaths(TreePath @Nullable [] paths) {
-		boolean notified = notifyChanging();
+		boolean notified = notifyChanging(removeChanges(paths));
 		try {
 			super.removeSelectionPaths(paths);
 		}
@@ -206,7 +212,7 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 
 	@Override
 	public void clearSelection() {
-		boolean notified = notifyChanging();
+		boolean notified = notifyChanging(!isSelectionEmpty());
 		try {
 			super.clearSelection();
 		}
@@ -261,8 +267,8 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 	 * adding a path in single selection mode sets it for example.
 	 * @return true if this call is the one to end the change, see {@link #changingNotified(boolean)}
 	 */
-	private boolean notifyChanging() {
-		if (changingNotified) {
+	private boolean notifyChanging(boolean changes) {
+		if (changingNotified || !changes) {
 			return false;
 		}
 		if (!structural) {
@@ -271,6 +277,62 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 		changingNotified = true;
 
 		return true;
+	}
+
+	// Whether setSelectionPaths() changes the selected paths, selecting the first path given in single selection, and in
+	// contiguous selection in case the paths are not contiguous, as DefaultTreeSelectionModel does
+	private boolean setChanges(TreePath @Nullable [] paths) {
+		Set<TreePath> selected = new HashSet<>();
+		if (paths != null && paths.length > 0) {
+			if (getSelectionMode() == SINGLE_TREE_SELECTION && paths.length > 1
+							|| getSelectionMode() == CONTIGUOUS_TREE_SELECTION && !arePathsContiguous(paths)) {
+				paths = new TreePath[] {paths[0]};
+			}
+			for (TreePath path : paths) {
+				if (path != null) {
+					selected.add(path);
+				}
+			}
+		}
+		TreePath[] current = getSelectionPaths();
+
+		return !selected.equals(current == null ? emptySet() : new HashSet<>(asList(current)));
+	}
+
+	// Whether addSelectionPaths() changes the selected paths, setting them in single selection, and in contiguous selection
+	// in case they can not be added, adding them otherwise, as DefaultTreeSelectionModel does
+	private boolean addChanges(TreePath @Nullable [] paths) {
+		if (paths == null || paths.length == 0) {
+			return false;
+		}
+		if (getSelectionMode() == SINGLE_TREE_SELECTION || getSelectionMode() == CONTIGUOUS_TREE_SELECTION && !canPathsBeAdded(paths)) {
+			return setChanges(paths);
+		}
+		for (TreePath path : paths) {
+			if (path != null && !isPathSelected(path)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// Whether removeSelectionPaths() changes the selected paths, clearing the selection in case they can not be removed,
+	// removing them otherwise, as DefaultTreeSelectionModel does
+	private boolean removeChanges(TreePath @Nullable [] paths) {
+		if (paths == null || paths.length == 0 || isSelectionEmpty()) {
+			return false;
+		}
+		if (!canPathsBeRemoved(paths)) {
+			return true;
+		}
+		for (TreePath path : paths) {
+			if (path != null && isPathSelected(path)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private void changingNotified(boolean notified) {

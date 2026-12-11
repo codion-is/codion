@@ -252,6 +252,47 @@ final class DefaultSwingFilterTreeModelTest {
 	}
 
 	@Test
+	void changingOnlyForChanges() {
+		SwingFilterTreeModel<String> model = model();
+		FilterTreeSelection<String> selection = model.selection();
+		model.nodes().refresh();
+		AtomicInteger changing = new AtomicInteger();
+		selection.changing().addListener(changing::incrementAndGet);
+		TreePath a = model.treePath(path("a"));
+		TreePath b = model.treePath(path("b"));
+		//as a JTree does on every click and arrow key, a change of the selected paths only
+		selection.clearSelection();
+		selection.clear();
+		assertEquals(0, changing.get());
+		selection.setSelectionPath(a);
+		assertEquals(1, changing.get());
+		selection.setSelectionPath(a);
+		selection.addSelectionPath(a);
+		selection.removeSelectionPath(b);
+		assertEquals(1, changing.get());
+		selection.addSelectionPath(b);
+		assertEquals(2, changing.get());
+		selection.setSelectionPaths(new TreePath[] {b, a});
+		assertEquals(2, changing.get());
+		selection.removeSelectionPath(a);
+		assertEquals(3, changing.get());
+		selection.clearSelection();
+		assertEquals(4, changing.get());
+		selection.clearSelection();
+		assertEquals(4, changing.get());
+		//in single selection, only the first path given is selected
+		selection.singleSelection().set(true);
+		selection.setSelectionPath(a);
+		assertEquals(5, changing.get());
+		selection.setSelectionPaths(new TreePath[] {a, b});
+		selection.addSelectionPaths(new TreePath[] {a, b});
+		assertEquals(5, changing.get());
+		selection.addSelectionPath(b);
+		assertEquals(6, changing.get());
+		assertEquals(singletonList(path("b")), selection.paths().get());
+	}
+
+	@Test
 	void changing() {
 		SwingFilterTreeModel<String> model = model();
 		FilterTreeSelection<String> selection = model.selection();

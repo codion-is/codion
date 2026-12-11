@@ -22,6 +22,7 @@ Codion Change Log
 - FilterListSelection bug fixed, under single selection only the highest of the indexes given is now selected, as by the common selection, where the last one added was, depending on what was selected before, and a restore no longer notifies changing().
 - SwingFilterListModel bug fixed, items updated are now reported as contents changed, where they were reported as removed and added again, a JList deselecting them, and the size not matching the events in between.
 - FilterListSelection bug fixed, setSelectionMode(SINGLE_INTERVAL_SELECTION) under single selection now sets that mode, where it ended in MULTIPLE_INTERVAL_SELECTION.
+- FilterTreeSelection bug fixed, changing() is now notified only when the selected paths are to change, where a click on a selected node, adding a selected path and clearing an empty selection notified it.
 ### is.codion.swing.common.ui
 - FilterTable bug fixed, an edit in progress is now cancelled once a change of the rows leaves another row at its index, or none, where the value was set in whichever row was there, an entity table updating the wrong entity.
 ### is.codion.framework.db
