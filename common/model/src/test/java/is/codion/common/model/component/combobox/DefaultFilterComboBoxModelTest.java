@@ -26,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ import java.util.function.Predicate;
 import static is.codion.common.utilities.item.Item.item;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultFilterComboBoxModelTest {
@@ -628,6 +630,32 @@ public final class DefaultFilterComboBoxModelTest {
 		model.items().included().predicate().clear();
 		assertEquals(asList(ANNA, BJORN, KALLI, SIGGI, TOMAS), model.items().included().get());
 		assertEquals(asList(TOMAS, ANNA, SIGGI, KALLI, BJORN), model.items().get());
+	}
+
+	@Test
+	void removeNotifiesWithTheSelectionMoved() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(ANNA, KALLI, SIGGI))
+						.build();
+		model.selection().item().set(KALLI);
+		List<String> selected = new ArrayList<>();
+		model.items().included().addListener(() -> selected.add(model.selection().item().get()));
+		model.items().remove(KALLI);
+		//the selection moved to the first item left before the included items notify
+		assertEquals(singletonList(ANNA), selected);
+	}
+
+	@Test
+	void replaceSelectsTheItemsComplete() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(ANNA, KALLI, SIGGI))
+						.build();
+		model.selection().item().set(SIGGI);
+		List<List<String>> included = new ArrayList<>();
+		model.selection().item().addListener(() -> included.add(model.items().included().get()));
+		model.items().replace(SIGGI, "aaron");
+		//the replacement sorted before the selection notifies
+		assertEquals(singletonList(asList("aaron", ANNA, KALLI)), included);
 	}
 
 	@BeforeEach

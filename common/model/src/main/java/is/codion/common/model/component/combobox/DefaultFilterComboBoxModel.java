@@ -325,8 +325,8 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				}
 				else if (included.items.remove(item)) {
 					natural.remove(item);
-					included.notifyChanges();
 					updateSelectedItem(item);
+					included.notifyChanges();
 				}
 			}
 		}
@@ -446,16 +446,16 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 						}
 					}
 				}
-				//update the selection if the selected item was among those replaced, and sort before notifying
-				T selectedItem = selection.selected.item;
-				if (selectedItem != null && items.containsKey(selectedItem)) {
-					selection.selected.replaceWith(items.get(selectedItem));
-				}
 				if (reincluded) {
 					includeInternal();
 				}
 				else {
 					included.sortInternal();
+				}
+				//the items complete, update the selection if the selected item was among those replaced
+				T selectedItem = selection.selected.item;
+				if (selectedItem != null && items.containsKey(selectedItem)) {
+					selection.selected.replaceWith(items.get(selectedItem));
 				}
 				included.notifyChanges();
 				excluded.notifyChanges();
