@@ -410,6 +410,7 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			// and threading requirements, making extraction to a common utility non-trivial.
 			requireNonNull(items).values().forEach(this::validate);
 			synchronized (lock) {
+				validateDistinct(items);
 				replaceInternal(items);
 				includeInternal();
 				notifyChanges(() -> replaceSelected(items));
@@ -457,6 +458,17 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				}
 			}
 			included.sortInternal();
+		}
+
+		// The items distinct after the replacement, a replacement equal to an item not replaced, or to another replacement, refused
+		private void validateDistinct(Map<? extends T, ? extends T> replacements) {
+			Set<T> replaced = new HashSet<>(natural.size());
+			for (T item : natural) {
+				T replacement = replacements.get(item);
+				if (!replaced.add(replacement == null ? item : replacement)) {
+					throw new IllegalArgumentException("Replacing would leave two equal items: " + (replacement == null ? item : replacement));
+				}
+			}
 		}
 
 		// Replaces the given items in place, excluded or included by the predicate, followed by includeInternal()

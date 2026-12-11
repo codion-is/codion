@@ -225,6 +225,32 @@ public final class DefaultEntityComboBoxModelTest {
 	}
 
 	@Test
+	void persistenceUpdateStaleKey() {
+		EntityComboBoxModel comboBoxModel = EntityComboBoxModel.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build();
+		comboBoxModel.items().refresh();
+		Entity blake = CONNECTION.selectSingle(Employee.NAME.equalTo("BLAKE"));
+		Entity adams = CONNECTION.selectSingle(Employee.NAME.equalTo("ADAMS"));
+		//blake's key changed to that of adams, whom the model holds, stale, the key being unique
+		Entity updated = blake.copy().mutable();
+		updated.set(Employee.ID, adams.get(Employee.ID));
+		Map<Entity, Entity> updateMap = new HashMap<>();
+		updateMap.put(blake, updated);
+		persistenceEvents(Employee.TYPE).updated().accept(updateMap);
+		assertFalse(comboBoxModel.items().contains(blake));
+		assertEquals(1, comboBoxModel.items().get().stream()
+						.filter(entity -> entity.equals(adams))
+						.count());
+		assertEquals("BLAKE", comboBoxModel.items().get().stream()
+						.filter(entity -> entity.equals(adams))
+						.findFirst()
+						.orElseThrow(IllegalStateException::new)
+						.get(Employee.NAME));
+	}
+
+	@Test
 	void linkPreservesPresetKeysWhenMasterUnrefreshed() {
 		EntityComboBoxModel employeeComboBoxModel = EntityComboBoxModel.builder()
 						.entityType(Employee.TYPE)

@@ -569,14 +569,18 @@ public final class FilterComboBoxModelReferenceTest {
 			}
 		}
 
-		// an invalid item, refused, the model left as it was
+		// an invalid item, or a replacement equal to another item in the model, refused, the model left as it was
 		private void invalid() {
 			Row invalid = fresh(INVALID);
-			int which = random.nextInt(4);
+			int which = random.nextInt(5);
 			Row row = modelRow();
+			Row other = modelRow();
 			perform("invalid " + which + " (" + invalid + ")", () -> {
 				try {
-					if (which == 0) {
+					if (which == 4 && row != null && other != null && !row.equals(other)) {
+						model.items().replace(row, fresh(other.key));
+					}
+					else if (which == 0) {
 						model.items().set(asList(randomRow(), invalid));
 					}
 					else if (which == 1) {

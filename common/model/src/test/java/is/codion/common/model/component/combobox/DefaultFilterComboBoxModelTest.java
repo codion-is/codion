@@ -861,6 +861,26 @@ public final class DefaultFilterComboBoxModelTest {
 	}
 
 	@Test
+	void replaceRefusesEqualItems() {
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList(ANNA, KALLI, SIGGI))
+						.build();
+		//a replacement equal to another item in the model, or to another replacement, the items distinct
+		assertThrows(IllegalArgumentException.class, () -> model.items().replace(ANNA, KALLI));
+		Map<String, String> twoEqual = new HashMap<>();
+		twoEqual.put(ANNA, TOMAS);
+		twoEqual.put(KALLI, TOMAS);
+		assertThrows(IllegalArgumentException.class, () -> model.items().replace(twoEqual));
+		assertEquals(asList(ANNA, KALLI, SIGGI), model.items().get());
+		//swapped, distinct
+		Map<String, String> swap = new HashMap<>();
+		swap.put(ANNA, KALLI);
+		swap.put(KALLI, ANNA);
+		model.items().replace(swap);
+		assertEquals(asList(KALLI, ANNA, SIGGI), model.items().get());
+	}
+
+	@Test
 	void replaceTiesInOrder() {
 		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
 						.items(singletonList("d1"))

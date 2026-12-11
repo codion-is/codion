@@ -60,6 +60,7 @@ import static java.text.MessageFormat.format;
 import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 
 final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
@@ -222,7 +223,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 											.originalPrimaryKey()
 											.build(), Map.Entry::getValue));
 			if (entityItems.condition.getOrThrow() instanceof DefaultConditionSupplier) {
-				items().replace(replacements);
+				replaceItems(replacements);
 				LOG.debug("{} - replaced {} updated entities", DefaultEntityComboBoxModel.this, updated.size());
 			}
 			else {
@@ -263,7 +264,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 				}
 			});
 			if (!replace.isEmpty()) {
-				items().replace(replace);
+				replaceItems(replace);
 			}
 			if (!remove.isEmpty()) {
 				items().remove(remove);
@@ -273,6 +274,18 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 			}
 			LOG.debug("{} - updated entities, {} replaced, {} removed, {} added", DefaultEntityComboBoxModel.this,
 							replace.size(), remove.size(), add.size());
+		}
+
+		// An entity updated to hold the key of another in this model, that one stale, the key being unique, removed
+		// first, the model refusing a replacement which would leave two equal items
+		private void replaceItems(Map<Entity, Entity> replacements) {
+			List<Entity> stale = replacements.values().stream()
+							.filter(entity -> !replacements.containsKey(entity) && items().contains(entity))
+							.collect(toList());
+			if (!stale.isEmpty()) {
+				items().remove(stale);
+			}
+			items().replace(replacements);
 		}
 	}
 

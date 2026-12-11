@@ -19,6 +19,7 @@ Codion Change Log
 - FilterComboBoxModel bug fixed, add(Collection) and remove(Collection) now add and remove the items in one pass, sorting and notifying once, where each item was added or removed on its own, adding 1,000 items to 10,000 taking 20 seconds and the selection moving through items being removed, and add() of an item equal to one in the model now replaces it, as replace() does, where it was ignored, or replaced and moved in case the predicate excluded one of them.
 - FilterComboBoxModel.ItemComboBoxModelBuilder bug fixed, an item model now selects among its current items, where it selected among the items it was built with, an item added later selecting none, and an item replaced selecting the one it replaced.
 - FilterTreeModel.Nodes.replace() bug fixed, replacing a node with a different item now notifies Expansion.expanded() of the expanded paths it carries over to, where they were expanded silently.
+- FilterComboBoxModel bug fixed, replace() now refuses a replacement which would leave two equal items with IllegalArgumentException, the items being distinct, where both were kept, the excluded items holding only one of them and a removal leaving the included items and the items disagreeing.
 ### is.codion.swing.common.model
 - FilterListSelection bug fixed, changing() is now notified only when the selected indexes are to change, and once, where a click on a selected row, moving across its cells and clearing an empty selection notified it, and an addition in single selection notified it twice.
 - FilterListSelection bug fixed, under single selection only the highest of the indexes given is now selected, as by the common selection, where the last one added was, depending on what was selected before, and a restore no longer notifies changing().
@@ -33,6 +34,7 @@ Codion Change Log
 ### is.codion.framework.model
 - EntityQueryModel.dataSource() renamed source().
 - AbstractEntityEditor bug fixed, a detail editor which a load finds empty no longer gets the persisted values, which could make the missing detail present, leaving the master modified as loaded.
+- EntityComboBoxModel, an entity updated to the primary key of another entity in the model now replaces that one too, it being stale, the key unique.
 
 ## 0.18.97
 ### is.codion.common.utilities
