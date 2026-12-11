@@ -1093,6 +1093,8 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 					}
 				}
 				expanded.addAll(remapped);
+				//the new paths expanded, the old ones gone with their nodes, as when removed
+				pendingExpanded.addAll(remapped);
 				loader.restart(overtaken);
 			}, mapping);
 			if (asynchronous) {

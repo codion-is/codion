@@ -1157,11 +1157,15 @@ final class DefaultFilterTreeModelTest {
 		model.nodes().refresh();
 		model.expansion().expand(path("a", "a1"));
 		model.selection().paths().set(singletonList(path("a", "a1", "a11")));
+		List<NodePath<Item>> expanded = new ArrayList<>();
+		model.expansion().expanded().addConsumer(expanded::add);
 		model.nodes().replace(path("a"), new Item("x", "x"));
 		assertFalse(model.nodes().contains(path("a")));
 		assertTrue(model.nodes().contains(path("x", "a1", "a11")));
 		assertTrue(model.expansion().expanded(path("x", "a1")));
 		assertFalse(model.expansion().get().contains(path("a")));
+		//the new paths entering the expansion notified, ancestors first, the old ones gone with their nodes, as when removed
+		assertEquals(asList(path("x"), path("x", "a1")), expanded);
 		assertEquals(singletonList(path("x", "a1", "a11")), model.selection().paths().get());
 		assertEquals(asList(path("x"), path("x", "a1"), path("x", "a1", "a11"), path("x", "a2"), path("b"), path("c")),
 						model.visible().get());

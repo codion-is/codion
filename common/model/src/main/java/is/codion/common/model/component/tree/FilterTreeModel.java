@@ -198,7 +198,7 @@ public interface FilterTreeModel<T> {
 		 * the calling thread.
 		 * <p>An item equal to the current one replaces the instance, the node keeping its expansion, selection and
 		 * subtree. A different item changes the identity of the node, along with the paths below it, the expansion and
-		 * selection carried over to the new paths.
+		 * selection carried over to the new paths, the expanded ones notified via {@link Expansion#expanded()}.
 		 * <p>A path not in the model is ignored.
 		 * <p>A load in progress at or above the node is started again, so that its result, fetched before the item was
 		 * replaced, does not undo it.
