@@ -375,7 +375,8 @@ public final class FilterModelReferenceTest {
 
 		private Harness(Tier tier, long seed) {
 			this.tier = tier;
-			this.random = new Random(seed);
+			//scrambled, consecutive seeds giving java.util.Random nearly the same first draws
+			this.random = new Random(seed * 0x9E3779B97F4A7C15L);
 			if (tier.list()) {
 				tableModel = null;
 				if (tier == Tier.LIST) {
