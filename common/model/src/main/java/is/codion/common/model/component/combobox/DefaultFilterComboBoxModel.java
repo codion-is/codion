@@ -512,10 +512,11 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 		private void replaceSelectedItem() {
 			if (selection.selected.item != null) {
-				int index = included.items.indexOf(selection.selected.item);
+				//among all the items, a selected item may be excluded
+				int index = natural.indexOf(selection.selected.item);
 				if (index != -1) {
 					//replace the selected item since the underlying data could have changed
-					selection.selected.replaceWith(included.items.get(index));
+					selection.selected.replaceWith(natural.get(index));
 				}
 			}
 		}

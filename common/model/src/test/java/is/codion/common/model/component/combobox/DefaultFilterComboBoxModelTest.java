@@ -673,6 +673,23 @@ public final class DefaultFilterComboBoxModelTest {
 	}
 
 	@Test
+	void refreshExcludedSelected() {
+		List<Item<Integer>> items = new ArrayList<>(asList(item(1, "one"), item(2, "two")));
+		FilterComboBoxModel<Item<Integer>> model = FilterComboBoxModel.builder()
+						.<Item<Integer>>items(() -> new ArrayList<>(items))
+						.build();
+		model.items().refresher().async().set(false);
+		model.items().refresh();
+		model.selection().item().set(model.items().included().get(1));
+		model.items().included().predicate().set(item -> !Integer.valueOf(2).equals(item.get()));
+		Item<Integer> two = item(2, "deux");
+		items.set(1, two);
+		model.items().refresh();
+		//still present, excluded, selected as the refreshed instance
+		assertSame(two, model.selection().item().get());
+	}
+
+	@Test
 	void replaceTiesInOrder() {
 		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
 						.items(singletonList("d1"))
