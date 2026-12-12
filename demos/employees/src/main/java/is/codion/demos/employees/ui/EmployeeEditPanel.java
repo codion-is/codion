@@ -40,7 +40,7 @@ public class EmployeeEditPanel extends EntityEditPanel {
 		create().textField(Employee.NAME)
 						.columns(8);
 		create().comboBoxInput(Employee.DEPARTMENT_FK)
-						.selectorField(Department.DEPARTMENT_NO);
+						.selector(Department.DEPARTMENT_NO);
 		create().itemComboBox(Employee.JOB);
 		create().comboBox(Employee.MANAGER_FK);
 		create().textField(Employee.SALARY)

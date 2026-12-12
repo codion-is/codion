@@ -27,7 +27,6 @@ import is.codion.swing.common.ui.component.indicator.ValidationIndicator;
 import is.codion.swing.common.ui.component.text.TextFieldBuilder;
 import is.codion.swing.common.ui.component.value.AbstractComponentValue;
 import is.codion.swing.common.ui.component.value.ComponentValue;
-import is.codion.swing.common.ui.key.KeyEvents;
 import is.codion.swing.common.ui.key.TransferFocusOnEnter;
 import is.codion.swing.framework.model.component.SwingEntityComboBoxModel;
 import is.codion.swing.framework.ui.EntityEditPanel;
@@ -49,27 +48,25 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static is.codion.swing.common.ui.control.Control.command;
 import static is.codion.swing.framework.ui.component.EntityComponents.entityComponents;
 import static is.codion.swing.framework.ui.component.EntityControls.*;
 import static java.awt.ComponentOrientation.getOrientation;
-import static java.awt.event.KeyEvent.VK_ENTER;
 import static java.util.Objects.requireNonNull;
 
 /**
  * A {@link EntityComboBox} based input component, with optional buttons for adding and editing items
  * and an optional selector field.
- * @see Builder#selectorField(Attribute)
+ * @see Builder#selector(Attribute)
  */
 public final class EntityComboBoxInput extends JPanel {
 
 	private final EntityComboBox comboBox;
-	private final @Nullable JTextField selectorField;
+	private final @Nullable JTextField selector;
 	private final List<AbstractButton> buttons = new ArrayList<>(0);
 
 	private EntityComboBoxInput(DefaultBuilder builder) {
 		comboBox = builder.createComboBox();
-		selectorField = builder.createSelectorField();
+		selector = builder.createSelector();
 		List<Action> actions = new ArrayList<>();
 		if (builder.includeAddButton) {
 			comboBox.addControl().ifPresent(actions::add);
@@ -80,11 +77,11 @@ public final class EntityComboBoxInput extends JPanel {
 		setLayout(new BorderLayout());
 		add(createButtonPanel(comboBox, builder.buttonsFocusable, builder.buttonLocation,
 						buttons, actions.toArray(new Action[0])), BorderLayout.CENTER);
-		if (selectorField != null) {
-			add(selectorField, selectorFieldLocation());
-			comboBox.enableKeyStrokes(selectorField);
+		if (selector != null) {
+			add(selector, selectorLocation());
+			comboBox.enableKeyStrokes(selector);
 		}
-		addFocusListener(new InputFocusAdapter(selectorField == null ? comboBox : selectorField));
+		addFocusListener(new InputFocusAdapter(selector == null ? comboBox : selector));
 	}
 
 	/**
@@ -96,10 +93,10 @@ public final class EntityComboBoxInput extends JPanel {
 
 	/**
 	 * @return the selector field, an empty {@link Optional} in case none was included
-	 * @see Builder#selectorField(Attribute)
+	 * @see Builder#selector(Attribute)
 	 */
-	public Optional<JTextField> selectorField() {
-		return Optional.ofNullable(selectorField);
+	public Optional<JTextField> selector() {
+		return Optional.ofNullable(selector);
 	}
 
 	// The baseline of the combo box, which spans the full height of this panel, the buttons beside it
@@ -117,16 +114,16 @@ public final class EntityComboBoxInput extends JPanel {
 	public void setEnabled(boolean enabled) {
 		super.setEnabled(enabled);
 		comboBox.setEnabled(enabled);
-		if (selectorField != null) {
-			selectorField.setEnabled(enabled);
+		if (selector != null) {
+			selector.setEnabled(enabled);
 		}
 	}
 
 	@Override
 	public void setToolTipText(@Nullable String text) {
 		comboBox.setToolTipText(text);
-		if (selectorField != null) {
-			selectorField.setToolTipText(text);
+		if (selector != null) {
+			selector.setToolTipText(text);
 		}
 	}
 
@@ -166,8 +163,7 @@ public final class EntityComboBoxInput extends JPanel {
 		 * <ul>
 		 * <li>The field is based on the attribute, its type, format and maximum length, and displays its value in the item selected.
 		 * <li>Typing a value selects the first item with an equal one, a value no item has clearing the selection.
-		 * <li>The input passes the focus on to the field, Enter in it transferring the focus past the combo box, the item selected,
-		 * given {@link #transferFocusOnEnter(boolean)}.
+		 * <li>The input passes the focus on to the field, the combo box following it in the focus order.
 		 * <li>The add and edit key strokes of the combo box are enabled in the field as well, as is the validation indicator.
 		 * </ul>
 		 * @param attribute the attribute of the combo box entity which value to select by
@@ -176,7 +172,7 @@ public final class EntityComboBoxInput extends JPanel {
 		 * @throws IllegalArgumentException in case the attribute is not one of the combo box entity
 		 * @see SwingEntityComboBoxModel#selector(Attribute)
 		 */
-		<T> Builder selectorField(Attribute<T> attribute);
+		<T> Builder selector(Attribute<T> attribute);
 
 		/**
 		 * Includes a selector field before the combo box, configured by the given consumer.
@@ -185,9 +181,9 @@ public final class EntityComboBoxInput extends JPanel {
 		 * @param <T> the value type
 		 * @return this builder instance
 		 * @throws IllegalArgumentException in case the attribute is not one of the combo box entity
-		 * @see #selectorField(Attribute)
+		 * @see #selector(Attribute)
 		 */
-		<T> Builder selectorField(Attribute<T> attribute, Consumer<TextFieldBuilder<?, T, ?>> field);
+		<T> Builder selector(Attribute<T> attribute, Consumer<TextFieldBuilder<?, T, ?>> field);
 
 		/**
 		 * @param includeAddButton true if an 'Add' button should be included, given an edit panel
@@ -243,7 +239,7 @@ public final class EntityComboBoxInput extends JPanel {
 	}
 
 	// The leading side, opposite the buttons by default
-	private static String selectorFieldLocation() {
+	private static String selectorLocation() {
 		return getOrientation(Locale.getDefault()).isLeftToRight() ? BorderLayout.WEST : BorderLayout.EAST;
 	}
 
@@ -280,7 +276,7 @@ public final class EntityComboBoxInput extends JPanel {
 		private boolean includeEditButton;
 		private boolean buttonsFocusable;
 		private String buttonLocation = defaultButtonLocation();
-		private @Nullable SelectorField<?> selectorField;
+		private @Nullable SelectorField<?> selector;
 
 		private DefaultBuilder(SwingEntityComboBoxModel comboBoxModel) {
 			this.comboBoxModel = comboBoxModel;
@@ -295,14 +291,14 @@ public final class EntityComboBoxInput extends JPanel {
 		}
 
 		@Override
-		public <T> Builder selectorField(Attribute<T> attribute) {
-			return selectorField(attribute, field -> {});
+		public <T> Builder selector(Attribute<T> attribute) {
+			return selector(attribute, field -> {});
 		}
 
 		@Override
-		public <T> Builder selectorField(Attribute<T> attribute, Consumer<TextFieldBuilder<?, T, ?>> field) {
+		public <T> Builder selector(Attribute<T> attribute, Consumer<TextFieldBuilder<?, T, ?>> field) {
 			comboBoxModel.entityDefinition().attributes().definition(requireNonNull(attribute));
-			this.selectorField = new SelectorField<>(attribute, requireNonNull(field));
+			this.selector = new SelectorField<>(attribute, requireNonNull(field));
 			return this;
 		}
 
@@ -362,16 +358,16 @@ public final class EntityComboBoxInput extends JPanel {
 		protected void enable(TransferFocusOnEnter transferFocusOnEnter, EntityComboBoxInput component) {
 			transferFocusOnEnter.enable(component.comboBox());
 			transferFocusOnEnter.enable(component.buttons.toArray(new JComponent[0]));
-			if (component.selectorField != null) {
-				enable(transferFocusOnEnter, component.selectorField, component.comboBox);
+			if (component.selector != null) {
+				transferFocusOnEnter.enable(component.selector);
 			}
 		}
 
 		@Override
 		protected void enable(ValidationIndicator validationIndicator, EntityComboBoxInput component, ObservableState invalid, ObservableState warned) {
 			validationIndicator.enable(component.comboBox, invalid, warned);
-			if (component.selectorField != null) {
-				validationIndicator.enable(component.selectorField, invalid, warned);
+			if (component.selector != null) {
+				validationIndicator.enable(component.selector, invalid, warned);
 			}
 		}
 
@@ -385,8 +381,8 @@ public final class EntityComboBoxInput extends JPanel {
 			super.setName(component, name);
 			component.comboBox.setName(name);
 			component.comboBox.getEditor().getEditorComponent().setName(name);
-			if (component.selectorField != null) {
-				component.selectorField.setName(name + ":selector");
+			if (component.selector != null) {
+				component.selector.setName(name + ":selector");
 			}
 		}
 
@@ -394,26 +390,8 @@ public final class EntityComboBoxInput extends JPanel {
 			return entityComboBoxBuilder.build();
 		}
 
-		private @Nullable JTextField createSelectorField() {
-			return selectorField == null ? null : selectorField.build(comboBoxModel);
-		}
-
-		// Enter in the selector field transfers the focus past the combo box, the item being selected
-		private static void enable(TransferFocusOnEnter transferFocusOnEnter, JTextField selectorField, EntityComboBox comboBox) {
-			if (transferFocusOnEnter != TransferFocusOnEnter.BACKWARD) {
-				KeyEvents.builder()
-								.keyCode(VK_ENTER)
-								.action(command(() -> transferFocusPast(comboBox)))
-								.enable(selectorField);
-			}
-			if (transferFocusOnEnter != TransferFocusOnEnter.FORWARD) {
-				TransferFocusOnEnter.BACKWARD.enable(selectorField);
-			}
-		}
-
-		// From the editor of an editable combo box, completion included, which follows the combo box itself
-		private static void transferFocusPast(EntityComboBox comboBox) {
-			(comboBox.isEditable() ? comboBox.getEditor().getEditorComponent() : comboBox).transferFocus();
+		private @Nullable JTextField createSelector() {
+			return selector == null ? null : selector.build(comboBoxModel);
 		}
 
 		private static final class SelectorField<T> {

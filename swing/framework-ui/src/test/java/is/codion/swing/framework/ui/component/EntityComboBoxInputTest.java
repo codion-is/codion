@@ -159,7 +159,7 @@ public final class EntityComboBoxInputTest {
 	}
 
 	@Test
-	void selectorField() throws Exception {
+	void selector() throws Exception {
 		SwingEntityComboBoxModel model = SwingEntityComboBoxModel.builder()
 						.entityType(Department.TYPE)
 						.connection(CONNECTION)
@@ -171,13 +171,13 @@ public final class EntityComboBoxInputTest {
 			EntityComboBoxInput panel = EntityComboBoxInput.builder()
 							.model(model)
 							.editPanel(() -> null)
-							.selectorField(Department.ID, field -> field.columns(4))
+							.selector(Department.ID, field -> field.columns(4))
 							.transferFocusOnEnter(true)
 							.enabled(enabled)
 							.toolTipText("tip")
 							.name("department")
 							.build();
-			NumberField<Integer> field = (NumberField<Integer>) panel.selectorField().orElseThrow(IllegalStateException::new);
+			NumberField<Integer> field = (NumberField<Integer>) panel.selector().orElseThrow(IllegalStateException::new);
 			assertSame(field, ((BorderLayout) panel.getLayout()).getLayoutComponent(BorderLayout.WEST));
 			assertEquals(4, field.getColumns());
 			assertEquals("department:selector", field.getName());
@@ -204,16 +204,16 @@ public final class EntityComboBoxInputTest {
 	}
 
 	@Test
-	void selectorFieldAttribute() {
+	void selectorAttribute() {
 		EntityComboBoxInput.Builder builder = EntityComboBoxInput.builder()
 						.model(SwingEntityComboBoxModel.builder()
 										.entityType(Department.TYPE)
 										.connection(CONNECTION)
 										.build());
-		assertThrows(IllegalArgumentException.class, () -> builder.selectorField(Employee.NAME));
-		assertFalse(builder.build().selectorField().isPresent());
+		assertThrows(IllegalArgumentException.class, () -> builder.selector(Employee.NAME));
+		assertFalse(builder.build().selector().isPresent());
 		// a string attribute
-		JTextField field = builder.selectorField(Department.NAME).build().selectorField().orElseThrow(IllegalStateException::new);
+		JTextField field = builder.selector(Department.NAME).build().selector().orElseThrow(IllegalStateException::new);
 		assertFalse(field instanceof NumberField);
 	}
 }
