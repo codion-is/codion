@@ -20,13 +20,8 @@ package is.codion.demos.employees.ui;
 
 import is.codion.demos.employees.domain.Employees.Department;
 import is.codion.demos.employees.domain.Employees.Employee;
-import is.codion.swing.common.ui.component.Components;
-import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.framework.model.SwingEntityEditModel;
 import is.codion.swing.framework.ui.EntityEditPanel;
-import is.codion.swing.framework.ui.component.EntityComboBox;
-
-import javax.swing.JPanel;
 
 import static is.codion.swing.common.ui.component.Components.gridLayoutPanel;
 import static is.codion.swing.common.ui.layout.Layouts.flexibleGridLayout;
@@ -44,7 +39,8 @@ public class EmployeeEditPanel extends EntityEditPanel {
 	protected void initializeUI() {
 		create().textField(Employee.NAME)
 						.columns(8);
-		create().comboBox(Employee.DEPARTMENT_FK);
+		create().comboBoxInput(Employee.DEPARTMENT_FK)
+						.selectorField(Department.DEPARTMENT_NO);
 		create().itemComboBox(Employee.JOB);
 		create().comboBox(Employee.MANAGER_FK);
 		create().textField(Employee.SALARY)
@@ -57,8 +53,7 @@ public class EmployeeEditPanel extends EntityEditPanel {
 		setLayout(flexibleGridLayout(0, 3));
 
 		addInputPanel(Employee.NAME);
-		add(create().inputPanel(Employee.DEPARTMENT_FK)
-						.component(createDepartmentPanel()));
+		addInputPanel(Employee.DEPARTMENT_FK);
 		addInputPanel(Employee.JOB);
 
 		addInputPanel(Employee.MANAGER_FK);
@@ -66,21 +61,6 @@ public class EmployeeEditPanel extends EntityEditPanel {
 						.add(create().inputPanel(Employee.SALARY))
 						.add(create().inputPanel(Employee.COMMISSION)));
 		addInputPanel(Employee.HIREDATE);
-	}
-
-	private JPanel createDepartmentPanel() {
-		EntityComboBox departmentBox = (EntityComboBox) component(Employee.DEPARTMENT_FK).get();
-		NumberField<Integer> departmentNumberField = departmentBox.selector().integerField(Department.DEPARTMENT_NO)
-						.transferFocusOnEnter(true)
-						.valid(editor().value(Employee.DEPARTMENT_FK).valid())
-						.build();
-
-		component(Employee.DEPARTMENT_FK).replace(departmentNumberField);
-
-		return Components.borderLayoutPanel()
-						.west(departmentNumberField)
-						.center(departmentBox)
-						.build();
 	}
 }
 // end::initializeUI[]

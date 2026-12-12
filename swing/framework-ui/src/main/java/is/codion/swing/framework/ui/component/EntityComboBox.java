@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 
 import javax.swing.ComboBoxEditor;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import java.awt.Cursor;
@@ -199,6 +200,12 @@ public final class EntityComboBox extends JComboBox<Entity> {
 	 */
 	public static Builder.ModelStep builder() {
 		return DefaultBuilder.MODEL;
+	}
+
+	// Enables the add and edit key strokes on the given component, the selector field of an input
+	void enableKeyStrokes(JComponent component) {
+		controlMap.keyEvent(ADD).ifPresent(keyEvent -> keyEvent.enable(component));
+		controlMap.keyEvent(EDIT).ifPresent(keyEvent -> keyEvent.enable(component));
 	}
 
 	/**
