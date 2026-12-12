@@ -62,7 +62,6 @@ public final class EntitySearchInputTest {
 						.build();
 		EntitySearchInput panel = EntitySearchInput.builder()
 						.model(model)
-						.editPanel(() -> null)
 						.build();
 		Dimension size = panel.getPreferredSize();
 		assertEquals(panel.searchField().getBaseline(size.width, size.height), panel.getBaseline(size.width, size.height));
@@ -78,7 +77,6 @@ public final class EntitySearchInputTest {
 						.build();
 		ComponentValue<EntitySearchInput, Entity> value = EntitySearchInput.builder()
 						.model(model)
-						.editPanel(() -> null)
 						.buildValue();
 		Entity sales = CONNECTION.selectSingle(
 						Department.NAME.equalTo("SALES"));
@@ -99,7 +97,6 @@ public final class EntitySearchInputTest {
 						.build();
 		EntitySearchInput panel = EntitySearchInput.builder()
 						.model(model)
-						.editPanel(() -> null)
 						.name("test.name")
 						.build();
 		//the panel never receives focus, so the name must reach the focusable inner search field,
@@ -115,7 +112,6 @@ public final class EntitySearchInputTest {
 										.entityType(Department.TYPE)
 										.connection(CONNECTION)
 										.build())
-						.editPanel(() -> null)
 						.keyEvent(KeyEvents.builder()
 										.keyCode(VK_F5)
 										.action(Control.action(e -> {})))
@@ -157,5 +153,22 @@ public final class EntitySearchInputTest {
 			assertTrue(addControl.isEnabled());
 			assertEquals("tip", searchField.getToolTipText());
 		});
+	}
+
+	@Test
+	void noEditPanel() {
+		EntitySearchInput panel = EntitySearchInput.builder()
+						.model(EntitySearchModel.builder()
+										.entityType(Department.TYPE)
+										.connection(CONNECTION)
+										.build())
+						.includeAddButton(true)
+						.includeEditButton(true)
+						.build();
+		assertFalse(panel.searchField().addControl().isPresent());
+		assertFalse(panel.searchField().editControl().isPresent());
+		// no buttons, the search field alone
+		assertEquals(1, panel.getComponentCount());
+		assertSame(panel.searchField(), panel.getComponent(0));
 	}
 }

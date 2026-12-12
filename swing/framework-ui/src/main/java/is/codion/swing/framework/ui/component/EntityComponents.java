@@ -236,6 +236,20 @@ public final class EntityComponents {
 	}
 
 	/**
+	 * Creates a {@link EntityComboBoxInput.Builder}.
+	 * @param foreignKey the foreign key
+	 * @param comboBoxModel the combo box model
+	 * @return a foreign key combo box input builder
+	 */
+	public EntityComboBoxInput.Builder comboBoxInput(ForeignKey foreignKey, SwingEntityComboBoxModel comboBoxModel) {
+		ForeignKeyDefinition foreignKeyDefinition = definition(foreignKey);
+
+		return EntityComboBoxInput.builder()
+						.model(comboBoxModel)
+						.toolTipText(foreignKeyDefinition.description().orElse(null));
+	}
+
+	/**
 	 * Creates a {@link EntityComboBoxInput.Builder} with optional buttons for adding and editing items.
 	 * @param foreignKey the foreign key
 	 * @param comboBoxModel the combo box model
@@ -245,12 +259,8 @@ public final class EntityComponents {
 	public EntityComboBoxInput.Builder comboBoxInput(ForeignKey foreignKey,
 																									 SwingEntityComboBoxModel comboBoxModel,
 																									 Supplier<EntityEditPanel> editPanel) {
-		ForeignKeyDefinition foreignKeyDefinition = definition(foreignKey);
-
-		return EntityComboBoxInput.builder()
-						.model(comboBoxModel)
-						.editPanel(editPanel)
-						.toolTipText(foreignKeyDefinition.description().orElse(null));
+		return comboBoxInput(foreignKey, comboBoxModel)
+						.editPanel(editPanel);
 	}
 
 	/**
@@ -271,18 +281,28 @@ public final class EntityComponents {
 	 * Creates a {@link EntitySearchInput.Builder}.
 	 * @param foreignKey the foreign key
 	 * @param searchModel the search model
-	 * @param editPanel supplies the edit panel to use for the add and/or edit buttons
 	 * @return a foreign key search input builder
 	 */
-	public EntitySearchInput.Builder searchInput(ForeignKey foreignKey,
-																										EntitySearchModel searchModel,
-																										Supplier<EntityEditPanel> editPanel) {
+	public EntitySearchInput.Builder searchInput(ForeignKey foreignKey, EntitySearchModel searchModel) {
 		ForeignKeyDefinition foreignKeyDefinition = definition(foreignKey);
 
 		return EntitySearchInput.builder()
 						.model(requireNonNull(searchModel))
-						.editPanel(requireNonNull(editPanel))
 						.toolTipText(foreignKeyDefinition.description().orElse(null));
+	}
+
+	/**
+	 * Creates a {@link EntitySearchInput.Builder} with optional buttons for adding and editing items.
+	 * @param foreignKey the foreign key
+	 * @param searchModel the search model
+	 * @param editPanel supplies the edit panel to use for the add and/or edit buttons
+	 * @return a foreign key search input builder
+	 */
+	public EntitySearchInput.Builder searchInput(ForeignKey foreignKey,
+																							 EntitySearchModel searchModel,
+																							 Supplier<EntityEditPanel> editPanel) {
+		return searchInput(foreignKey, searchModel)
+						.editPanel(editPanel);
 	}
 
 	/**

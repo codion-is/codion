@@ -45,6 +45,7 @@ Codion Change Log
 ### is.codion.swing.framework.ui
 - EntityComboBox.Selector, integerField(ItemFinder) and stringField(ItemFinder) removed, the Attribute based ones covering every value of an entity.
 - EntityComboBoxInput and EntitySearchInput bug fixed, the enabled state and the tool tip now reach the combo box and the search field, the buttons following, where only the panel was disabled and the tool tip, the foreign key description by default, was set on the panel. EntitySearchField.searchControl() now disabled along with the field, where a pending search kept it enabled.
+- EntityComboBoxInput and EntitySearchInput, the edit panel now optional, Builder.EditPanelStep removed, editPanel() now a builder method, EntityComponents and EditorComponents comboBoxInput() and searchInput() without an edit panel added.
 
 ## 0.18.97
 ### is.codion.common.utilities

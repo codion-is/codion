@@ -1022,6 +1022,18 @@ public final class EditorComponents {
 		}
 
 		/**
+		 * Creates a builder for a foreign key combo box input.
+		 * @param foreignKey the foreign key
+		 * @return a foreign key combo box input builder
+		 */
+		public EntityComboBoxInput.Builder comboBoxInput(ForeignKey foreignKey) {
+			SwingEntityComboBoxModel comboBoxModel = components.editor().comboBoxModels().get(foreignKey);
+
+			return components.component(foreignKey).set(entityComponents.comboBoxInput(foreignKey, comboBoxModel))
+							.onSetVisible(entityComboBoxPanel -> refreshIfCleared(entityComboBoxPanel.comboBox()));
+		}
+
+		/**
 		 * Creates a builder for a foreign key combo box input with optional buttons for adding and editing items.
 		 * @param foreignKey the foreign key
 		 * @param editPanel supplies the edit panel to use for the add and/or edit buttons
@@ -1029,10 +1041,8 @@ public final class EditorComponents {
 		 */
 		public EntityComboBoxInput.Builder comboBoxInput(ForeignKey foreignKey,
 																										 Supplier<EntityEditPanel> editPanel) {
-			SwingEntityComboBoxModel comboBoxModel = components.editor().comboBoxModels().get(foreignKey);
-
-			return components.component(foreignKey).set(entityComponents.comboBoxInput(foreignKey, comboBoxModel, editPanel))
-							.onSetVisible(entityComboBoxPanel -> refreshIfCleared(entityComboBoxPanel.comboBox()));
+			return comboBoxInput(foreignKey)
+							.editPanel(editPanel);
 		}
 
 		/**
@@ -1046,14 +1056,24 @@ public final class EditorComponents {
 		}
 
 		/**
+		 * Creates a builder for a foreign key search input.
+		 * @param foreignKey the foreign key
+		 * @return a foreign key search input builder
+		 */
+		public EntitySearchInput.Builder searchInput(ForeignKey foreignKey) {
+			return components.component(foreignKey).set(entityComponents.searchInput(foreignKey,
+							components.editor().searchModels().get(foreignKey)));
+		}
+
+		/**
 		 * Creates a builder for a foreign key search input with optional buttons for adding and editing items.
 		 * @param foreignKey the foreign key
 		 * @param editPanel the edit panel supplier to use for the add and/or edit buttons
 		 * @return a foreign key search input builder
 		 */
 		public EntitySearchInput.Builder searchInput(ForeignKey foreignKey, Supplier<EntityEditPanel> editPanel) {
-			return components.component(foreignKey).set(entityComponents.searchInput(foreignKey,
-							components.editor().searchModels().get(foreignKey), editPanel));
+			return searchInput(foreignKey)
+							.editPanel(editPanel);
 		}
 
 		/**

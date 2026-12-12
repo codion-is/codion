@@ -110,38 +110,35 @@ public final class EntityComboBoxInput extends JPanel {
 	public interface Builder extends ComponentValueBuilder<EntityComboBoxInput, Entity, Builder> {
 
 		/**
-		 * Provides a {@link EditPanelStep}
+		 * Provides a {@link Builder}
 		 */
 		interface ModelStep {
 
 			/**
-			 * @param model the search model
-			 * @return a {@link EditPanelStep}
-			 */
-			EditPanelStep model(SwingEntityComboBoxModel model);
-		}
-
-		/**
-		 * Provides a {@link Builder}
-		 */
-		interface EditPanelStep {
-
-			/**
-			 * @param editPanel the edit panel supplier
+			 * @param model the combo box model
 			 * @return a new builder instance
 			 */
-			Builder editPanel(Supplier<EntityEditPanel> editPanel);
+			Builder model(SwingEntityComboBoxModel model);
 		}
 
 		/**
-		 * @param includeAddButton true if an 'Add' button should be included
+		 * An edit panel is required for the add and edit buttons.
+		 * @param editPanel the edit panel supplier
 		 * @return this builder instance
+		 */
+		Builder editPanel(Supplier<EntityEditPanel> editPanel);
+
+		/**
+		 * @param includeAddButton true if an 'Add' button should be included, given an edit panel
+		 * @return this builder instance
+		 * @see #editPanel(Supplier)
 		 */
 		Builder includeAddButton(boolean includeAddButton);
 
 		/**
-		 * @param includeEditButton true if an 'Edit' button should be included
+		 * @param includeEditButton true if an 'Edit' button should be included, given an edit panel
 		 * @return this builder instance
+		 * @see #editPanel(Supplier)
 		 */
 		Builder includeEditButton(boolean includeEditButton);
 
@@ -201,22 +198,8 @@ public final class EntityComboBoxInput extends JPanel {
 	private static final class DefaultModelStep implements Builder.ModelStep {
 
 		@Override
-		public Builder.EditPanelStep model(SwingEntityComboBoxModel model) {
-			return new DefaultEditPanelStep(requireNonNull(model));
-		}
-	}
-
-	private static class DefaultEditPanelStep implements Builder.EditPanelStep {
-
-		private final SwingEntityComboBoxModel comboBoxModel;
-
-		private DefaultEditPanelStep(SwingEntityComboBoxModel comboBoxModel) {
-			this.comboBoxModel = comboBoxModel;
-		}
-
-		@Override
-		public Builder editPanel(Supplier<EntityEditPanel> editPanel) {
-			return new DefaultBuilder(comboBoxModel, editPanel);
+		public Builder model(SwingEntityComboBoxModel model) {
+			return new DefaultBuilder(requireNonNull(model));
 		}
 	}
 
@@ -231,10 +214,15 @@ public final class EntityComboBoxInput extends JPanel {
 		private boolean buttonsFocusable;
 		private String buttonLocation = defaultButtonLocation();
 
-		private DefaultBuilder(SwingEntityComboBoxModel comboBoxModel, Supplier<EntityEditPanel> editPanelSupplier) {
+		private DefaultBuilder(SwingEntityComboBoxModel comboBoxModel) {
 			this.entityComboBoxBuilder = EntityComboBox.builder()
-							.model(comboBoxModel)
-							.editPanel(editPanelSupplier);
+							.model(comboBoxModel);
+		}
+
+		@Override
+		public Builder editPanel(Supplier<EntityEditPanel> editPanel) {
+			this.entityComboBoxBuilder.editPanel(editPanel);
+			return this;
 		}
 
 		@Override

@@ -62,7 +62,6 @@ public final class EntityComboBoxInputTest {
 						.build();
 		EntityComboBoxInput panel = EntityComboBoxInput.builder()
 						.model(model)
-						.editPanel(() -> null)
 						.build();
 		Dimension size = panel.getPreferredSize();
 		assertEquals(panel.comboBox().getBaseline(size.width, size.height), panel.getBaseline(size.width, size.height));
@@ -79,7 +78,6 @@ public final class EntityComboBoxInputTest {
 		model.items().refresh();
 		ComponentValue<EntityComboBoxInput, Entity> value = EntityComboBoxInput.builder()
 						.model(model)
-						.editPanel(() -> null)
 						.buildValue();
 		Entity sales = CONNECTION.selectSingle(
 						Department.NAME.equalTo("SALES"));
@@ -100,7 +98,6 @@ public final class EntityComboBoxInputTest {
 										.entityType(Department.TYPE)
 										.connection(CONNECTION)
 										.build())
-						.editPanel(() -> null)
 						.keyEvent(KeyEvents.builder()
 										.keyCode(VK_F5)
 										.action(Control.action(e -> {})))
@@ -135,5 +132,22 @@ public final class EntityComboBoxInputTest {
 			assertTrue(addControl.isEnabled());
 			assertEquals("tip", panel.comboBox().getToolTipText());
 		});
+	}
+
+	@Test
+	void noEditPanel() {
+		EntityComboBoxInput panel = EntityComboBoxInput.builder()
+						.model(SwingEntityComboBoxModel.builder()
+										.entityType(Department.TYPE)
+										.connection(CONNECTION)
+										.build())
+						.includeAddButton(true)
+						.includeEditButton(true)
+						.build();
+		assertFalse(panel.comboBox().addControl().isPresent());
+		assertFalse(panel.comboBox().editControl().isPresent());
+		// no buttons, the combo box alone
+		assertEquals(1, panel.getComponentCount());
+		assertSame(panel.comboBox(), panel.getComponent(0));
 	}
 }

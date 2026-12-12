@@ -114,28 +114,23 @@ public final class EntitySearchInput extends JPanel {
 	public interface Builder extends ComponentValueBuilder<EntitySearchInput, Entity, Builder> {
 
 		/**
-		 * Provides a {@link EditPanelStep}
+		 * Provides a {@link Builder}
 		 */
 		interface ModelStep {
 
 			/**
 			 * @param model the search model
-			 * @return a {@link EditPanelStep}
+			 * @return a new builder instance
 			 */
-			EditPanelStep model(EntitySearchModel model);
+			Builder model(EntitySearchModel model);
 		}
 
 		/**
-		 * Provides a {@link Builder}
+		 * An edit panel is required for the add and edit buttons.
+		 * @param editPanel the edit panel supplier
+		 * @return this builder instance
 		 */
-		interface EditPanelStep {
-
-			/**
-			 * @param editPanel the edit panel supplier
-			 * @return a new builder instance
-			 */
-			Builder editPanel(Supplier<EntityEditPanel> editPanel);
-		}
+		Builder editPanel(Supplier<EntityEditPanel> editPanel);
 
 		/**
 		 * @param includeSearchButton true if a search button should be included
@@ -144,14 +139,16 @@ public final class EntitySearchInput extends JPanel {
 		Builder includeSearchButton(boolean includeSearchButton);
 
 		/**
-		 * @param includeAddButton true if an 'Add' button should be included
+		 * @param includeAddButton true if an 'Add' button should be included, given an edit panel
 		 * @return this builder instance
+		 * @see #editPanel(Supplier)
 		 */
 		Builder includeAddButton(boolean includeAddButton);
 
 		/**
-		 * @param includeEditButton true if an 'Edit' button should be included
+		 * @param includeEditButton true if an 'Edit' button should be included, given an edit panel
 		 * @return this builder instance
+		 * @see #editPanel(Supplier)
 		 */
 		Builder includeEditButton(boolean includeEditButton);
 
@@ -287,22 +284,8 @@ public final class EntitySearchInput extends JPanel {
 		private static final Builder.ModelStep MODEL = new DefaultModelStep();
 
 		@Override
-		public Builder.EditPanelStep model(EntitySearchModel model) {
-			return new DefaultEditPanelStep(requireNonNull(model));
-		}
-	}
-
-	private static class DefaultEditPanelStep implements Builder.EditPanelStep {
-
-		private final EntitySearchModel entitySearchModel;
-
-		private DefaultEditPanelStep(EntitySearchModel entitySearchModel) {
-			this.entitySearchModel = entitySearchModel;
-		}
-
-		@Override
-		public Builder editPanel(Supplier<EntityEditPanel> editPanel) {
-			return new DefaultBuilder(entitySearchModel, requireNonNull(editPanel));
+		public Builder model(EntitySearchModel model) {
+			return new DefaultBuilder(requireNonNull(model));
 		}
 	}
 
@@ -317,10 +300,15 @@ public final class EntitySearchInput extends JPanel {
 		private boolean buttonsFocusable;
 		private String buttonLocation = defaultButtonLocation();
 
-		private DefaultBuilder(EntitySearchModel searchModel, Supplier<EntityEditPanel> editPanel) {
+		private DefaultBuilder(EntitySearchModel searchModel) {
 			this.searchFieldBuilder = EntitySearchField.builder()
-							.model(searchModel)
-							.editPanel(editPanel);
+							.model(searchModel);
+		}
+
+		@Override
+		public Builder editPanel(Supplier<EntityEditPanel> editPanel) {
+			this.searchFieldBuilder.editPanel(editPanel);
+			return this;
 		}
 
 		@Override
