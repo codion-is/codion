@@ -22,6 +22,7 @@ Codion Change Log
 - FilterComboBoxModel.ItemComboBoxModelBuilder bug fixed, an item model now selects among its current items, where it selected among the items it was built with, an item added later selecting none, and an item replaced selecting the one it replaced.
 - FilterTreeModel.Nodes.replace() bug fixed, replacing a node with a different item now notifies Expansion.expanded() of the expanded paths it carries over to, where they were expanded silently.
 - FilterComboBoxModel bug fixed, replace() now refuses a replacement which would leave two equal items with IllegalArgumentException, the items being distinct, where both were kept, the excluded items holding only one of them and a removal leaving the included items and the items disagreeing.
+- FilterComboBoxModel.ItemFinder removed, selector() now takes a Function returning the value of an item, setting a value selecting the first item with an equal one.
 ### is.codion.swing.common.model
 - FilterListSelection bug fixed, changing() is now notified only when the selected indexes are to change, and once, where a click on a selected row, moving across its cells and clearing an empty selection notified it, and an addition in single selection notified it twice.
 - FilterListSelection bug fixed, under single selection only the highest of the indexes given is now selected, as by the common selection, where the last one added was, depending on what was selected before, and a restore no longer notifies changing().
@@ -41,6 +42,8 @@ Codion Change Log
 - EntityQueryModel.dataSource() renamed source().
 - AbstractEntityEditor bug fixed, a detail editor which a load finds empty no longer gets the persisted values, which could make the missing detail present, leaving the master modified as loaded.
 - EntityComboBoxModel, an entity updated to the primary key of another entity in the model now replaces that one too, it being stale, the key unique.
+### is.codion.swing.framework.ui
+- EntityComboBox.Selector, integerField(ItemFinder) and stringField(ItemFinder) removed, the Attribute based ones covering every value of an entity.
 
 ## 0.18.97
 ### is.codion.common.utilities

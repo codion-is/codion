@@ -18,7 +18,6 @@
  */
 package is.codion.manual.app.components;
 
-import is.codion.common.model.component.combobox.FilterComboBoxModel.ItemFinder;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.exceptions.Exceptions;
@@ -54,7 +53,6 @@ import java.awt.event.ActionEvent;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Random;
 import java.util.function.Predicate;
 
@@ -242,7 +240,7 @@ public final class ApplicationPanel extends JPanel {
 						.build(inputPanel::add);
 
 		SwingFilterComboBoxModel<Item<Integer>> integerItemComboBoxModel = model.createIntegerItemComboBoxModel();
-		Value<Integer> integerItemSelector = integerItemComboBoxModel.selector(new IntegerItemFinder());
+		Value<Integer> integerItemSelector = integerItemComboBoxModel.selector(Item::get);
 		NumberField<Integer> integerItemSelectorField = integerField()
 						.link(integerItemSelector)
 						.columns(2)
@@ -426,19 +424,6 @@ public final class ApplicationPanel extends JPanel {
 		@Override
 		public boolean test(LocalDate localDate) {
 			return localDate != null && !localDate.isBefore(LocalDate.now());
-		}
-	}
-
-	private static final class IntegerItemFinder implements ItemFinder<Item<Integer>, Integer> {
-
-		@Override
-		public Integer value(Item<Integer> item) {
-			return item.getOrThrow();
-		}
-
-		@Override
-		public Predicate<Item<Integer>> predicate(Integer value) {
-			return item -> Objects.equals(item.get(), value);
 		}
 	}
 

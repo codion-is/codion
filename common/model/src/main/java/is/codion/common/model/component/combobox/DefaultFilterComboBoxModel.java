@@ -91,8 +91,8 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 	}
 
 	@Override
-	public <V> Value<V> selector(ItemFinder<T, V> itemFinder) {
-		return new SelectorValue<>(itemFinder);
+	public <V> Value<V> selector(Function<T, @Nullable V> value) {
+		return new SelectorValue<>(value);
 	}
 
 	private static final class DefaultItemsStep implements Builder.ItemsStep {
@@ -804,26 +804,29 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 	private final class SelectorValue<V> extends AbstractValue<V> {
 
-		private final ItemFinder<T, V> itemFinder;
+		private final Function<T, @Nullable V> value;
 
-		private SelectorValue(ItemFinder<T, V> itemFinder) {
-			this.itemFinder = requireNonNull(itemFinder);
+		private SelectorValue(Function<T, @Nullable V> value) {
+			this.value = requireNonNull(value);
 			selection.selected.addListener(this::notifyObserver);
 		}
 
 		@Override
 		protected @Nullable V getValue() {
 			if (selection.selected.present.is()) {
-				return itemFinder.value(selection.item().getOrThrow());
+				return value.apply(selection.item().getOrThrow());
 			}
 
 			return null;
 		}
 
 		@Override
-		protected void setValue(@Nullable V value) {
+		protected void setValue(@Nullable V itemValue) {
 			//search all items, not just included ones, since the selection tolerates excluded items (filterSelected=false)
-			selection.selected.setSelectedItem(value == null ? null : itemFinder.findItem(modelItems.get(), value).orElse(null));
+			selection.selected.setSelectedItem(itemValue == null ? null : modelItems.get().stream()
+							.filter(item -> Objects.equals(value.apply(item), itemValue))
+							.findFirst()
+							.orElse(null));
 		}
 	}
 

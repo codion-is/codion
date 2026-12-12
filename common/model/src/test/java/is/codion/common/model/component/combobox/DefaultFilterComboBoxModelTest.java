@@ -19,7 +19,6 @@
 package is.codion.common.model.component.combobox;
 
 import is.codion.common.model.CancelException;
-import is.codion.common.model.component.combobox.FilterComboBoxModel.ItemFinder;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.item.Item;
 
@@ -367,17 +366,7 @@ public final class DefaultFilterComboBoxModelTest {
 
 	@Test
 	void selector() {
-		Value<Character> selectorValue = testModel.selector(new ItemFinder<String, Character>() {
-			@Override
-			public Character value(String item) {
-				return item.charAt(0);
-			}
-
-			@Override
-			public Predicate<String> predicate(Character value) {
-				return item -> item.charAt(0) == value.charValue();
-			}
-		});
+		Value<Character> selectorValue = testModel.selector(item -> item.charAt(0));
 		assertNull(selectorValue.get());
 		testModel.selection().item().set(ANNA);
 		assertEquals('a', selectorValue.get());
@@ -385,10 +374,20 @@ public final class DefaultFilterComboBoxModelTest {
 		assertEquals(KALLI, testModel.selectedItem());
 		selectorValue.clear();
 		assertNull(testModel.selection().item().get());
+		selectorValue.set('k');
+		// no item has the value
+		selectorValue.set('x');
+		assertNull(testModel.selection().item().get());
+		assertNull(selectorValue.get());
 		testModel.selection().item().set(BJORN);
 		assertEquals('b', selectorValue.get());
 		testModel.selection().item().set(null);
 		assertNull(selectorValue.get());
+		// a filtered item
+		testModel.items().included().predicate().set(item -> !item.equals(SIGGI));
+		selectorValue.set('s');
+		assertEquals(SIGGI, testModel.selectedItem());
+		assertEquals('s', selectorValue.get());
 	}
 
 	@Test

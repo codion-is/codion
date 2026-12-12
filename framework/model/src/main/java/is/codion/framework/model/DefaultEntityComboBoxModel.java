@@ -43,10 +43,10 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -148,7 +148,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 	public <T> Value<T> selector(Attribute<T> attribute) {
 		entityItems.entityDefinition.attributes().definition(attribute);
 
-		return selector(new EntityFinder<>(attribute));
+		return selector(entity -> entity.get(attribute));
 	}
 
 	@Override
@@ -162,8 +162,8 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 	}
 
 	@Override
-	public <V> Value<V> selector(ItemFinder<Entity, V> itemFinder) {
-		return comboBoxModel.selector(itemFinder);
+	public <V> Value<V> selector(Function<Entity, @Nullable V> value) {
+		return comboBoxModel.selector(value);
 	}
 
 	@Override
@@ -586,25 +586,6 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 		@Override
 		public Condition get() {
 			return condition;
-		}
-	}
-
-	private static final class EntityFinder<T> implements ItemFinder<Entity, T> {
-
-		private final Attribute<T> attribute;
-
-		private EntityFinder(Attribute<T> attribute) {
-			this.attribute = attribute;
-		}
-
-		@Override
-		public @Nullable T value(Entity item) {
-			return item.get(attribute);
-		}
-
-		@Override
-		public Predicate<Entity> predicate(@Nullable T value) {
-			return entity -> Objects.equals(entity.get(attribute), value);
 		}
 	}
 

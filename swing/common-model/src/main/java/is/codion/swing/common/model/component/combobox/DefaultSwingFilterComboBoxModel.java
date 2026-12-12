@@ -32,6 +32,7 @@ import javax.swing.event.ListDataListener;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
@@ -83,8 +84,8 @@ final class DefaultSwingFilterComboBoxModel<T> implements SwingFilterComboBoxMod
 	}
 
 	@Override
-	public <V> Value<V> selector(ItemFinder<T, V> itemFinder) {
-		return model.selector(itemFinder);
+	public <V> Value<V> selector(Function<T, @Nullable V> value) {
+		return model.selector(value);
 	}
 
 	@Override

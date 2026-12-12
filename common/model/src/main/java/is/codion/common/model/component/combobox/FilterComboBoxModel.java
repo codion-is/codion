@@ -29,14 +29,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static is.codion.common.utilities.Configuration.stringValue;
-import static java.util.Objects.requireNonNull;
 
 /**
  * A UI-agnostic combo box model based on {@link FilterModel}. The Swing-specific
@@ -68,11 +66,19 @@ public interface FilterComboBoxModel<T> extends FilterModel<T> {
 	@Nullable T selectedItem();
 
 	/**
-	 * @param itemFinder responsible for finding the item to select
+	 * Returns a {@link Value} selecting items by the value the given function returns for them,
+	 * for example a code typed into a field beside the combo box.
+	 * <ul>
+	 * <li>Its value is the one of the selected item, null when no item is selected.
+	 * <li>Setting a value selects the first item whose value equals it, searching all the items, filtered ones included.
+	 * Setting null, or a value no item has, clears the selection.
+	 * </ul>
+	 * Note that a null value is ambiguous between "nothing selected" and "the selected item has a null value".
+	 * @param value returns the value of an item, never called with null
 	 * @param <V> the value type
-	 * @return a new {@link Value} linked to the selected item using the given {@link ItemFinder} instance
+	 * @return a new {@link Value} linked to the selected item
 	 */
-	<V> Value<V> selector(ItemFinder<T, V> itemFinder);
+	<V> Value<V> selector(Function<T, @Nullable V> value);
 
 	/**
 	 * @return a new {@link Builder.ItemsStep} instance
@@ -287,43 +293,5 @@ public interface FilterComboBoxModel<T> extends FilterModel<T> {
 		 * @see FilterComboBoxModel.Builder#nullItem(Object)
 		 */
 		@Nullable T nullItem();
-	}
-
-	/**
-	 * Responsible for finding an item of type {@link T} by a single value of type {@link V}.
-	 * @param <T> the combo box model item type
-	 * @param <V> the type of the value to search by
-	 */
-	interface ItemFinder<T, V> {
-
-		/**
-		 * Returns the value representing the given item.
-		 * <p>Note that a null return value is ambiguous between "nothing selected" and
-		 * "the selected item has a null value", see {@link #selector(ItemFinder)}.
-		 * @param item the item, never null
-		 * @return the value representing the given item, possibly null
-		 */
-		@Nullable V value(T item);
-
-		/**
-		 * Returns the {@link Predicate} to use when searching for an item represented by the given value
-		 * @param value the value to search for, never null
-		 * @return a {@link Predicate} for finding the item that is represented by the given value
-		 */
-		Predicate<T> predicate(V value);
-
-		/**
-		 * Returns the first item in the given collection containing the given {@code value}. Only called for non-null {@code value}s.
-		 * @param items the items to search
-		 * @param value the value to search for, never null
-		 * @return the first item in the given list containing the given value, an empty Optional if none is found.
-		 */
-		default Optional<T> findItem(Collection<T> items, V value) {
-			requireNonNull(value);
-
-			return requireNonNull(items).stream()
-							.filter(predicate(value))
-							.findFirst();
-		}
 	}
 }

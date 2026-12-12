@@ -34,6 +34,7 @@ import is.codion.swing.common.model.component.combobox.SwingFilterComboBoxModel;
 import org.jspecify.annotations.Nullable;
 
 import javax.swing.event.ListDataListener;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
@@ -113,8 +114,8 @@ final class DefaultSwingEntityComboBoxModel implements SwingEntityComboBoxModel 
 	}
 
 	@Override
-	public <V> Value<V> selector(ItemFinder<Entity, V> itemFinder) {
-		return coat.selector(itemFinder);
+	public <V> Value<V> selector(Function<Entity, @Nullable V> value) {
+		return coat.selector(value);
 	}
 
 	@Override

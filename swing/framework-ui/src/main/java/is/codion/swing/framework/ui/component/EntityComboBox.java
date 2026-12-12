@@ -18,7 +18,6 @@
  */
 package is.codion.swing.framework.ui.component;
 
-import is.codion.common.model.component.combobox.FilterComboBoxModel.ItemFinder;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.swing.common.ui.component.Components;
@@ -273,21 +272,6 @@ public final class EntityComboBox extends JComboBox<Entity> {
 		}
 
 		/**
-		 * Creates a {@link TextFieldBuilder} returning a {@link NumberField} which value is bound to the selected value in this combo box
-		 * @param itemFinder responsible for finding the item to select by value
-		 * @param <B> the builder type
-		 * @return a {@link NumberField} builder bound to the selected value
-		 */
-		public <B extends TextFieldBuilder<NumberField<Integer>, Integer, B>> TextFieldBuilder<NumberField<Integer>, Integer, B> integerField(
-						ItemFinder<Entity, Integer> itemFinder) {
-			requireNonNull(itemFinder);
-			return (B) Components.integerField()
-							.link(model().selector(itemFinder))
-							.columns(2)
-							.selectAllOnFocusGained(true);
-		}
-
-		/**
 		 * Creates a {@link TextFieldBuilder} returning a text field which value is bound to the selected value in this combo box
 		 * @param attribute the attribute
 		 * @param <B> the builder type
@@ -298,21 +282,6 @@ public final class EntityComboBox extends JComboBox<Entity> {
 			requireNonNull(attribute);
 			return (B) Components.stringField()
 							.link(model().selector(attribute))
-							.columns(2)
-							.selectAllOnFocusGained(true);
-		}
-
-		/**
-		 * Creates a {@link TextFieldBuilder} returning a text field which value is bound to the selected value in this combo box
-		 * @param itemFinder responsible for finding the item to select by value
-		 * @param <B> the builder type
-		 * @return a {@link JTextField} builder bound to the selected value
-		 */
-		public <B extends TextFieldBuilder<JTextField, String, B>> TextFieldBuilder<JTextField, String, B> stringField(
-						ItemFinder<Entity, String> itemFinder) {
-			requireNonNull(itemFinder);
-			return (B) Components.stringField()
-							.link(model().selector(itemFinder))
 							.columns(2)
 							.selectAllOnFocusGained(true);
 		}
