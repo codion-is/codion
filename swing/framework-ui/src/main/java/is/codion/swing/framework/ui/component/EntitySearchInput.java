@@ -90,6 +90,17 @@ public final class EntitySearchInput extends JPanel {
 		return searchField.getBaselineResizeBehavior();
 	}
 
+	@Override
+	public void setEnabled(boolean enabled) {
+		super.setEnabled(enabled);
+		searchField.setEnabled(enabled);
+	}
+
+	@Override
+	public void setToolTipText(@Nullable String text) {
+		searchField.setToolTipText(text);
+	}
+
 	/**
 	 * @return a {@link Builder.ModelStep}
 	 */

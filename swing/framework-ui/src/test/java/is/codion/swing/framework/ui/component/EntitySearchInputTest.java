@@ -18,12 +18,14 @@
  */
 package is.codion.swing.framework.ui.component;
 
+import is.codion.common.reactive.state.State;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.model.EntitySearchModel;
 import is.codion.swing.common.ui.component.value.ComponentValue;
+import is.codion.swing.common.ui.control.CommandControl;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.key.KeyEvents;
 import is.codion.swing.framework.ui.TestDomain;
@@ -32,6 +34,7 @@ import is.codion.swing.framework.ui.TestDomain.Department;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import java.awt.Dimension;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusListener;
@@ -123,5 +126,36 @@ public final class EntitySearchInputTest {
 		assertNotNull(panel.searchField().getInputMap(WHEN_FOCUSED).get(f5));
 		assertFalse(asList(panel.getFocusListeners()).contains(focusListener));
 		assertTrue(asList(panel.searchField().getFocusListeners()).contains(focusListener));
+	}
+
+	@Test
+	void enabledAndToolTipReachTheSearchField() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			State enabled = State.state();
+			EntitySearchInput panel = EntitySearchInput.builder()
+							.model(EntitySearchModel.builder()
+											.entityType(Department.TYPE)
+											.connection(CONNECTION)
+											.build())
+							.editPanel(() -> null)
+							.includeSearchButton(true)
+							.includeAddButton(true)
+							.enabled(enabled)
+							.toolTipText("tip")
+							.build();
+			EntitySearchField searchField = panel.searchField();
+			Control searchControl = searchField.searchControl();
+			CommandControl addControl = searchField.addControl().orElseThrow(IllegalStateException::new);
+			// search text pending
+			searchField.setText("sales");
+			assertFalse(searchField.isEnabled());
+			assertFalse(searchControl.isEnabled());
+			assertFalse(addControl.isEnabled());
+			enabled.set(true);
+			assertTrue(searchField.isEnabled());
+			assertTrue(searchControl.isEnabled());
+			assertTrue(addControl.isEnabled());
+			assertEquals("tip", searchField.getToolTipText());
+		});
 	}
 }

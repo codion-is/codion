@@ -86,6 +86,17 @@ public final class EntityComboBoxInput extends JPanel {
 		return comboBox.getBaselineResizeBehavior();
 	}
 
+	@Override
+	public void setEnabled(boolean enabled) {
+		super.setEnabled(enabled);
+		comboBox.setEnabled(enabled);
+	}
+
+	@Override
+	public void setToolTipText(@Nullable String text) {
+		comboBox.setToolTipText(text);
+	}
+
 	/**
 	 * @return a {@link Builder.ModelStep}
 	 */

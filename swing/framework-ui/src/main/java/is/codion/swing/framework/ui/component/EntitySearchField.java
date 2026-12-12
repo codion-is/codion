@@ -107,6 +107,7 @@ import static is.codion.swing.common.ui.control.ControlMap.controlMap;
 import static is.codion.swing.common.ui.key.KeyEvents.MENU_SHORTCUT_MASK;
 import static is.codion.swing.common.ui.key.KeyEvents.keyStroke;
 import static is.codion.swing.common.ui.layout.Layouts.borderLayout;
+import static is.codion.swing.framework.ui.component.EntityControls.createComponentEnabledState;
 import static is.codion.swing.framework.ui.component.EntitySearchField.ControlKeys.ADD;
 import static is.codion.swing.framework.ui.component.EntitySearchField.ControlKeys.EDIT;
 import static is.codion.swing.framework.ui.component.EntitySearchField.SearchIndicator.PROGRESS_BAR;
@@ -291,7 +292,7 @@ public final class EntitySearchField extends HintTextField {
 			searchControl = Control.builder()
 							.command(this::performSearch)
 							.icon(ICONS.search())
-							.enabled(searchEnabled)
+							.enabled(State.and(searchEnabled, createComponentEnabledState(this)))
 							.build();
 		}
 

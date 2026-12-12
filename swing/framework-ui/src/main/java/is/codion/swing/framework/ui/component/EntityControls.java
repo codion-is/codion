@@ -203,7 +203,7 @@ final class EntityControls {
 		return control;
 	}
 
-	private static State createComponentEnabledState(JComponent component) {
+	static State createComponentEnabledState(JComponent component) {
 		State componentEnabledState = State.state(component.isEnabled());
 		component.addPropertyChangeListener("enabled", changeEvent ->
 						componentEnabledState.set((Boolean) changeEvent.getNewValue()));
