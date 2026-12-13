@@ -377,7 +377,7 @@ public final class CalendarPanel extends JPanel {
 	public interface CalendarDate extends Observable<LocalDate> {
 
 		/**
-		 * Sets the date to present in this calendar
+		 * Sets the date to present in this calendar, the time, if any, left as it is
 		 * @param date the date to set
 		 */
 		void set(LocalDate date);
@@ -514,7 +514,7 @@ public final class CalendarPanel extends JPanel {
 
 		@Override
 		public void set(LocalDate date) {
-			dateTime.set(requireNonNull(date).atStartOfDay());
+			setYearMonthDay(requireNonNull(date));
 		}
 
 		@Override

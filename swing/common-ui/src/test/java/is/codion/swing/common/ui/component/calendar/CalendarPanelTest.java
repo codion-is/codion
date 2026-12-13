@@ -59,12 +59,12 @@ public final class CalendarPanelTest {
 		panel.date().set(startDate.toLocalDate());
 
 		assertEquals(0, dateChangedCounter.get());
-		assertEquals(2, dateTimeChangedCounter.get());//time gets truncated, once for hours, again for minutes
+		assertEquals(0, dateTimeChangedCounter.get());//the time is left as it is
 
 		panel.dateTime().set(startDate.minusMinutes(1));
 
 		assertEquals(0, dateChangedCounter.get());
-		assertEquals(4, dateTimeChangedCounter.get());//again, once for hours, again for minutes
+		assertEquals(1, dateTimeChangedCounter.get());//the minutes
 
 		panel.dateTime().set(startDate.withMonth(7));
 
@@ -76,6 +76,23 @@ public final class CalendarPanelTest {
 
 		panel.date().removeConsumer(dateConsumer);
 		panel.dateTime().removeConsumer(dateTimeConsumer);
+	}
+
+	@Test
+	void dateSetKeepsTheTime() {
+		LocalDateTime startDate = LocalDateTime.of(2021, 8, 21, 16, 30);
+		CalendarPanel panel = CalendarPanel.builder()
+						.value(startDate)
+						.build();
+		panel.date().set(LocalDate.of(2022, 2, 10));
+		assertEquals(LocalDate.of(2022, 2, 10), panel.date().get());
+		assertEquals(LocalDateTime.of(2022, 2, 10, 16, 30), panel.dateTime().get());
+		// without a time
+		CalendarPanel datePanel = CalendarPanel.builder()
+						.value(startDate.toLocalDate())
+						.build();
+		datePanel.date().set(LocalDate.of(2022, 2, 10));
+		assertEquals(LocalDate.of(2022, 2, 10), datePanel.date().get());
 	}
 
 	@Test
