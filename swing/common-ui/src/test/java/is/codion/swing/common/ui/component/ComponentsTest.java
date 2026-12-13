@@ -101,7 +101,6 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -270,7 +269,7 @@ public final class ComponentsTest {
 										.focusLostBehaviour(JFormattedTextField.COMMIT)
 										.link(value)
 										.buildValue();
-		assertEquals(componentValue.get(), value.get().truncatedTo(ChronoUnit.MINUTES));
+		assertEquals(componentValue.get(), value.get());
 	}
 
 	@Test
@@ -294,7 +293,7 @@ public final class ComponentsTest {
 										.focusLostBehaviour(JFormattedTextField.COMMIT)
 										.link(value)
 										.buildValue();
-		assertEquals(componentValue.get(), value.get().truncatedTo(ChronoUnit.MINUTES));
+		assertEquals(componentValue.get(), value.get());
 	}
 
 	@Test
@@ -307,7 +306,7 @@ public final class ComponentsTest {
 										.focusLostBehaviour(JFormattedTextField.COMMIT)
 										.link(value)
 										.buildValue();
-		assertEquals(now.truncatedTo(ChronoUnit.SECONDS), componentValue.get());
+		assertEquals(now, componentValue.get());
 	}
 
 	@Test
@@ -320,7 +319,7 @@ public final class ComponentsTest {
 										.focusLostBehaviour(JFormattedTextField.COMMIT)
 										.link(value)
 										.buildValue();
-		assertEquals(now.truncatedTo(ChronoUnit.SECONDS), componentValue.get());
+		assertEquals(now, componentValue.get());
 	}
 
 	@Test

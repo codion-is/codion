@@ -72,6 +72,7 @@ import static java.util.ResourceBundle.getBundle;
  * A JFormattedTextField for Temporal types.
  * <p>
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
+ * A value set reads back as itself, with what the pattern does not show, seconds for one, until the text is edited.
  * <p>
  * An {@link OffsetDateTime} is shown in the JVM's zone, unless the pattern shows an offset, see
  * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId, Class)}.
@@ -206,10 +207,15 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	}
 
 	/**
-	 * @return the Temporal value currently being displayed, null in case of an incomplete/unparseable date
+	 * @return the Temporal value currently being displayed, the value last set while the text is as it was set,
+	 * null in case of an incomplete/unparseable date
 	 */
 	public @Nullable T get() {
 		try {
+			if (type.isInstance(edited) && getText().equals(formatter.format(edited))) {
+				// with what the text does not show
+				return (T) edited;
+			}
 			if (dateTimeParser instanceof OffsetDateTimeParser) {
 				return (T) OffsetDateTimeParser.parse(getText(), formatter,
 								edited instanceof OffsetDateTime ? (OffsetDateTime) edited : null);
@@ -230,8 +236,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 * @param temporal the temporal value to set
 	 */
 	public void set(@Nullable Temporal temporal) {
+		String text = temporal == null ? "" : formatter.format(temporal);
 		edited = temporal;
-		setText(temporal == null ? "" : formatter.format(temporal));
+		setText(text);
 	}
 
 	/**

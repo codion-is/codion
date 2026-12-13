@@ -18,16 +18,23 @@
  */
 package is.codion.swing.common.ui.component.text;
 
+import is.codion.common.reactive.value.Value;
+import is.codion.swing.common.ui.component.value.ComponentValue;
+
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.Year;
+import java.time.ZoneOffset;
 import java.util.TimeZone;
 
 import static java.awt.event.KeyEvent.VK_UP;
@@ -78,6 +85,69 @@ public final class TemporalFieldTest {
 						.type(Year.class)
 						.dateTimePattern("yyyy")
 						.build());
+	}
+
+	@Test
+	void valueSetReadsBackAsItself() {
+		// what the pattern does not show is kept while the text is as it was set
+		LocalDateTime dateTime = LocalDateTime.of(2026, 6, 15, 12, 30, 45, 123_000_000);
+		TemporalField<LocalDateTime> field = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.adjustable(true)
+						.build();
+		field.set(dateTime);
+		assertEquals("15-06-2026 12:30", field.getText());
+		assertEquals(dateTime, field.get());
+		assertEquals(dateTime, field.optional().orElse(null));
+		// another value shown the same
+		field.set(dateTime.plusSeconds(1));
+		assertEquals("15-06-2026 12:30", field.getText());
+		assertEquals(dateTime.plusSeconds(1), field.get());
+		assertEquals(dateTime.plusSeconds(1), field.optional().orElse(null));
+		// adjusted
+		field.setCaretPosition(0);
+		perform(field, KeyStroke.getKeyStroke(VK_UP, 0));
+		assertEquals("16-06-2026 12:30", field.getText());
+		assertEquals(dateTime.plusSeconds(1).plusDays(1), field.get());
+		// edited, the value is the one the text shows
+		field.setText("17-06-2026 12:30");
+		assertEquals(LocalDateTime.of(2026, 6, 17, 12, 30), field.get());
+		assertEquals(LocalDateTime.of(2026, 6, 17, 12, 30), field.optional().orElse(null));
+
+		// the year of the era and a two-digit year
+		TemporalField<LocalDate> eraField = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yyyy")
+						.build();
+		eraField.set(LocalDate.of(-44, 3, 15));
+		assertEquals("15-03-0045", eraField.getText());
+		assertEquals(LocalDate.of(-44, 3, 15), eraField.get());
+		TemporalField<LocalDate> twoDigitField = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.build();
+		twoDigitField.set(LocalDate.of(1985, 6, 15));
+		assertEquals("15-06-85", twoDigitField.getText());
+		assertEquals(LocalDate.of(1985, 6, 15), twoDigitField.get());
+
+		// a value of another type is the one the text shows
+		field.set(dateTime.toLocalDate().atStartOfDay().atOffset(ZoneOffset.UTC));
+		assertEquals(dateTime.toLocalDate().atStartOfDay(), field.get());
+
+		// linked and updating when the focus leaves, nothing typed
+		for (UpdateOn updateOn : UpdateOn.values()) {
+			Value<LocalDateTime> linked = Value.nullable(dateTime);
+			ComponentValue<TemporalField<LocalDateTime>, LocalDateTime> componentValue = TemporalField.builder()
+							.type(LocalDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.updateOn(updateOn)
+							.link(linked)
+							.buildValue();
+			assertEquals(dateTime, componentValue.get());
+			focusLost(componentValue.component());
+			assertEquals(dateTime, linked.get());
+		}
 	}
 
 	private static final String NEW_YORK = "America/New_York";
@@ -362,6 +432,13 @@ public final class TemporalFieldTest {
 						.type(OffsetDateTime.class)
 						.dateTimePattern("dd-MM-yyyy HH:mm")
 						.build();
+	}
+
+	private static void focusLost(JComponent component) {
+		FocusEvent focusLost = new FocusEvent(component, FocusEvent.FOCUS_LOST, false);
+		for (FocusListener listener : component.getFocusListeners()) {
+			listener.focusLost(focusLost);
+		}
 	}
 
 	private static void perform(JComponent component, KeyStroke keyStroke) {
