@@ -23,8 +23,10 @@ import is.codion.common.reactive.value.Value;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultEditorKit;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.math.BigDecimal;
@@ -514,7 +516,8 @@ public final class NumberFieldTest {
 
 		doubleField.paste();
 		assertEquals("123.789", doubleField.getText());
-		assertEquals(4, doubleField.getCaretPosition());
+		// before the grouping separator
+		assertEquals(3, doubleField.getCaretPosition());
 
 		document.insertString(3, "456", null);
 		assertEquals("123.456.789", doubleField.getText());
@@ -568,6 +571,82 @@ public final class NumberFieldTest {
 		document.insertString(7, "7", null);
 		assertEquals("1.234.567", doubleField.getText());
 		assertEquals(9, doubleField.getCaretPosition());
+	}
+
+	@Test
+	void caretPositionAfterEdit() {
+		NumberField<BigDecimal> decimalField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('.')
+						.groupingSeparator(',')
+						.grouping(true)
+						.build();
+		// grouping separators added after the caret
+		decimalField.setText("1234.5678");
+		assertEquals("1,234.5678", decimalField.getText());
+		decimalField.setCaretPosition(6);
+		backspace(decimalField);
+		assertEquals("12,345,678", decimalField.getText());
+		assertEquals(5, decimalField.getCaretPosition());
+		// and removed
+		decimalField.setText("-6928");
+		assertEquals("-6,928", decimalField.getText());
+		decimalField.setCaretPosition(1);
+		delete(decimalField);
+		assertEquals("-928", decimalField.getText());
+		assertEquals(1, decimalField.getCaretPosition());
+		type(decimalField, '5');
+		assertEquals("-5,928", decimalField.getText());
+		assertEquals(2, decimalField.getCaretPosition());
+		// a zero added in front
+		decimalField.setText("25");
+		decimalField.setCaretPosition(0);
+		type(decimalField, '.');
+		assertEquals("0.25", decimalField.getText());
+		assertEquals(2, decimalField.getCaretPosition());
+		type(decimalField, '1');
+		assertEquals("0.125", decimalField.getText());
+		decimalField.setText("1.5");
+		decimalField.setCaretPosition(1);
+		backspace(decimalField);
+		assertEquals("0.5", decimalField.getText());
+		assertEquals(1, decimalField.getCaretPosition());
+		type(decimalField, '2');
+		assertEquals("2.5", decimalField.getText());
+		assertEquals(1, decimalField.getCaretPosition());
+		// a zero typed in front
+		decimalField.setText("123");
+		decimalField.setCaretPosition(0);
+		type(decimalField, '0');
+		assertEquals("123", decimalField.getText());
+		assertEquals(0, decimalField.getCaretPosition());
+		type(decimalField, '5');
+		assertEquals("5,123", decimalField.getText());
+		assertEquals(1, decimalField.getCaretPosition());
+		// before a grouping separator
+		decimalField.setText("234");
+		decimalField.setCaretPosition(0);
+		type(decimalField, '1');
+		assertEquals("1,234", decimalField.getText());
+		assertEquals(1, decimalField.getCaretPosition());
+		// within the fraction
+		decimalField.setText("1234.58");
+		decimalField.setCaretPosition(7);
+		type(decimalField, '7');
+		assertEquals("1,234.578", decimalField.getText());
+		assertEquals(8, decimalField.getCaretPosition());
+
+		// a minus sign typed in front of a zero, an integer having no negative zero
+		NumberField<Integer> integerField = NumberField.builder()
+						.type(Integer.class)
+						.build();
+		integerField.setText("0");
+		integerField.setCaretPosition(0);
+		type(integerField, '-');
+		assertEquals("0", integerField.getText());
+		assertEquals(0, integerField.getCaretPosition());
+		type(integerField, '5');
+		assertEquals("50", integerField.getText());
 	}
 
 	@Test
@@ -904,5 +983,26 @@ public final class NumberFieldTest {
 		negativeField.setText("");
 		negativeDocument.insertString(0, "5", null);
 		assertEquals("", negativeField.getText());
+	}
+
+	private static void type(NumberField<?> field, char character) {
+		field.getKeymap().getDefaultAction().actionPerformed(new ActionEvent(field, ActionEvent.ACTION_PERFORMED, String.valueOf(character)));
+	}
+
+	private static void backspace(NumberField<?> field) {
+		field.getActionMap().get(DefaultEditorKit.deletePrevCharAction).actionPerformed(new ActionEvent(field, ActionEvent.ACTION_PERFORMED, ""));
+		released(field, VK_BACK_SPACE);
+	}
+
+	private static void delete(NumberField<?> field) {
+		field.getActionMap().get(DefaultEditorKit.deleteNextCharAction).actionPerformed(new ActionEvent(field, ActionEvent.ACTION_PERFORMED, ""));
+		released(field, VK_DELETE);
+	}
+
+	// the caret is moved past a grouping separator when the key is released
+	private static void released(NumberField<?> field, int keyCode) {
+		for (KeyListener keyListener : field.getKeyListeners()) {
+			keyListener.keyReleased(new KeyEvent(field, KEY_RELEASED, System.currentTimeMillis(), 0, keyCode, CHAR_UNDEFINED));
+		}
 	}
 }

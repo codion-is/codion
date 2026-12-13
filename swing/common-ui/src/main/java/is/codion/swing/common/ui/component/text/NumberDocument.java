@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.PlainDocument;
@@ -224,15 +225,14 @@ class NumberDocument<T extends Number> extends PlainDocument {
 				}
 
 				// the value of the formatted text, which may have dropped fraction digits
-				return new DefaultNumberParseResult<>(formattedNumber, parseNumber(formattedNumber),
-								countAddedGroupingSeparators(string, formattedNumber), true);
+				return new DefaultNumberParseResult<>(formattedNumber, parseNumber(formattedNumber), true);
 			}
 			if (number != null) {
 				// exceeds the range of the number type
 				return DefaultNumberParseResult.overflow(string, number);
 			}
 
-			return new DefaultNumberParseResult<>(string, null, 0, false);
+			return new DefaultNumberParseResult<>(string, null, false);
 		}
 
 		/**
@@ -385,12 +385,6 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			return BigInteger.valueOf(number.longValue());
 		}
 
-		private int countAddedGroupingSeparators(String currentNumber, String newNumber) {
-			DecimalFormatSymbols symbols = ((DecimalFormat) format).getDecimalFormatSymbols();
-
-			return count(newNumber, symbols.getGroupingSeparator()) - count(currentNumber, symbols.getGroupingSeparator());
-		}
-
 		/**
 		 * @param string the string
 		 * @param decimalSeparatorIndex the index of the decimal separator in the string
@@ -415,23 +409,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			return decimalSeparatorIndex < 0 ? 0 : number.length() - decimalSeparatorIndex - 1;
 		}
 
-		private static int count(String string, char groupingSeparator) {
-			int counter = 0;
-			for (char c : string.toCharArray()) {
-				if (c == groupingSeparator) {
-					counter++;
-				}
-			}
-
-			return counter;
-		}
-
 		protected interface NumberParseResult<T extends Number> extends ParseResult<T> {
-
-			/**
-			 * @return the number of characters added
-			 */
-			int charetOffset();
 
 			/**
 			 * @return the parsed number in case it exceeds the range of the number type, otherwise null
@@ -442,28 +420,19 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		protected static final class DefaultNumberParseResult<T extends Number>
 						extends DefaultParseResult<T> implements NumberParseResult<T> {
 
-			private final int charetOffset;
 			private final @Nullable Number overflow;
 
 			private DefaultNumberParseResult(String text, @Nullable T value) {
-				this(text, value, 0, true);
+				this(text, value, true);
 			}
 
-			DefaultNumberParseResult(String text, @Nullable T value, int charetOffset,
-															 boolean successful) {
-				this(text, value, charetOffset, successful, null);
+			private DefaultNumberParseResult(String text, @Nullable T value, boolean successful) {
+				this(text, value, successful, null);
 			}
 
-			private DefaultNumberParseResult(String text, @Nullable T value, int charetOffset,
-																			 boolean successful, @Nullable Number overflow) {
+			private DefaultNumberParseResult(String text, @Nullable T value, boolean successful, @Nullable Number overflow) {
 				super(text, value, successful);
-				this.charetOffset = charetOffset;
 				this.overflow = overflow;
-			}
-
-			@Override
-			public int charetOffset() {
-				return charetOffset;
 			}
 
 			@Override
@@ -472,7 +441,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			}
 
 			private static <T extends Number> DefaultNumberParseResult<T> overflow(String text, Number number) {
-				return new DefaultNumberParseResult<>(text, null, 0, false, number);
+				return new DefaultNumberParseResult<>(text, null, false, number);
 			}
 		}
 	}
@@ -540,12 +509,76 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		@Override
 		protected void apply(FilterBypass filterBypass, int offset, int length, String string,
 												 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
-			filterBypass.replace(0, filterBypass.getDocument().getLength(), parseResult.text(), attributeSet);
+			Document document = filterBypass.getDocument();
+			String edited = new StringBuilder(document.getText(0, document.getLength()))
+							.replace(offset, offset + length, string).toString();
+			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
 			value.set(parseResult.value());
 			if (textComponent != null) {
-				// the parse result comes from the NumberParser
-				textComponent.getCaret().setDot(offset + string.length() + ((NumberParseResult<T>) parseResult).charetOffset());
+				textComponent.getCaret().setDot(caretPosition(edited, offset + string.length(), parseResult.text()));
 			}
+		}
+
+		/**
+		 * The formatted text may have gained or lost grouping separators, a leading zero or its sign, compared to the
+		 * edited one, and lost fraction digits.
+		 * @param edited the text as edited
+		 * @param position the caret position in the edited text, after what was inserted
+		 * @param formatted the text as formatted
+		 * @return the caret position in the formatted text, after as many characters of the fraction part if within it,
+		 * otherwise before as many digits of the integer part, and before a grouping separator rather than after it
+		 */
+		private int caretPosition(String edited, int position, String formatted) {
+			if (!(parser.format instanceof DecimalFormat)) {
+				return Math.min(position, formatted.length());
+			}
+			DecimalFormatSymbols symbols = ((DecimalFormat) parser.format).getDecimalFormatSymbols();
+			int editedIntegerEnd = integerEnd(edited, symbols.getDecimalSeparator());
+			int formattedIntegerEnd = integerEnd(formatted, symbols.getDecimalSeparator());
+			if (position > editedIntegerEnd) {
+				return Math.min(formattedIntegerEnd + position - editedIntegerEnd, formatted.length());
+			}
+			int digits = 0;
+			for (int i = position; i < editedIntegerEnd; i++) {
+				if (Character.isDigit(edited.charAt(i))) {
+					digits++;
+				}
+			}
+			int index = formattedIntegerEnd;
+			while (index > 0) {
+				char character = formatted.charAt(index - 1);
+				if (Character.isDigit(character)) {
+					if (digits == 0) {
+						break;
+					}
+					digits--;
+				}
+				else if (character != symbols.getGroupingSeparator()) {
+					// the sign
+					break;
+				}
+				index--;
+			}
+
+			return index;
+		}
+
+		/**
+		 * @return the index of the decimal separator, otherwise the index following the last digit, if any
+		 */
+		private static int integerEnd(String text, char decimalSeparator) {
+			int index = text.indexOf(decimalSeparator);
+			if (index < 0) {
+				index = text.length();
+				while (index > 0 && !Character.isDigit(text.charAt(index - 1))) {
+					index--;
+				}
+				if (index == 0) {
+					index = text.length();
+				}
+			}
+
+			return index;
 		}
 
 		Parser<T> parser() {
@@ -764,10 +797,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 				String decimalSeparator = String.valueOf(format.getDecimalFormatSymbols().getDecimalSeparator());
 				if (format.getMaximumFractionDigits() > 0 &&
 								(string.equals(decimalSeparator) || string.equals(format.getNegativePrefix() + decimalSeparator))) {
-					NumberParseResult<T> parseResult = super.parse(string.replace(decimalSeparator, "0" + decimalSeparator));
-
-					return new DefaultNumberParseResult<>(parseResult.text(), parseResult.value(),
-									parseResult.charetOffset() + 1, parseResult.successful());
+					return super.parse(string.replace(decimalSeparator, "0" + decimalSeparator));
 				}
 
 				return super.parse(string);
