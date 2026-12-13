@@ -101,16 +101,6 @@ public class DefaultLoadTestModelTest {
 		Thread.sleep(200);
 		loadTest.paused().set(false);
 		assertEquals(5, loadTest.applications().count().get());
-		assertEquals(0, model.totalRunCount(SCENARIO_II.name()));
-		assertTrue(model.successfulRunCount(SCENARIO.name()) > 0);
-		assertTrue(model.unsuccessfulRunCount(SCENARIO.name()) > 0);
-		assertFalse(model.exceptions(SCENARIO.name()).isEmpty());
-		model.clearExceptions(SCENARIO.name());
-		assertTrue(model.exceptions(SCENARIO.name()).isEmpty());
-		assertEquals(model.successfulRunCount(SCENARIO.name()) + model.unsuccessfulRunCount(SCENARIO.name()), model.totalRunCount(SCENARIO.name()));
-		model.resetStatistics();
-		assertEquals(0, model.successfulRunCount(SCENARIO.name()));
-		assertEquals(0, model.unsuccessfulRunCount(SCENARIO.name()));
 
 		model.applicationTableModel().items().refresh();
 		model.applicationTableModel().selection().index().set(0);
@@ -170,7 +160,6 @@ public class DefaultLoadTestModelTest {
 		assertTrue(before.await(10, TimeUnit.SECONDS));
 		loadTest.randomizer().enabled(beforeScenario).set(false);
 		Thread.sleep(100);
-		int beforeCount = model.totalRunCount("before");
 
 		model.chartStatistics().set(true);
 		loadTest.randomizer().enabled(duringScenario).set(true);
@@ -195,17 +184,13 @@ public class DefaultLoadTestModelTest {
 		assertTrue(durations.getStartYValue(0, 0) >= 5000);
 		assertTrue(durations.getYValue(0, 0) >= durations.getStartYValue(0, 0));
 		assertTrue(durations.getEndYValue(0, 0) >= durations.getYValue(0, 0));
+		// The 95th percentile
+		assertEquals(durations.getEndYValue(0, 0), durations.getYValue(1, 0));
 		assertEquals(0, model.scenarioDurationDataset("before").getItemCount(0));
-
-		// The totals are not affected
-		assertEquals(beforeCount, model.successfulRunCount("before"));
-		assertEquals(2, model.successfulRunCount("during"));
-		assertEquals(1, model.unsuccessfulRunCount("during"));
-		assertEquals(3, model.totalRunCount("during"));
-		assertEquals(1, model.exceptions("during").size());
-		model.resetStatistics();
-		assertEquals(0, model.totalRunCount("during"));
-		assertTrue(model.exceptions("during").isEmpty());
+		assertEquals(0, model.scenarioDurationDataset("before").getItemCount(1));
+		model.clearCharts();
+		assertEquals(0, durations.getItemCount(0));
+		assertEquals(0, durations.getItemCount(1));
 	}
 
 	@Test

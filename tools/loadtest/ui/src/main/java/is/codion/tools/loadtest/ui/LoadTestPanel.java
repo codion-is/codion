@@ -39,10 +39,10 @@ import is.codion.swing.common.ui.icon.SVGIcon;
 import is.codion.swing.common.ui.laf.LookAndFeelEnabler;
 import is.codion.swing.common.ui.layout.Layouts;
 import is.codion.tools.loadtest.LoadTest;
+import is.codion.tools.loadtest.LoadTest.Statistics;
 import is.codion.tools.loadtest.Scenario;
 import is.codion.tools.loadtest.model.LoadTestModel;
 import is.codion.tools.loadtest.model.LoadTestModel.ApplicationRow;
-import is.codion.tools.loadtest.model.LoadTestModel.ExceptionTimestamp;
 
 import com.formdev.flatlaf.FlatDarculaLaf;
 import org.jfree.chart.ChartPanel;
@@ -50,7 +50,6 @@ import org.jfree.chart.JFreeChart;
 import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.chart.renderer.xy.DeviationRenderer;
 
-import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -512,30 +511,23 @@ public final class LoadTestPanel<T> extends JPanel {
 	}
 
 	private JPanel createScenarioExceptionsPanel(Scenario<T> scenario) {
-		JTextArea exceptionsArea = textArea()
-						.editable(false)
-						.build();
-		JButton refreshButton = button()
-						.control(Control.builder()
-										.command(new RefreshExceptionsCommand(exceptionsArea, scenario))
-										.caption("Refresh")
-										.mnemonic('R'))
-						.build();
-		refreshButton.doClick();
-
-		JButton clearButton = button()
-						.control(Control.builder()
-										.command(new ClearExceptionsCommand(exceptionsArea, scenario))
-										.caption("Clear")
-										.mnemonic('C'))
-						.build();
+		ScenarioExceptions exceptions = new ScenarioExceptions(scenario);
+		exceptions.refresh();
 
 		return borderLayoutPanel()
 						.north(flowLayoutPanel(FlowLayout.LEADING)
-										.add(refreshButton)
-										.add(clearButton))
+										.add(button()
+														.control(Control.builder()
+																		.command(exceptions::refresh)
+																		.caption("Refresh")
+																		.mnemonic('R')))
+										.add(button()
+														.control(Control.builder()
+																		.command(exceptions::clear)
+																		.caption("Clear")
+																		.mnemonic('C'))))
 						.center(scrollPane()
-										.view(exceptionsArea))
+										.view(exceptions.textArea))
 						.build();
 	}
 
@@ -590,46 +582,41 @@ public final class LoadTestPanel<T> extends JPanel {
 						selectedLookAndFeel.lookAndFeelInfo().getClassName());
 	}
 
-	private final class ClearExceptionsCommand implements Control.Command {
-
-		private final JTextArea exceptionsTextArea;
-		private final Scenario<?> scenario;
-
-		private ClearExceptionsCommand(JTextArea exceptionsTextArea, Scenario<?> scenario) {
-			this.exceptionsTextArea = exceptionsTextArea;
-			this.scenario = scenario;
-		}
-
-		@Override
-		public void execute() {
-			loadTestModel.clearExceptions(scenario.name());
-			exceptionsTextArea.replaceRange("", 0, exceptionsTextArea.getDocument().getLength());
-		}
-	}
-
-	private final class RefreshExceptionsCommand implements Control.Command {
+	private final class ScenarioExceptions {
 
 		private static final DateTimeFormatter TIMESTAMP_FORMATTER = ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
-		private final JTextArea exceptionsTextArea;
 		private final Scenario<?> scenario;
+		private final JTextArea textArea = textArea()
+						.editable(false)
+						.build();
 
-		private RefreshExceptionsCommand(JTextArea exceptionsTextArea, Scenario<?> scenario) {
-			this.exceptionsTextArea = exceptionsTextArea;
+		// The statistics when last cleared
+		private Statistics cleared;
+
+		private ScenarioExceptions(Scenario<?> scenario) {
 			this.scenario = scenario;
 		}
 
-		@Override
-		public void execute() {
-			exceptionsTextArea.replaceRange("", 0, exceptionsTextArea.getDocument().getLength());
-			for (ExceptionTimestamp exceptionTimestamp : loadTestModel.exceptions(scenario.name())) {
+		private void clear() {
+			cleared = loadTest.statistics();
+			refresh();
+		}
+
+		private void refresh() {
+			Statistics statistics = cleared == null ? loadTest.statistics() : loadTest.statistics().since(cleared);
+			textArea.setText("");
+			statistics.scenario(scenario.name()).failures().forEach(this::display);
+			textArea.setCaretPosition(0);
+		}
+
+		private void display(Scenario.Result failure) {
+			failure.exception().ifPresent(exception -> {
 				StringWriter stringWriter = new StringWriter();
-				PrintWriter printWriter = new PrintWriter(stringWriter);
-				exceptionTimestamp.exception().printStackTrace(printWriter);
-				LocalDateTime timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(exceptionTimestamp.timestamp()), systemDefault());
-				exceptionsTextArea.insert("@" + timestamp.format(TIMESTAMP_FORMATTER) + "\n" + stringWriter + "\n", 0);
-			}
-			exceptionsTextArea.setCaretPosition(0);
+				exception.printStackTrace(new PrintWriter(stringWriter));
+				LocalDateTime timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(failure.started()), systemDefault());
+				textArea.insert("@" + timestamp.format(TIMESTAMP_FORMATTER) + "\n" + stringWriter + "\n", 0);
+			});
 		}
 	}
 }

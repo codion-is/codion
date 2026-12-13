@@ -73,43 +73,9 @@ public interface LoadTestModel<T> {
 	void clearCharts();
 
 	/**
-	 * @param scenarioName the scenario name
-	 * @return the total number of runs since the counter was reset
-	 */
-	int totalRunCount(String scenarioName);
-
-	/**
-	 * @param scenarioName the scenario name
-	 * @return the total number of successful runs since the counter was reset
-	 */
-	int successfulRunCount(String scenarioName);
-
-	/**
-	 * @param scenarioName the scenario name
-	 * @return the total number of unsuccessful runs since the counter was reset
-	 */
-	int unsuccessfulRunCount(String scenarioName);
-
-	/**
-	 * Resets the statistics
-	 */
-	void resetStatistics();
-
-	/**
-	 * @param scenarioName the scenario name
-	 * @return the exceptions collected from running the scenario
-	 */
-	List<ExceptionTimestamp> exceptions(String scenarioName);
-
-	/**
-	 * Clears the exceptions collected from running the given scenario
-	 * @param scenarioName the scenario name
-	 */
-	void clearExceptions(String scenarioName);
-
-	/**
 	 * @param name the scenario name
-	 * @return a dataset plotting the average, minimum and maximum duration of the successful scenario runs, in microseconds
+	 * @return a dataset plotting the average, minimum and maximum duration of the successful scenario runs,
+	 * and the 95th percentile, in microseconds
 	 */
 	IntervalXYDataset scenarioDurationDataset(String name);
 
@@ -150,22 +116,6 @@ public interface LoadTestModel<T> {
 	 */
 	static <T> LoadTestModel<T> loadTestModel(LoadTest<T> loadTest) {
 		return new DefaultLoadTestModel<>(loadTest);
-	}
-
-	/**
-	 * A scenario exception
-	 */
-	interface ExceptionTimestamp {
-
-		/**
-		 * @return the timestamp
-		 */
-		long timestamp();
-
-		/**
-		 * @return the exception
-		 */
-		Exception exception();
 	}
 
 	/**

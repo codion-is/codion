@@ -20,6 +20,7 @@ package is.codion.tools.loadtest;
 
 import is.codion.common.utilities.user.User;
 import is.codion.tools.loadtest.LoadTest.ApplicationRunner;
+import is.codion.tools.loadtest.LoadTest.ScenarioStatistics;
 import is.codion.tools.loadtest.Scenario.Performer;
 import is.codion.tools.loadtest.Scenario.Result;
 
@@ -194,6 +195,13 @@ public final class DefaultLoadTestTest {
 		assertTrue(results.get(1).successful());
 		assertTrue(results.get(1).duration() >= 5000);
 		assertEquals(SCENARIO_II.name(), results.get(2).scenario());
+
+		ScenarioStatistics statistics = model.statistics().scenario(LoadTest.INITIALIZATION);
+		assertEquals(1, statistics.successful().count());
+		assertEquals(results.get(1).duration(), statistics.successful().maximum());
+		assertEquals(1, statistics.failed().count());
+		assertEquals(results.get(0).duration(), statistics.failed().maximum());
+		assertEquals(asList(results.get(0)), statistics.failures());
 	}
 
 	@Test
@@ -260,6 +268,9 @@ public final class DefaultLoadTestTest {
 			int runs = started.get();
 			assertEquals(runs, finished.get());
 			assertEquals(runs, reported.get());
+			assertEquals(runs, model.scenarios().stream()
+							.mapToLong(scenario -> model.statistics().scenario(scenario.name()).successful().count())
+							.sum());
 			Thread.sleep(1);
 			assertEquals(runs, started.get());
 			model.paused().set(false);

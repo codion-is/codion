@@ -26,6 +26,8 @@ import is.codion.common.utilities.scheduler.TaskScheduler;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.tools.loadtest.LoadTest;
 import is.codion.tools.loadtest.LoadTest.ApplicationRunner;
+import is.codion.tools.loadtest.LoadTest.Durations;
+import is.codion.tools.loadtest.LoadTest.Statistics;
 import is.codion.tools.loadtest.Scenario;
 import is.codion.tools.loadtest.Scenario.Result;
 
@@ -42,17 +44,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.LongSummaryStatistics;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static java.lang.System.currentTimeMillis;
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
@@ -63,18 +62,16 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 	private static final double HUNDRED = 100d;
 	private static final double THOUSAND = 1000d;
 	private static final double K = 1024;
-	private static final int MAXIMUM_EXCEPTIONS = 20;
-	private static final AtomicInteger ZERO = new AtomicInteger();
 	private static final Runtime RUNTIME = Runtime.getRuntime();
 
 	private final LoadTest<T> loadTest;
 
 	private final SwingFilterTableModel<ApplicationRow, String> applicationTableModel;
-	private final Statistics statistics = new Statistics();
 	private final State chartStatistics = State.state();
 	private final State autoRefreshApplications = State.state(true);
 	private final ObservableState chartUpdateSchedulerEnabled;
 	private final ObservableState applicationsRefreshSchedulerEnabled;
+	private final ChartUpdateTask chartUpdateTask;
 	private final TaskScheduler chartUpdateScheduler;
 	private final TaskScheduler applicationsRefreshScheduler;
 
@@ -95,7 +92,8 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 	private final XYSeries maxMemoryCollection = new XYSeries("Available");
 	private final XYSeriesCollection memoryUsageCollection = new XYSeriesCollection();
 	private final Collection<XYSeries> usageSeries = new ArrayList<>();
-	private final Map<String, YIntervalSeries> durationSeries = new HashMap<>();
+	// The average, minimum and maximum, and the 95th percentile
+	private final Map<String, YIntervalSeriesCollection> durationSeries = new HashMap<>();
 	private final Collection<XYSeries> failureSeries = new ArrayList<>();
 	private final XYSeries systemLoadSeries = new XYSeries("System Load");
 	private final XYSeries processLoadSeries = new XYSeries("Process Load");
@@ -110,8 +108,9 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		chartUpdateSchedulerEnabled = State.and(loadTest.paused().not(), chartStatistics);
 		applicationsRefreshSchedulerEnabled = State.and(autoRefreshApplications);
 		initializeChartModels();
+		chartUpdateTask = new ChartUpdateTask();
 		chartUpdateScheduler = TaskScheduler.builder()
-						.task(new ChartUpdateTask())
+						.task(chartUpdateTask)
 						.interval(DEFAULT_CHART_DATA_UPDATE_INTERVAL_MS, TimeUnit.MILLISECONDS)
 						.build();
 		applicationsRefreshScheduler = TaskScheduler.builder()
@@ -140,10 +139,12 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 	@Override
 	public IntervalXYDataset scenarioDurationDataset(String name) {
-		YIntervalSeriesCollection scenarioDurationCollection = new YIntervalSeriesCollection();
-		scenarioDurationCollection.addSeries(durationSeries.get(name));
+		YIntervalSeriesCollection durations = durationSeries.get(requireNonNull(name));
+		if (durations == null) {
+			throw new IllegalArgumentException("Unknown scenario: " + name);
+		}
 
-		return scenarioDurationCollection;
+		return durations;
 	}
 
 	@Override
@@ -193,55 +194,9 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		for (XYSeries series : failureSeries) {
 			series.clear();
 		}
-		for (YIntervalSeries series : durationSeries.values()) {
-			series.clear();
-		}
-	}
-
-	@Override
-	public int totalRunCount(String scenarioName) {
-		synchronized (statistics) {
-			return statistics.scenarioRunCounts.getOrDefault(scenarioName, ZERO).get() +
-							statistics.scenarioFailureCounts.getOrDefault(scenarioName, ZERO).get();
-		}
-	}
-
-	@Override
-	public int successfulRunCount(String scenarioName) {
-		synchronized (statistics) {
-			return statistics.scenarioRunCounts.getOrDefault(scenarioName, ZERO).get();
-		}
-	}
-
-	@Override
-	public int unsuccessfulRunCount(String scenarioName) {
-		synchronized (statistics) {
-			return statistics.scenarioFailureCounts.getOrDefault(scenarioName, ZERO).get();
-		}
-	}
-
-	@Override
-	public void resetStatistics() {
-		synchronized (statistics) {
-			statistics.reset();
-		}
-	}
-
-	@Override
-	public List<ExceptionTimestamp> exceptions(String scenarioName) {
-		synchronized (statistics) {
-			List<ExceptionTimestamp> exceptions = statistics.scenarioExceptions.get(scenarioName);
-			return exceptions == null ? emptyList() : unmodifiableList(new ArrayList<>(exceptions));
-		}
-	}
-
-	@Override
-	public void clearExceptions(String scenarioName) {
-		synchronized (statistics) {
-			List<ExceptionTimestamp> exceptions = statistics.scenarioExceptions.get(scenarioName);
-			if (exceptions != null) {
-				exceptions.clear();
-			}
+		for (YIntervalSeriesCollection series : durationSeries.values()) {
+			series.getSeries(0).clear();
+			series.getSeries(1).clear();
 		}
 	}
 
@@ -274,8 +229,10 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			XYSeries series = new XYSeries(scenario.name());
 			scenarioCollection.addSeries(series);
 			usageSeries.add(series);
-			YIntervalSeries avgDurSeries = new YIntervalSeries(scenario.name());
-			durationSeries.put(scenario.name(), avgDurSeries);
+			YIntervalSeriesCollection durations = new YIntervalSeriesCollection();
+			durations.addSeries(new YIntervalSeries(scenario.name()));
+			durations.addSeries(new YIntervalSeries("95th percentile"));
+			durationSeries.put(scenario.name(), durations);
 			XYSeries failSeries = new XYSeries(scenario.name());
 			scenarioFailureCollection.addSeries(failSeries);
 			failureSeries.add(failSeries);
@@ -283,7 +240,6 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 	}
 
 	private void bindEvents() {
-		loadTest.result().addConsumer(statistics::addScenarioResults);
 		loadTest.shuttingDown().addListener(() -> {
 			applicationsRefreshScheduler.stop();
 			chartUpdateScheduler.stop();
@@ -291,7 +247,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		TaskSchedulerController chartUpdateController = new TaskSchedulerController(chartUpdateScheduler);
 		chartUpdateSchedulerEnabled.addConsumer(enabled -> {
 			// The time paused or without chart statistics is not a part of the interval
-			statistics.startInterval();
+			chartUpdateTask.startInterval();
 			chartUpdateController.accept(enabled);
 		});
 		applicationsRefreshSchedulerEnabled.addConsumer(new TaskSchedulerController(applicationsRefreshScheduler));
@@ -307,12 +263,21 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 	private final class ChartUpdateTask implements Runnable {
 
+		private static final int SCENARIO_UPDATE_INTERVAL = 5;
+		private static final double PERCENTILE = 95;
+
+		private Statistics intervalStatistics = loadTest.statistics();
+		private long intervalStarted = currentTimeMillis();
+
 		@Override
 		public void run() {
 			updateChartData();
-			if (statistics.update()) {
-				updateScenarioChartData();
-			}
+			updateScenarioChartData();
+		}
+
+		private synchronized void startInterval() {
+			intervalStatistics = loadTest.statistics();
+			intervalStarted = currentTimeMillis();
 		}
 
 		private void updateChartData() {
@@ -328,92 +293,31 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			processLoadSeries.add(time, processCpuLoad() * HUNDRED);
 		}
 
-		private void updateScenarioChartData() {
+		private synchronized void updateScenarioChartData() {
 			long time = currentTimeMillis();
+			double elapsedSeconds = (time - intervalStarted) / THOUSAND;
+			if (elapsedSeconds < SCENARIO_UPDATE_INTERVAL) {
+				return;
+			}
+			Statistics current = loadTest.statistics();
+			Statistics statistics = current.since(intervalStatistics);
+			intervalStatistics = current;
+			intervalStarted = time;
 			for (XYSeries series : usageSeries) {
-				series.add(time, statistics.scenarioRates.get(series.getKey()));
+				series.add(time, statistics.scenario((String) series.getKey()).successful().count() / elapsedSeconds);
 			}
 			for (XYSeries series : failureSeries) {
-				series.add(time, statistics.scenarioFailureRates.get(series.getKey()));
+				series.add(time, statistics.scenario((String) series.getKey()).failed().count() / elapsedSeconds);
 			}
-			for (YIntervalSeries series : durationSeries.values()) {
-				LongSummaryStatistics durations = statistics.scenarioDurations.get(series.getKey());
+			durationSeries.forEach((scenarioName, series) -> {
+				Durations durations = statistics.scenario(scenarioName).successful();
 				// No duration without a successful run
-				if (durations != null) {
-					series.add(time, durations.getAverage(), durations.getMin(), durations.getMax());
+				if (durations.count() > 0) {
+					long percentile = durations.percentile(PERCENTILE);
+					series.getSeries(0).add(time, durations.average(), durations.minimum(), durations.maximum());
+					series.getSeries(1).add(time, percentile, percentile, percentile);
 				}
-			}
-		}
-	}
-
-	private final class Statistics {
-
-		private static final int UPDATE_INTERVAL = 5;
-
-		// Since the last reset
-		private final Map<String, AtomicInteger> scenarioRunCounts = new HashMap<>();
-		private final Map<String, AtomicInteger> scenarioFailureCounts = new HashMap<>();
-		private final Map<String, List<ExceptionTimestamp>> scenarioExceptions = new HashMap<>();
-
-		// During the current interval, the durations of the successful runs
-		private final Map<String, LongSummaryStatistics> intervalDurations = new HashMap<>();
-		private final Map<String, AtomicInteger> intervalFailureCounts = new HashMap<>();
-
-		private long intervalStarted = currentTimeMillis();
-
-		// During the last interval
-		private final Map<String, LongSummaryStatistics> scenarioDurations = new HashMap<>();
-		private final Map<String, Double> scenarioRates = new HashMap<>();
-		private final Map<String, Double> scenarioFailureRates = new HashMap<>();
-
-		private synchronized void addScenarioResults(Result result) {
-			if (result.successful()) {
-				scenarioRunCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
-				intervalDurations.computeIfAbsent(result.scenario(), k -> new LongSummaryStatistics()).accept(result.duration());
-			}
-			else {
-				scenarioFailureCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
-				intervalFailureCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
-				result.exception().ifPresent(exception -> {
-					List<ExceptionTimestamp> exceptions = scenarioExceptions.computeIfAbsent(result.scenario(), k -> new ArrayList<>());
-					exceptions.add(new DefaultExceptionTimestamp(result.started(), exception));
-					if (exceptions.size() > MAXIMUM_EXCEPTIONS) {
-						exceptions.remove(0);
-					}
-				});
-			}
-		}
-
-		/**
-		 * @return true if an interval ended and the next one started
-		 */
-		private synchronized boolean update() {
-			double elapsedSeconds = (currentTimeMillis() - intervalStarted) / THOUSAND;
-			if (elapsedSeconds < UPDATE_INTERVAL) {
-				return false;
-			}
-			scenarioDurations.clear();
-			scenarioDurations.putAll(intervalDurations);
-			for (Scenario<T> scenario : loadTest.scenarios()) {
-				LongSummaryStatistics durations = intervalDurations.get(scenario.name());
-				scenarioRates.put(scenario.name(), durations == null ? 0 : durations.getCount() / elapsedSeconds);
-				scenarioFailureRates.put(scenario.name(), intervalFailureCounts.getOrDefault(scenario.name(), ZERO).get() / elapsedSeconds);
-			}
-			startInterval();
-
-			return true;
-		}
-
-		private synchronized void startInterval() {
-			intervalDurations.clear();
-			intervalFailureCounts.clear();
-			intervalStarted = currentTimeMillis();
-		}
-
-		private synchronized void reset() {
-			scenarioRunCounts.clear();
-			scenarioFailureCounts.clear();
-			scenarioExceptions.clear();
+			});
 		}
 	}
 
@@ -424,27 +328,6 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			return unmodifiableList(loadTest.applications().runners().stream()
 							.map(DefaultApplicationRow::new)
 							.collect(toList()));
-		}
-	}
-
-	private static final class DefaultExceptionTimestamp implements ExceptionTimestamp {
-
-		private final long timestamp;
-		private final Exception exception;
-
-		private DefaultExceptionTimestamp(long timestamp, Exception exception) {
-			this.timestamp = timestamp;
-			this.exception = exception;
-		}
-
-		@Override
-		public long timestamp() {
-			return timestamp;
-		}
-
-		@Override
-		public Exception exception() {
-			return exception;
 		}
 	}
 

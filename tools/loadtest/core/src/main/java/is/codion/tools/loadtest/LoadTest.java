@@ -77,6 +77,13 @@ public interface LoadTest<T> {
 	Observer<Result> result();
 
 	/**
+	 * Returns the statistics of the runs finished so far, later runs not affecting the ones returned.
+	 * Use {@link Statistics#since(Statistics)} for the runs of a certain period, after adding the applications for example.
+	 * @return the statistics of the runs finished so far
+	 */
+	Statistics statistics();
+
+	/**
 	 * @return a sensor notified when this load test model has been shutdown.
 	 */
 	Sensor shuttingDown();
@@ -193,6 +200,84 @@ public interface LoadTest<T> {
 		 * @return the {@link Value} controlling the maximum number of milliseconds that should pass between work requests
 		 */
 		Value<Integer> maximum();
+	}
+
+	/**
+	 * The statistics of the runs of a load test, up until the time they were returned by {@link LoadTest#statistics()}.
+	 */
+	interface Statistics {
+
+		/**
+		 * @param scenarioName the scenario name, or {@link LoadTest#INITIALIZATION} for the creation of the applications
+		 * @return the statistics of the given scenario
+		 * @throws IllegalArgumentException in case the load test has no such scenario
+		 */
+		ScenarioStatistics scenario(String scenarioName);
+
+		/**
+		 * Returns the statistics of the runs finished since the given ones were returned.
+		 * @param earlier the statistics returned earlier by the same load test
+		 * @return the statistics of the runs finished since then
+		 * @throws IllegalArgumentException in case the given statistics are not from an earlier time
+		 */
+		Statistics since(Statistics earlier);
+	}
+
+	/**
+	 * The statistics of the runs of a single scenario.
+	 */
+	interface ScenarioStatistics {
+
+		/**
+		 * @return the durations of the successful runs
+		 */
+		Durations successful();
+
+		/**
+		 * @return the durations of the failed runs, the time until each one failed
+		 */
+		Durations failed();
+
+		/**
+		 * @return the results of the last failed runs, at most 20, the latest one last
+		 */
+		List<Result> failures();
+	}
+
+	/**
+	 * The durations of a number of runs, in microseconds, zero in case there are none.
+	 * <p>
+	 * The durations are counted in ranges, so {@link #percentile(double)} may exceed the actual duration by up to 1.6%, and the minimum
+	 * and maximum deviate as much when these are the statistics {@link Statistics#since(Statistics)} an earlier time, otherwise being exact.
+	 */
+	interface Durations {
+
+		/**
+		 * @return the number of runs
+		 */
+		long count();
+
+		/**
+		 * @return the duration of the shortest run
+		 */
+		long minimum();
+
+		/**
+		 * @return the average duration
+		 */
+		long average();
+
+		/**
+		 * @return the duration of the longest run
+		 */
+		long maximum();
+
+		/**
+		 * @param percentile the percentile, larger than 0 and at most 100
+		 * @return the duration within which the given percentage of the runs finished
+		 * @throws IllegalArgumentException in case the percentile is not larger than 0 and at most 100
+		 */
+		long percentile(double percentile);
 	}
 
 	/**

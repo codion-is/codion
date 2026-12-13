@@ -50,6 +50,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static is.codion.tools.loadtest.randomizer.ItemRandomizer.RandomItem.randomItem;
 import static java.util.Collections.*;
@@ -57,6 +58,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.Executors.newCachedThreadPool;
 import static java.util.concurrent.Executors.newSingleThreadScheduledExecutor;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 
 final class DefaultLoadTest<T> implements LoadTest<T> {
 
@@ -73,6 +75,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	private final Signal<Result> result = Signal.signal();
 	private final Map<String, Scenario<T>> scenarios;
 	private final ItemRandomizer<Scenario<T>> randomizer;
+	private final DefaultStatistics.Collector statistics;
 	// Applications wait in the scheduler and run in the executor, which adds
 	// threads as needed, so that they never wait for each other's threads
 	private final ScheduledExecutorService scheduler = newSingleThreadScheduledExecutor();
@@ -85,6 +88,8 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 		this.scenarios = unmodifiableMap(builder.scenarios.stream()
 						.collect(Collectors.toMap(Scenario::name, Function.identity())));
 		this.randomizer = createRandomizer();
+		this.statistics = new DefaultStatistics.Collector(Stream.concat(scenarios.keySet().stream(), Stream.of(INITIALIZATION))
+						.collect(toSet()));
 	}
 
 	@Override
@@ -144,6 +149,11 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	@Override
 	public Observer<Result> result() {
 		return result.observer();
+	}
+
+	@Override
+	public Statistics statistics() {
+		return statistics.statistics();
 	}
 
 	private void schedule(ApplicationRunner applicationRunner, int delay) {
@@ -471,6 +481,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 					}
 				});
 			}
+			statistics.add(result);
 			DefaultLoadTest.this.result.accept(result);
 		}
 
