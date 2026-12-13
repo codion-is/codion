@@ -259,6 +259,59 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void exponent() throws BadLocationException {
+		NumberField<Integer> integerField = NumberField.builder()
+						.type(Integer.class)
+						.build();
+		String exponent = ((DecimalFormat) integerField.document().format()).getDecimalFormatSymbols().getExponentSeparator();
+		integerField.set(51);
+		integerField.getDocument().insertString(1, exponent, null);
+		assertEquals("51", integerField.getText());
+		assertEquals(51, integerField.get());
+
+		NumberField<BigDecimal> bigDecimalField = NumberField.builder()
+						.type(BigDecimal.class)
+						.build();
+		bigDecimalField.getDocument().insertString(0, "1" + exponent + "5", null);
+		assertEquals("", bigDecimalField.getText());
+		bigDecimalField.getDocument().insertString(0, "1" + exponent + "2000", null);
+		assertEquals("", bigDecimalField.getText());
+		assertNull(bigDecimalField.get());
+
+		NumberField<Double> doubleField = NumberField.builder()
+						.type(Double.class)
+						.build();
+		doubleField.getDocument().insertString(0, "1" + exponent + "-2", null);
+		assertEquals("", doubleField.getText());
+
+		NumberField<BigInteger> bigIntegerField = NumberField.builder()
+						.type(BigInteger.class)
+						.grouping(false)
+						.build();
+		bigIntegerField.set(BigInteger.valueOf(12345));
+		bigIntegerField.getDocument().insertString(1, exponent, null);
+		assertEquals("12345", bigIntegerField.getText());
+		assertEquals(BigInteger.valueOf(12345), bigIntegerField.get());
+
+		// a format writing the exponent separator itself reads it
+		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+		NumberField<Double> scientificField = NumberField.builder()
+						.type(Double.class)
+						.format(new DecimalFormat("0.###E0", symbols))
+						.build();
+		scientificField.set(1234d);
+		assertEquals("1.234E3", scientificField.getText());
+		assertEquals(1234d, scientificField.get());
+		NumberField<Double> suffixField = NumberField.builder()
+						.type(Double.class)
+						.format(new DecimalFormat("#,##0.## 'E'", symbols))
+						.build();
+		suffixField.set(1234.5);
+		assertEquals("1,234.5 E", suffixField.getText());
+		assertEquals(1234.5, suffixField.get());
+	}
+
+	@Test
 	void minusSign() throws BadLocationException {
 		NumberField<Integer> integerField = NumberField.builder()
 						.type(Integer.class)

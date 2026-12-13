@@ -276,10 +276,10 @@ class NumberDocument<T extends Number> extends PlainDocument {
 
 		/**
 		 * @param text the text to parse
-		 * @return the number parsed by the format, null if it can not parse the text or in case of NaN or infinity
+		 * @return the number parsed by the format, null if it can not parse the text or in case of NaN, infinity or an exponent
 		 */
 		private @Nullable Number parseFormat(String text) {
-			if (text.isEmpty()) {
+			if (text.isEmpty() || exponent(text)) {
 				return null;
 			}
 
@@ -290,6 +290,22 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			}
 
 			return number;
+		}
+
+		/**
+		 * A {@link DecimalFormat} reads an exponent whatever its pattern.
+		 * @param text the text to parse
+		 * @return true if the text contains the exponent separator and the format does not write it
+		 */
+		private boolean exponent(String text) {
+			if (format instanceof DecimalFormat) {
+				String exponentSeparator = ((DecimalFormat) format).getDecimalFormatSymbols().getExponentSeparator();
+
+				return text.contains(exponentSeparator) &&
+								!format.format(1).contains(exponentSeparator) && !format.format(-1).contains(exponentSeparator);
+			}
+
+			return false;
 		}
 
 		private static @Nullable Number toType(Class<? extends Number> clazz, Number number) {
