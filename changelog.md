@@ -66,6 +66,7 @@ Codion Change Log
 - LoadTest.Statistics.elapsed() added, the time the statistics cover.
 - LoadTest.Builder bug fixed, the minimum and maximum think time are now compared by build(), where setting one compared it to the other, or its default, refusing a valid pair depending on which was set first.
 - LoadTest.Builder bug fixed, applicationBatchSize() now refuses a batch size below one, where it checked the login delay factor.
+- LoadTest.Builder.scenarios() now replaces the scenarios specified before, where it added to them.
 ### is.codion.tools.loadtest.model
 - LoadTestModel bug fixed, the scenario charts now plot the average, minimum and maximum duration of the successful runs, none without any, where a failed run counted as -1 microseconds and no runs as zero, the runs per second as a fraction, where it was cut to a whole number, and the failures per second, where it was their number since the last update. The time paused or without chart statistics no longer counts as a part of the time measured.
 - LoadTestModel bug fixed, the run counts and exceptions are now kept until reset or cleared, where they were cleared every few seconds with chart statistics enabled.

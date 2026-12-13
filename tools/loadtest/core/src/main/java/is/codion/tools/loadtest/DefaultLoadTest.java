@@ -518,10 +518,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		static final CreateApplicationStep CREATE_APPLICATION = new DefaultCreateApplicationStep();
 
-		private final List<Scenario<T>> scenarios = new ArrayList<>();
 		private final Function<User, ? extends T> createApplication;
 		private final Consumer<? super T> closeApplication;
 
+		private List<Scenario<T>> scenarios = emptyList();
 		private String name;
 		private User user;
 		private int minimumThinkTime = DEFAULT_MINIMUM_THINKTIME;
@@ -578,7 +578,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		@Override
 		public Builder<T> scenarios(Collection<? extends Scenario<T>> scenarios) {
-			this.scenarios.addAll(requireNonNull(scenarios));
+			this.scenarios = new ArrayList<>(requireNonNull(scenarios));
 			return this;
 		}
 

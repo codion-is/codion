@@ -87,6 +87,20 @@ public final class DefaultLoadTestTest {
 	}
 
 	@Test
+	void scenariosReplaced() {
+		List<Scenario<Object>> scenarios = new ArrayList<>(asList(SCENARIO));
+		LoadTest.Builder<Object> builder = builder()
+						.scenarios(asList(SCENARIO, SCENARIO_II))
+						.scenarios(scenarios);
+		// copied, so as they were when given
+		scenarios.add(SCENARIO_II);
+		LoadTest<Object> loadTest = builder.build();
+		assertEquals(1, loadTest.scenarios().size());
+		assertTrue(loadTest.scenarios().contains(SCENARIO));
+		loadTest.shutdown();
+	}
+
+	@Test
 	void invalidBuilderValues() {
 		assertThrows(IllegalArgumentException.class, () -> builder().minimumThinkTime(0));
 		assertThrows(IllegalArgumentException.class, () -> builder().maximumThinkTime(0));
