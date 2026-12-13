@@ -253,6 +253,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		private final TemporalField.Builder<T> temporalFieldBuilder;
 
 		private boolean buttonFocusable;
+		private UpdateOn updateOn = UpdateOn.VALUE_CHANGE;
 
 		private DefaultBuilder(Class<T> type) {
 			if (!CalendarPanel.supports(type)) {
@@ -281,7 +282,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 		@Override
 		public Builder<T> updateOn(UpdateOn updateOn) {
-			temporalFieldBuilder.updateOn(updateOn);
+			this.updateOn = requireNonNull(updateOn);
 			return this;
 		}
 
@@ -316,7 +317,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 		@Override
 		protected ComponentValue<TemporalInput<T>, T> createValue(TemporalInput<T> component) {
-			return new TemporalInputValue<>(component);
+			return new TemporalInputValue<>(component, updateOn);
 		}
 
 		@Override
@@ -348,9 +349,17 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 	private static final class TemporalInputValue<T extends Temporal> extends AbstractComponentValue<TemporalInput<T>, T> {
 
-		private TemporalInputValue(TemporalInput<T> temporalInput) {
+		private TemporalInputValue(TemporalInput<T> temporalInput, UpdateOn updateOn) {
 			super(temporalInput);
-			temporalInput.temporalField().observable().addListener(new NotifyListeners());
+			if (updateOn == UpdateOn.VALUE_CHANGE) {
+				temporalInput.temporalField().observable().addListener(this::notifyObserver);
+			}
+			else {
+				NotifyOnFocusLost notifyOnFocusLost = new NotifyOnFocusLost();
+				temporalInput.temporalField().addFocusListener(notifyOnFocusLost);
+				// the calendar may be confirmed with the focus on the button
+				temporalInput.calendarButton().addFocusListener(notifyOnFocusLost);
+			}
 		}
 
 		@Override
@@ -368,11 +377,13 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 			component().set(value);
 		}
 
-		private final class NotifyListeners implements Runnable {
+		private final class NotifyOnFocusLost extends FocusAdapter {
 
 			@Override
-			public void run() {
-				notifyObserver();
+			public void focusLost(FocusEvent e) {
+				if (!e.isTemporary()) {
+					notifyObserver();
+				}
 			}
 		}
 	}

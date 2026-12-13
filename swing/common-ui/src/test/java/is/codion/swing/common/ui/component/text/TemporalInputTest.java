@@ -19,16 +19,19 @@
 package is.codion.swing.common.ui.component.text;
 
 import is.codion.common.reactive.state.State;
+import is.codion.common.reactive.value.Value;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.key.KeyEvents;
 
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Dimension;
 import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -52,6 +55,43 @@ public class TemporalInputTest {
 		assertEquals(panel.temporalField().getBaseline(size.width, size.height), panel.getBaseline(size.width, size.height));
 		assertTrue(panel.getBaseline(size.width, size.height) >= 0);
 		assertEquals(panel.temporalField().getBaselineResizeBehavior(), panel.getBaselineResizeBehavior());
+	}
+
+	@Test
+	void updateOn() {
+		LocalDate date = LocalDate.of(2026, 6, 15);
+		// when the value changes, the default
+		Value<LocalDate> valueChange = Value.nullable();
+		TemporalInput<LocalDate> valueChangeInput = TemporalInput.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd.MM.yyyy")
+						.link(valueChange)
+						.build();
+		valueChangeInput.temporalField().setText("15.06.2026");
+		assertEquals(date, valueChange.get());
+		// when the field loses the focus
+		Value<LocalDate> focusLost = Value.nullable();
+		TemporalInput<LocalDate> focusLostInput = TemporalInput.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd.MM.yyyy")
+						.updateOn(UpdateOn.FOCUS_LOST)
+						.link(focusLost)
+						.build();
+		focusLostInput.temporalField().setText("15.06.2026");
+		assertNull(focusLost.get());
+		// not temporarily
+		focusLost(focusLostInput.temporalField(), true);
+		assertNull(focusLost.get());
+		focusLost(focusLostInput.temporalField(), false);
+		assertEquals(date, focusLost.get());
+		// and the other way
+		focusLost.set(date.plusDays(1));
+		assertEquals("16.06.2026", focusLostInput.temporalField().getText());
+		// a date selected in the calendar with the focus on the button
+		focusLostInput.set(date.plusDays(2));
+		assertEquals(date.plusDays(1), focusLost.get());
+		focusLost(focusLostInput.calendarButton(), false);
+		assertEquals(date.plusDays(2), focusLost.get());
 	}
 
 	@Test
@@ -136,5 +176,12 @@ public class TemporalInputTest {
 		assertNotNull(panel.temporalField().getInputMap(WHEN_FOCUSED).get(f5));
 		assertFalse(asList(panel.getFocusListeners()).contains(focusListener));
 		assertTrue(asList(panel.temporalField().getFocusListeners()).contains(focusListener));
+	}
+
+	private static void focusLost(JComponent component, boolean temporary) {
+		FocusEvent event = new FocusEvent(component, FocusEvent.FOCUS_LOST, temporary);
+		for (FocusListener listener : component.getFocusListeners()) {
+			listener.focusLost(event);
+		}
 	}
 }
