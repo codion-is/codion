@@ -103,6 +103,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 	}
 
 	/**
+	 * Sets the number, a Double which is not a number or is infinite being shown as no text, as null is.
 	 * @param number the number to set
 	 * @throws IllegalArgumentException in case the number is outside the range
 	 * @see Builder#range(Number, Number)

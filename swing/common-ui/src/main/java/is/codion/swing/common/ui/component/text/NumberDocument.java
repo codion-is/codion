@@ -76,10 +76,13 @@ class NumberDocument<T extends Number> extends PlainDocument {
 	}
 
 	protected final void set(@Nullable T number) {
-		if (number != null) {
-			getDocumentFilter().validateRange(number);
+		if (number == null || !finite(number)) {
+			// NaN and infinity, which the parser refuses, are shown as no text
+			setText("");
+			return;
 		}
-		setText(number == null ? "" : format().format(number));
+		getDocumentFilter().validateRange(number);
+		setText(format().format(number));
 	}
 
 	protected final @Nullable T get() {

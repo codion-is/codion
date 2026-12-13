@@ -259,6 +259,26 @@ public final class NumberFieldTest {
 		assertEquals("", doubleField.getText());
 		doubleField.getDocument().insertString(0, doubleSymbols.getNaN(), null);
 		assertEquals("", doubleField.getText());
+
+		// set, shown as no text, the field being unable to show it
+		for (Double notFinite : new Double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+			doubleField.set(5d);
+			assertEquals("5", doubleField.getText());
+			doubleField.set(notFinite);
+			assertEquals("", doubleField.getText());
+			assertNull(doubleField.get());
+			assertFalse(doubleField.optional().isPresent());
+		}
+		NumberField<Double> rangeField = NumberField.builder()
+						.type(Double.class)
+						.range(0, 10)
+						.build();
+		rangeField.set(5d);
+		rangeField.set(Double.NaN);
+		assertEquals("", rangeField.getText());
+		rangeField.set(5d);
+		rangeField.set(Double.POSITIVE_INFINITY);
+		assertEquals("", rangeField.getText());
 	}
 
 	@Test
