@@ -911,6 +911,82 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void periodAndCommaTypedAsDecimalSeparator() {
+		// grouping with a no-break space, neither the period nor the comma of a numeric keypad a separator
+		NumberField<BigDecimal> spaceField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator(',')
+						.groupingSeparator('\u00A0')
+						.grouping(true)
+						.build();
+		for (char character : "-1234.5".toCharArray()) {
+			type(spaceField, character);
+		}
+		assertEquals("-1\u00A0234,5", spaceField.getText());
+		assertEquals(new BigDecimal("-1234.5"), spaceField.get());
+		spaceField.setText("");
+		for (char character : "1234,5".toCharArray()) {
+			type(spaceField, character);
+		}
+		assertEquals(new BigDecimal("1234.5"), spaceField.get());
+		// grouping with an apostrophe
+		NumberField<BigDecimal> apostropheField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('.')
+						.groupingSeparator('\'')
+						.grouping(true)
+						.build();
+		for (char character : "1234,5".toCharArray()) {
+			type(apostropheField, character);
+		}
+		assertEquals("1'234.5", apostropheField.getText());
+		assertEquals(new BigDecimal("1234.5"), apostropheField.get());
+		// a decimal separator which is neither
+		NumberField<BigDecimal> arabicField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('\u066B')
+						.groupingSeparator('\u066C')
+						.grouping(true)
+						.build();
+		for (char character : "1234.5".toCharArray()) {
+			type(arabicField, character);
+		}
+		assertEquals(new BigDecimal("1234.5"), arabicField.get());
+		arabicField.setText("");
+		for (char character : "1234,5".toCharArray()) {
+			type(arabicField, character);
+		}
+		assertEquals(new BigDecimal("1234.5"), arabicField.get());
+		// the grouping separator, as before
+		NumberField<BigDecimal> periodField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator(',')
+						.groupingSeparator('.')
+						.grouping(true)
+						.build();
+		for (char character : "1234.5".toCharArray()) {
+			type(periodField, character);
+		}
+		assertEquals("1.234,5", periodField.getText());
+		// typed only, not pasted
+		spaceField.setText("");
+		spaceField.replaceSelection("1234.5");
+		assertEquals("", spaceField.getText());
+		// not converted
+		NumberField<BigDecimal> notConverted = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator(',')
+						.groupingSeparator('\u00A0')
+						.grouping(true)
+						.convertGroupingToDecimalSeparator(false)
+						.build();
+		for (char character : "1234.5".toCharArray()) {
+			type(notConverted, character);
+		}
+		assertEquals(new BigDecimal("12345"), notConverted.get());
+	}
+
+	@Test
 	void trailingDecimalSeparator() throws BadLocationException {
 		NumberField<Double> doubleField = NumberField.builder()
 						.type(Double.class)

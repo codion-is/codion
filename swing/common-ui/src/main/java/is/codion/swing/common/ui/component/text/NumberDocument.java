@@ -712,16 +712,17 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * A number field adds grouping separators internally and does not accept them when typed,
-		 * so interpret a single grouping separator as a decimal separator, this solves problems related
-		 * to locale, such as accepting the comma button on a numpad as a decimal separator, which
-		 * is usually what we want.
+		 * A number field adds the grouping separators itself, and the decimal key of a numeric keypad is a period
+		 * or a comma depending on the keyboard layout, not the locale of the format. So a single period, comma or
+		 * grouping separator, typed, is taken as the decimal separator.
 		 */
 		private String convertSingleGroupingToDecimalSeparator(String text) {
 			if (convertGroupingToDecimalSeparator && text.length() == 1 && parser.format instanceof DecimalFormat) {
 				DecimalFormatSymbols formatSymbols = ((DecimalFormat) parser.format).getDecimalFormatSymbols();
-
-				return text.replace(formatSymbols.getGroupingSeparator(), formatSymbols.getDecimalSeparator());
+				char character = text.charAt(0);
+				if (character == formatSymbols.getGroupingSeparator() || character == '.' || character == ',') {
+					return String.valueOf(formatSymbols.getDecimalSeparator());
+				}
 			}
 
 			return text;

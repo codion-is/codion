@@ -49,9 +49,9 @@ import static java.util.Objects.requireNonNull;
 public final class NumberField<T extends Number> extends HintTextField {
 
 	/**
-	 * Specifies whether NumberFields should convert a grouping separator symbol
-	 * to a decimal separator symbol when typed. This solves the problem of locale
-	 * controlling whether the numpad comma acts as a decimal symbol, which is usually what we want.
+	 * Specifies whether NumberFields take a period, a comma or the grouping separator as the decimal
+	 * separator when typed. The decimal key of a numeric keypad is a period or a comma depending on the keyboard
+	 * layout, this makes it the decimal separator whatever the locale of the format. A text pasted is not converted.
 	 * <ul>
 	 * <li>Value type: Boolean
 	 * <li>Default value: true
@@ -223,10 +223,11 @@ public final class NumberField<T extends Number> extends HintTextField {
 		Builder<T> decimalSeparator(char decimalSeparator);
 
 		/**
-		 * Specifies whether the number field should convert a grouping separator symbol
-		 * to a decimal separator symbol when typed. This solves the problem of locale
-		 * controlling whether the numpad comma acts as a decimal symbol, which is usually what we want.
-		 * @param convertGroupingToDecimalSeparator true if grouping separators should be converted to decimal separators when typed
+		 * Specifies whether the number field takes a period, a comma or the grouping separator as the decimal
+		 * separator when typed. The decimal key of a numeric keypad is a period or a comma depending on the keyboard
+		 * layout, this makes it the decimal separator whatever the locale of the format. A text pasted is not converted.
+		 * @param convertGroupingToDecimalSeparator true if a period, a comma or the grouping separator should be
+		 * taken as the decimal separator when typed
 		 * @return this builder instance
 		 * @see #CONVERT_GROUPING_TO_DECIMAL_SEPARATOR
 		 */
