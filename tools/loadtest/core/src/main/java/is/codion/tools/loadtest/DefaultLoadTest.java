@@ -162,7 +162,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 	private ItemRandomizer<Scenario<T>> createRandomizer() {
 		return ItemRandomizer.randomizer(scenarios.values().stream()
-						.map(scenario -> randomItem(scenario, scenario.defaultWeight()))
+						.map(scenario -> randomItem(scenario, scenario.weight()))
 						.collect(toList()));
 	}
 

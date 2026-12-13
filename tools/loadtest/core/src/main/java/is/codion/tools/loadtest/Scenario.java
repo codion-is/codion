@@ -42,9 +42,9 @@ public interface Scenario<T> {
 	String name();
 
 	/**
-	 * @return the default weight for this scenario, 1 by default
+	 * @return the weight of this scenario
 	 */
-	int defaultWeight();
+	int weight();
 
 	/**
 	 * @param exception the exception
@@ -101,10 +101,10 @@ public interface Scenario<T> {
 		Builder<T> name(String name);
 
 		/**
-		 * @param defaultWeight the default weight
+		 * @param weight the default weight, 1 by default
 		 * @return this builder
 		 */
-		Builder<T> defaultWeight(int defaultWeight);
+		Builder<T> weight(int weight);
 
 		/**
 		 * @param beforeRun called before each run
@@ -152,14 +152,14 @@ public interface Scenario<T> {
 
 	/**
 	 * @param performer the scenario performer
-	 * @param defaultWeight the default scenario weight
+	 * @param weight the scenario weight
 	 * @param <T> the load test application type
 	 * @return a new {@link Scenario} instance
 	 */
-	static <T> Scenario<T> scenario(Performer<T> performer, int defaultWeight) {
+	static <T> Scenario<T> scenario(Performer<T> performer, int weight) {
 		return new DefaultPerformerStep()
 						.performer(performer)
-						.defaultWeight(defaultWeight)
+						.weight(weight)
 						.build();
 	}
 

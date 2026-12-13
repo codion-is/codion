@@ -38,7 +38,7 @@ final class DefaultScenario<T> implements Scenario<T> {
 	private static final Predicate<Exception> PAUSE_ON_ALL_EXCPTIONS = exception -> true;
 
 	private final String name;
-	private final int defaultWeight;
+	private final int weight;
 	private final Performer<T> performer;
 	private final Consumer<? super T> beforeRun;
 	private final Consumer<? super T> afterRun;
@@ -47,7 +47,7 @@ final class DefaultScenario<T> implements Scenario<T> {
 	private DefaultScenario(DefaultBuilder<T> builder) {
 		this.performer = builder.performer;
 		this.name = builder.name;
-		this.defaultWeight = builder.defaultWeight;
+		this.weight = builder.weight;
 		this.beforeRun = builder.beforeRun;
 		this.afterRun = builder.afterRun;
 		this.pause = builder.pause;
@@ -59,8 +59,8 @@ final class DefaultScenario<T> implements Scenario<T> {
 	}
 
 	@Override
-	public int defaultWeight() {
-		return defaultWeight;
+	public int weight() {
+		return weight;
 	}
 
 	@Override
@@ -119,7 +119,7 @@ final class DefaultScenario<T> implements Scenario<T> {
 		private final Performer<T> performer;
 
 		private String name;
-		private int defaultWeight = 1;
+		private int weight = 1;
 		private Consumer<? super T> beforeRun = (Consumer<T>) EMPTY_CONSUMER;
 		private Consumer<? super T> afterRun = (Consumer<T>) EMPTY_CONSUMER;
 		private Predicate<Exception> pause = PAUSE_ON_ALL_EXCPTIONS;
@@ -136,11 +136,11 @@ final class DefaultScenario<T> implements Scenario<T> {
 		}
 
 		@Override
-		public Builder<T> defaultWeight(int defaultWeight) {
-			if (defaultWeight < 0) {
-				throw new IllegalArgumentException("Default weight must be a positive integer");
+		public Builder<T> weight(int weight) {
+			if (weight < 0) {
+				throw new IllegalArgumentException("Weight must be a positive integer");
 			}
-			this.defaultWeight = defaultWeight;
+			this.weight = weight;
 			return this;
 		}
 

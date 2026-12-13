@@ -43,7 +43,7 @@ final class DefaultRandomItem<T> implements ItemRandomizer.RandomItem<T> {
 			throw new IllegalArgumentException(WEIGHT_CAN_NOT_BE_NEGATIVE);
 		}
 		this.item = item;
-		this.weight = new DefaultWeight(weight);
+		this.weight = new Weight(weight);
 	}
 
 	@Override
@@ -76,7 +76,7 @@ final class DefaultRandomItem<T> implements ItemRandomizer.RandomItem<T> {
 		return item.hashCode();
 	}
 
-	private static final class DefaultWeight extends AbstractValue<Integer> {
+	private static final class Weight extends AbstractValue<Integer> {
 
 		private static final Validator<? super Integer> VALIDATOR = value -> {
 			if (value < 0) {
@@ -86,7 +86,7 @@ final class DefaultRandomItem<T> implements ItemRandomizer.RandomItem<T> {
 
 		private int weight;
 
-		private DefaultWeight(int weight) {
+		private Weight(int weight) {
 			super(0);
 			addValidator(VALIDATOR);
 			this.weight = weight;
