@@ -18,6 +18,7 @@
  */
 package is.codion.tools.loadtest;
 
+import is.codion.tools.loadtest.Scenario.Performer;
 import is.codion.tools.loadtest.Scenario.Result;
 
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,51 @@ public final class DefaultScenarioTest {
 	}
 
 	@Test
+	void durationIsThatOfThePerformer() {
+		Performer<Object> performer = application -> Thread.sleep(20);
+		Result successful = Scenario.builder()
+						.performer(performer)
+						.beforeRun(application -> sleep(500))
+						.afterRun(application -> sleep(500))
+						.build()
+						.run("app");
+		assertTrue(successful.successful());
+		assertDuration(successful);
+
+		Result failed = Scenario.builder()
+						.performer(application -> {
+							performer.perform(application);
+							throw EXCEPTION;
+						})
+						.afterRun(application -> sleep(500))
+						.build()
+						.run("app");
+		assertFalse(failed.successful());
+		assertDuration(failed);
+
+		Result afterRunFailed = Scenario.builder()
+						.performer(performer)
+						.afterRun(application -> {
+							sleep(500);
+							throw AFTER_EXCEPTION;
+						})
+						.build()
+						.run("app");
+		assertFalse(afterRunFailed.successful());
+		assertDuration(afterRunFailed);
+
+		Result notPerformed = Scenario.builder()
+						.performer(performer)
+						.beforeRun(application -> {
+							throw BEFORE_EXCEPTION;
+						})
+						.build()
+						.run("app");
+		assertFalse(notPerformed.successful());
+		assertEquals(0, notPerformed.duration());
+	}
+
+	@Test
 	void afterRunDoesNotHideTheException() {
 		Exception exception = new Exception("perform");
 		Result result = Scenario.builder()
@@ -118,5 +164,18 @@ public final class DefaultScenarioTest {
 		Exception exception = result.exception().orElse(null);
 		assertInstanceOf(ExecutionException.class, exception);
 		assertSame(ERROR, exception.getCause());
+	}
+
+	private static void assertDuration(Result result) {
+		assertTrue(result.duration() >= 20_000 && result.duration() < 500_000, () -> "Duration: " + result.duration());
+	}
+
+	private static void sleep(long milliseconds) {
+		try {
+			Thread.sleep(milliseconds);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 }

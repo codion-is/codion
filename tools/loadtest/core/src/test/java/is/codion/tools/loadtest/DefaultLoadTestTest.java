@@ -21,6 +21,7 @@ package is.codion.tools.loadtest;
 import is.codion.common.utilities.user.User;
 import is.codion.tools.loadtest.LoadTest.ApplicationRunner;
 import is.codion.tools.loadtest.Scenario.Performer;
+import is.codion.tools.loadtest.Scenario.Result;
 
 import org.junit.jupiter.api.Test;
 
@@ -153,10 +154,46 @@ public final class DefaultLoadTestTest {
 		assertTrue(latch.await(10, TimeUnit.SECONDS));
 		assertEquals(2, created.get());
 		ApplicationRunner runner = model.applications().runners().iterator().next();
-		assertEquals("Initialization", runner.results().get(0).scenario());
+		assertEquals(LoadTest.INITIALIZATION, runner.results().get(0).scenario());
 		assertFalse(runner.results().get(0).successful());
 		assertTrue(runner.results().get(1).successful());
 		model.shutdown();
+	}
+
+	@Test
+	void initializationIsReported() throws Exception {
+		List<Result> results = synchronizedList(new ArrayList<>());
+		CountDownLatch latch = new CountDownLatch(3);
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> {
+							sleep();
+							if (results.isEmpty()) {
+								throw new IllegalStateException("create");
+							}
+							return new Object();
+						})
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(1)
+						.scenarios(asList(SCENARIO_II))
+						.build();
+		model.result().addConsumer(result -> {
+			results.add(result);
+			latch.countDown();
+		});
+		model.applications().addBatch();
+		assertTrue(latch.await(10, TimeUnit.SECONDS));
+		model.shutdown();
+
+		assertEquals(LoadTest.INITIALIZATION, results.get(0).scenario());
+		assertFalse(results.get(0).successful());
+		assertTrue(results.get(0).duration() >= 5000);
+		assertEquals(LoadTest.INITIALIZATION, results.get(1).scenario());
+		assertTrue(results.get(1).successful());
+		assertTrue(results.get(1).duration() >= 5000);
+		assertEquals(SCENARIO_II.name(), results.get(2).scenario());
 	}
 
 	@Test
@@ -265,5 +302,14 @@ public final class DefaultLoadTestTest {
 						.afterRun(run)
 						.build();
 		assertNotNull(scenario);
+	}
+
+	private static void sleep() {
+		try {
+			Thread.sleep(5);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 }

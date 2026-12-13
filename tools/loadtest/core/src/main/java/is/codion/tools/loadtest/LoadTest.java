@@ -50,6 +50,11 @@ public interface LoadTest<T> {
 	int DEFAULT_APPLICATION_BATCH_SIZE = 10;
 
 	/**
+	 * The {@link Result#scenario()} of the results of creating an application
+	 */
+	String INITIALIZATION = "Initialization";
+
+	/**
 	 * Shuts down and removes all applications, the ones running a scenario once it has finished,
 	 * waiting for at most a minute.
 	 */
@@ -66,7 +71,8 @@ public interface LoadTest<T> {
 	Collection<Scenario<T>> scenarios();
 
 	/**
-	 * @return an observer notified each time a run result is produced
+	 * @return an observer notified each time a run result is produced, by creating an application as well
+	 * @see #INITIALIZATION
 	 */
 	Observer<Result> result();
 

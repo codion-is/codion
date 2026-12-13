@@ -155,6 +155,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 						.collect(toList()));
 	}
 
+	private static long microsSince(long startTime) {
+		return TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startTime);
+	}
+
 	private final class DefaultApplications implements Applications {
 
 		private final Value<User> user;
@@ -404,10 +408,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		private void runApplication() {
 			if (application == null) {
-				application = initializeApplication();
+				addResult(initializeApplication(), PAUSE_ON_INIT_EXCEPTION);
 			}
 			else {
-				randomizer.get().ifPresent(scenario -> runScenario(application, scenario));
+				randomizer.get().ifPresent(scenario -> addResult(scenario.run(application), scenario::pause));
 			}
 		}
 
@@ -424,32 +428,23 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 			}
 		}
 
-		private T initializeApplication() {
+		private Result initializeApplication() {
 			long startTimeMillis = System.currentTimeMillis();
+			long startTime = System.nanoTime();
 			try {
-				long startTimeNano = System.nanoTime();
-				T app = applicationFactory.apply(user);
-				int duration = (int) TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startTimeNano);
-				addResult(Result.success("Initialization", startTimeMillis, duration), PAUSE_ON_INIT_EXCEPTION);
-				LOG.debug("LoadTestModel initialized application: {}", app);
+				application = applicationFactory.apply(user);
+				long duration = microsSince(startTime);
+				LOG.debug("LoadTestModel initialized application: {}", application);
 
-				return app;
+				return Result.success(INITIALIZATION, startTimeMillis, duration);
 			}
 			catch (Exception e) {
-				addResult(Result.failure("Initialization", startTimeMillis, e), PAUSE_ON_INIT_EXCEPTION);
-				return null;
+				return Result.failure(INITIALIZATION, startTimeMillis, microsSince(startTime), e);
 			}
 			catch (Error e) {
 				LOG.error("Error creating an application", e);
-				addResult(Result.failure("Initialization", startTimeMillis, new ExecutionException(e)), PAUSE_ON_INIT_EXCEPTION);
-				return null;
+				return Result.failure(INITIALIZATION, startTimeMillis, microsSince(startTime), new ExecutionException(e));
 			}
-		}
-
-		private void runScenario(T application, Scenario<T> scenario) {
-			Result result = scenario.run(application);
-			addResult(result, scenario::pause);
-			DefaultLoadTest.this.result.accept(result);
 		}
 
 		private void addResult(Result result, Predicate<Exception> pause) {
@@ -464,6 +459,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 					}
 				});
 			}
+			DefaultLoadTest.this.result.accept(result);
 		}
 
 		private int thinkTime() {

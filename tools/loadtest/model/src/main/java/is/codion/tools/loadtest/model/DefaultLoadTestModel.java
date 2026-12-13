@@ -568,7 +568,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 				case ApplicationRow.SUCCESSFUL:
 					return result == null ? null : result.successful();
 				case ApplicationRow.DURATION:
-					return result == null || result.duration() == -1 ? null : result.duration();
+					return result == null ? null : result.duration();
 				case ApplicationRow.EXCEPTION:
 					return exception;
 				case ApplicationRow.MESSAGE:

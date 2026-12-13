@@ -25,6 +25,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import static java.util.Objects.requireNonNull;
+
 /**
  * Specifies a load test usage scenario.
  * @param <T> the type used to run the scenario
@@ -177,7 +179,7 @@ public interface Scenario<T> {
 		long started();
 
 		/**
-		 * @return the duration in microseconds, -1 in case of failure
+		 * @return the duration in microseconds, in case of failure the time until the run failed
 		 */
 		long duration();
 
@@ -195,7 +197,7 @@ public interface Scenario<T> {
 		/**
 		 * @param scenarioName the name of the usage scenario
 		 * @param started the start time
-		 * @param duration the duriation in microseconds
+		 * @param duration the duration in microseconds
 		 * @return a new {@link Result} instance
 		 */
 		static Result success(String scenarioName, long started, long duration) {
@@ -205,11 +207,12 @@ public interface Scenario<T> {
 		/**
 		 * @param scenarioName the name of the usage scenario
 		 * @param started the start time
+		 * @param duration the duration in microseconds
 		 * @param exception the exception
 		 * @return a new {@link Result} instance
 		 */
-		static Result failure(String scenarioName, long started, Exception exception) {
-			return new DefaultRunResult(scenarioName, started, -1, exception);
+		static Result failure(String scenarioName, long started, long duration, Exception exception) {
+			return new DefaultRunResult(scenarioName, started, duration, requireNonNull(exception));
 		}
 	}
 }
