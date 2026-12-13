@@ -390,15 +390,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 							.selectLocalDate()
 							.ifPresent(selected -> set((T) selected));
 		}
-		else if (LocalDateTime.class.equals(type())) {
-			Dialogs.calendar()
-							.owner(this)
-							.icon(calendarIcon)
-							.value((LocalDateTime) get())
-							.selectLocalDateTime()
-							.ifPresent(selected -> set((T) selected));
-		}
-		else if (OffsetDateTime.class.equals(type()) || Instant.class.equals(type())) {
+		else if (LocalDateTime.class.equals(type()) || OffsetDateTime.class.equals(type()) || Instant.class.equals(type())) {
 			Dialogs.calendar()
 							.owner(this)
 							.icon(calendarIcon)
@@ -412,11 +404,14 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	}
 
 	/**
-	 * @return the date and time an OffsetDateTime or an Instant is shown with, in the zone of the formatter,
-	 * an OffsetDateTime in its own offset in case the formatter has none, null if there is no value
+	 * @return the date and time a LocalDateTime, an OffsetDateTime or an Instant is shown with, the latter two in the
+	 * zone of the formatter, an OffsetDateTime in its own offset in case the formatter has none, null if there is no value
 	 */
 	@Nullable LocalDateTime calendarValue() {
 		T temporal = get();
+		if (temporal instanceof LocalDateTime) {
+			return (LocalDateTime) temporal;
+		}
 		ZoneId zone = formatter.getZone();
 		if (temporal instanceof OffsetDateTime) {
 			OffsetDateTime offsetDateTime = (OffsetDateTime) temporal;
@@ -431,12 +426,19 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	}
 
 	/**
-	 * Sets the text of the date and time selected for an OffsetDateTime or an Instant, as if typed. With an offset in
-	 * the pattern, an OffsetDateTime keeps its own, and an Instant, or a field without a value, gets the zone's at the
+	 * Sets the date and time selected, with the seconds of the value, the calendar having hours and minutes only.
+	 * For an OffsetDateTime or an Instant the text is set, as if typed. With an offset in the pattern,
+	 * an OffsetDateTime keeps its own, and an Instant, or a field without a value, gets the zone's at the
 	 * date and time selected, as text without an offset is parsed, one the zone skips refused, its offset left out.
-	 * @param dateTime the date and time selected
+	 * @param selected the date and time selected
 	 */
-	void calendarSelected(LocalDateTime dateTime) {
+	void calendarSelected(LocalDateTime selected) {
+		LocalDateTime shown = calendarValue();
+		LocalDateTime dateTime = shown == null ? selected : selected.withSecond(shown.getSecond()).withNano(shown.getNano());
+		if (LocalDateTime.class.equals(type())) {
+			set((T) dateTime);
+			return;
+		}
 		if (!offset) {
 			setText(formatter.format(dateTime));
 			return;
@@ -451,16 +453,16 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		if (zone == null) {
 			zone = ZoneId.systemDefault();
 		}
-		OffsetDateTime selected = OffsetDateTimeParser.inZone(dateTime, zone,
+		OffsetDateTime inZone = OffsetDateTimeParser.inZone(dateTime, zone,
 						edited instanceof Instant ? ((Instant) edited).atZone(zone).toOffsetDateTime() : null);
-		if (selected == null) {
+		if (inZone == null) {
 			// the text before the offset, the rest left for the mask to fill
 			String text = formatter.withZone(null).format(dateTime.atOffset(ZoneOffset.UTC));
 			setText(text.substring(0, textPattern.indexOf(Mask.OFFSET)));
 		}
 		else {
 			// an Instant in the zone of the formatter
-			setText(formatter.format(selected));
+			setText(formatter.format(inZone));
 		}
 	}
 

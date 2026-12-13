@@ -560,6 +560,48 @@ public final class TemporalFieldTest {
 		});
 	}
 
+	@Test
+	void calendarKeepsTheSeconds() {
+		// the calendar having hours and minutes only
+		TemporalField<LocalDateTime> field = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm:ss")
+						.build();
+		// no value
+		field.calendarSelected(LocalDateTime.of(2026, 6, 15, 12, 30));
+		assertEquals(LocalDateTime.of(2026, 6, 15, 12, 30), field.get());
+		field.set(LocalDateTime.of(2026, 6, 15, 12, 30, 45));
+		assertEquals(LocalDateTime.of(2026, 6, 15, 12, 30, 45), field.calendarValue());
+		field.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
+		assertEquals("16-06-2026 13:31:45", field.getText());
+		assertEquals(LocalDateTime.of(2026, 6, 16, 13, 31, 45), field.get());
+		// and those the pattern does not show
+		TemporalField<LocalDateTime> minutes = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.build();
+		LocalDateTime dateTime = LocalDateTime.of(2026, 6, 15, 12, 30, 45, 123_000_000);
+		minutes.set(dateTime);
+		// confirmed as it was
+		minutes.calendarSelected(LocalDateTime.of(2026, 6, 15, 12, 30));
+		assertEquals(dateTime, minutes.get());
+		minutes.calendarSelected(LocalDateTime.of(2026, 6, 16, 12, 30));
+		assertEquals(dateTime.plusDays(1), minutes.get());
+
+		inZone(NEW_YORK, () -> {
+			TemporalField<OffsetDateTime> offsetField = offsetDateTimeField("dd-MM-yyyy HH:mm:ss");
+			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30:45-04:00"));
+			offsetField.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
+			assertEquals("16-06-2026 13:31:45", offsetField.getText());
+			assertEquals(OffsetDateTime.parse("2026-06-16T13:31:45-04:00"), offsetField.get());
+
+			TemporalField<Instant> instantField = instantField("dd-MM-yyyy HH:mm:ss");
+			instantField.set(Instant.parse("2026-06-15T16:30:45Z"));
+			instantField.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
+			assertEquals(Instant.parse("2026-06-16T17:31:45Z"), instantField.get());
+		});
+	}
+
 	private static TemporalField<Instant> instantField(String dateTimePattern) {
 		return TemporalField.builder()
 						.type(Instant.class)
