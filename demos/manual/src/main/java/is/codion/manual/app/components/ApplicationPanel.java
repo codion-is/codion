@@ -231,7 +231,7 @@ public final class ApplicationPanel extends JPanel {
 						.fractionDigits(2)
 						.decimalSeparator(',')
 						.groupingSeparator('.')
-						.convertGroupingToDecimalSeparator(true)
+						.lenientDecimalSeparator(true)
 						.transferFocusOnEnter(true)
 						.label(label("Double (9)")
 										.displayedMnemonic('9')

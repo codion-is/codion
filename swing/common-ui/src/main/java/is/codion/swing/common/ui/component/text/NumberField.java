@@ -57,8 +57,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 	 * <li>Default value: true
 	 * </ul>
 	 */
-	public static final PropertyValue<Boolean> CONVERT_GROUPING_TO_DECIMAL_SEPARATOR =
-					booleanValue(NumberField.class.getName() + ".convertGroupingToDecimalSeparator", true);
+	public static final PropertyValue<Boolean> LENIENT_DECIMAL_SEPARATOR =
+					booleanValue(NumberField.class.getName() + ".lenientDecimalSeparator", true);
 
 	private NumberField(AbstractNumberFieldBuilder<T> builder) {
 		super(builder.createDocument());
@@ -67,7 +67,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 		NumberParsingDocumentFilter<T> documentFilter = document.getDocumentFilter();
 		documentFilter.setMinimumValue(builder.minimum);
 		documentFilter.setMaximumValue(builder.maximum);
-		documentFilter.setConvertGroupingToDecimalSeparator(builder.convertGroupingToDecimalSeparator);
+		documentFilter.setLenientDecimalSeparator(builder.lenientDecimalSeparator);
 		if (document.format() instanceof DecimalFormat) {
 			addKeyListener(new GroupingSkipAdapter());
 		}
@@ -227,12 +227,12 @@ public final class NumberField<T extends Number> extends HintTextField {
 		 * Specifies whether the number field takes a period, a comma or the grouping separator as the decimal
 		 * separator when typed. The decimal key of a numeric keypad is a period or a comma depending on the keyboard
 		 * layout, this makes it the decimal separator whatever the locale of the format. A text pasted is not converted.
-		 * @param convertGroupingToDecimalSeparator true if a period, a comma or the grouping separator should be
+		 * @param lenientDecimalSeparator true if a period, a comma or the grouping separator should be
 		 * taken as the decimal separator when typed
 		 * @return this builder instance
-		 * @see #CONVERT_GROUPING_TO_DECIMAL_SEPARATOR
+		 * @see #LENIENT_DECIMAL_SEPARATOR
 		 */
-		Builder<T> convertGroupingToDecimalSeparator(boolean convertGroupingToDecimalSeparator);
+		Builder<T> lenientDecimalSeparator(boolean lenientDecimalSeparator);
 	}
 
 	private final class GroupingSkipAdapter extends KeyAdapter {
@@ -313,7 +313,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 		private @Nullable Boolean grouping;
 		private char decimalSeparator = 0;
 		private int fractionDigits = -1;
-		private boolean convertGroupingToDecimalSeparator = CONVERT_GROUPING_TO_DECIMAL_SEPARATOR.getOrThrow();
+		private boolean lenientDecimalSeparator = LENIENT_DECIMAL_SEPARATOR.getOrThrow();
 
 		protected AbstractNumberFieldBuilder(Class<T> type) {
 			super(type);
@@ -389,8 +389,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 		}
 
 		@Override
-		public final Builder<T> convertGroupingToDecimalSeparator(boolean convertGroupingToDecimalSeparator) {
-			this.convertGroupingToDecimalSeparator = convertGroupingToDecimalSeparator;
+		public final Builder<T> lenientDecimalSeparator(boolean lenientDecimalSeparator) {
+			this.lenientDecimalSeparator = lenientDecimalSeparator;
 			return this;
 		}
 

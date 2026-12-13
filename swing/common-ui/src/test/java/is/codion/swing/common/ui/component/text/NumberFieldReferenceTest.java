@@ -261,7 +261,7 @@ public final class NumberFieldReferenceTest {
 			NumberField.Builder<T> builder = NumberField.builder()
 							.type(type)
 							.grouping(config.grouping)
-							.convertGroupingToDecimalSeparator(config.convert);
+							.lenientDecimalSeparator(config.convert);
 			if (config.kind.decimal && config.fractionDigits >= 0) {
 				builder.fractionDigits(config.fractionDigits);
 			}

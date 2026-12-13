@@ -496,7 +496,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		private final Value<T> value = Value.nullable();
 
 		private @Nullable JTextComponent textComponent;
-		private boolean convertGroupingToDecimalSeparator = true;
+		private boolean lenientDecimalSeparator = true;
 
 		NumberParsingDocumentFilter(NumberParser<T> parser) {
 			super(parser);
@@ -506,7 +506,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 
 		@Override
 		protected String transform(String string) {
-			return convertMinusSign(convertSingleGroupingToDecimalSeparator(string));
+			return convertMinusSign(convertDecimalSeparator(string));
 		}
 
 		/**
@@ -760,8 +760,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			this.rangeValidator.maximumValue = maximumValue;
 		}
 
-		void setConvertGroupingToDecimalSeparator(boolean convertGroupingToDecimalSeparator) {
-			this.convertGroupingToDecimalSeparator = convertGroupingToDecimalSeparator;
+		void setLenientDecimalSeparator(boolean lenientDecimalSeparator) {
+			this.lenientDecimalSeparator = lenientDecimalSeparator;
 		}
 
 		/**
@@ -785,8 +785,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * or a comma depending on the keyboard layout, not the locale of the format. So a single period, comma or
 		 * grouping separator, typed, is taken as the decimal separator.
 		 */
-		private String convertSingleGroupingToDecimalSeparator(String text) {
-			if (convertGroupingToDecimalSeparator && text.length() == 1 && parser.format instanceof DecimalFormat) {
+		private String convertDecimalSeparator(String text) {
+			if (lenientDecimalSeparator && text.length() == 1 && parser.format instanceof DecimalFormat) {
 				DecimalFormatSymbols formatSymbols = ((DecimalFormat) parser.format).getDecimalFormatSymbols();
 				char character = text.charAt(0);
 				if (character == formatSymbols.getGroupingSeparator() || character == '.' || character == ',') {

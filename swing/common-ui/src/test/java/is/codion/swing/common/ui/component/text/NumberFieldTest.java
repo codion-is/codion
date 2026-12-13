@@ -800,7 +800,7 @@ public final class NumberFieldTest {
 						.decimalSeparator('.')
 						.groupingSeparator(',')
 						.grouping(true)
-						.convertGroupingToDecimalSeparator(false)
+						.lenientDecimalSeparator(false)
 						.build();
 		notConverted.setText("1234.5");
 		for (int position = 0; position <= 7; position++) {
@@ -1054,7 +1054,7 @@ public final class NumberFieldTest {
 						.decimalSeparator(',')
 						.groupingSeparator('\u00A0')
 						.grouping(true)
-						.convertGroupingToDecimalSeparator(false)
+						.lenientDecimalSeparator(false)
 						.build();
 		for (char character : "1234.5".toCharArray()) {
 			type(notConverted, character);

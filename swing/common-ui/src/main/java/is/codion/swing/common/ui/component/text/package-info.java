@@ -19,7 +19,7 @@
 /**
  * Package configuration values:
  * <ul>
- * <li>{@link is.codion.swing.common.ui.component.text.NumberField#CONVERT_GROUPING_TO_DECIMAL_SEPARATOR}
+ * <li>{@link is.codion.swing.common.ui.component.text.NumberField#LENIENT_DECIMAL_SEPARATOR}
  * <li>{@link is.codion.swing.common.ui.component.text.TextFieldBuilder#SELECT_ALL_ON_FOCUS_GAINED}
  * <li>{@link is.codion.swing.common.ui.component.text.TemporalField#ADJUSTABLE}
  * </ul>

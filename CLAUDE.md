@@ -106,7 +106,7 @@ These are established across the codebase. New code follows them, and code that 
 - **Packages are strictly acyclic.** A method belongs with the type at the level of what it returns: a factory returning a higher-level type is a static method there, not an instance method on the lower type.
 - **Nullability:** every module is `@NullMarked` (JSpecify), with `@Nullable` exactly where null is allowed.
 - **Configuration properties** are `PropertyValue` constants on the owning type, listed in the package javadoc.
-  - Framework-wide keys start with `codion.`; component-specific keys use the class name, for example `is.codion.swing.common.ui.component.text.NumberField.convertGroupingToDecimalSeparator`.
+  - Framework-wide keys start with `codion.`; component-specific keys use the class name, for example `is.codion.swing.common.ui.component.text.NumberField.lenientDecimalSeparator`.
   - A dot ends a namespace, camelCase composes within one: `codion.db.pool.maximumSize`, `codion.server.connection.idleTimeout`.
 - **Internationalization:** resource bundles are named after the class using them, `EntityTablePanel_is_IS.properties`, loaded via `MessageBundle` so they can be overridden. Shared messages live in the i18n modules.
 - **Serializable classes** declare `@Serial private static final long serialVersionUID = 1;`. Versioning starts after 1.0.
