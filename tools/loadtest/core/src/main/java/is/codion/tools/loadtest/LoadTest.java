@@ -50,7 +50,8 @@ public interface LoadTest<T> {
 	int DEFAULT_APPLICATION_BATCH_SIZE = 10;
 
 	/**
-	 * Shuts down and removes all applications
+	 * Shuts down and removes all applications, the ones running a scenario once it has finished,
+	 * waiting for at most a minute.
 	 */
 	void shutdown();
 
@@ -141,7 +142,9 @@ public interface LoadTest<T> {
 		Value<Integer> loginDelayFactor();
 
 		/**
+		 * Stops the given application runner and removes it
 		 * @param applicationRunner the application runner to stop
+		 * @see ApplicationRunner#stop()
 		 */
 		void stop(ApplicationRunner applicationRunner);
 
@@ -285,7 +288,8 @@ public interface LoadTest<T> {
 		boolean stopped();
 
 		/**
-		 * Stops this application runner
+		 * Stops this application runner, closing the application, in case
+		 * it is running a scenario once that has finished.
 		 */
 		void stop();
 	}

@@ -24,6 +24,7 @@ import is.codion.tools.loadtest.Scenario.Performer;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.synchronizedList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultLoadTestTest {
@@ -177,6 +179,73 @@ public final class DefaultLoadTestTest {
 		model.applications().addBatch();
 		assertTrue(running.await(10, TimeUnit.SECONDS));
 		model.shutdown();
+	}
+
+	@Test
+	void shutdownClosesWaitingApplications() throws Exception {
+		int hour = 3_600_000;
+		CountDownLatch created = new CountDownLatch(10);
+		AtomicInteger closed = new AtomicInteger();
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> {
+							created.countDown();
+							return new Object();
+						})
+						.closeApplication(object -> {
+							if (closed.incrementAndGet() == 1) {
+								throw new IllegalStateException("close");
+							}
+						})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(10)
+						.scenarios(asList(SCENARIO_II))
+						.build();
+		model.applications().addBatch();
+		assertTrue(created.await(10, TimeUnit.SECONDS));
+		model.thinkTime().maximum().set(hour);
+		model.thinkTime().minimum().set(hour);
+		// Never created
+		model.applications().addBatch();
+		assertTimeoutPreemptively(Duration.ofSeconds(10), model::shutdown);
+		assertEquals(10, closed.get());
+		assertEquals(0, model.applications().count().get());
+	}
+
+	@Test
+	void stoppedApplicationIsClosedAfterItsRun() throws Exception {
+		CountDownLatch running = new CountDownLatch(1);
+		CountDownLatch finish = new CountDownLatch(1);
+		CountDownLatch closed = new CountDownLatch(1);
+		List<String> events = synchronizedList(new ArrayList<>());
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {
+							events.add("closed");
+							closed.countDown();
+						})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(1)
+						.scenarios(asList(Scenario.scenario(application -> {
+							running.countDown();
+							finish.await(10, TimeUnit.SECONDS);
+							events.add("finished");
+						})))
+						.build();
+		model.applications().addBatch();
+		assertTrue(running.await(10, TimeUnit.SECONDS));
+		ApplicationRunner runner = model.applications().runners().iterator().next();
+		model.applications().removeBatch();
+		runner.stop();
+		assertTrue(runner.stopped());
+		assertFalse(closed.await(100, TimeUnit.MILLISECONDS));
+		finish.countDown();
+		assertTrue(closed.await(10, TimeUnit.SECONDS));
+		model.shutdown();
+		assertEquals(asList("finished", "closed"), events);
 	}
 
 	@Test

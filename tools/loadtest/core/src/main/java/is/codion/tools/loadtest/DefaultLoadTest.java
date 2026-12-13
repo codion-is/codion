@@ -45,7 +45,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -125,13 +124,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	@Override
 	public void shutdown() {
 		applications.stop();
-		scheduler.shutdown();
+		scheduler.shutdownNow();
+		executor.shutdown();
 		try {
-			// The stopped applications still scheduled are closed when they run
-			if (scheduler.awaitTermination(1, TimeUnit.MINUTES)) {
-				executor.shutdown();
-				executor.awaitTermination(1, TimeUnit.MINUTES);
-			}
+			executor.awaitTermination(1, TimeUnit.MINUTES);
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -330,9 +326,11 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 		private final User user;
 		private final Function<User, ? extends T> applicationFactory;
 		private final List<Result> results = new ArrayList<>();
-		private final AtomicBoolean stopped = new AtomicBoolean();
 		private final LocalDateTime created = LocalDateTime.now();
+		private final Object lock = new Object();
 
+		private volatile boolean stopped = false;
+		private boolean running = false;
 		private T application;
 
 		private DefaultApplicationRunner(User user, Function<User, ? extends T> applicationFactory) {
@@ -364,17 +362,28 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		@Override
 		public boolean stopped() {
-			return stopped.get();
+			return stopped;
 		}
 
 		@Override
 		public void stop() {
-			stopped.set(true);
+			synchronized (lock) {
+				if (!stopped && !running) {
+					executor.execute(this::closeApplication);
+				}
+				stopped = true;
+			}
 		}
 
 		@Override
 		public void run() {
-			if (!stopped.get() && !paused.is()) {
+			synchronized (lock) {
+				if (stopped) {
+					return;
+				}
+				running = true;
+			}
+			if (!paused.is()) {
 				try {
 					runApplication();
 				}
@@ -383,11 +392,14 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 					LOG.error("Exception outside of a scenario, application: {}", application, e);
 				}
 			}
-			if (stopped.get()) {
-				cleanupOnStop();
-				return;
+			synchronized (lock) {
+				running = false;
+				if (!stopped) {
+					schedule(this, thinkTime());
+					return;
+				}
 			}
-			schedule(this, thinkTime());
+			closeApplication();
 		}
 
 		private void runApplication() {
@@ -399,10 +411,15 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 			}
 		}
 
-		private void cleanupOnStop() {
+		private void closeApplication() {
 			if (application != null) {
-				applications.closeApplication.accept(application);
-				LOG.debug("LoadTestModel disconnected application: {}", application);
+				try {
+					applications.closeApplication.accept(application);
+					LOG.debug("LoadTestModel disconnected application: {}", application);
+				}
+				catch (Throwable e) {
+					LOG.error("Error closing application: {}", application, e);
+				}
 				application = null;
 			}
 		}
