@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LongSummaryStatistics;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -284,7 +285,12 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			applicationsRefreshScheduler.stop();
 			chartUpdateScheduler.stop();
 		});
-		chartUpdateSchedulerEnabled.addConsumer(new TaskSchedulerController(chartUpdateScheduler));
+		TaskSchedulerController chartUpdateController = new TaskSchedulerController(chartUpdateScheduler);
+		chartUpdateSchedulerEnabled.addConsumer(enabled -> {
+			// The time paused or without chart statistics is not a part of the interval
+			statistics.startInterval();
+			chartUpdateController.accept(enabled);
+		});
 		applicationsRefreshSchedulerEnabled.addConsumer(new TaskSchedulerController(applicationsRefreshScheduler));
 	}
 
@@ -300,8 +306,10 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 		@Override
 		public void run() {
-			statistics.updateRequestsPerSecond();
 			updateChartData();
+			if (statistics.update()) {
+				updateScenarioChartData();
+			}
 		}
 
 		private void updateChartData() {
@@ -314,16 +322,22 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			maxMemoryCollection.add(time, RUNTIME.maxMemory() / K / K);
 			systemLoadSeries.add(time, systemCpuLoad() * HUNDRED);
 			processLoadSeries.add(time, processCpuLoad() * HUNDRED);
+		}
+
+		private void updateScenarioChartData() {
+			long time = currentTimeMillis();
 			for (XYSeries series : usageSeries) {
-				series.add(time, statistics.scenarioRate((String) series.getKey()));
-			}
-			for (YIntervalSeries series : durationSeries.values()) {
-				String scenario = (String) series.getKey();
-				series.add(time, statistics.averageScenarioDuration(scenario),
-								statistics.minimumScenarioDuration(scenario), statistics.maximumScenarioDuration(scenario));
+				series.add(time, statistics.scenarioRates.get(series.getKey()));
 			}
 			for (XYSeries series : failureSeries) {
-				series.add(time, statistics.scenarioFailureRate((String) series.getKey()));
+				series.add(time, statistics.scenarioFailureRates.get(series.getKey()));
+			}
+			for (YIntervalSeries series : durationSeries.values()) {
+				LongSummaryStatistics durations = statistics.scenarioDurations.get(series.getKey());
+				// No duration without a successful run
+				if (durations != null) {
+					series.add(time, durations.getAverage(), durations.getMin(), durations.getMax());
+				}
 			}
 		}
 	}
@@ -332,68 +346,30 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 		private static final int UPDATE_INTERVAL = 5;
 
-		private final Map<String, Integer> scenarioRates = new HashMap<>();
-		private final Map<String, Long> scenarioAvgDurations = new HashMap<>();
-		private final Map<String, Long> scenarioMaxDurations = new HashMap<>();
-		private final Map<String, Long> scenarioMinDurations = new HashMap<>();
-		private final Map<String, Integer> scenarioFailures = new HashMap<>();
-		private final Map<String, List<Long>> scenarioDurations = new HashMap<>();
+		// Since the last reset
 		private final Map<String, AtomicInteger> scenarioRunCounts = new HashMap<>();
 		private final Map<String, AtomicInteger> scenarioFailureCounts = new HashMap<>();
 		private final Map<String, List<ExceptionTimestamp>> scenarioExceptions = new HashMap<>();
-		private final AtomicInteger runCounter = new AtomicInteger();
-		private final AtomicInteger failureCounter = new AtomicInteger();
 
-		private long time = currentTimeMillis();
+		// During the current interval, the durations of the successful runs
+		private final Map<String, LongSummaryStatistics> intervalDurations = new HashMap<>();
+		private final Map<String, AtomicInteger> intervalFailureCounts = new HashMap<>();
 
-		private long minimumScenarioDuration(String scenarioName) {
-			if (!scenarioMinDurations.containsKey(scenarioName)) {
-				return 0;
-			}
+		private long intervalStarted = currentTimeMillis();
 
-			return scenarioMinDurations.get(scenarioName);
-		}
-
-		private long maximumScenarioDuration(String scenarioName) {
-			if (!scenarioMaxDurations.containsKey(scenarioName)) {
-				return 0;
-			}
-
-			return scenarioMaxDurations.get(scenarioName);
-		}
-
-		private long averageScenarioDuration(String scenarioName) {
-			if (!scenarioAvgDurations.containsKey(scenarioName)) {
-				return 0;
-			}
-
-			return scenarioAvgDurations.get(scenarioName);
-		}
-
-		private double scenarioFailureRate(String scenarioName) {
-			if (!scenarioFailures.containsKey(scenarioName)) {
-				return 0;
-			}
-
-			return scenarioFailures.get(scenarioName);
-		}
-
-		private int scenarioRate(String scenarioName) {
-			if (!scenarioRates.containsKey(scenarioName)) {
-				return 0;
-			}
-
-			return scenarioRates.get(scenarioName);
-		}
+		// During the last interval
+		private final Map<String, LongSummaryStatistics> scenarioDurations = new HashMap<>();
+		private final Map<String, Double> scenarioRates = new HashMap<>();
+		private final Map<String, Double> scenarioFailureRates = new HashMap<>();
 
 		private synchronized void addScenarioResults(Result result) {
-			scenarioDurations.computeIfAbsent(result.scenario(), k -> new ArrayList<>()).add(result.duration());
 			if (result.successful()) {
 				scenarioRunCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
+				intervalDurations.computeIfAbsent(result.scenario(), k -> new LongSummaryStatistics()).accept(result.duration());
 			}
 			else {
-				failureCounter.incrementAndGet();
-				scenarioFailureCounts.computeIfAbsent(result.scenario(), scenarioName -> new AtomicInteger()).incrementAndGet();
+				scenarioFailureCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
+				intervalFailureCounts.computeIfAbsent(result.scenario(), k -> new AtomicInteger()).incrementAndGet();
 				result.exception().ifPresent(exception -> {
 					List<ExceptionTimestamp> exceptions = scenarioExceptions.computeIfAbsent(result.scenario(), k -> new ArrayList<>());
 					exceptions.add(new DefaultExceptionTimestamp(result.started(), exception));
@@ -402,53 +378,35 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 					}
 				});
 			}
-			runCounter.incrementAndGet();
 		}
 
-		private synchronized void updateRequestsPerSecond() {
-			long current = currentTimeMillis();
-			double elapsedSeconds = (current - time) / THOUSAND;
-			if (elapsedSeconds > UPDATE_INTERVAL) {
-				scenarioAvgDurations.clear();
-				scenarioMinDurations.clear();
-				scenarioMaxDurations.clear();
-				for (Scenario<T> scenario : loadTest.scenarios()) {
-					scenarioRates.put(scenario.name(), (int) (scenarioRunCounts.getOrDefault(scenario.name(), ZERO).get() / elapsedSeconds));
-					scenarioFailures.put(scenario.name(), scenarioFailureCounts.getOrDefault(scenario.name(), ZERO).get());
-					calculateScenarioDuration(scenario);
-				}
-				reset();
-				time = current;
+		/**
+		 * @return true if an interval ended and the next one started
+		 */
+		private synchronized boolean update() {
+			double elapsedSeconds = (currentTimeMillis() - intervalStarted) / THOUSAND;
+			if (elapsedSeconds < UPDATE_INTERVAL) {
+				return false;
 			}
+			scenarioDurations.clear();
+			scenarioDurations.putAll(intervalDurations);
+			for (Scenario<T> scenario : loadTest.scenarios()) {
+				LongSummaryStatistics durations = intervalDurations.get(scenario.name());
+				scenarioRates.put(scenario.name(), durations == null ? 0 : durations.getCount() / elapsedSeconds);
+				scenarioFailureRates.put(scenario.name(), intervalFailureCounts.getOrDefault(scenario.name(), ZERO).get() / elapsedSeconds);
+			}
+			startInterval();
+
+			return true;
 		}
 
-		private void calculateScenarioDuration(Scenario<T> scenario) {
-			Collection<Long> durations = scenarioDurations.getOrDefault(scenario.name(), emptyList());
-			if (!durations.isEmpty()) {
-				long totalDuration = 0;
-				long minDuration = -1;
-				long maxDuration = -1;
-				for (Long duration : durations) {
-					totalDuration += duration;
-					if (minDuration == -1) {
-						minDuration = duration;
-						maxDuration = duration;
-					}
-					else {
-						minDuration = Math.min(minDuration, duration);
-						maxDuration = Math.max(maxDuration, duration);
-					}
-				}
-				scenarioAvgDurations.put(scenario.name(), totalDuration / durations.size());
-				scenarioMinDurations.put(scenario.name(), minDuration);
-				scenarioMaxDurations.put(scenario.name(), maxDuration);
-			}
+		private synchronized void startInterval() {
+			intervalDurations.clear();
+			intervalFailureCounts.clear();
+			intervalStarted = currentTimeMillis();
 		}
 
 		private synchronized void reset() {
-			runCounter.set(0);
-			failureCounter.set(0);
-			scenarioDurations.clear();
 			scenarioRunCounts.clear();
 			scenarioFailureCounts.clear();
 			scenarioExceptions.clear();

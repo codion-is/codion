@@ -109,7 +109,7 @@ public interface LoadTestModel<T> {
 
 	/**
 	 * @param name the scenario name
-	 * @return a dataset plotting the average scenario duration
+	 * @return a dataset plotting the average, minimum and maximum duration of the successful scenario runs, in microseconds
 	 */
 	IntervalXYDataset scenarioDurationDataset(String name);
 
@@ -124,7 +124,7 @@ public interface LoadTestModel<T> {
 	XYDataset numberOfApplicationsDataset();
 
 	/**
-	 * @return a dataset plotting the number of runs each usage scenario is being run per second
+	 * @return a dataset plotting the number of successful runs per second of each usage scenario
 	 */
 	XYDataset scenarioDataset();
 
@@ -139,7 +139,7 @@ public interface LoadTestModel<T> {
 	XYDataset systemLoadDataset();
 
 	/**
-	 * @return a dataset plotting the failure rate of each usage scenario
+	 * @return a dataset plotting the number of failed runs per second of each usage scenario
 	 */
 	XYDataset scenarioFailureDataset();
 

@@ -23,9 +23,14 @@ import is.codion.tools.loadtest.LoadTest;
 import is.codion.tools.loadtest.Scenario;
 import is.codion.tools.loadtest.Scenario.Performer;
 
+import org.jfree.data.xy.IntervalXYDataset;
+import org.jfree.data.xy.XYDataset;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static is.codion.tools.loadtest.Scenario.scenario;
 import static is.codion.tools.loadtest.model.LoadTestModel.loadTestModel;
@@ -120,6 +125,87 @@ public class DefaultLoadTestModelTest {
 		loadTest.shuttingDown().addListener(exitCounter::incrementAndGet);
 		loadTest.shutdown();
 		assertEquals(1, exitCounter.get());
+	}
+
+	@Test
+	void chartStatistics() throws Exception {
+		// Run before the chart statistics are enabled
+		CountDownLatch before = new CountDownLatch(5);
+		Scenario<Object> beforeScenario = Scenario.builder()
+						.performer(application -> before.countDown())
+						.name("before")
+						.build();
+		// Two successful runs of at least 5 milliseconds, one failed
+		CountDownLatch during = new CountDownLatch(3);
+		AtomicReference<LoadTest<Object>> loadTestReference = new AtomicReference<>();
+		Scenario<Object> duringScenario = Scenario.builder()
+						.performer(application -> {
+							during.countDown();
+							if (during.getCount() == 1) {
+								throw new Exception();
+							}
+							Thread.sleep(5);
+						})
+						.name("during")
+						.afterRun(application -> {
+							if (during.getCount() == 0) {
+								loadTestReference.get().randomizer().items().forEach(item -> item.enabled().set(false));
+							}
+						})
+						.build();
+		LoadTest<Object> loadTest = LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.scenarios(asList(beforeScenario, duringScenario))
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(1)
+						.build();
+		loadTestReference.set(loadTest);
+		LoadTestModel<Object> model = loadTestModel(loadTest);
+		model.chartUpdateInterval().set(100);
+		loadTest.randomizer().enabled(duringScenario).set(false);
+		loadTest.applications().addBatch();
+		assertTrue(before.await(10, TimeUnit.SECONDS));
+		loadTest.randomizer().enabled(beforeScenario).set(false);
+		Thread.sleep(100);
+		int beforeCount = model.totalRunCount("before");
+
+		model.chartStatistics().set(true);
+		loadTest.randomizer().enabled(duringScenario).set(true);
+
+		XYDataset rates = model.scenarioDataset();
+		XYDataset failureRates = model.scenarioFailureDataset();
+		long timeout = System.currentTimeMillis() + 20_000;
+		while (rates.getItemCount(rates.indexOf("during")) == 0 || rates.getYValue(rates.indexOf("during"), 0) == 0) {
+			assertTrue(System.currentTimeMillis() < timeout);
+			Thread.sleep(50);
+		}
+		model.chartStatistics().set(false);
+		loadTest.shutdown();
+
+		// The first interval is a little more than 5 seconds
+		assertEquals(0.38, rates.getYValue(rates.indexOf("during"), 0), 0.1);
+		assertEquals(0.19, failureRates.getYValue(failureRates.indexOf("during"), 0), 0.05);
+		assertEquals(0, rates.getYValue(rates.indexOf("before"), 0));
+
+		// The duration is that of the successful runs, in microseconds
+		IntervalXYDataset durations = model.scenarioDurationDataset("during");
+		assertTrue(durations.getStartYValue(0, 0) >= 5000);
+		assertTrue(durations.getYValue(0, 0) >= durations.getStartYValue(0, 0));
+		assertTrue(durations.getEndYValue(0, 0) >= durations.getYValue(0, 0));
+		assertEquals(0, model.scenarioDurationDataset("before").getItemCount(0));
+
+		// The totals are not affected
+		assertEquals(beforeCount, model.successfulRunCount("before"));
+		assertEquals(2, model.successfulRunCount("during"));
+		assertEquals(1, model.unsuccessfulRunCount("during"));
+		assertEquals(3, model.totalRunCount("during"));
+		assertEquals(1, model.exceptions("during").size());
+		model.resetStatistics();
+		assertEquals(0, model.totalRunCount("during"));
+		assertTrue(model.exceptions("during").isEmpty());
 	}
 
 	@Test
