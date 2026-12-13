@@ -757,6 +757,51 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void trailingDecimalZerosBeyondMaximumFractionDigits() throws BadLocationException {
+		NumberField<Double> doubleField = NumberField.builder()
+						.type(Double.class)
+						.decimalSeparator('.')
+						.groupingSeparator(',')
+						.fractionDigits(2)
+						.build();
+		NumberDocument<Double> document = doubleField.document();
+
+		// a digit beyond the maximum is dropped, the trailing zeros before it kept
+		document.insertString(0, "1.00", null);
+		document.insertString(4, "5", null);
+		assertEquals("1.00", doubleField.getText());
+		assertEquals(1d, doubleField.get());
+		document.insertString(4, "5", null);
+		assertEquals("1.00", doubleField.getText());
+
+		doubleField.setText("");
+		document.insertString(0, "1.10", null);
+		document.insertString(4, "5", null);
+		assertEquals("1.10", doubleField.getText());
+		assertEquals(1.1, doubleField.get());
+
+		doubleField.setText("");
+		document.insertString(0, "10.0", null);
+		document.insertString(4, "0", null);
+		document.insertString(5, "1", null);
+		assertEquals("10.00", doubleField.getText());
+		document.insertString(5, "5", null);
+		assertEquals("10.00", doubleField.getText());
+		assertEquals(10d, doubleField.get());
+
+		// pasted
+		doubleField.setText("");
+		document.insertString(0, "1.0055", null);
+		assertEquals("1.00", doubleField.getText());
+		doubleField.setText("");
+		document.insertString(0, "1.2000", null);
+		assertEquals("1.20", doubleField.getText());
+		doubleField.setText("");
+		document.insertString(0, "1.2345", null);
+		assertEquals("1.23", doubleField.getText());
+	}
+
+	@Test
 	void rangeValidation() throws BadLocationException {
 		NumberField<Integer> integerField = NumberField.builder()
 						.type(Integer.class)

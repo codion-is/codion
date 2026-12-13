@@ -209,13 +209,16 @@ class NumberDocument<T extends Number> extends PlainDocument {
 				if (format instanceof DecimalFormat && format.getMaximumFractionDigits() > 0) {
 					String decimalSeparator =
 									String.valueOf(((DecimalFormat) format).getDecimalFormatSymbols().getDecimalSeparator());
-					if (!formattedNumber.contains(decimalSeparator) && string.endsWith(decimalSeparator)) {
+					int decimalSeparatorIndex = string.indexOf(decimalSeparator);
+					// the fraction digits beyond the maximum are dropped, the trailing zeros are those of the ones kept
+					String kept = decimalSeparatorIndex >= 0 && fractionDigits(string, decimalSeparator) > format.getMaximumFractionDigits() ?
+									string.substring(0, decimalSeparatorIndex + 1 + format.getMaximumFractionDigits()) : string;
+					if (!formattedNumber.contains(decimalSeparator) && kept.endsWith(decimalSeparator)) {
 						formattedNumber += decimalSeparator;
 					}
-					int decimalSeparatorIndex = string.indexOf(decimalSeparator);
-					if (decimalSeparatorIndex >= 0 && string.substring(decimalSeparatorIndex).endsWith("0")) {
+					if (decimalSeparatorIndex >= 0 && kept.substring(decimalSeparatorIndex).endsWith("0")) {
 						formattedNumber += (formattedNumber.contains(decimalSeparator) ? "" : decimalSeparator) +
-										trailingDecimalZeros(string, decimalSeparatorIndex,
+										trailingDecimalZeros(kept, decimalSeparatorIndex,
 														format.getMaximumFractionDigits() - fractionDigits(formattedNumber, decimalSeparator));
 					}
 				}
