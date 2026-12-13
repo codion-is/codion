@@ -20,11 +20,19 @@ package is.codion.swing.common.ui.component.calendar;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -136,6 +144,47 @@ public final class CalendarPanelTest {
 	}
 
 	@Test
+	void doubleClick() throws Exception {
+		// on the Event Dispatch Thread, where the days are laid out at once
+		SwingUtilities.invokeAndWait(() -> {
+			CalendarPanel panel = CalendarPanel.builder()
+							.value(LocalDate.of(2026, 5, 15))
+							.firstDayOfWeek(DayOfWeek.MONDAY)
+							.build();
+			List<Integer> doubleClicked = new ArrayList<>();
+			panel.doubleClicked().addConsumer(doubleClicked::add);
+			// April 29th, a day of the previous month, the first click moving to it,
+			// the second one on the day then at its place, April 1st
+			JLabel april29 = dayLabel(panel, "29", false);
+			Container days = april29.getParent();
+			int index = days.getComponentZOrder(april29);
+			click(april29, 1);
+			assertEquals(LocalDate.of(2026, 4, 29), panel.date().get());
+			assertEquals("1", ((JLabel) days.getComponent(index)).getText());
+			click(days.getComponent(index), 2);
+			assertEquals(LocalDate.of(2026, 4, 29), panel.date().get());
+			assertEquals(0, doubleClicked.size());
+			// a day of the next month, the day then at its place one of the month before
+			panel.date().set(LocalDate.of(2026, 2, 15));
+			JLabel march4 = dayLabel(panel, "4", false);
+			index = days.getComponentZOrder(march4);
+			click(march4, 1);
+			assertEquals(LocalDate.of(2026, 3, 4), panel.date().get());
+			click(days.getComponent(index), 2);
+			assertEquals(LocalDate.of(2026, 3, 4), panel.date().get());
+			assertEquals(0, doubleClicked.size());
+			// a day of the month
+			JLabel march20 = dayLabel(panel, "20", true);
+			click(march20, 1);
+			assertEquals(LocalDate.of(2026, 3, 20), panel.date().get());
+			click(march20, 2);
+			assertEquals(LocalDate.of(2026, 3, 20), panel.date().get());
+			assertEquals(1, doubleClicked.size());
+			assertEquals(20, doubleClicked.get(0));
+		});
+	}
+
+	@Test
 	void customWeekConfiguration() {
 		LocalDateTime startDate = LocalDateTime.of(2022, 1, 1, 0, 0);
 
@@ -174,5 +223,31 @@ public final class CalendarPanelTest {
 		panel.zonedDateTime().set(americanDateTime);
 		assertEquals(americanDateTime.toLocalDate(), panel.date().get());
 		assertEquals(americanDateTime.toLocalDateTime(), panel.dateTime().get());
+	}
+
+	private static void click(Component label, int clickCount) {
+		MouseEvent clicked = new MouseEvent(label, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 1, 1,
+						clickCount, false, MouseEvent.BUTTON1);
+		for (MouseListener listener : label.getMouseListeners()) {
+			listener.mouseClicked(clicked);
+		}
+	}
+
+	// a day of the month being enabled, the days of the months before and after it not
+	private static JLabel dayLabel(Container container, String day, boolean enabled) {
+		for (Component component : container.getComponents()) {
+			if (component instanceof JLabel && component.getMouseListeners().length > 0
+							&& component.isEnabled() == enabled && ((JLabel) component).getText().equals(day)) {
+				return (JLabel) component;
+			}
+			if (component instanceof Container) {
+				JLabel label = dayLabel((Container) component, day, enabled);
+				if (label != null) {
+					return label;
+				}
+			}
+		}
+
+		return null;
 	}
 }

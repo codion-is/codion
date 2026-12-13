@@ -1242,8 +1242,18 @@ public final class CalendarPanel extends JPanel {
 
 	private final class DayMouseListener extends MouseAdapter {
 
+		// the day first clicked
+		private @Nullable Object clicked;
+
 		@Override
 		public void mouseClicked(MouseEvent e) {
+			if (e.getClickCount() == 1) {
+				clicked = e.getSource();
+			}
+			else if (clicked != e.getSource()) {
+				// the first click moved to another month, replacing the days under the mouse
+				return;
+			}
 			if (enabledState.is()) {
 				JComponent component = (JComponent) e.getSource();
 				if (component instanceof DayLabel) {
