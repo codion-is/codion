@@ -326,26 +326,32 @@ public interface LoadTest<T> {
 		Builder<T> user(User user);
 
 		/**
-		 * @param minimumThinkTime the initial minimum think time
+		 * @param minimumThinkTime the initial minimum think time, in milliseconds
 		 * @return this builder
+		 * @throws IllegalArgumentException in case the minimum think time is not a positive integer
+		 * @see #DEFAULT_MINIMUM_THINKTIME
 		 */
 		Builder<T> minimumThinkTime(int minimumThinkTime);
 
 		/**
-		 * @param maximumThinkTime the initial maximum think time
+		 * @param maximumThinkTime the initial maximum think time, in milliseconds
 		 * @return this builder
+		 * @throws IllegalArgumentException in case the maximum think time is not a positive integer
+		 * @see #DEFAULT_MAXIMUM_THINKTIME
 		 */
 		Builder<T> maximumThinkTime(int maximumThinkTime);
 
 		/**
 		 * @param loginDelayFactor the login delay factor
 		 * @return this builder
+		 * @throws IllegalArgumentException in case the login delay factor is less than one
 		 */
 		Builder<T> loginDelayFactor(int loginDelayFactor);
 
 		/**
 		 * @param applicationBatchSize the initial application batch size
 		 * @return this builder
+		 * @throws IllegalArgumentException in case the application batch size is less than one
 		 */
 		Builder<T> applicationBatchSize(int applicationBatchSize);
 
@@ -363,6 +369,7 @@ public interface LoadTest<T> {
 
 		/**
 		 * @return a new load test instance
+		 * @throws IllegalArgumentException in case the minimum think time exceeds the maximum
 		 */
 		LoadTest<T> build();
 	}

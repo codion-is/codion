@@ -545,9 +545,6 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 			if (minimumThinkTime <= 0) {
 				throw new IllegalArgumentException("Minimum think time must be a positive integer");
 			}
-			if (minimumThinkTime > maximumThinkTime) {
-				throw new IllegalArgumentException("Minimum think time must be less than maximum think time");
-			}
 			this.minimumThinkTime = minimumThinkTime;
 			return this;
 		}
@@ -557,9 +554,6 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 			if (maximumThinkTime <= 0) {
 				throw new IllegalArgumentException("Maximum think time must be a positive integer");
 			}
-			if (maximumThinkTime < minimumThinkTime) {
-				throw new IllegalArgumentException("Maximum think time must be greater than than minimum think time");
-			}
 			this.maximumThinkTime = maximumThinkTime;
 			return this;
 		}
@@ -567,7 +561,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 		@Override
 		public Builder<T> loginDelayFactor(int loginDelayFactor) {
 			if (loginDelayFactor < 1) {
-				throw new IllegalArgumentException("Login delay factor must be greatar than or equal to one");
+				throw new IllegalArgumentException("Login delay factor must be greater than or equal to one");
 			}
 			this.loginDelayFactor = loginDelayFactor;
 			return this;
@@ -575,8 +569,8 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		@Override
 		public Builder<T> applicationBatchSize(int applicationBatchSize) {
-			if (loginDelayFactor < 1) {
-				throw new IllegalArgumentException("Application batch size must be greatar than or equal to one");
+			if (applicationBatchSize < 1) {
+				throw new IllegalArgumentException("Application batch size must be greater than or equal to one");
 			}
 			this.applicationBatchSize = applicationBatchSize;
 			return this;
@@ -596,6 +590,11 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		@Override
 		public LoadTest<T> build() {
+			if (minimumThinkTime > maximumThinkTime) {
+				throw new IllegalArgumentException("Minimum think time must be equal to or below maximum think time, minimum: " +
+								minimumThinkTime + ", maximum: " + maximumThinkTime);
+			}
+
 			return new DefaultLoadTest<>(this);
 		}
 	}

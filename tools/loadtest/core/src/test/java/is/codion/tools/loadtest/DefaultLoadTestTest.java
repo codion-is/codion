@@ -60,6 +60,41 @@ public final class DefaultLoadTestTest {
 	private static final Scenario<Object> SCENARIO_II = Scenario.scenario(application -> {});
 
 	@Test
+	void thinkTimeInEitherOrder() {
+		// both above the default maximum, then both below the default minimum
+		LoadTest<Object> slow = builder()
+						.minimumThinkTime(10_000)
+						.maximumThinkTime(20_000)
+						.build();
+		assertEquals(10_000, slow.thinkTime().minimum().get());
+		assertEquals(20_000, slow.thinkTime().maximum().get());
+		LoadTest<Object> fast = builder()
+						.maximumThinkTime(800)
+						.minimumThinkTime(200)
+						.build();
+		assertEquals(200, fast.thinkTime().minimum().get());
+		assertEquals(800, fast.thinkTime().maximum().get());
+		// the two compared once both are known, a default included
+		LoadTest.Builder<Object> reversed = builder()
+						.minimumThinkTime(800)
+						.maximumThinkTime(200);
+		assertThrows(IllegalArgumentException.class, reversed::build);
+		LoadTest.Builder<Object> aboveDefault = builder()
+						.minimumThinkTime(LoadTest.DEFAULT_MAXIMUM_THINKTIME + 1);
+		assertThrows(IllegalArgumentException.class, aboveDefault::build);
+		slow.shutdown();
+		fast.shutdown();
+	}
+
+	@Test
+	void invalidBuilderValues() {
+		assertThrows(IllegalArgumentException.class, () -> builder().minimumThinkTime(0));
+		assertThrows(IllegalArgumentException.class, () -> builder().maximumThinkTime(0));
+		assertThrows(IllegalArgumentException.class, () -> builder().loginDelayFactor(0));
+		assertThrows(IllegalArgumentException.class, () -> builder().applicationBatchSize(0));
+	}
+
+	@Test
 	void test() throws Exception {
 		LoadTest<Object> model = LoadTest.builder()
 						.createApplication(user -> new Object())
@@ -374,5 +409,11 @@ public final class DefaultLoadTestTest {
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		}
+	}
+
+	private static LoadTest.Builder<Object> builder() {
+		return LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {});
 	}
 }
