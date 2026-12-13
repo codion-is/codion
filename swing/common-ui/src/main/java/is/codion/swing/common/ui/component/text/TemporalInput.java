@@ -105,7 +105,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 	 * Sets the date in the input field, clears the field if {@code date} is null.
 	 * @param temporal the temporal value to set
 	 */
-	public void set(@Nullable Temporal temporal) {
+	public void set(@Nullable T temporal) {
 		temporalField.set(temporal);
 	}
 

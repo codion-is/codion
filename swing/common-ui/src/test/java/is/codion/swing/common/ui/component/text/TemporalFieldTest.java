@@ -34,7 +34,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.Year;
-import java.time.ZoneOffset;
 import java.util.TimeZone;
 
 import static java.awt.event.KeyEvent.VK_UP;
@@ -130,10 +129,6 @@ public final class TemporalFieldTest {
 		twoDigitField.set(LocalDate.of(1985, 6, 15));
 		assertEquals("15-06-85", twoDigitField.getText());
 		assertEquals(LocalDate.of(1985, 6, 15), twoDigitField.get());
-
-		// a value of another type is the one the text shows
-		field.set(dateTime.toLocalDate().atStartOfDay().atOffset(ZoneOffset.UTC));
-		assertEquals(dateTime.toLocalDate().atStartOfDay(), field.get());
 
 		// linked and updating when the focus leaves, nothing typed
 		for (UpdateOn updateOn : UpdateOn.values()) {

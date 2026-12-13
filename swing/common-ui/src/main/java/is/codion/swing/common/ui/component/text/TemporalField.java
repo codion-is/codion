@@ -158,7 +158,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private final ControlMap controlMap;
 
 	// the value last set, the one being edited
-	private @Nullable Temporal edited;
+	private @Nullable T edited;
 
 	private TemporalField(DefaultBuilder<T> builder) {
 		super(createFormatter(builder.mask.mask));
@@ -219,9 +219,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 */
 	public @Nullable T get() {
 		try {
-			if (type.isInstance(edited) && getText().equals(formatter.format(edited))) {
+			if (edited != null && getText().equals(formatter.format(edited))) {
 				// with what the text does not show
-				return (T) edited;
+				return edited;
 			}
 			if (dateTimeParser instanceof OffsetDateTimeParser) {
 				return (T) OffsetDateTimeParser.parse(getText(), formatter,
@@ -247,7 +247,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 * Sets the temporal value in this field, clears the field if {@code temporal} is null.
 	 * @param temporal the temporal value to set
 	 */
-	public void set(@Nullable Temporal temporal) {
+	public void set(@Nullable T temporal) {
 		String text = temporal == null ? "" : formatter.format(temporal);
 		edited = temporal;
 		setText(text);
@@ -388,7 +388,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 							.icon(calendarIcon)
 							.value((LocalDate) get())
 							.selectLocalDate()
-							.ifPresent(this::set);
+							.ifPresent(selected -> set((T) selected));
 		}
 		else if (LocalDateTime.class.equals(type())) {
 			Dialogs.calendar()
@@ -396,7 +396,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 							.icon(calendarIcon)
 							.value((LocalDateTime) get())
 							.selectLocalDateTime()
-							.ifPresent(this::set);
+							.ifPresent(selected -> set((T) selected));
 		}
 		else if (OffsetDateTime.class.equals(type()) || Instant.class.equals(type())) {
 			Dialogs.calendar()
