@@ -480,6 +480,10 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 	/**
 	 * A builder for {@link TemporalField}.
+	 * <p>
+	 * A {@link #validator(is.codion.common.reactive.value.Value.Validator)} validates a value being set. A value typed
+	 * is not refused by the field, its text passing through other dates and times on the way: the field shows it and
+	 * holds it as its value, a linked value refusing it, the exception thrown as its last character is typed.
 	 * @param <T> the temporal type
 	 */
 	public interface Builder<T extends Temporal> extends TextFieldBuilder<TemporalField<T>, T, Builder<T>> {
@@ -505,7 +509,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		 * Sets the date time pattern, of a plain numerical format. An offset in the pattern is of a fixed width,
 		 * {@code +HHMM} for {@code xx}, {@code Z}, {@code ZZ} and {@code ZZZ}, {@code +HH:MM} for {@code xxx},
 		 * {@code XX} and {@code XXX} being taken as {@code xx} and {@code xxx}, which show UTC as {@code +00:00}
-		 * where they show it as {@code Z}.
+		 * where they show it as {@code Z}. Replaces the formatter with one for the pattern, so call this
+		 * before {@link #dateTimeFormatter(DateTimeFormatter)}.
 		 * @param dateTimePattern the date time pattern
 		 * @return this builder instance
 		 * @throws IllegalArgumentException in case the pattern shows an offset of another form
@@ -515,6 +520,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		/**
 		 * Sets the {@link DateTimeFormatter} for this field, this formatter must
 		 * be able to parse the date time pattern this field is based on.
+		 * {@link #dateTimePattern(String)} called after this replaces the formatter.
 		 * @param dateTimeFormatter the date/time formatter
 		 * @return this builder instance
 		 */

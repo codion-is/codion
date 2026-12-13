@@ -129,6 +129,10 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 	/**
 	 * Builds a {@link TemporalInput}
+	 * <p>
+	 * A {@link #validator(is.codion.common.reactive.value.Value.Validator)} validates a value being set. A value typed
+	 * is not refused by the field, its text passing through other dates and times on the way: the field shows it and
+	 * holds it as its value, a linked value refusing it, the exception thrown as its last character is typed.
 	 * @param <T> the temporal type
 	 */
 	public interface Builder<T extends Temporal> extends ComponentValueBuilder<TemporalInput<T>, T, Builder<T>> {
