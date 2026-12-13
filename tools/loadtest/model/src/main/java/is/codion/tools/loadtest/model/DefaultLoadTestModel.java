@@ -85,6 +85,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 	private final XYSeriesCollection thinkTimeCollection = new XYSeriesCollection();
 
 	private final XYSeries numberOfApplicationsSeries = new XYSeries("Application count");
+	private final XYSeries runningApplicationsSeries = new XYSeries("Running");
 	private final XYSeriesCollection numberOfApplicationsCollection = new XYSeriesCollection();
 
 	private final XYSeriesCollection scenarioCollection = new XYSeriesCollection();
@@ -180,6 +181,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		minimumThinkTimeSeries.clear();
 		maximumThinkTimeSeries.clear();
 		numberOfApplicationsSeries.clear();
+		runningApplicationsSeries.clear();
 		totalMemoryCollection.clear();
 		usedMemoryCollection.clear();
 		maxMemoryCollection.clear();
@@ -262,6 +264,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		thinkTimeCollection.addSeries(minimumThinkTimeSeries);
 		thinkTimeCollection.addSeries(maximumThinkTimeSeries);
 		numberOfApplicationsCollection.addSeries(numberOfApplicationsSeries);
+		numberOfApplicationsCollection.addSeries(runningApplicationsSeries);
 		memoryUsageCollection.addSeries(maxMemoryCollection);
 		memoryUsageCollection.addSeries(totalMemoryCollection);
 		memoryUsageCollection.addSeries(usedMemoryCollection);
@@ -317,6 +320,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 			minimumThinkTimeSeries.add(time, loadTest.thinkTime().minimum().get());
 			maximumThinkTimeSeries.add(time, loadTest.thinkTime().maximum().get());
 			numberOfApplicationsSeries.add(time, loadTest.applications().count().get());
+			runningApplicationsSeries.add(time, loadTest.applications().running());
 			totalMemoryCollection.add(time, RUNTIME.totalMemory() / K / K);
 			usedMemoryCollection.add(time, (RUNTIME.totalMemory() - RUNTIME.freeMemory()) / K / K);
 			maxMemoryCollection.add(time, RUNTIME.maxMemory() / K / K);

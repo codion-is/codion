@@ -119,7 +119,7 @@ public interface LoadTestModel<T> {
 	XYDataset thinkTimeDataset();
 
 	/**
-	 * @return a dataset plotting the number of active applications
+	 * @return a dataset plotting the number of active applications, and the number of those running a scenario
 	 */
 	XYDataset numberOfApplicationsDataset();
 

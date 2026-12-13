@@ -45,6 +45,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -166,6 +167,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 		private final Consumer<? super T> closeApplication;
 		private final Set<ApplicationRunner> runners = new HashSet<>();
 		private final Value<Integer> applicationCount = Value.nonNull(0);
+		private final AtomicInteger running = new AtomicInteger();
 		private final Value<Integer> applicationBatchSize;
 		private final Value<Integer> loginDelayFactor;
 
@@ -198,6 +200,11 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 		@Override
 		public Observable<Integer> count() {
 			return applicationCount.observable();
+		}
+
+		@Override
+		public int running() {
+			return running.get();
 		}
 
 		@Override
@@ -387,14 +394,19 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 				}
 				running = true;
 			}
-			if (!paused.is()) {
-				try {
+			// Counted before checking if paused, so that nothing is running once paused and the count is zero
+			applications.running.incrementAndGet();
+			try {
+				if (!paused.is()) {
 					runApplication();
 				}
-				catch (Throwable e) {
-					// Thrown by a result consumer for example, the application must keep running
-					LOG.error("Exception outside of a scenario, application: {}", application, e);
-				}
+			}
+			catch (Throwable e) {
+				// Thrown by a result consumer for example, the application must keep running
+				LOG.error("Exception outside of a scenario, application: {}", application, e);
+			}
+			finally {
+				applications.running.decrementAndGet();
 			}
 			synchronized (lock) {
 				running = false;

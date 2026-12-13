@@ -219,6 +219,58 @@ public final class DefaultLoadTestTest {
 	}
 
 	@Test
+	void running() throws Exception {
+		AtomicInteger started = new AtomicInteger();
+		AtomicInteger finished = new AtomicInteger();
+		AtomicInteger reported = new AtomicInteger();
+		CountDownLatch running = new CountDownLatch(20);
+		CountDownLatch finish = new CountDownLatch(1);
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(20)
+						.scenarios(asList(Scenario.scenario(application -> {
+							started.incrementAndGet();
+							running.countDown();
+							finish.await(10, TimeUnit.SECONDS);
+							finished.incrementAndGet();
+						})))
+						.build();
+		model.result().addConsumer(result -> {
+			if (!result.scenario().equals(LoadTest.INITIALIZATION)) {
+				reported.incrementAndGet();
+			}
+		});
+		assertEquals(0, model.applications().running());
+		model.applications().addBatch();
+		assertTrue(running.await(10, TimeUnit.SECONDS));
+		assertEquals(20, model.applications().running());
+		model.paused().set(true);
+		assertEquals(20, model.applications().running());
+		finish.countDown();
+
+		for (int i = 0; i < 100; i++) {
+			while (model.applications().running() > 0) {
+				Thread.sleep(1);
+			}
+			// Paused and none running, every run has finished and been reported
+			int runs = started.get();
+			assertEquals(runs, finished.get());
+			assertEquals(runs, reported.get());
+			Thread.sleep(1);
+			assertEquals(runs, started.get());
+			model.paused().set(false);
+			Thread.sleep(1);
+			model.paused().set(true);
+		}
+		assertTrue(started.get() > 20);
+		model.shutdown();
+	}
+
+	@Test
 	void shutdownClosesWaitingApplications() throws Exception {
 		int hour = 3_600_000;
 		CountDownLatch created = new CountDownLatch(10);

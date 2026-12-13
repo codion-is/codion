@@ -82,7 +82,9 @@ public interface LoadTest<T> {
 	Sensor shuttingDown();
 
 	/**
+	 * Scenarios running when the load test is paused run until finished.
 	 * @return the {@link State} controlling the paused state of this load test
+	 * @see Applications#running()
 	 */
 	State paused();
 
@@ -134,6 +136,15 @@ public interface LoadTest<T> {
 		 * @return an observable notified each time the application count changes
 		 */
 		Observable<Integer> count();
+
+		/**
+		 * Returns the number of applications running a scenario or being created, as opposed to waiting for the think
+		 * time to pass. Once the load test has been paused and this is zero, every run has finished and been reported.
+		 * @return the number of applications currently running
+		 * @see #paused()
+		 * @see #result()
+		 */
+		int running();
 
 		/**
 		 * @return the {@link Value} controlling the number of applications to initialize per batch

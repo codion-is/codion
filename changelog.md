@@ -54,9 +54,11 @@ Codion Change Log
 - LoadTest bug fixed, an application stopped is now closed right away, or once the scenario it is running has finished, where it was closed when its think time had passed, shutdown() giving up after a minute, leaving the applications waiting longer open. An exception when closing an application is now logged.
 - LoadTest.result() now reports the creation of an application as well, LoadTest.INITIALIZATION added.
 - Scenario.Result.duration() is now the time until the run failed in case of failure, where it was -1, failure() now takes the duration.
+- LoadTest.Applications.running() added, the number of applications running a scenario or being created, zero once the load test has been paused and every run has finished.
 ### is.codion.tools.loadtest.model
 - LoadTestModel bug fixed, the scenario charts now plot the average, minimum and maximum duration of the successful runs, none without any, where a failed run counted as -1 microseconds and no runs as zero, the runs per second as a fraction, where it was cut to a whole number, and the failures per second, where it was their number since the last update. The time paused or without chart statistics no longer counts as a part of the time measured.
 - LoadTestModel bug fixed, the run counts and exceptions are now kept until reset or cleared, where they were cleared every few seconds with chart statistics enabled.
+- LoadTestModel.numberOfApplicationsDataset() now includes the number of applications running.
 
 ## 0.18.97
 ### is.codion.common.utilities
