@@ -42,6 +42,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -51,10 +52,10 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static is.codion.tools.loadtest.randomizer.ItemRandomizer.RandomItem.randomItem;
-import static java.lang.Runtime.getRuntime;
 import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
-import static java.util.concurrent.Executors.newScheduledThreadPool;
+import static java.util.concurrent.Executors.newCachedThreadPool;
+import static java.util.concurrent.Executors.newSingleThreadScheduledExecutor;
 import static java.util.stream.Collectors.toList;
 
 final class DefaultLoadTest<T> implements LoadTest<T> {
@@ -62,7 +63,6 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	private static final Logger LOG = LoggerFactory.getLogger(DefaultLoadTest.class);
 
 	private static final Random RANDOM = new Random();
-	private static final int MINIMUM_NUMBER_OF_THREADS = 12;
 
 	private final String name;
 	private final State paused = State.state();
@@ -73,8 +73,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	private final Signal<Result> result = Signal.signal();
 	private final Map<String, Scenario<T>> scenarios;
 	private final ItemRandomizer<Scenario<T>> randomizer;
-	private final ScheduledExecutorService scheduledExecutor =
-					newScheduledThreadPool(Math.max(MINIMUM_NUMBER_OF_THREADS, getRuntime().availableProcessors() * 2));
+	// Applications wait in the scheduler and run in the executor, which adds
+	// threads as needed, so that they never wait for each other's threads
+	private final ScheduledExecutorService scheduler = newSingleThreadScheduledExecutor();
+	private final ExecutorService executor = newCachedThreadPool();
 
 	DefaultLoadTest(DefaultBuilder<T> builder) {
 		this.name = builder.name;
@@ -123,9 +125,13 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	@Override
 	public void shutdown() {
 		applications.stop();
-		scheduledExecutor.shutdown();
+		scheduler.shutdown();
 		try {
-			scheduledExecutor.awaitTermination(1, TimeUnit.MINUTES);
+			// The stopped applications still scheduled are closed when they run
+			if (scheduler.awaitTermination(1, TimeUnit.MINUTES)) {
+				executor.shutdown();
+				executor.awaitTermination(1, TimeUnit.MINUTES);
+			}
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -141,6 +147,10 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 	@Override
 	public Observer<Result> result() {
 		return result.observer();
+	}
+
+	private void schedule(ApplicationRunner applicationRunner, int delay) {
+		scheduler.schedule(() -> executor.execute(applicationRunner), delay, TimeUnit.MILLISECONDS);
 	}
 
 	private ItemRandomizer<Scenario<T>> createRandomizer() {
@@ -220,7 +230,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 					DefaultApplicationRunner applicationRunner = new DefaultApplicationRunner(user.get(), createApplication);
 					runners.add(applicationRunner);
 					applicationCount.set(runners.size());
-					scheduledExecutor.schedule(applicationRunner, initialDelay(), TimeUnit.MILLISECONDS);
+					schedule(applicationRunner, initialDelay());
 				}
 			}
 		}
@@ -377,7 +387,7 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 				cleanupOnStop();
 				return;
 			}
-			scheduledExecutor.schedule(this, thinkTime(), TimeUnit.MILLISECONDS);
+			schedule(this, thinkTime());
 		}
 
 		private void runApplication() {

@@ -158,6 +158,28 @@ public final class DefaultLoadTestTest {
 	}
 
 	@Test
+	void applicationsRunConcurrently() throws Exception {
+		int applicationCount = Runtime.getRuntime().availableProcessors() * 2 + 20;
+		CountDownLatch running = new CountDownLatch(applicationCount);
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(applicationCount)
+						.scenarios(asList(Scenario.scenario(application -> {
+							// Each application waits here until all of them are running
+							running.countDown();
+							running.await(30, TimeUnit.SECONDS);
+						})))
+						.build();
+		model.applications().addBatch();
+		assertTrue(running.await(10, TimeUnit.SECONDS));
+		model.shutdown();
+	}
+
+	@Test
 	void functionsOfSubtypesAndSupertypes() {
 		Function<User, String> createApplication = user -> "application";
 		Consumer<Object> closeApplication = application -> {};

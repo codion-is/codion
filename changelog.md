@@ -50,6 +50,7 @@ Codion Change Log
 ### is.codion.tools.loadtest
 - ItemRandomizer bug fixed, an item is now chosen in proportion to its weight, where the first one with a weight was chosen too often, two thirds of the time when one of two with equal weights, skewing the scenarios run by a load test.
 - LoadTest bug fixed, an Error in a scenario or when creating an application, and an exception from beforeRun() or afterRun(), now fail the run, an Error wrapped in an ExecutionException and logged, and one from a result consumer is logged, where the application silently stopped running, still counted and never closed. Scenario.run() no longer throws these, an exception from afterRun() now suppressed by the performer's.
+- LoadTest bug fixed, each application running a scenario now does so on a thread of its own, threads added as needed, where a fixed number of threads, 12 or twice the number of processors, limited how many ran at a time, the rest waiting for a thread, lowering the load on the server and the durations measured.
 
 ## 0.18.97
 ### is.codion.common.utilities

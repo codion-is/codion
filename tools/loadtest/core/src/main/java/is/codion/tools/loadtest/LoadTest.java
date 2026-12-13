@@ -37,6 +37,9 @@ import java.util.function.Predicate;
 
 /**
  * Runs multiple application instances for load testing purposes.
+ * <p>
+ * Each application running a scenario does so on a thread of its own, never waiting for the others,
+ * the load being controlled by the number of applications, their think time and the scenarios only.
  * @param <T> the type of application used by this load test.
  */
 public interface LoadTest<T> {
