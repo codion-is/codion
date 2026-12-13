@@ -27,7 +27,7 @@
 @org.jspecify.annotations.NullMarked
 module is.codion.plugin.jasperreports {
 	requires net.sf.jasperreports.core;
-	requires is.codion.framework.domain;
+	requires transitive is.codion.framework.domain;
 
 	exports is.codion.plugin.jasperreports;
 }

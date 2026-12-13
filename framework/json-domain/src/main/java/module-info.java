@@ -29,7 +29,7 @@ module is.codion.framework.json.domain {
 	requires org.slf4j;
 	requires transitive com.fasterxml.jackson.databind;
 	requires transitive com.fasterxml.jackson.datatype.jsr310;
-	requires is.codion.framework.domain;
+	requires transitive is.codion.framework.domain;
 
 	exports is.codion.framework.json.domain;
 

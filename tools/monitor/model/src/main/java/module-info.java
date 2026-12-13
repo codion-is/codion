@@ -25,8 +25,8 @@ module is.codion.tools.monitor.model {
 	requires org.jfree.jfreechart;
 	requires transitive is.codion.common.db;
 	requires transitive is.codion.common.rmi;
-	requires is.codion.framework.server;
-	requires is.codion.swing.common.model;
+	requires transitive is.codion.framework.server;
+	requires transitive is.codion.swing.common.model;
 
 	exports is.codion.tools.monitor.model;
 }

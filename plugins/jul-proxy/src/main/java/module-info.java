@@ -22,7 +22,7 @@
 @org.jspecify.annotations.NullMarked
 module is.codion.plugin.jul.proxy {
 	requires java.logging;
-	requires is.codion.common.utilities;
+	requires transitive is.codion.common.utilities;
 
 	exports is.codion.plugin.jul;
 

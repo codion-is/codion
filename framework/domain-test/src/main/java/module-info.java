@@ -27,7 +27,7 @@
 @org.jspecify.annotations.NullMarked
 module is.codion.framework.domain.test {
 	requires org.slf4j;
-	requires org.junit.jupiter.api;
+	requires transitive org.junit.jupiter.api;
 	requires transitive is.codion.framework.db;
 	requires is.codion.framework.db.local;
 	requires is.codion.framework.domain.db;

@@ -23,7 +23,7 @@
 module is.codion.plugin.log4j.proxy {
 	requires org.apache.logging.log4j.core;
 	requires org.apache.logging.log4j;
-	requires is.codion.common.utilities;
+	requires transitive is.codion.common.utilities;
 
 	exports is.codion.plugin.log4j;
 

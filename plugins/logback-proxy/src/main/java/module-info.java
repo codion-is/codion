@@ -24,7 +24,7 @@ module is.codion.plugin.logback.proxy {
 	requires org.slf4j;
 	requires ch.qos.logback.core;
 	requires ch.qos.logback.classic;
-	requires is.codion.common.utilities;
+	requires transitive is.codion.common.utilities;
 
 	exports is.codion.plugin.logback;
 

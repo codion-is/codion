@@ -29,6 +29,8 @@ module is.codion.framework.server {
 	requires java.management;
 	requires org.slf4j;
 	requires is.codion.tools.jul.classpath;
+	requires transitive is.codion.common.rmi;
+	requires transitive is.codion.framework.db;
 	requires is.codion.framework.db.local;
 	requires is.codion.framework.db.rmi;
 

@@ -1,5 +1,5 @@
 dependencies {
-    implementation(project(":codion-framework-db-rmi"))
+    api(project(":codion-framework-db-rmi"))
     implementation(project(":codion-framework-json-domain"))
     implementation(project(":codion-framework-json-db"))
 

@@ -26,7 +26,7 @@
 module is.codion.tools.generator.domain {
 	requires java.compiler;
 	requires com.palantir.javapoet;
-	requires is.codion.framework.domain;
+	requires transitive is.codion.framework.domain;
 
 	exports is.codion.tools.generator.domain;
 }

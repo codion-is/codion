@@ -26,7 +26,7 @@
  */
 @org.jspecify.annotations.NullMarked
 module is.codion.framework.model.test {
-	requires org.junit.jupiter.api;
+	requires transitive org.junit.jupiter.api;
 	requires is.codion.framework.db.local;
 	requires transitive is.codion.framework.model;
 

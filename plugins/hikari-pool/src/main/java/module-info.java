@@ -22,7 +22,7 @@
 @org.jspecify.annotations.NullMarked
 module is.codion.plugin.hikari.pool {
 	requires com.zaxxer.hikari;
-	requires is.codion.common.db;
+	requires transitive is.codion.common.db;
 
 	exports is.codion.plugin.hikari.pool;
 

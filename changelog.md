@@ -38,6 +38,13 @@ Codion Change Log
 - EntityConnection.value(Values) and value(Supplier) added, the single value of the Values values() takes, the HAVING condition included. Values.distinct() and nulls() now empty unless specified, values() then selecting distinct values without nulls, value() the value in each row, null included, and values ordered by another column are no longer made distinct unless specified, where Values.Builder.build() threw IllegalStateException.
 ### is.codion.framework.db.rmi
 - ServerEntityConnection, the default methods mirroring those of EntityConnection removed, its convenience overloads, description() and clientVersion(), never called, the client running those of EntityConnection.
+### is.codion.framework.json.domain
+- is.codion.framework.json.domain module now requires is.codion.framework.domain transitively, its API using the entities, and has it as an api dependency.
+### is.codion.framework.server
+- is.codion.framework.server module now requires is.codion.common.rmi and is.codion.framework.db transitively, its API using both, and has them as api dependencies, where a module starting an EntityServer did not compile without requiring them as well.
+- The modules of the connection pool, logging proxy and JasperReports plugins, the domain and model test support, the domain generator and the server monitor's model now likewise require the modules their API uses transitively.
+### is.codion.framework.servlet
+- is.codion.framework.servlet module now requires is.codion.framework.db.rmi transitively, its API using it, and has it as an api dependency.
 ### is.codion.framework.model
 - EntityQueryModel.dataSource() renamed source().
 - AbstractEntityEditor bug fixed, a detail editor which a load finds empty no longer gets the persisted values, which could make the missing detail present, leaving the master modified as loaded.

@@ -1,5 +1,5 @@
 dependencies {
-    implementation(project(":codion-framework-domain"))
+    api(project(":codion-framework-domain"))
 
     implementation(libs.slf4j.api)
 

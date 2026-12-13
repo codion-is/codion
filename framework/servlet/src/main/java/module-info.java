@@ -29,7 +29,7 @@ module is.codion.framework.servlet {
 	requires org.slf4j;
 	requires io.javalin;
 	requires io.javalin.community.ssl;
-	requires is.codion.framework.db.rmi;
+	requires transitive is.codion.framework.db.rmi;
 	requires is.codion.framework.json.domain;
 	requires is.codion.framework.json.db;
 
