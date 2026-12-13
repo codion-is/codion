@@ -189,7 +189,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		@Override
-		public NumberParseResult<T> parse(String string) {
+		public NumberParseResult<T> parse(String text) {
+			String string = withNegativePrefix(text);
 			if (string.isEmpty()) {
 				return new DefaultNumberParseResult<>(string, null);
 			}
@@ -240,6 +241,42 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 */
 		protected final NumberFormat format() {
 			return format;
+		}
+
+		/**
+		 * The negative prefix of some formats is a minus sign with direction marks, the minus sign alone being what is typed.
+		 * @param text the text
+		 * @return the text starting with the negative prefix, in case it starts with the minus sign and not the prefix
+		 */
+		private String withNegativePrefix(String text) {
+			if (minusSignWithMarks() && !text.isEmpty() && !text.startsWith(negativePrefix())
+							&& text.charAt(0) == ((DecimalFormat) format).getDecimalFormatSymbols().getMinusSign()) {
+				return negativePrefix() + text.substring(1);
+			}
+
+			return text;
+		}
+
+		/**
+		 * @return true if the negative prefix is a minus sign along with direction marks, which are not visible
+		 */
+		final boolean minusSignWithMarks() {
+			String negativePrefix = negativePrefix();
+			if (negativePrefix.length() < 2 || !(format instanceof DecimalFormat)) {
+				return false;
+			}
+			char minusSign = ((DecimalFormat) format).getDecimalFormatSymbols().getMinusSign();
+			boolean minus = false;
+			for (int i = 0; i < negativePrefix.length(); i++) {
+				if (negativePrefix.charAt(i) == minusSign) {
+					minus = true;
+				}
+				else if (Character.getType(negativePrefix.charAt(i)) != Character.FORMAT) {
+					return false;
+				}
+			}
+
+			return minus;
 		}
 
 		/**
@@ -476,14 +513,40 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 */
 		@Override
 		protected String edited(String text, int offset, int length, String string) {
-			if (!grouping()) {
-				return super.edited(text, offset, length, string);
-			}
-			if (string.length() > 1) {
+			if (string.length() > 1 && grouping()) {
 				validateGrouping(string);
 			}
 
-			return withoutGrouping(text.substring(0, offset)) + withoutGrouping(string) + withoutGrouping(text.substring(offset + length));
+			return before(text, offset, length) + withoutGrouping(string) + after(text, offset, length);
+		}
+
+		/**
+		 * @return the text before the edit as parsed, none if the edit removes the sign
+		 */
+		private String before(String text, int offset, int length) {
+			return removesSign(text, offset, length) ? "" : withoutGrouping(text.substring(0, offset));
+		}
+
+		/**
+		 * @return the text after the edit as parsed, following the sign if the edit removes it
+		 */
+		private String after(String text, int offset, int length) {
+			int end = offset + length;
+			if (removesSign(text, offset, length)) {
+				end = Math.max(end, parser.negativePrefix().length());
+			}
+
+			return withoutGrouping(text.substring(end));
+		}
+
+		/**
+		 * The negative prefix of some formats is a minus sign with direction marks, which are not visible.
+		 * @return true if the edit removes a part of such a prefix, which is then removed as one
+		 */
+		private boolean removesSign(String text, int offset, int length) {
+			String negativePrefix = parser.negativePrefix();
+
+			return parser.minusSignWithMarks() && length > 0 && offset < negativePrefix.length() && text.startsWith(negativePrefix);
 		}
 
 		/**
@@ -530,7 +593,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			String text = document.getText(0, document.getLength());
 			// as parsed
 			String edited = edited(text, offset, length, string);
-			int position = edited.length() - (grouping() ? withoutGrouping(text.substring(offset + length)).length() : text.length() - offset - length);
+			int position = edited.length() - after(text, offset, length).length();
 			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
 			value.set(parseResult.value());
 			if (textComponent != null) {
@@ -547,6 +610,9 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * which may contain the same character, left as they are
 		 */
 		private String withoutGrouping(String string) {
+			if (!grouping()) {
+				return string;
+			}
 			char groupingSeparator = ((DecimalFormat) parser.format).getDecimalFormatSymbols().getGroupingSeparator();
 			if (string.indexOf(groupingSeparator) < 0) {
 				return string;

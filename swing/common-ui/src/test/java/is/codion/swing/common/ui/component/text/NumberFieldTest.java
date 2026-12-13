@@ -346,6 +346,57 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void minusSignWithDirectionMarks() {
+		// the negative prefix of Hebrew and Arabic, and of Persian and Pashto
+		for (String prefix : new String[] {"\u200E-", "\u200E-\u200E"}) {
+			NumberField<Integer> field = NumberField.builder()
+							.type(Integer.class)
+							.format(new DecimalFormat("#,##0;" + prefix + "#,##0", DecimalFormatSymbols.getInstance(Locale.US)))
+							.build();
+			// typed
+			for (char character : "-1234".toCharArray()) {
+				type(field, character);
+			}
+			assertEquals(prefix + "1,234", field.getText());
+			assertEquals(-1234, field.get());
+			// emptied with backspace, the sign and its marks removed as one
+			for (int i = 0; i < 4; i++) {
+				backspace(field);
+			}
+			assertEquals(prefix, field.getText());
+			assertNull(field.get());
+			backspace(field);
+			assertEquals("", field.getText());
+			// pasted
+			field.replaceSelection("-5");
+			assertEquals(prefix + "5", field.getText());
+			assertEquals(-5, field.get());
+			// the sign removed, with backspace and delete
+			field.setCaretPosition(prefix.length());
+			backspace(field);
+			assertEquals("5", field.getText());
+			assertEquals(5, field.get());
+			field.set(-5);
+			assertEquals(prefix + "5", field.getText());
+			field.setCaretPosition(0);
+			delete(field);
+			assertEquals("5", field.getText());
+			// and typed in front
+			field.setCaretPosition(0);
+			type(field, '-');
+			assertEquals(prefix + "5", field.getText());
+			assertEquals(prefix.length(), field.getCaretPosition());
+			type(field, '7');
+			assertEquals(-75, field.get());
+			// selected and removed
+			field.selectAll();
+			backspace(field);
+			assertEquals("", field.getText());
+			assertNull(field.get());
+		}
+	}
+
+	@Test
 	void overflow() throws BadLocationException {
 		NumberField<Short> shortField = NumberField.builder()
 						.type(Short.class)
@@ -805,6 +856,11 @@ public final class NumberFieldTest {
 		prefixField.set(new BigDecimal("-1234567.5"));
 		assertEquals("-kr\u00A01\u00A0234\u00A0567,50", prefixField.getText());
 		assertEquals(0, new BigDecimal("-1234567.5").compareTo(prefixField.get()));
+		// the minus sign removed, the rest of the prefix left
+		prefixField.setCaretPosition(1);
+		backspace(prefixField);
+		assertEquals("kr\u00A01\u00A0234\u00A0567,50", prefixField.getText());
+		assertEquals(0, new BigDecimal("1234567.5").compareTo(prefixField.get()));
 	}
 
 	@Test
