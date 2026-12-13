@@ -47,6 +47,8 @@ Codion Change Log
 - EntityComboBoxInput and EntitySearchInput bug fixed, the enabled state and the tool tip now reach the combo box and the search field, the buttons following, where only the panel was disabled and the tool tip, the foreign key description by default, was set on the panel. EntitySearchField.searchControl() now disabled along with the field, where a pending search kept it enabled.
 - EntityComboBoxInput and EntitySearchInput, the edit panel now optional, Builder.EditPanelStep removed, editPanel() now a builder method, EntityComponents and EditorComponents comboBoxInput() and searchInput() without an edit panel added.
 - EntityComboBoxInput.Builder.selector() added, a field before the combo box selecting the item by a value typed into it, such as a code, the focus going to the field. EntityComboBoxInput.selector() added.
+### is.codion.tools.loadtest
+- ItemRandomizer bug fixed, an item is now chosen in proportion to its weight, where the first one with a weight was chosen too often, two thirds of the time when one of two with equal weights, skewing the scenarios run by a load test.
 
 ## 0.18.97
 ### is.codion.common.utilities

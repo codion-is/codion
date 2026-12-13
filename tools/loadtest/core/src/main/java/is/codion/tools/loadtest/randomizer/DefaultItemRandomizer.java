@@ -61,12 +61,11 @@ final class DefaultItemRandomizer<T> implements ItemRandomizer<T> {
 			return Optional.empty();
 		}
 
-		int randomNumber = random.nextInt(totalWeights + 1);
+		int randomNumber = random.nextInt(totalWeights);
 		int position = 0;
 		for (RandomItem<T> item : items) {
-			int weight = item.enabled().is() ? item.weight().getOrThrow() : 0;
-			position += weight;
-			if (randomNumber <= position && weight > 0) {
+			position += item.enabled().is() ? item.weight().getOrThrow() : 0;
+			if (randomNumber < position) {
 				return Optional.of(item.item());
 			}
 		}

@@ -21,6 +21,9 @@ package is.codion.tools.loadtest.randomizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -83,5 +86,27 @@ public class DefaultItemRandomizerTest {
 			fail();
 		}
 		catch (IllegalStateException ignored) {/*ignored*/}
+	}
+
+	@Test
+	void itemsAreChosenByTheirWeight() {
+		ItemRandomizer<String> randomizer = ItemRandomizer.randomizer(Arrays.asList(
+						ItemRandomizer.RandomItem.randomItem("zero", 0),
+						ItemRandomizer.RandomItem.randomItem("one", 1),
+						ItemRandomizer.RandomItem.randomItem("disabled", 5),
+						ItemRandomizer.RandomItem.randomItem("another", 1),
+						ItemRandomizer.RandomItem.randomItem("two", 2)));
+		randomizer.enabled("disabled").set(false);
+
+		int runs = 100_000;
+		Map<String, Integer> counts = new HashMap<>();
+		for (int i = 0; i < runs; i++) {
+			counts.merge(randomizer.get().orElse("none"), 1, Integer::sum);
+		}
+
+		assertEquals(new HashSet<>(Arrays.asList("one", "another", "two")), counts.keySet());
+		assertEquals(0.25, counts.get("one") / (double) runs, 0.02);
+		assertEquals(0.25, counts.get("another") / (double) runs, 0.02);
+		assertEquals(0.5, counts.get("two") / (double) runs, 0.02);
 	}
 }
