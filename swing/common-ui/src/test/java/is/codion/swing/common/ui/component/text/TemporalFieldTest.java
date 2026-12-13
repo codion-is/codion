@@ -153,6 +153,82 @@ public final class TemporalFieldTest {
 	private static final String NEW_YORK = "America/New_York";
 
 	@Test
+	void twoDigitYear() {
+		TemporalField<LocalDate> field = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.build();
+		// a new value, of 2000 to 2099
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(2085, 6, 16), field.get());
+		// edited, the digits of the year as shown, in the century of the value being edited
+		field.set(LocalDate.of(1985, 6, 15));
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(1985, 6, 16), field.get());
+		assertEquals(LocalDate.of(1985, 6, 16), field.optional().orElse(null));
+		// other digits
+		field.setText("16-06-86");
+		assertEquals(LocalDate.of(2086, 6, 16), field.get());
+		field.set(LocalDate.of(2100, 1, 1));
+		field.setText("02-01-00");
+		assertEquals(LocalDate.of(2100, 1, 2), field.get());
+		// a day the year of the value being edited does not have
+		field.set(LocalDate.of(1900, 2, 28));
+		field.setText("29-02-00");
+		assertNotEquals(LocalDate.of(2000, 2, 29), field.get());
+		// nothing being edited
+		field.set(null);
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(2085, 6, 16), field.get());
+
+		// four digits, as typed
+		TemporalField<LocalDate> fourDigits = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yyyy")
+						.build();
+		fourDigits.set(LocalDate.of(1985, 6, 15));
+		fourDigits.setText("15-06-2085");
+		assertEquals(LocalDate.of(2085, 6, 15), fourDigits.get());
+
+		// linked, the day typed over
+		Value<LocalDateTime> linked = Value.nullable(LocalDateTime.of(1985, 6, 15, 12, 30));
+		TemporalField<LocalDateTime> linkedField = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd.MM.yy HH:mm")
+						.link(linked)
+						.build();
+		linkedField.setText("16.06.85 12:30");
+		assertEquals(LocalDateTime.of(1985, 6, 16, 12, 30), linked.get());
+
+		inZone(NEW_YORK, () -> {
+			// shown in the zone, which was not on daylight saving time on this day in 1985, and is in 2085
+			TemporalField<OffsetDateTime> offsetField = offsetDateTimeField("dd-MM-yy HH:mm");
+			offsetField.set(OffsetDateTime.parse("1985-04-10T12:00-05:00"));
+			assertEquals("10-04-85 12:00", offsetField.getText());
+			offsetField.setText("11-04-85 12:00");
+			assertEquals(OffsetDateTime.parse("1985-04-11T12:00-05:00"), offsetField.get());
+			offsetField.setText("11-04-86 12:00");
+			assertEquals(OffsetDateTime.parse("2086-04-11T12:00-04:00").toInstant(), offsetField.get().toInstant());
+			// in its own offset
+			offsetField = offsetDateTimeField("dd-MM-yy HH:mm xxx");
+			offsetField.set(OffsetDateTime.parse("1985-04-10T12:00+09:00"));
+			offsetField.setText("11-04-85 12:00 +09:00");
+			assertEquals(OffsetDateTime.parse("1985-04-11T12:00+09:00"), offsetField.get());
+
+			TemporalField<Instant> instantField = instantField("dd-MM-yy HH:mm");
+			instantField.set(Instant.parse("1985-04-10T17:00:00Z"));
+			assertEquals("10-04-85 12:00", instantField.getText());
+			instantField.setText("11-04-85 12:00");
+			assertEquals(Instant.parse("1985-04-11T17:00:00Z"), instantField.get());
+			instantField = instantField("dd-MM-yy HH:mm xxx");
+			instantField.set(Instant.parse("1985-04-10T17:00:00Z"));
+			assertEquals("10-04-85 12:00 -05:00", instantField.getText());
+			instantField.setText("11-04-85 12:00 -05:00");
+			assertEquals(Instant.parse("1985-04-11T17:00:00Z"), instantField.get());
+		});
+	}
+
+	@Test
 	void offsetDateTimeAdjustedInTheDisplayZone() {
 		inZone(NEW_YORK, () -> {
 			TemporalField<OffsetDateTime> field = TemporalField.builder()

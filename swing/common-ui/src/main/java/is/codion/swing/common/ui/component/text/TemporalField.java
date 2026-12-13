@@ -54,6 +54,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
 import java.util.Optional;
@@ -73,6 +74,8 @@ import static java.util.ResourceBundle.getBundle;
  * <p>
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
  * A value set reads back as itself, with what the pattern does not show, seconds for one, until the text is edited.
+ * A two-digit year is of 2000 to 2099, unless its digits are those of the year of the value last set, the one being
+ * edited, the year then being that one.
  * <p>
  * An {@link OffsetDateTime} is shown in the JVM's zone, unless the pattern shows an offset, see
  * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId, Class)}.
@@ -148,6 +151,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private final String textPattern;
 	// true if the pattern shows an offset
 	private final boolean offset;
+	// true if the pattern shows two digits of the year
+	private final boolean twoDigitYear;
 	private final @Nullable ImageIcon calendarIcon;
 	private final ControlMap controlMap;
 
@@ -162,6 +167,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		this.dateTimeParser = builder.dateTimeParser();
 		this.textPattern = builder.mask.textPattern;
 		this.offset = builder.mask.offset;
+		this.twoDigitYear = textPattern.contains("yy") && !textPattern.contains("yyy");
 		this.calendarIcon = builder.calendarIcon;
 		this.controlMap = builder.controlMap;
 		ObservableState valuePresent = present(value);
@@ -218,13 +224,18 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			}
 			if (dateTimeParser instanceof OffsetDateTimeParser) {
 				return (T) OffsetDateTimeParser.parse(getText(), formatter,
-								edited instanceof OffsetDateTime ? (OffsetDateTime) edited : null);
+								edited instanceof OffsetDateTime ? (OffsetDateTime) edited : null, twoDigitYear);
 			}
 			if (dateTimeParser instanceof InstantParser) {
-				return (T) InstantParser.parse(getText(), formatter, edited instanceof Instant ? (Instant) edited : null);
+				return (T) InstantParser.parse(getText(), formatter,
+								edited instanceof Instant ? (Instant) edited : null, twoDigitYear);
+			}
+			T parsed = dateTimeParser.parse(getText(), formatter);
+			if (twoDigitYear && edited != null && edited.isSupported(ChronoField.YEAR)) {
+				return inCentury(parsed, edited.get(ChronoField.YEAR));
 			}
 
-			return dateTimeParser.parse(getText(), formatter);
+			return parsed;
 		}
 		catch (DateTimeParseException e) {
 			return null;
@@ -295,6 +306,22 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		}
 
 		return (T) temporal.plus(amount, chronoUnit);
+	}
+
+	/**
+	 * @param temporal a temporal parsed from a two-digit year
+	 * @param year the year of the value being edited, as shown
+	 * @return the temporal in the given year, in case the two digits of the years are the same
+	 */
+	private static <T extends Temporal> T inCentury(T temporal, int year) {
+		if (temporal.isSupported(ChronoField.YEAR)) {
+			int parsedYear = temporal.get(ChronoField.YEAR);
+			if (parsedYear != year && (parsedYear - year) % 100 == 0) {
+				return (T) temporal.with(ChronoField.YEAR, year);
+			}
+		}
+
+		return temporal;
 	}
 
 	private static @Nullable ChronoUnit chronoUnit(char patternCharacter) {
@@ -819,26 +846,37 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		public OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter) {
-			return parse(text, formatter, null);
+			return parse(text, formatter, null, false);
 		}
 
 		/**
 		 * Text without an offset is a local date and time in the zone of the formatter, the system default if it has none,
 		 * one the zone skips refused. In the hour a zone repeats, the earlier one, unless the edited value is in such an
 		 * hour, its offset in the zone then preferred, so that the second one reads back as itself. The value is brought
-		 * to the offset of the edited value, which the text could not show.
+		 * to the offset of the edited value, which the text could not show. A two-digit year with the digits of the year
+		 * the edited value is shown with is that year.
 		 */
-		private static OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited) {
+		private static OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited,
+																				boolean twoDigitYear) {
+			ZoneId zone = formatter.getZone();
 			try {
-				return OffsetDateTime.parse(text, formatter);
+				OffsetDateTime offsetDateTime = OffsetDateTime.parse(text, formatter);
+				if (twoDigitYear && edited != null) {
+					// in the offset typed, the edited value shown in the zone of the formatter or its own offset
+					return inCentury(offsetDateTime, zone == null ? edited.getYear() : edited.atZoneSameInstant(zone).getYear());
+				}
+
+				return offsetDateTime;
 			}
 			catch (DateTimeException e) {
 				//assuming 'Unable to obtain OffsetDateTime from TemporalAccessor', the text has no offset
-				ZoneId zone = formatter.getZone();
 				if (zone == null) {
 					zone = ZoneId.systemDefault();
 				}
 				LocalDateTime localDateTime = LocalDateTime.parse(text, formatter);
+				if (twoDigitYear && edited != null) {
+					localDateTime = inCentury(localDateTime, edited.atZoneSameInstant(zone).getYear());
+				}
 				OffsetDateTime offsetDateTime = inZone(localDateTime, zone, edited);
 				if (offsetDateTime == null) {
 					throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
@@ -883,20 +921,22 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		public Instant parse(CharSequence text, DateTimeFormatter formatter) {
-			return parse(text, formatter, null);
+			return parse(text, formatter, null, false);
 		}
 
 		/**
 		 * Parsed as an OffsetDateTime, the edited value being the edited instant in the zone of the formatter,
 		 * so that in the hour a zone repeats it reads back as itself.
 		 */
-		private static Instant parse(CharSequence text, DateTimeFormatter formatter, @Nullable Instant edited) {
+		private static Instant parse(CharSequence text, DateTimeFormatter formatter, @Nullable Instant edited,
+																 boolean twoDigitYear) {
 			ZoneId zone = formatter.getZone();
 			if (zone == null) {
 				zone = ZoneId.systemDefault();
 			}
 
-			return OffsetDateTimeParser.parse(text, formatter, edited == null ? null : edited.atZone(zone).toOffsetDateTime()).toInstant();
+			return OffsetDateTimeParser.parse(text, formatter,
+							edited == null ? null : edited.atZone(zone).toOffsetDateTime(), twoDigitYear).toInstant();
 		}
 	}
 }
