@@ -27,6 +27,7 @@ import is.codion.common.utilities.user.User;
 import is.codion.tools.loadtest.Scenario.Result;
 import is.codion.tools.loadtest.randomizer.ItemRandomizer;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -213,6 +214,13 @@ public interface LoadTest<T> {
 		 * @throws IllegalArgumentException in case the load test has no such scenario
 		 */
 		ScenarioStatistics scenario(String scenarioName);
+
+		/**
+		 * Returns the time these statistics cover, from when the load test was created, or from when the earlier ones
+		 * were returned in case of {@link #since(Statistics)}, any time the load test was paused included.
+		 * @return the time these statistics cover
+		 */
+		Duration elapsed();
 
 		/**
 		 * Returns the statistics of the runs finished since the given ones were returned.

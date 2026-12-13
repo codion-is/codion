@@ -25,6 +25,7 @@ import is.codion.tools.loadtest.Scenario.Result;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -114,6 +115,23 @@ public final class DefaultStatisticsTest {
 		assertNoDurations(statistics.since(earlier).scenario(SYNC).successful());
 		assertEquals(failures.subList(22, 25), statistics.since(earlier).scenario(SYNC).failures());
 		assertNoDurations(statistics.scenario("other").failed());
+	}
+
+	@Test
+	void elapsed() throws Exception {
+		DefaultStatistics.Collector collector = new DefaultStatistics.Collector(singletonList(SYNC));
+		Thread.sleep(20);
+		Statistics earlier = collector.statistics();
+		assertTrue(earlier.elapsed().toMillis() >= 20);
+		Thread.sleep(20);
+		Statistics statistics = collector.statistics();
+		Duration elapsed = statistics.since(earlier).elapsed();
+		assertTrue(elapsed.toMillis() >= 20);
+		// The earlier ones are not affected, the two adding up
+		assertEquals(statistics.elapsed(), earlier.elapsed().plus(elapsed));
+		assertEquals(Duration.ZERO, statistics.since(statistics).elapsed());
+		// Without any runs as well
+		assertThrows(IllegalArgumentException.class, () -> earlier.since(statistics));
 	}
 
 	@Test

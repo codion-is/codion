@@ -25,6 +25,7 @@ import is.codion.tools.loadtest.Scenario.Result;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -39,10 +40,14 @@ import static java.util.stream.Collectors.toMap;
 
 final class DefaultStatistics implements Statistics {
 
-	private final Map<String, DefaultScenarioStatistics> scenarios;
+	private static final String NOT_EARLIER = "The statistics are not from an earlier time";
 
-	private DefaultStatistics(Map<String, DefaultScenarioStatistics> scenarios) {
+	private final Map<String, DefaultScenarioStatistics> scenarios;
+	private final Duration elapsed;
+
+	private DefaultStatistics(Map<String, DefaultScenarioStatistics> scenarios, Duration elapsed) {
 		this.scenarios = scenarios;
+		this.elapsed = elapsed;
 	}
 
 	@Override
@@ -56,11 +61,20 @@ final class DefaultStatistics implements Statistics {
 	}
 
 	@Override
+	public Duration elapsed() {
+		return elapsed;
+	}
+
+	@Override
 	public Statistics since(Statistics earlier) {
-		Map<String, DefaultScenarioStatistics> earlierScenarios = ((DefaultStatistics) requireNonNull(earlier)).scenarios;
+		DefaultStatistics statistics = (DefaultStatistics) requireNonNull(earlier);
+		if (statistics.elapsed.compareTo(elapsed) > 0) {
+			throw new IllegalArgumentException(NOT_EARLIER);
+		}
 
 		return new DefaultStatistics(scenarios.entrySet().stream()
-						.collect(toMap(Map.Entry::getKey, entry -> entry.getValue().since(earlierScenarios.get(entry.getKey())))));
+						.collect(toMap(Map.Entry::getKey, entry -> entry.getValue().since(statistics.scenarios.get(entry.getKey())))),
+						elapsed.minus(statistics.elapsed));
 	}
 
 	/**
@@ -69,6 +83,7 @@ final class DefaultStatistics implements Statistics {
 	static final class Collector {
 
 		private final Map<String, ScenarioCollector> scenarios;
+		private final long created = System.nanoTime();
 
 		Collector(Collection<String> scenarioNames) {
 			scenarios = new ConcurrentHashMap<>(scenarioNames.stream()
@@ -81,7 +96,8 @@ final class DefaultStatistics implements Statistics {
 
 		Statistics statistics() {
 			return new DefaultStatistics(scenarios.entrySet().stream()
-							.collect(toMap(Map.Entry::getKey, entry -> entry.getValue().statistics())));
+							.collect(toMap(Map.Entry::getKey, entry -> entry.getValue().statistics())),
+							Duration.ofNanos(System.nanoTime() - created));
 		}
 	}
 
@@ -229,7 +245,7 @@ final class DefaultStatistics implements Statistics {
 
 		private DefaultDurations since(DefaultDurations earlier) {
 			if (earlier.count > count) {
-				throw new IllegalArgumentException("The statistics are not from an earlier time");
+				throw new IllegalArgumentException(NOT_EARLIER);
 			}
 			long[] difference = new long[buckets.length];
 			int lowest = -1;

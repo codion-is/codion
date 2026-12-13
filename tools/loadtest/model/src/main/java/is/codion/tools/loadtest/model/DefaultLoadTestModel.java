@@ -267,7 +267,6 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		private static final double PERCENTILE = 95;
 
 		private Statistics intervalStatistics = loadTest.statistics();
-		private long intervalStarted = currentTimeMillis();
 
 		@Override
 		public void run() {
@@ -277,7 +276,6 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 		private synchronized void startInterval() {
 			intervalStatistics = loadTest.statistics();
-			intervalStarted = currentTimeMillis();
 		}
 
 		private void updateChartData() {
@@ -294,15 +292,14 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		}
 
 		private synchronized void updateScenarioChartData() {
-			long time = currentTimeMillis();
-			double elapsedSeconds = (time - intervalStarted) / THOUSAND;
+			Statistics current = loadTest.statistics();
+			Statistics statistics = current.since(intervalStatistics);
+			double elapsedSeconds = statistics.elapsed().toMillis() / THOUSAND;
 			if (elapsedSeconds < SCENARIO_UPDATE_INTERVAL) {
 				return;
 			}
-			Statistics current = loadTest.statistics();
-			Statistics statistics = current.since(intervalStatistics);
 			intervalStatistics = current;
-			intervalStarted = time;
+			long time = currentTimeMillis();
 			for (XYSeries series : usageSeries) {
 				series.add(time, statistics.scenario((String) series.getKey()).successful().count() / elapsedSeconds);
 			}
