@@ -74,6 +74,7 @@ import static java.util.ResourceBundle.getBundle;
  * <p>
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
  * A value set reads back as itself, with what the pattern does not show, seconds for one, until the text is edited.
+ * A date or time which does not exist, a day beyond the end of its month or 24:00, is no value.
  * A two-digit year is of 2000 to 2099, unless its digits are those of the year of the value last set, the one being
  * edited, the year then being that one.
  * <p>
@@ -232,12 +233,12 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			}
 			T parsed = dateTimeParser.parse(getText(), formatter);
 			if (twoDigitYear && edited != null && edited.isSupported(ChronoField.YEAR)) {
-				return inCentury(parsed, edited.get(ChronoField.YEAR));
+				parsed = inCentury(parsed, edited.get(ChronoField.YEAR));
 			}
 
-			return parsed;
+			return shown(parsed, getText(), formatter);
 		}
-		catch (DateTimeParseException e) {
+		catch (DateTimeException e) {
 			return null;
 		}
 	}
@@ -319,6 +320,22 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			if (parsedYear != year && (parsedYear - year) % 100 == 0) {
 				return (T) temporal.with(ChronoField.YEAR, year);
 			}
+		}
+
+		return temporal;
+	}
+
+	/**
+	 * A formatter takes a day beyond the end of a month as its last day, and 24:00 as the end of the day.
+	 * @param temporal the temporal parsed from the text
+	 * @param text the text
+	 * @param formatter the formatter
+	 * @return the temporal
+	 * @throws DateTimeParseException in case the text is not the one the temporal is shown as
+	 */
+	private static <T extends Temporal> T shown(T temporal, CharSequence text, DateTimeFormatter formatter) {
+		if (!formatter.format(temporal).contentEquals(text)) {
+			throw new DateTimeParseException("Does not exist", text, 0);
 		}
 
 		return temporal;
@@ -859,30 +876,41 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		private static OffsetDateTime parse(CharSequence text, DateTimeFormatter formatter, @Nullable OffsetDateTime edited,
 																				boolean twoDigitYear) {
 			ZoneId zone = formatter.getZone();
-			try {
-				OffsetDateTime offsetDateTime = OffsetDateTime.parse(text, formatter);
+			OffsetDateTime typed = withOffset(text, formatter);
+			if (typed != null) {
 				if (twoDigitYear && edited != null) {
-					// in the offset typed, the edited value shown in the zone of the formatter or its own offset
-					return inCentury(offsetDateTime, zone == null ? edited.getYear() : edited.atZoneSameInstant(zone).getYear());
+					// the edited value shown in the zone of the formatter or its own offset
+					typed = inCentury(typed, zone == null ? edited.getYear() : edited.atZoneSameInstant(zone).getYear());
 				}
+				// in the offset typed, not the one of the zone
+				return shown(typed, text, formatter.withZone(null));
+			}
+			if (zone == null) {
+				zone = ZoneId.systemDefault();
+			}
+			LocalDateTime localDateTime = LocalDateTime.parse(text, formatter);
+			if (twoDigitYear && edited != null) {
+				localDateTime = inCentury(localDateTime, edited.atZoneSameInstant(zone).getYear());
+			}
+			shown(localDateTime, text, formatter.withZone(null));
+			OffsetDateTime offsetDateTime = inZone(localDateTime, zone, edited);
+			if (offsetDateTime == null) {
+				throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
+			}
 
-				return offsetDateTime;
+			return offsetDateTime;
+		}
+
+		/**
+		 * @return the text parsed with the offset it shows, null in case it shows none
+		 */
+		private static @Nullable OffsetDateTime withOffset(CharSequence text, DateTimeFormatter formatter) {
+			try {
+				return OffsetDateTime.parse(text, formatter);
 			}
 			catch (DateTimeException e) {
 				//assuming 'Unable to obtain OffsetDateTime from TemporalAccessor', the text has no offset
-				if (zone == null) {
-					zone = ZoneId.systemDefault();
-				}
-				LocalDateTime localDateTime = LocalDateTime.parse(text, formatter);
-				if (twoDigitYear && edited != null) {
-					localDateTime = inCentury(localDateTime, edited.atZoneSameInstant(zone).getYear());
-				}
-				OffsetDateTime offsetDateTime = inZone(localDateTime, zone, edited);
-				if (offsetDateTime == null) {
-					throw new DateTimeParseException("Skipped in " + zone + ": " + localDateTime, text, 0);
-				}
-
-				return offsetDateTime;
+				return null;
 			}
 		}
 

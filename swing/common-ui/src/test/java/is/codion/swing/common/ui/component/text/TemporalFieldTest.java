@@ -150,6 +150,82 @@ public final class TemporalFieldTest {
 		}
 	}
 
+	@Test
+	void dateOrTimeWhichDoesNotExist() {
+		TemporalField<LocalDate> dateField = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yyyy")
+						.build();
+		dateField.setText("28-02-2026");
+		assertEquals(LocalDate.of(2026, 2, 28), dateField.get());
+		// a day beyond the end of the month
+		dateField.setText("31-02-2026");
+		assertNull(dateField.get());
+		assertFalse(dateField.optional().isPresent());
+		dateField.setText("29-02-2025");
+		assertNull(dateField.get());
+		dateField.setText("29-02-2024");
+		assertEquals(LocalDate.of(2024, 2, 29), dateField.get());
+		dateField.setText("31-04-2026");
+		assertNull(dateField.get());
+		dateField.setText("30-04-2026");
+		assertEquals(LocalDate.of(2026, 4, 30), dateField.get());
+
+		// the end of the day
+		TemporalField<LocalTime> timeField = TemporalField.builder()
+						.type(LocalTime.class)
+						.dateTimePattern("HH:mm")
+						.build();
+		timeField.setText("24:00");
+		assertNull(timeField.get());
+		timeField.setText("00:00");
+		assertEquals(LocalTime.MIDNIGHT, timeField.get());
+		TemporalField<LocalDateTime> dateTimeField = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.build();
+		dateTimeField.setText("31-12-2026 24:00");
+		assertNull(dateTimeField.get());
+		dateTimeField.setText("31-12-2026 23:59");
+		assertEquals(LocalDateTime.of(2026, 12, 31, 23, 59), dateTimeField.get());
+
+		// a day the year of the value being edited does not have
+		TemporalField<LocalDate> twoDigitField = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.build();
+		twoDigitField.set(LocalDate.of(1900, 2, 28));
+		twoDigitField.setText("29-02-00");
+		assertNull(twoDigitField.get());
+
+		inZone(NEW_YORK, () -> {
+			TemporalField<OffsetDateTime> offsetField = offsetDateTimeField();
+			offsetField.setText("31-02-2026 12:00");
+			assertNull(offsetField.get());
+			offsetField.setText("28-02-2026 24:00");
+			assertNull(offsetField.get());
+			offsetField.setText("28-02-2026 12:00");
+			assertEquals(OffsetDateTime.parse("2026-02-28T12:00-05:00"), offsetField.get());
+			offsetField = offsetDateTimeField("dd-MM-yyyy HH:mm xxx");
+			offsetField.setText("31-02-2026 12:00 +09:00");
+			assertNull(offsetField.get());
+			offsetField.setText("28-02-2026 12:00 +09:00");
+			assertEquals(OffsetDateTime.parse("2026-02-28T12:00+09:00"), offsetField.get());
+
+			TemporalField<Instant> instantField = instantField("dd-MM-yyyy HH:mm");
+			instantField.setText("31-02-2026 12:00");
+			assertNull(instantField.get());
+			instantField.setText("28-02-2026 12:00");
+			assertEquals(Instant.parse("2026-02-28T17:00:00Z"), instantField.get());
+			// an offset typed, other than the one the zone has
+			instantField = instantField("dd-MM-yyyy HH:mm xxx");
+			instantField.setText("31-02-2026 12:00 +09:00");
+			assertNull(instantField.get());
+			instantField.setText("28-02-2026 12:00 +09:00");
+			assertEquals(Instant.parse("2026-02-28T03:00:00Z"), instantField.get());
+		});
+	}
+
 	private static final String NEW_YORK = "America/New_York";
 
 	@Test
