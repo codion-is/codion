@@ -51,7 +51,8 @@ public interface Scenario<T> {
 	boolean pause(Exception exception);
 
 	/**
-	 * Runs this scenario with the given application
+	 * Runs this scenario with the given application, an exception thrown
+	 * by the performer, or before or after the run, failing the run.
 	 * @param application the application to use
 	 * @return the run result
 	 */
@@ -186,7 +187,8 @@ public interface Scenario<T> {
 		boolean successful();
 
 		/**
-		 * @return the exception in case the run was unsuccessful, otherwise an empty optional
+		 * @return the exception in case the run was unsuccessful, an {@link Error} as the cause
+		 * of an {@link java.util.concurrent.ExecutionException}, otherwise an empty optional
 		 */
 		Optional<Exception> exception();
 

@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -363,16 +364,13 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 
 		@Override
 		public void run() {
-			if (stopped.get()) {
-				cleanupOnStop();
-				return;
-			}
-			if (!paused.is()) {
-				if (application == null && !stopped.get()) {
-					application = initializeApplication();
+			if (!stopped.get() && !paused.is()) {
+				try {
+					runApplication();
 				}
-				else if (!stopped.get()) {
-					randomizer.get().ifPresent(scenario -> runScenario(application, scenario));
+				catch (Throwable e) {
+					// Thrown by a result consumer for example, the application must keep running
+					LOG.error("Exception outside of a scenario, application: {}", application, e);
 				}
 			}
 			if (stopped.get()) {
@@ -380,6 +378,15 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 				return;
 			}
 			scheduledExecutor.schedule(this, thinkTime(), TimeUnit.MILLISECONDS);
+		}
+
+		private void runApplication() {
+			if (application == null) {
+				application = initializeApplication();
+			}
+			else {
+				randomizer.get().ifPresent(scenario -> runScenario(application, scenario));
+			}
 		}
 
 		private void cleanupOnStop() {
@@ -403,6 +410,11 @@ final class DefaultLoadTest<T> implements LoadTest<T> {
 			}
 			catch (Exception e) {
 				addResult(Result.failure("Initialization", startTimeMillis, e), PAUSE_ON_INIT_EXCEPTION);
+				return null;
+			}
+			catch (Error e) {
+				LOG.error("Error creating an application", e);
+				addResult(Result.failure("Initialization", startTimeMillis, new ExecutionException(e)), PAUSE_ON_INIT_EXCEPTION);
 				return null;
 			}
 		}

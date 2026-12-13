@@ -19,6 +19,7 @@
 package is.codion.tools.loadtest;
 
 import is.codion.common.utilities.user.User;
+import is.codion.tools.loadtest.LoadTest.ApplicationRunner;
 import is.codion.tools.loadtest.Scenario.Performer;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -115,6 +118,43 @@ public final class DefaultLoadTestTest {
 						.user(User.user("test"))
 						.build();
 		assertThrows(IllegalArgumentException.class, () -> model.applications().loginDelayFactor().set(-1));
+	}
+
+	@Test
+	void applicationKeepsRunning() throws Exception {
+		AtomicInteger created = new AtomicInteger();
+		AtomicInteger runs = new AtomicInteger();
+		CountDownLatch latch = new CountDownLatch(10);
+		LoadTest<Object> model = LoadTest.builder()
+						.createApplication(user -> {
+							if (created.incrementAndGet() == 1) {
+								throw new AssertionError("create");
+							}
+							return new Object();
+						})
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.minimumThinkTime(1)
+						.maximumThinkTime(1)
+						.applicationBatchSize(1)
+						.scenarios(asList(Scenario.scenario(application -> {
+							latch.countDown();
+							if (runs.incrementAndGet() % 2 == 0) {
+								throw new AssertionError("perform");
+							}
+						})))
+						.build();
+		model.result().addConsumer(result -> {
+			throw new IllegalStateException("consumer");
+		});
+		model.applications().addBatch();
+		assertTrue(latch.await(10, TimeUnit.SECONDS));
+		assertEquals(2, created.get());
+		ApplicationRunner runner = model.applications().runners().iterator().next();
+		assertEquals("Initialization", runner.results().get(0).scenario());
+		assertFalse(runner.results().get(0).successful());
+		assertTrue(runner.results().get(1).successful());
+		model.shutdown();
 	}
 
 	@Test

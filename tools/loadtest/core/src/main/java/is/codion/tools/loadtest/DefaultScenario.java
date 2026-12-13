@@ -18,7 +18,11 @@
  */
 package is.codion.tools.loadtest;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -26,6 +30,8 @@ import java.util.function.Predicate;
 import static java.util.Objects.requireNonNull;
 
 final class DefaultScenario<T> implements Scenario<T> {
+
+	private static final Logger LOG = LoggerFactory.getLogger(DefaultScenario.class);
 
 	private static final Consumer<?> EMPTY_CONSUMER = (Consumer<Object>) object -> {};
 	private static final Predicate<Exception> PAUSE_ON_ALL_EXCPTIONS = exception -> true;
@@ -59,19 +65,18 @@ final class DefaultScenario<T> implements Scenario<T> {
 	@Override
 	public Result run(T application) {
 		requireNonNull(application, "application may not be null");
-		beforeRun.accept(application);
 		long startTimeMillis = System.currentTimeMillis();
 		try {
-			long startTime = System.nanoTime();
-			performer.perform(application);
+			beforeRun.accept(application);
 
-			return Result.success(name, startTimeMillis, TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startTime));
+			return Result.success(name, startTimeMillis, perform(application));
 		}
 		catch (Exception e) {
 			return Result.failure(name, startTimeMillis, e);
 		}
-		finally {
-			afterRun.accept(application);
+		catch (Error e) {
+			LOG.error("Error in scenario: {}", name, e);
+			return Result.failure(name, startTimeMillis, new ExecutionException(e));
 		}
 	}
 
@@ -83,6 +88,16 @@ final class DefaultScenario<T> implements Scenario<T> {
 	@Override
 	public String toString() {
 		return name;
+	}
+
+	private long perform(T application) throws Exception {
+		// An exception from afterRun is suppressed by one from the performer
+		try (AutoCloseable after = () -> afterRun.accept(application)) {
+			long startTime = System.nanoTime();
+			performer.perform(application);
+
+			return TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startTime);
+		}
 	}
 
 	static final class DefaultPerformerStep implements Builder.PerformerStep {
