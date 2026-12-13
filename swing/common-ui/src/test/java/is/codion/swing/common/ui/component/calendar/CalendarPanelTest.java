@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -182,6 +183,28 @@ public final class CalendarPanelTest {
 			assertEquals(1, doubleClicked.size());
 			assertEquals(20, doubleClicked.get(0));
 		});
+	}
+
+	@Test
+	void localDateTimeInAnHourTheZoneSkips() {
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+			// the day daylight saving time begins, 02:00 to 03:00 skipped
+			LocalDateTime skipped = LocalDateTime.of(2026, 3, 8, 2, 30);
+			CalendarPanel panel = CalendarPanel.builder()
+							.value(skipped)
+							.build();
+			assertEquals(skipped, panel.dateTime().get());
+			assertEquals(skipped.toLocalDate(), panel.date().get());
+			panel.dateTime().set(skipped.plusMinutes(1));
+			assertEquals(skipped.plusMinutes(1), panel.dateTime().get());
+			// the zoned one being in the zone
+			assertEquals(ZonedDateTime.of(skipped.plusMinutes(1), ZoneId.systemDefault()), panel.zonedDateTime().get());
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
 	}
 
 	@Test

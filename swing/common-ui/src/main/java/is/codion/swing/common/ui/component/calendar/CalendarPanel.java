@@ -257,7 +257,7 @@ public final class CalendarPanel extends JPanel {
 						.appendZoneId()
 						.toFormatter() : DateTimeFormatter.ofPattern("HH:mm");
 		this.enabledState = builder.enabled;
-		ZonedDateTime initialValue = builder.value == null ? ZonedDateTime.now() : builder.value;
+		LocalDateTime initialValue = builder.value == null ? LocalDateTime.now(builder.zone) : builder.value;
 		yearValue = Value.builder()
 						.nonNull(initialValue.getYear())
 						.listener(updateDateTime)
@@ -281,7 +281,7 @@ public final class CalendarPanel extends JPanel {
 						.listener(updateDateTime)
 						.build();
 		zoneIdValue = Value.builder()
-						.nonNull(initialValue.getZone())
+						.nonNull(builder.zone)
 						.listener(this::updateDateTime)
 						.build();
 		date = new DefaultCalendarDate();
@@ -619,7 +619,9 @@ public final class CalendarPanel extends JPanel {
 		private Locale locale = Locale.getDefault();
 		private DayOfWeek firstDayOfWeek = WeekFields.of(locale).getFirstDayOfWeek();
 		private int minimalDaysInFirstWeek = WeekFields.of(locale).getMinimalDaysInFirstWeek();
-		private @Nullable ZonedDateTime value;
+		// apart, a local date and time in an hour the zone skips not being moved
+		private @Nullable LocalDateTime value;
+		private ZoneId zone = ZoneId.systemDefault();
 		private boolean includeTime = false;
 		private boolean includeTimeZone = false;
 		private boolean includeTodayButton = false;
@@ -652,19 +654,22 @@ public final class CalendarPanel extends JPanel {
 
 		@Override
 		public Builder value(@Nullable LocalDate value) {
-			this.value = value == null ? null : ZonedDateTime.of(value.atStartOfDay(), ZoneId.systemDefault());
+			this.value = value == null ? null : value.atStartOfDay();
+			this.zone = ZoneId.systemDefault();
 			return includeTime(false).includeTimeZone(false);
 		}
 
 		@Override
 		public Builder value(@Nullable LocalDateTime value) {
-			this.value = value == null ? null : ZonedDateTime.of(value, ZoneId.systemDefault());
+			this.value = value;
+			this.zone = ZoneId.systemDefault();
 			return includeTime(true).includeTimeZone(false);
 		}
 
 		@Override
 		public Builder value(@Nullable ZonedDateTime value) {
-			this.value = value;
+			this.value = value == null ? null : value.toLocalDateTime();
+			this.zone = value == null ? ZoneId.systemDefault() : value.getZone();
 			return includeTime(true).includeTimeZone(true);
 		}
 
