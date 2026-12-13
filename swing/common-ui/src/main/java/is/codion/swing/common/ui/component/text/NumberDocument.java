@@ -470,6 +470,23 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
+		 * The format adds the grouping separators, so the text is parsed without them, a deletion leaving one last
+		 * included. A string of more than one character, pasted or set, must have them where the format puts them.
+		 * @throws IllegalArgumentException in case the string inserted has a grouping separator out of place
+		 */
+		@Override
+		protected String edited(String text, int offset, int length, String string) {
+			if (!grouping()) {
+				return super.edited(text, offset, length, string);
+			}
+			if (string.length() > 1) {
+				validateGrouping(string);
+			}
+
+			return withoutGrouping(text.substring(0, offset)) + withoutGrouping(string) + withoutGrouping(text.substring(offset + length));
+		}
+
+		/**
 		 * A single character edit, typing, is checked against the range widened to include zero, since
 		 * a value typed one digit at a time passes through it, and rejected silently, while a longer edit,
 		 * such as a paste, is checked against the range itself, throwing in case of a value outside it.
@@ -510,13 +527,94 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		protected void apply(FilterBypass filterBypass, int offset, int length, String string,
 												 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
 			Document document = filterBypass.getDocument();
-			String edited = new StringBuilder(document.getText(0, document.getLength()))
-							.replace(offset, offset + length, string).toString();
+			String text = document.getText(0, document.getLength());
+			// as parsed
+			String edited = edited(text, offset, length, string);
+			int position = edited.length() - (grouping() ? withoutGrouping(text.substring(offset + length)).length() : text.length() - offset - length);
 			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
 			value.set(parseResult.value());
 			if (textComponent != null) {
-				textComponent.getCaret().setDot(caretPosition(edited, offset + string.length(), parseResult.text()));
+				textComponent.getCaret().setDot(caretPosition(edited, position, parseResult.text()));
 			}
+		}
+
+		private boolean grouping() {
+			return parser.format instanceof DecimalFormat && parser.format.isGroupingUsed();
+		}
+
+		/**
+		 * @return the string without the grouping separators of its number, a prefix and suffix of the format,
+		 * which may contain the same character, left as they are
+		 */
+		private String withoutGrouping(String string) {
+			char groupingSeparator = ((DecimalFormat) parser.format).getDecimalFormatSymbols().getGroupingSeparator();
+			if (string.indexOf(groupingSeparator) < 0) {
+				return string;
+			}
+			int numberStart = numberStart(string);
+			int numberEnd = numberEnd(string, numberStart);
+			StringBuilder builder = new StringBuilder(string.length());
+			for (int i = 0; i < string.length(); i++) {
+				if (i < numberStart || i >= numberEnd || string.charAt(i) != groupingSeparator) {
+					builder.append(string.charAt(i));
+				}
+			}
+
+			return builder.toString();
+		}
+
+		/**
+		 * @param string the string
+		 * @throws IllegalArgumentException in case the number of the string has a grouping separator where the format
+		 * puts none: not between a digit and a group of digits, or after the decimal separator
+		 */
+		private void validateGrouping(String string) {
+			DecimalFormat format = (DecimalFormat) parser.format;
+			char groupingSeparator = format.getDecimalFormatSymbols().getGroupingSeparator();
+			int numberStart = numberStart(string);
+			int numberEnd = numberEnd(string, numberStart);
+			int decimalSeparatorIndex = string.indexOf(format.getDecimalFormatSymbols().getDecimalSeparator(), numberStart);
+			for (int index = string.indexOf(groupingSeparator, numberStart); index >= 0 && index < numberEnd;
+					 index = string.indexOf(groupingSeparator, index + 1)) {
+				int digits = 0;
+				while (index + digits + 1 < numberEnd && Character.isDigit(string.charAt(index + digits + 1))) {
+					digits++;
+				}
+				if (index == numberStart || !Character.isDigit(string.charAt(index - 1)) || digits != format.getGroupingSize()
+								|| (decimalSeparatorIndex >= 0 && index > decimalSeparatorIndex)) {
+					throw new IllegalArgumentException(MESSAGES.getString("grouping_separator_misplaced") + ": " + string);
+				}
+			}
+		}
+
+		/**
+		 * @return the index following the prefix of the format the string starts with, if any
+		 */
+		private int numberStart(String string) {
+			DecimalFormat format = (DecimalFormat) parser.format;
+			int start = 0;
+			for (String prefix : new String[] {format.getPositivePrefix(), format.getNegativePrefix()}) {
+				if (prefix.length() > start && string.startsWith(prefix)) {
+					start = prefix.length();
+				}
+			}
+
+			return start;
+		}
+
+		/**
+		 * @return the index of the suffix of the format the string ends with, if any, otherwise its length
+		 */
+		private int numberEnd(String string, int numberStart) {
+			DecimalFormat format = (DecimalFormat) parser.format;
+			int end = string.length();
+			for (String suffix : new String[] {format.getPositiveSuffix(), format.getNegativeSuffix()}) {
+				if (string.length() - suffix.length() >= numberStart && string.length() - suffix.length() < end && string.endsWith(suffix)) {
+					end = string.length() - suffix.length();
+				}
+			}
+
+			return end;
 		}
 
 		/**

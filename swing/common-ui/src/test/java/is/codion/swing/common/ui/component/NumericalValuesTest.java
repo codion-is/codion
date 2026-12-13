@@ -210,16 +210,19 @@ public class NumericalValuesTest {
 
 		componentValue.component().setText("15.5");
 		assertEquals(Double.valueOf(15.5), componentValue.get());
-		componentValue.component().setText("15,6");
-		assertEquals(Double.valueOf(156), componentValue.get());
+		// a grouping separator out of place
+		NumberField<Double> groupingField = componentValue.component();
+		assertThrows(IllegalArgumentException.class, () -> groupingField.setText("15,6"));
+		assertEquals(Double.valueOf(15.5), componentValue.get());
 
 		componentValue = Components.doubleField()
 						.decimalSeparator(',')
 						.groupingSeparator('.')
 						.buildValue();
 
-		componentValue.component().setText("15.7");
-		assertEquals(Double.valueOf(157), componentValue.get());
+		NumberField<Double> commaField = componentValue.component();
+		assertThrows(IllegalArgumentException.class, () -> commaField.setText("15.7"));
+		assertNull(componentValue.get());
 		componentValue.component().setText("15,7");
 		assertEquals(Double.valueOf(15.7), componentValue.get());
 	}

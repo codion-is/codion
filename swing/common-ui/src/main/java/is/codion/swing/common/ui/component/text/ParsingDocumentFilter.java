@@ -70,9 +70,8 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 														@Nullable AttributeSet attributeSet) throws BadLocationException {
 		String transformedString = string == null ? "" : transform(string);
 		Document document = filterBypass.getDocument();
-		StringBuilder builder = new StringBuilder(document.getText(0, document.getLength()));
-		builder.replace(offset, offset + length, transformedString);
-		Parser.ParseResult<T> parseResult = parser.parse(builder.toString());
+		Parser.ParseResult<T> parseResult = parser.parse(edited(document.getText(0, document.getLength()),
+						offset, length, transformedString));
 		if (validate(parseResult, singleCharacter(transformedString))) {
 			apply(new ReplacementBypass(filterBypass), offset, length, transformedString, parseResult, attributeSet);
 		}
@@ -87,6 +86,19 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 	 */
 	protected String transform(String string) {
 		return string;
+	}
+
+	/**
+	 * Returns the text as edited, the one parsed, the given range replaced with the given string by default.
+	 * @param text the current text
+	 * @param offset the offset of the edit
+	 * @param length the length of the text being replaced
+	 * @param string the transformed string being inserted, empty in case of a removal
+	 * @return the text as edited
+	 * @throws IllegalArgumentException in case the string can not be inserted
+	 */
+	protected String edited(String text, int offset, int length, String string) {
+		return new StringBuilder(text).replace(offset, offset + length, string).toString();
 	}
 
 	final void addValidator(Validator<T> validator) {

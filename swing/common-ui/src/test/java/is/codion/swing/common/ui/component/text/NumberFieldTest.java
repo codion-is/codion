@@ -87,9 +87,10 @@ public final class NumberFieldTest {
 		decimalFormat.setGroupingUsed(true);
 		zeroToMax.setText("100.000.000");
 		assertEquals(100000000, (int) zeroToMax.get());
-		zeroToMax.setText("10.00.000");
-		assertEquals("1.000.000", zeroToMax.getText());
-		assertEquals(1000000, (int) zeroToMax.get());
+		// a grouping separator out of place
+		assertThrows(IllegalArgumentException.class, () -> zeroToMax.setText("10.00.000"));
+		assertEquals("100.000.000", zeroToMax.getText());
+		assertEquals(100000000, (int) zeroToMax.get());
 		zeroToMax.set(123456789);
 		assertEquals("123.456.789", zeroToMax.getText());
 		zeroToMax.setText("987654321");
@@ -453,9 +454,11 @@ public final class NumberFieldTest {
 		assertEquals(4, doubleField.getCaretPosition());
 		doubleField.setText("22,3");
 		assertEquals(Double.valueOf(22.3), doubleField.get());
-		doubleField.setText("22.3");//note this is a thousand separator
-		assertEquals(Double.valueOf(223), doubleField.get());
-		assertEquals("223", doubleField.getText());
+		// a grouping separator, out of place
+		NumberField<Double> groupingField = doubleField;
+		assertThrows(IllegalArgumentException.class, () -> groupingField.setText("22.3"));
+		assertEquals(Double.valueOf(22.3), doubleField.get());
+		assertEquals("22,3", doubleField.getText());
 		doubleField.setText("22.123.123,123");
 		assertEquals("22.123.123,123", doubleField.getText());
 		assertEquals(Double.valueOf(22123123.123), doubleField.get());
@@ -531,7 +534,13 @@ public final class NumberFieldTest {
 		assertEquals("123", doubleField.getText());
 		assertEquals(3, doubleField.getCaretPosition());
 
+		// a grouping separator in front, out of place
 		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(".456.789"), null);
+
+		assertThrows(IllegalArgumentException.class, doubleField::paste);
+		assertEquals("123", doubleField.getText());
+
+		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection("456.789"), null);
 
 		doubleField.paste();
 		assertEquals("123.456.789", doubleField.getText());
@@ -647,6 +656,155 @@ public final class NumberFieldTest {
 		assertEquals(0, integerField.getCaretPosition());
 		type(integerField, '5');
 		assertEquals("50", integerField.getText());
+	}
+
+	@Test
+	void groupingSeparators() throws BadLocationException {
+		NumberField<BigDecimal> field = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('.')
+						.groupingSeparator(',')
+						.grouping(true)
+						.build();
+		NumberDocument<BigDecimal> document = field.document();
+		// a deletion leaving a grouping separator last
+		field.setText("1234567");
+		assertEquals("1,234,567", field.getText());
+		field.select(6, 9);
+		delete(field);
+		assertEquals("1,234", field.getText());
+		field.setText("1234567");
+		field.select(6, 9);
+		backspace(field);
+		assertEquals("1,234", field.getText());
+		// or last before the decimal separator
+		field.setText("1234");
+		field.select(2, 5);
+		type(field, '.');
+		assertEquals("1.", field.getText());
+		// the decimal separator removed and typed again
+		field.setText("1234.5678");
+		field.setCaretPosition(6);
+		backspace(field);
+		assertEquals("12,345,678", field.getText());
+		type(field, '.');
+		assertEquals("1,234.5678", field.getText());
+		assertEquals(6, field.getCaretPosition());
+
+		// inserted with the grouping separators where the format puts them
+		field.setText("");
+		document.insertString(0, "1,234.56", null);
+		assertEquals("1,234.56", field.getText());
+		field.setText("-1,234,567");
+		assertEquals(new BigDecimal("-1234567"), field.get());
+		field.setText("1234.56");
+		assertEquals("1,234.56", field.getText());
+		field.setText("123");
+		document.insertString(3, "456,789", null);
+		assertEquals("123,456,789", field.getText());
+		// and out of place
+		field.setText("");
+		for (String misplaced : new String[] {"1,5", "1234,56", ",456", "1,2345", "12,,345", "1.234,567", "-,123"}) {
+			assertThrows(IllegalArgumentException.class, () -> document.insertString(0, misplaced, null), misplaced);
+			assertEquals("", field.getText());
+		}
+		field.setText("123");
+		assertThrows(IllegalArgumentException.class, () -> document.insertString(3, ",456", null));
+		assertEquals("123", field.getText());
+
+		// the same number where the separators are the other way around
+		NumberField<BigDecimal> commaField = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator(',')
+						.groupingSeparator('.')
+						.grouping(true)
+						.build();
+		assertThrows(IllegalArgumentException.class, () -> commaField.document().insertString(0, "1234.56", null));
+		assertThrows(IllegalArgumentException.class, () -> commaField.document().insertString(0, "1.5", null));
+		assertEquals("", commaField.getText());
+
+		// a single one typed, not converted, changes nothing
+		NumberField<BigDecimal> notConverted = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('.')
+						.groupingSeparator(',')
+						.grouping(true)
+						.convertGroupingToDecimalSeparator(false)
+						.build();
+		notConverted.setText("1234.5");
+		for (int position = 0; position <= 7; position++) {
+			notConverted.setCaretPosition(position);
+			type(notConverted, ',');
+			assertEquals("1,234.5", notConverted.getText());
+		}
+
+		// without grouping, refused
+		NumberField<BigDecimal> notGrouping = NumberField.builder()
+						.type(BigDecimal.class)
+						.decimalSeparator('.')
+						.groupingSeparator(',')
+						.grouping(false)
+						.build();
+		notGrouping.document().insertString(0, "1,234", null);
+		assertEquals("", notGrouping.getText());
+		notGrouping.document().insertString(0, "1,5", null);
+		assertEquals("", notGrouping.getText());
+	}
+
+	@Test
+	void groupingSeparatorInPrefixOrSuffix() throws BadLocationException {
+		// the grouping separator of the Icelandic currency format, in its suffix as well
+		DecimalFormatSymbols periodSymbols = DecimalFormatSymbols.getInstance(Locale.US);
+		periodSymbols.setGroupingSeparator('.');
+		periodSymbols.setDecimalSeparator(',');
+		NumberField<BigDecimal> suffixField = NumberField.builder()
+						.type(BigDecimal.class)
+						.format(new DecimalFormat("#,##0.##\u00A0'kr.'", periodSymbols))
+						.build();
+		suffixField.set(new BigDecimal("1234.5"));
+		assertEquals("1.234,5\u00A0kr.", suffixField.getText());
+		assertEquals(new BigDecimal("1234.5"), suffixField.get());
+		suffixField.setCaretPosition(1);
+		type(suffixField, '7');
+		assertEquals("17.234,5\u00A0kr.", suffixField.getText());
+		assertEquals(new BigDecimal("17234.5"), suffixField.get());
+		backspace(suffixField);
+		assertEquals("1.234,5\u00A0kr.", suffixField.getText());
+		assertThrows(IllegalArgumentException.class, () -> suffixField.setText("12.34,5\u00A0kr."));
+		assertEquals("1.234,5\u00A0kr.", suffixField.getText());
+
+		// a no-break space, grouping and before the percent sign, as in the Nordic languages
+		DecimalFormatSymbols spaceSymbols = DecimalFormatSymbols.getInstance(Locale.US);
+		spaceSymbols.setGroupingSeparator('\u00A0');
+		spaceSymbols.setDecimalSeparator(',');
+		NumberField<BigDecimal> percentField = NumberField.builder()
+						.type(BigDecimal.class)
+						.format(new DecimalFormat("#,##0\u00A0%", spaceSymbols))
+						.build();
+		percentField.set(new BigDecimal("0.5"));
+		assertEquals("50\u00A0%", percentField.getText());
+		assertEquals(0, new BigDecimal("0.5").compareTo(percentField.get()));
+		percentField.set(new BigDecimal("12.5"));
+		assertEquals("1\u00A0250\u00A0%", percentField.getText());
+		percentField.setCaretPosition(1);
+		type(percentField, '7');
+		assertEquals("17\u00A0250\u00A0%", percentField.getText());
+		assertEquals(0, new BigDecimal("172.5").compareTo(percentField.get()));
+
+		// and after the currency, in front
+		NumberField<BigDecimal> prefixField = NumberField.builder()
+						.type(BigDecimal.class)
+						.format(new DecimalFormat("'kr'\u00A0#,##0.00;-'kr'\u00A0#,##0.00", spaceSymbols))
+						.build();
+		prefixField.set(new BigDecimal("1234.5"));
+		assertEquals("kr\u00A01\u00A0234,50", prefixField.getText());
+		assertEquals(0, new BigDecimal("1234.5").compareTo(prefixField.get()));
+		prefixField.setCaretPosition(3);
+		delete(prefixField);
+		assertEquals("kr\u00A0234,50", prefixField.getText());
+		prefixField.set(new BigDecimal("-1234567.5"));
+		assertEquals("-kr\u00A01\u00A0234\u00A0567,50", prefixField.getText());
+		assertEquals(0, new BigDecimal("-1234567.5").compareTo(prefixField.get()));
 	}
 
 	@Test
