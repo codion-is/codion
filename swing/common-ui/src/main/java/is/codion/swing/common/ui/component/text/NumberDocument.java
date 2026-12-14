@@ -221,10 +221,11 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					if (!formattedNumber.contains(decimalSeparator) && kept.endsWith(decimalSeparator)) {
 						formattedNumber += decimalSeparator;
 					}
-					if (decimalSeparatorIndex >= 0 && kept.substring(decimalSeparatorIndex).endsWith("0")) {
+					if (decimalSeparatorIndex >= 0 && zero(kept.charAt(kept.length() - 1))) {
 						formattedNumber += (formattedNumber.contains(decimalSeparator) ? "" : decimalSeparator) +
 										trailingDecimalZeros(kept, decimalSeparatorIndex,
-														format.getMaximumFractionDigits() - fractionDigits(formattedNumber, decimalSeparator));
+														format.getMaximumFractionDigits() - fractionDigits(formattedNumber, decimalSeparator),
+														((DecimalFormat) format).getDecimalFormatSymbols().getZeroDigit());
 					}
 				}
 
@@ -468,18 +469,26 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * @param string the string
 		 * @param decimalSeparatorIndex the index of the decimal separator in the string
 		 * @param maximum the maximum number of zeros
-		 * @return the trailing decimal zeros of the given string, at most {@code maximum}
+		 * @param zeroDigit the zero of the format
+		 * @return the trailing decimal zeros of the given string, at most {@code maximum}, as the format writes them
 		 */
-		private static String trailingDecimalZeros(String string, int decimalSeparatorIndex, int maximum) {
+		private static String trailingDecimalZeros(String string, int decimalSeparatorIndex, int maximum, char zeroDigit) {
 			StringBuilder builder = new StringBuilder();
 			int index = string.length() - 1;
 			char c = string.charAt(index);
-			while (c == '0' && index > decimalSeparatorIndex && builder.length() < maximum) {
-				builder.append('0');
+			while (zero(c) && index > decimalSeparatorIndex && builder.length() < maximum) {
+				builder.append(zeroDigit);
 				c = string.charAt(--index);
 			}
 
 			return builder.toString();
+		}
+
+		/**
+		 * @return true if the character is a zero, the one of the keyboard or of the digits of a locale, a format reading both
+		 */
+		private static boolean zero(char character) {
+			return Character.digit(character, 10) == 0;
 		}
 
 		private static int fractionDigits(String number, String decimalSeparator) {

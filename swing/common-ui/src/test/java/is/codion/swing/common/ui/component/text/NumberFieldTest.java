@@ -1243,6 +1243,41 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void trailingDecimalZerosOfTheLocale() {
+		// Arabic as written in Egypt, with digits of its own
+		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+		symbols.setZeroDigit('\u0660');
+		symbols.setDecimalSeparator('\u066B');
+		NumberField<Double> field = NumberField.builder()
+						.type(Double.class)
+						.format(new DecimalFormat("#,##0.####", symbols))
+						.build();
+		type(field, '1');
+		type(field, '\u066B');
+		assertEquals("\u0661\u066B", field.getText());
+		// a zero of the keyboard is shown as the format writes it
+		type(field, '0');
+		assertEquals("\u0661\u066B\u0660", field.getText());
+		assertEquals(1d, field.get());
+		// as is a zero of the locale
+		type(field, '\u0660');
+		assertEquals("\u0661\u066B\u0660\u0660", field.getText());
+		type(field, '5');
+		assertEquals("\u0661\u066B\u0660\u0660\u0665", field.getText());
+		assertEquals(1.005, field.get());
+		type(field, '0');
+		assertEquals("\u0661\u066B\u0660\u0660\u0665\u0660", field.getText());
+		// the zeros before a digit beyond the maximum are kept
+		type(field, '7');
+		assertEquals("\u0661\u066B\u0660\u0660\u0665\u0660", field.getText());
+		// a zero following the separator added in front
+		field.set(null);
+		type(field, '\u066B');
+		type(field, '0');
+		assertEquals("\u0660\u066B\u0660", field.getText());
+	}
+
+	@Test
 	void trailingDecimalZerosBeyondMaximumFractionDigits() throws BadLocationException {
 		NumberField<Double> doubleField = NumberField.builder()
 						.type(Double.class)
