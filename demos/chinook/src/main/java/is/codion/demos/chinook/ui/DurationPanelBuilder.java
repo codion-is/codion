@@ -157,6 +157,23 @@ final class DurationPanelBuilder extends AbstractComponentValueBuilder<DurationP
 			});
 		}
 
+		// A composite component forwards the enabled state
+		// and the tooltip to the fields it is composed of
+		@Override
+		public void setEnabled(boolean enabled) {
+			super.setEnabled(enabled);
+			minutesField.setEnabled(enabled);
+			secondsField.setEnabled(enabled);
+			millisecondsField.setEnabled(enabled);
+		}
+
+		@Override
+		public void setToolTipText(String text) {
+			minutesField.setToolTipText(text);
+			secondsField.setToolTipText(text);
+			millisecondsField.setToolTipText(text);
+		}
+
 		static void configureCellEditor(FilterTableCellEditor<DurationPanel, Integer> cellEditor) {
 			cellEditor.componentValue().component().millisecondsField.addActionListener(e -> cellEditor.stopCellEditing());
 		}

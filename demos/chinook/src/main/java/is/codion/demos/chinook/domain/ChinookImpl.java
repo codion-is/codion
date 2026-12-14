@@ -582,11 +582,11 @@ public final class ChinookImpl extends DomainModel {
 
 	private static OrderBy name(Column<String> firstName, Column<String> lastName) {
 		String language = Locale.getDefault().getLanguage();
-		return switch (language) {
-			case "en" -> ascending(lastName, firstName);
-			case "is" -> ascending(firstName, lastName);
-			default -> throw new IllegalArgumentException("Unsupported language: " + language);
-		};
+		if ("is".equals(language)) {
+			return ascending(firstName, lastName);
+		}
+
+		return ascending(lastName, firstName);
 	}
 
 	// Converts between a SQL VARCHAR ARRAY and a List<String>.
@@ -684,7 +684,6 @@ public final class ChinookImpl extends DomainModel {
 																						 Collection<Entity> genres) {
 			return connection.values(Values.of(Track.ID)
 							.where(Track.GENRE_FK.in(genres))
-							.distinct(false)
 							.orderBy(ascending(Track.RANDOM))
 							.limit(noOfTracks));
 		}
@@ -696,7 +695,7 @@ public final class ChinookImpl extends DomainModel {
 
 		@Override
 		public Collection<Entity> execute(EntityConnection connection,
-		                                  RaisePriceParameters parameters) {
+																			RaisePriceParameters parameters) {
 			List<Entity> tracks = connection.select(where(Track.ID.in(parameters.trackIds()))
 											.attributes(Track.UNITPRICE)
 											.forUpdate(Lock.WAIT)).stream()

@@ -326,19 +326,19 @@ public interface Chinook {
 
 		@Override
 		public String apply(Entity customer) {
-			return switch (LANGUAGE) {
-				case "en" -> new StringBuilder()
-								.append(customer.get(Customer.LASTNAME))
-								.append(", ")
-								.append(customer.get(Customer.FIRSTNAME))
-								.toString();
-				case "is" -> new StringBuilder()
+			if (LANGUAGE.equals("is")) {
+				return new StringBuilder()
 								.append(customer.get(Customer.FIRSTNAME))
 								.append(" ")
 								.append(customer.get(Customer.LASTNAME))
 								.toString();
-				default -> throw new IllegalArgumentException("Unsupported language: " + LANGUAGE);
-			};
+			}
+
+			return new StringBuilder()
+							.append(customer.get(Customer.LASTNAME))
+							.append(", ")
+							.append(customer.get(Customer.FIRSTNAME))
+							.toString();
 		}
 	}
 
