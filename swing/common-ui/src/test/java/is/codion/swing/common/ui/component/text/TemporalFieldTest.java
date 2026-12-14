@@ -569,6 +569,113 @@ public final class TemporalFieldTest {
 	}
 
 	@Test
+	void twoDigitYearBase() {
+		TemporalField<LocalDate> field = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.twoDigitYearBase(1940)
+						.build();
+		// of 1940 to 2039
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(1985, 6, 16), field.get());
+		field.setText("16-06-40");
+		assertEquals(LocalDate.of(1940, 6, 16), field.get());
+		field.setText("16-06-39");
+		assertEquals(LocalDate.of(2039, 6, 16), field.get());
+		// shown the same
+		field.set(LocalDate.of(1985, 6, 15));
+		assertEquals("15-06-85", field.getText());
+		// a value of another century edited keeps it, its digits being the ones shown
+		field.set(LocalDate.of(2085, 6, 15));
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(2085, 6, 16), field.get());
+		field.setText("16-06-86");
+		assertEquals(LocalDate.of(1986, 6, 16), field.get());
+		// a day the year does not have
+		field.set(null);
+		field.setText("29-02-00");
+		assertEquals(LocalDate.of(2000, 2, 29), field.get());
+		field.setText("29-02-41");
+		assertNull(field.get());
+
+		// set before the pattern, a literal with the letter in it
+		field = TemporalField.builder()
+						.type(LocalDate.class)
+						.twoDigitYearBase(1940)
+						.dateTimePattern("'yy' dd.MM.yy")
+						.build();
+		field.setText("yy 16.06.85");
+		assertEquals(LocalDate.of(1985, 6, 16), field.get());
+		// four digits, as typed
+		field = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yyyy")
+						.twoDigitYearBase(1940)
+						.build();
+		field.setText("16-06-2085");
+		assertEquals(LocalDate.of(2085, 6, 16), field.get());
+		// a formatter set replaces it
+		field = TemporalField.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.twoDigitYearBase(1940)
+						.dateTimeFormatter(DateTimeFormatter.ofPattern("dd-MM-yy"))
+						.build();
+		field.setText("16-06-85");
+		assertEquals(LocalDate.of(2085, 6, 16), field.get());
+
+		// with a time, and in a zone
+		TemporalField<LocalDateTime> dateTimeField = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd.MM.yy HH:mm")
+						.twoDigitYearBase(1940)
+						.build();
+		dateTimeField.setText("16.06.85 12:30");
+		assertEquals(LocalDateTime.of(1985, 6, 16, 12, 30), dateTimeField.get());
+		inZone(NEW_YORK, () -> {
+			TemporalField<OffsetDateTime> offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yy HH:mm")
+							.twoDigitYearBase(1940)
+							.build();
+			offsetField.setText("16-06-85 12:30");
+			assertEquals(OffsetDateTime.parse("1985-06-16T12:30-04:00"), offsetField.get());
+			TemporalField<Instant> instantField = TemporalField.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yy HH:mm")
+							.twoDigitYearBase(1940)
+							.build();
+			instantField.setText("16-06-85 12:30");
+			assertEquals(Instant.parse("1985-06-16T16:30:00Z"), instantField.get());
+		});
+
+		// the input
+		TemporalInput<LocalDate> input = TemporalInput.builder()
+						.type(LocalDate.class)
+						.dateTimePattern("dd-MM-yy")
+						.twoDigitYearBase(1940)
+						.build();
+		input.temporalField().setText("16-06-85");
+		assertEquals(LocalDate.of(1985, 6, 16), input.get());
+
+		// the default
+		assertEquals(2000, TemporalField.TWO_DIGIT_YEAR_BASE.getOrThrow());
+		TemporalField.TWO_DIGIT_YEAR_BASE.set(1940);
+		try {
+			field = TemporalField.builder()
+							.type(LocalDate.class)
+							.dateTimePattern("dd-MM-yy")
+							.build();
+			field.setText("16-06-85");
+			assertEquals(LocalDate.of(1985, 6, 16), field.get());
+		}
+		finally {
+			TemporalField.TWO_DIGIT_YEAR_BASE.set(2000);
+		}
+		assertThrows(IllegalArgumentException.class, () -> TemporalField.builder().type(LocalDate.class).twoDigitYearBase(0));
+	}
+
+	@Test
 	void formatterWithoutZone() {
 		inZone(NEW_YORK, () -> {
 			// shown and read in the zone of the JVM, as with the formatter of a pattern

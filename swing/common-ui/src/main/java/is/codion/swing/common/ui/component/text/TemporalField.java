@@ -53,6 +53,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 import java.time.temporal.ChronoUnit;
@@ -61,6 +62,7 @@ import java.util.Optional;
 
 import static is.codion.common.reactive.state.State.present;
 import static is.codion.common.utilities.Configuration.booleanValue;
+import static is.codion.common.utilities.Configuration.integerValue;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
 import static is.codion.swing.common.ui.component.text.TemporalField.ControlKeys.*;
 import static is.codion.swing.common.ui.control.ControlMap.controlMap;
@@ -75,8 +77,8 @@ import static java.util.ResourceBundle.getBundle;
  * Use {@link #get()} and {@link #set(Temporal)} for accessing and setting the value.
  * A value set reads back as itself, with what the pattern does not show, seconds for one, until the text is edited.
  * A date or time which does not exist, a day beyond the end of its month or 24:00, is no value.
- * A two-digit year is of 2000 to 2099, unless its digits are those of the year of the value last set, the one being
- * edited, the year then being that one.
+ * A two-digit year is of 2000 to 2099, or the hundred years from {@link Builder#twoDigitYearBase(int)}, unless its
+ * digits are those of the year of the value last set, the one being edited, the year then being that one.
  * <p>
  * An {@link OffsetDateTime} is shown in the JVM's zone, unless the pattern shows an offset, see
  * {@link is.codion.common.utilities.format.LocaleDateTimePattern#dateTimeFormatter(String, ZoneId, Class)}.
@@ -112,6 +114,17 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 * @see ControlKeys#DECREMENT
 	 */
 	public static final PropertyValue<Boolean> ADJUSTABLE = booleanValue(TemporalField.class.getName() + ".adjustable", false);
+
+	/**
+	 * <p>Specifies the first of the hundred years a two-digit year typed in a {@link TemporalField} is of, by default.
+	 * <p>With the default a two-digit year is of 2000 to 2099, with 1940 it is of 1940 to 2039.
+	 * <ul>
+	 * <li>Value type: Integer
+	 * <li>Default value: 2000
+	 * </ul>
+	 * @see Builder#twoDigitYearBase(int)
+	 */
+	public static final PropertyValue<Integer> TWO_DIGIT_YEAR_BASE = integerValue(TemporalField.class.getName() + ".twoDigitYearBase", 2000);
 
 	/**
 	 * The controls.
@@ -164,7 +177,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		super(createFormatter(builder.mask.mask));
 		setToolTipText(builder.dateTimePattern);
 		this.type = builder.type;
-		this.formatter = inZone(builder.dateTimeFormatter, builder.type, builder.mask.offset);
+		this.formatter = inZone(builder.formatter(), builder.type, builder.mask.offset);
 		this.dateTimeParser = builder.dateTimeParser();
 		this.textPattern = builder.mask.textPattern;
 		this.offset = builder.mask.offset;
@@ -584,6 +597,19 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		Builder<T> dateTimeFormatter(DateTimeFormatter dateTimeFormatter);
 
 		/**
+		 * Sets the first of the hundred years a two-digit year typed is of: with 1940 a two-digit year is of 1940 to
+		 * 2039, {@code 85} being 1985. A year the pattern shows with two digits is shown the same whatever this is.
+		 * The year of a value being edited is kept when its digits are the ones shown, a value of 2085 edited staying
+		 * in 2085. Applies to the formatter of {@link #dateTimePattern(String)}, not to one set with
+		 * {@link #dateTimeFormatter(DateTimeFormatter)}.
+		 * @param twoDigitYearBase the first of the hundred years a two-digit year is of
+		 * @return this builder instance
+		 * @throws IllegalArgumentException in case the year is less than 1
+		 * @see #TWO_DIGIT_YEAR_BASE
+		 */
+		Builder<T> twoDigitYearBase(int twoDigitYearBase);
+
+		/**
 		 * @param dateTimeParser the date/time parser
 		 * @return this builder instance
 		 */
@@ -650,12 +676,17 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 					extends DefaultTextFieldBuilder<TemporalField<T>, T, Builder<T>> implements Builder<T> {
 
 		private static final TemporalTypeStep TEMPORAL_TYPE = new DefaultTemporalTypeStep();
+		// the first year a formatter takes a two-digit year in a pattern to be of
+		private static final int DEFAULT_TWO_DIGIT_YEAR_BASE = 2000;
 
 		private final Class<T> type;
 		private final ControlMap controlMap = controlMap(ControlKeys.class);
 
 		private String dateTimePattern;
 		private DateTimeFormatter dateTimeFormatter;
+		// false if the formatter was set, replacing the one of the pattern
+		private boolean patternFormatter = true;
+		private int twoDigitYearBase = TWO_DIGIT_YEAR_BASE.getOrThrow();
 		private Mask mask;
 		private @Nullable DateTimeParser<T> dateTimeParser;
 		private int focusLostBehaviour = JFormattedTextField.COMMIT;
@@ -680,6 +711,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		public Builder<T> dateTimePattern(String dateTimePattern) {
 			Mask patternMask = new Mask(requireNonNull(dateTimePattern));
 			this.dateTimeFormatter = LocaleDateTimePattern.dateTimeFormatter(patternMask.pattern, ZoneId.systemDefault(), type);
+			this.patternFormatter = true;
 			this.dateTimePattern = patternMask.pattern;
 			this.mask = patternMask;
 			return this;
@@ -688,6 +720,16 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		@Override
 		public Builder<T> dateTimeFormatter(DateTimeFormatter dateTimeFormatter) {
 			this.dateTimeFormatter = requireNonNull(dateTimeFormatter);
+			this.patternFormatter = false;
+			return this;
+		}
+
+		@Override
+		public Builder<T> twoDigitYearBase(int twoDigitYearBase) {
+			if (twoDigitYearBase < 1) {
+				throw new IllegalArgumentException("The base of a two-digit year must be a year of the common era: " + twoDigitYearBase);
+			}
+			this.twoDigitYearBase = twoDigitYearBase;
 			return this;
 		}
 
@@ -737,6 +779,17 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			}
 
 			return dateTimeParser;
+		}
+
+		/**
+		 * @return the formatter set, or the one of the pattern, with its two-digit year, if any, from the base
+		 */
+		private DateTimeFormatter formatter() {
+			if (patternFormatter && twoDigitYearBase != DEFAULT_TWO_DIGIT_YEAR_BASE) {
+				return mask.formatter(twoDigitYearBase);
+			}
+
+			return dateTimeFormatter;
 		}
 
 		private String defaultDateTimePattern() {
@@ -789,6 +842,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		private static final char LITERAL = ' ';
 		private static final char OFFSET = 'x';
 		private static final String OFFSET_LETTERS = "XxZO";
+		private static final int TWO_DIGITS = 2;
 
 		// the pattern as the field formats and parses with it
 		private final String pattern;
@@ -865,6 +919,35 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			maskBuilder.append(DIGIT).append(DIGIT);
 			int width = colon ? 6 : 5;
 			append(textPatternBuilder, OFFSET, width);
+		}
+
+		/**
+		 * @param twoDigitYearBase the first of the hundred years a two-digit year is of
+		 * @return a formatter for the pattern, as {@link DateTimeFormatter#ofPattern(String)} returns,
+		 * with a two-digit year from the given base, where that one has it from 2000
+		 */
+		private DateTimeFormatter formatter(int twoDigitYearBase) {
+			DateTimeFormatterBuilder builder = new DateTimeFormatterBuilder();
+			StringBuilder part = new StringBuilder();
+			boolean quoted = false;
+			int index = 0;
+			while (index < pattern.length()) {
+				char character = pattern.charAt(index);
+				int count = !quoted && character == YEAR ? count(pattern, index) : 1;
+				if (count == TWO_DIGITS) {
+					builder.appendPattern(part.toString());
+					builder.appendValueReduced(ChronoField.YEAR_OF_ERA, TWO_DIGITS, TWO_DIGITS, twoDigitYearBase);
+					part.setLength(0);
+				}
+				else {
+					// two quotes, one quote, quoted or not
+					quoted = (character == QUOTE) != quoted;
+					append(part, character, count);
+				}
+				index += count;
+			}
+
+			return builder.appendPattern(part.toString()).toFormatter();
 		}
 
 		private static int count(String dateTimePattern, int index) {

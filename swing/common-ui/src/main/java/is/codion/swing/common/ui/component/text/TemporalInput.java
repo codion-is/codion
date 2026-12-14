@@ -157,6 +157,15 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		Builder<T> dateTimePattern(String dateTimePattern);
 
 		/**
+		 * @param twoDigitYearBase the first of the hundred years a two-digit year typed is of
+		 * @return this builder instance
+		 * @throws IllegalArgumentException in case the year is less than 1
+		 * @see TemporalField.Builder#twoDigitYearBase(int)
+		 * @see TemporalField#TWO_DIGIT_YEAR_BASE
+		 */
+		Builder<T> twoDigitYearBase(int twoDigitYearBase);
+
+		/**
 		 * @param selectAllOnFocusGained if true the component will select contents on focus gained
 		 * @return this builder instance
 		 */
@@ -262,6 +271,12 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		@Override
 		public Builder<T> dateTimePattern(String dateTimePattern) {
 			temporalFieldBuilder.dateTimePattern(dateTimePattern);
+			return this;
+		}
+
+		@Override
+		public Builder<T> twoDigitYearBase(int twoDigitYearBase) {
+			temporalFieldBuilder.twoDigitYearBase(twoDigitYearBase);
 			return this;
 		}
 
