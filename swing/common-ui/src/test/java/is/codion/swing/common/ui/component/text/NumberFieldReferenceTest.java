@@ -323,14 +323,14 @@ public final class NumberFieldReferenceTest {
 					// of the keyboard or of the locale
 					char digit = (char) ((random.nextBoolean() ? '0' : config.zero) + random.nextInt(10));
 					operation = "type " + show(String.valueOf(digit));
-					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(digit)), true, false);
+					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(digit)), true);
 					single = true;
 					action = () -> type(field, digit);
 				}
 				else if (choice < 55) {
 					char character = new char[] {config.decimal, config.groupingSeparator, '.', ',', '-', '-', config.minus, ' ', 'e', 'E'}[random.nextInt(10)];
 					operation = "type " + show(String.valueOf(character));
-					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(character)), true, false);
+					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(character)), true);
 					single = true;
 					action = () -> type(field, character);
 				}
@@ -361,7 +361,7 @@ public final class NumberFieldReferenceTest {
 				else if (choice < 94) {
 					String pasted = pasted();
 					operation = "paste " + show(pasted);
-					expected = edit(text, selectionStart, selectionEnd, transform(pasted), pasted.length() <= 1, true);
+					expected = edit(text, selectionStart, selectionEnd, transform(pasted), pasted.length() <= 1);
 					single = pasted.length() == 1;
 					action = () -> field.replaceSelection(pasted);
 				}
@@ -394,7 +394,7 @@ public final class NumberFieldReferenceTest {
 			}
 		}
 
-		private Expected edit(String text, int selectionStart, int selectionEnd, String inserted, boolean single, boolean paste) {
+		private Expected edit(String text, int selectionStart, int selectionEnd, String inserted, boolean single) {
 			if (inserted.isEmpty() && selectionStart == selectionEnd) {
 				// nothing pasted over nothing, no edit
 				Expected unchanged = unchanged(text, field.get());

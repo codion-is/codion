@@ -348,7 +348,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			}
 			int maximumFractionDigits = decimal ? format.getMaximumFractionDigits() : 0;
 			if (shown.scale() > maximumFractionDigits) {
-				// a double by its exact value, as a format rounds it
+				// BigDecimal constructor is by design, the exact value and not the shortest decimal, 1.015 being 1.01499…, which a format rounds to 1.01.
 				shown = (number instanceof Double && format.getMultiplier() == 1 ? new BigDecimal(number.doubleValue()) : shown)
 								.setScale(maximumFractionDigits, format.getRoundingMode());
 			}
@@ -529,7 +529,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					return null;
 				}
 
-				return (T) Double.valueOf(negative && value == 0d ? -0d : value);
+				return (T) Double.valueOf(negative && Double.compare(value, 0d) == 0 ? -0d : value);
 			}
 			BigInteger integer = number.toBigInteger();
 			if (clazz.equals(BigInteger.class)) {

@@ -1187,7 +1187,7 @@ public final class NumberFieldTest {
 	}
 
 	@Test
-	void groupingSeparatorInPrefixOrSuffix() throws BadLocationException {
+	void groupingSeparatorInPrefixOrSuffix() {
 		// the grouping separator of the Icelandic currency format, in its suffix as well
 		DecimalFormatSymbols periodSymbols = DecimalFormatSymbols.getInstance(Locale.US);
 		periodSymbols.setGroupingSeparator('.');
