@@ -20,6 +20,7 @@ package is.codion.swing.common.ui.component.text;
 
 import is.codion.common.reactive.value.Value.Validator;
 import is.codion.swing.common.model.component.text.DocumentAdapter;
+import is.codion.swing.common.ui.component.text.Parser.ParseResult;
 
 import org.jspecify.annotations.Nullable;
 
@@ -70,8 +71,7 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 														@Nullable AttributeSet attributeSet) throws BadLocationException {
 		String transformedString = string == null ? "" : transform(string);
 		Document document = filterBypass.getDocument();
-		Parser.ParseResult<T> parseResult = parser.parse(edited(document.getText(0, document.getLength()),
-						offset, length, transformedString));
+		ParseResult<T> parseResult = parse(document.getText(0, document.getLength()), offset, length, transformedString);
 		if (validate(parseResult, singleCharacter(transformedString))) {
 			apply(new ReplacementBypass(filterBypass), offset, length, transformedString, parseResult, attributeSet);
 		}
@@ -89,16 +89,16 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 	}
 
 	/**
-	 * Returns the text as edited, the one parsed, the given range replaced with the given string by default.
+	 * Parses the text as edited, the given range replaced with the given string by default.
 	 * @param text the current text
 	 * @param offset the offset of the edit
 	 * @param length the length of the text being replaced
 	 * @param string the transformed string being inserted, empty in case of a removal
-	 * @return the text as edited
+	 * @return the result of parsing the text as edited
 	 * @throws IllegalArgumentException in case the string can not be inserted
 	 */
-	protected String edited(String text, int offset, int length, String string) {
-		return new StringBuilder(text).replace(offset, offset + length, string).toString();
+	protected ParseResult<T> parse(String text, int offset, int length, String string) {
+		return parser.parse(new StringBuilder(text).replace(offset, offset + length, string).toString());
 	}
 
 	final void addValidator(Validator<T> validator) {
@@ -122,7 +122,7 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 	 * @return true if the value is valid, false if the edit should be rejected silently
 	 * @throws IllegalArgumentException in case validation fails
 	 */
-	protected boolean validate(Parser.ParseResult<T> parseResult, boolean singleCharacter) {
+	protected boolean validate(ParseResult<T> parseResult, boolean singleCharacter) {
 		if (!parseResult.successful()) {
 			return false;
 		}
@@ -157,7 +157,7 @@ class ParsingDocumentFilter<T> extends DocumentFilter {
 	 * @throws BadLocationException in case of an invalid location
 	 */
 	protected void apply(FilterBypass filterBypass, int offset, int length, String string,
-											 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
+											 ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
 		filterBypass.replace(offset, length, string, attributeSet);
 	}
 

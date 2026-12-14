@@ -300,10 +300,6 @@ public final class NumberFieldReferenceTest {
 					char character = new char[] {config.decimal, config.groupingSeparator, '.', ',', '-', '-', config.minus, ' ', 'e', 'E'}[random.nextInt(10)];
 					operation = "type " + show(String.valueOf(character));
 					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(character)), true, false);
-					if (character == config.groupingSeparator && !config.convert) {
-						// a grouping separator typed and taken, leaving the text as it was
-						expected.caret = -1;
-					}
 					action = () -> type(field, character);
 				}
 				else if (choice < 67) {
@@ -524,7 +520,8 @@ public final class NumberFieldReferenceTest {
 					return Expected.rejected();
 				}
 				expected.text = negative ? config.negativePrefix : "";
-				expected.caret = caret;
+				// after the sign
+				expected.caret = negative ? 1 : 0;
 
 				return expected;
 			}

@@ -27,7 +27,6 @@ import org.jspecify.annotations.Nullable;
 
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
-import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.PlainDocument;
@@ -227,66 +226,84 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * @param text the text as edited
+		 * @param text the text
 		 * @return the text as the field shows it along with its number, unsuccessful in case the text is not a number
 		 */
 		@Override
 		public NumberParseResult<T> parse(String text) {
-			String string = text;
+			return parse(text, text.length());
+		}
+
+		/**
+		 * @param text the text as edited
+		 * @param caret the caret position in the text as edited, after what was inserted
+		 * @return the text as the field shows it along with its number and the caret position in it,
+		 * unsuccessful in case the text is not a number
+		 */
+		NumberParseResult<T> parse(String text, int caret) {
 			boolean negative = false;
+			int start = 0;
 			String positivePrefix = format.getPositivePrefix();
 			String negativePrefix = format.getNegativePrefix();
-			if (!negativePrefix.isEmpty() && !negativePrefix.equals(positivePrefix) && string.startsWith(negativePrefix)) {
+			if (!negativePrefix.isEmpty() && !negativePrefix.equals(positivePrefix) && text.startsWith(negativePrefix)) {
 				negative = true;
-				string = string.substring(negativePrefix.length());
+				start = negativePrefix.length();
 			}
 			else {
-				if (!string.isEmpty() && string.charAt(0) == format.getDecimalFormatSymbols().getMinusSign()) {
+				if (!text.isEmpty() && text.charAt(0) == format.getDecimalFormatSymbols().getMinusSign()) {
 					// the minus sign alone, as typed, standing for the negative prefix and suffix
 					negative = true;
-					string = string.substring(1);
+					start = 1;
 				}
-				if (!positivePrefix.isEmpty() && string.startsWith(positivePrefix)) {
-					string = string.substring(positivePrefix.length());
+				if (!positivePrefix.isEmpty() && text.startsWith(positivePrefix, start)) {
+					start += positivePrefix.length();
 				}
 			}
 			String positiveSuffix = format.getPositiveSuffix();
 			String negativeSuffix = format.getNegativeSuffix();
-			int numberEnd = numberEnd(string, 0);
-			if (numberEnd < string.length()) {
-				if (negativePrefix.equals(positivePrefix) && !negativeSuffix.equals(positiveSuffix) && string.endsWith(negativeSuffix)) {
-					// the suffix alone telling a negative number from a positive one
-					negative = true;
-				}
-				string = string.substring(0, numberEnd);
+			int end = numberEnd(text, start);
+			if (end < text.length() && negativePrefix.equals(positivePrefix) && !negativeSuffix.equals(positiveSuffix) && text.endsWith(negativeSuffix)) {
+				// the suffix alone telling a negative number from a positive one
+				negative = true;
 			}
 			StringBuilder integer = new StringBuilder();
 			StringBuilder fraction = new StringBuilder();
 			boolean separator = false;
+			// where the caret is: the integer digits following it, or the fraction digits before it if after the separator
+			int integerDigitsAfterCaret = 0;
+			int fractionDigitsBeforeCaret = -1;
 			char decimalSeparator = decimalSeparator();
 			char groupingSeparator = groupingSeparator();
-			for (int i = 0; i < string.length(); i++) {
-				char character = string.charAt(i);
+			for (int i = start; i < end; i++) {
+				char character = text.charAt(i);
 				int digit = Character.digit(character, 10);
 				if (digit >= 0) {
 					(separator ? fraction : integer).append((char) ('0' + digit));
+					if (!separator && i >= caret) {
+						integerDigitsAfterCaret++;
+					}
+					else if (separator && i < caret) {
+						fractionDigitsBeforeCaret++;
+					}
 				}
 				else if (character == decimalSeparator && decimal && !separator) {
 					separator = true;
+					fractionDigitsBeforeCaret = i < caret ? 0 : -1;
 				}
 				else if (character != groupingSeparator || !format.isGroupingUsed()) {
 					// a second sign or separator, a letter, the exponent symbol among them, a grouping separator without grouping
-					return new NumberParseResult<>(text, null, false, null);
+					return new NumberParseResult<>(text, null, false, null, 0);
 				}
 			}
 			if (integer.length() == 0 && fraction.length() == 0 && !separator) {
-				// no text, or the start of a negative number
-				return new NumberParseResult<>(negative ? negativePrefix + negativeSuffix : "", null, true, null);
+				// no text, or the start of a negative number, the caret following its prefix
+				return new NumberParseResult<>(negative ? negativePrefix + negativeSuffix : "", null, true, null,
+								negative ? negativePrefix.length() : 0);
 			}
 			int maximumFractionDigits = decimal ? format.getMaximumFractionDigits() : 0;
 			if (integer.length() == 0) {
 				if (fraction.length() == 0 && maximumFractionDigits == 0) {
-					return new NumberParseResult<>(text, null, false, null);
+					return new NumberParseResult<>(text, null, false, null, 0);
 				}
 				// a zero in front of the decimal separator
 				integer.append('0');
@@ -309,11 +326,11 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			T value = toType(number, negative);
 			if (value == null) {
 				// not finite, or exceeds the range of the number type
-				return new NumberParseResult<>(text, null, false, decimal ? null : number);
+				return new NumberParseResult<>(text, null, false, decimal ? null : number, 0);
 			}
 
-			return new NumberParseResult<>(text(negative, integer.toString(), fraction.toString(),
-							separator && maximumFractionDigits > 0), value, true, null);
+			return written(value, negative, integer.toString(), fraction.toString(), separator && maximumFractionDigits > 0,
+							integerDigitsAfterCaret, fractionDigitsBeforeCaret);
 		}
 
 		/**
@@ -345,8 +362,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			String plain = shown.abs().toPlainString();
 			int separator = plain.indexOf('.');
 
-			return text(negative, separator < 0 ? plain : plain.substring(0, separator),
-							separator < 0 ? "" : plain.substring(separator + 1), separator >= 0);
+			return written(null, negative, separator < 0 ? plain : plain.substring(0, separator),
+							separator < 0 ? "" : plain.substring(separator + 1), separator >= 0, 0, -1).text();
 		}
 
 		/**
@@ -447,26 +464,38 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
+		 * Writes the text: the prefix, the integer digits, at least as many as the minimum of the format and grouped,
+		 * the decimal separator, the fraction digits and the suffix, the digits being those of the format.
+		 * The caret is placed as it was read: after as many digits of the fraction if within it, otherwise before as many
+		 * digits of the integer part, which may have gained or lost a zero in front, and before a grouping separator
+		 * rather than after it.
+		 * @param value the number, if any
 		 * @param negative true if the number is negative, a negative zero included
 		 * @param integer the integer digits, without leading zeros
 		 * @param fraction the fraction digits
 		 * @param separator true if the decimal separator is shown
-		 * @return the text: the prefix, the integer digits, at least as many as the minimum of the format and grouped,
-		 * the decimal separator, the fraction digits and the suffix, the digits being those of the format
+		 * @param integerDigitsAfterCaret the number of integer digits read after the caret
+		 * @param fractionDigitsBeforeCaret the number of fraction digits read before the caret, -1 if it is not after the separator
+		 * @return the text and the caret position in it
 		 */
-		private String text(boolean negative, String integer, String fraction, boolean separator) {
+		private NumberParseResult<T> written(@Nullable T value, boolean negative, String integer, String fraction, boolean separator,
+																				 int integerDigitsAfterCaret, int fractionDigitsBeforeCaret) {
 			DecimalFormatSymbols symbols = format.getDecimalFormatSymbols();
 			char zeroDigit = symbols.getZeroDigit();
 			StringBuilder builder = new StringBuilder(negative ? format.getNegativePrefix() : format.getPositivePrefix());
 			int integerDigits = Math.max(integer.length(), format.getMinimumIntegerDigits());
 			int groupingSize = format.isGroupingUsed() ? format.getGroupingSize() : 0;
 			char groupingSeparator = groupingSize > 0 ? groupingSeparator() : 0;
+			int caret = builder.length();
 			for (int i = 0; i < integerDigits; i++) {
 				if (i > 0 && groupingSize > 0 && (integerDigits - i) % groupingSize == 0) {
 					builder.append(groupingSeparator);
 				}
 				int index = i - (integerDigits - integer.length());
 				builder.append((char) (zeroDigit + (index < 0 ? 0 : integer.charAt(index) - '0')));
+				if (integerDigits - i - 1 >= integerDigitsAfterCaret) {
+					caret = builder.length();
+				}
 			}
 			if (separator) {
 				builder.append(decimalSeparator());
@@ -474,8 +503,12 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					builder.append((char) (zeroDigit + fraction.charAt(i) - '0'));
 				}
 			}
+			if (fractionDigitsBeforeCaret >= 0) {
+				caret = separator ? caret + 1 + Math.min(fractionDigitsBeforeCaret, fraction.length()) : caret;
+			}
 
-			return builder.append(negative ? format.getNegativeSuffix() : format.getPositiveSuffix()).toString();
+			return new NumberParseResult<>(builder.append(negative ? format.getNegativeSuffix() : format.getPositiveSuffix()).toString(),
+							value, true, null, caret);
 		}
 
 		/**
@@ -515,10 +548,19 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		static final class NumberParseResult<T extends Number> extends DefaultParseResult<T> {
 
 			private final @Nullable Number overflow;
+			private final int caret;
 
-			private NumberParseResult(String text, @Nullable T value, boolean successful, @Nullable Number overflow) {
+			private NumberParseResult(String text, @Nullable T value, boolean successful, @Nullable Number overflow, int caret) {
 				super(text, value, successful);
 				this.overflow = overflow;
+				this.caret = caret;
+			}
+
+			/**
+			 * @return the caret position in the text
+			 */
+			int caret() {
+				return caret;
 			}
 
 			/**
@@ -554,46 +596,30 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * The grouping separators are written by the field, so the text is read without them, a deletion leaving one last
-		 * included. A string of more than one character, pasted or set, must have them where the field puts them.
+		 * Reads the text as edited, with the caret following what was inserted. A string of more than one character,
+		 * pasted or set, must have its grouping separators where the field puts them. The negative prefix of some
+		 * formats is a minus sign with direction marks, which are not visible: an edit removing a part of such
+		 * a prefix removes all of it.
 		 * @throws IllegalArgumentException in case the string inserted has a grouping separator out of place
 		 */
 		@Override
-		protected String edited(String text, int offset, int length, String string) {
-			if (string.length() > 1 && grouping()) {
-				validateGrouping(string);
+		protected NumberParseResult<T> parse(String text, int offset, int length, String string) {
+			String inserted = string;
+			if (parser.format().isGroupingUsed()) {
+				if (string.length() > 1) {
+					validateGrouping(string);
+				}
+				else if (string.equals(String.valueOf(parser.groupingSeparator()))) {
+					// one typed is left out, wherever it is typed
+					inserted = "";
+				}
 			}
-
-			return before(text, offset, length) + withoutGrouping(string) + after(text, offset, length);
-		}
-
-		/**
-		 * @return the text before the edit as parsed, none if the edit removes the sign
-		 */
-		private String before(String text, int offset, int length) {
-			return removesSign(text, offset, length) ? "" : withoutGrouping(text.substring(0, offset));
-		}
-
-		/**
-		 * @return the text after the edit as parsed, following the sign if the edit removes it
-		 */
-		private String after(String text, int offset, int length) {
-			int end = offset + length;
-			if (removesSign(text, offset, length)) {
-				end = Math.max(end, parser.format().getNegativePrefix().length());
-			}
-
-			return withoutGrouping(text.substring(end));
-		}
-
-		/**
-		 * The negative prefix of some formats is a minus sign with direction marks, which are not visible.
-		 * @return true if the edit removes a part of such a prefix, which is then removed as one
-		 */
-		private boolean removesSign(String text, int offset, int length) {
 			String negativePrefix = parser.format().getNegativePrefix();
+			if (parser.minusSignWithMarks() && length > 0 && offset < negativePrefix.length() && text.startsWith(negativePrefix)) {
+				return parser.parse(inserted + text.substring(Math.max(offset + length, negativePrefix.length())), inserted.length());
+			}
 
-			return parser.minusSignWithMarks() && length > 0 && offset < negativePrefix.length() && text.startsWith(negativePrefix);
+			return parser.parse(text.substring(0, offset) + inserted + text.substring(offset + length), offset + inserted.length());
 		}
 
 		/**
@@ -636,44 +662,12 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		@Override
 		protected void apply(FilterBypass filterBypass, int offset, int length, String string,
 												 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
-			Document document = filterBypass.getDocument();
-			String text = document.getText(0, document.getLength());
-			// as read
-			String edited = edited(text, offset, length, string);
-			int position = edited.length() - after(text, offset, length).length();
-			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
+			filterBypass.replace(0, filterBypass.getDocument().getLength(), parseResult.text(), attributeSet);
 			value.set(parseResult.value());
 			if (textComponent != null) {
-				textComponent.getCaret().setDot(caretPosition(edited, position, parseResult.text()));
+				// the parse result comes from the NumberParser
+				textComponent.getCaret().setDot(((NumberParseResult<T>) parseResult).caret());
 			}
-		}
-
-		private boolean grouping() {
-			return parser.format().isGroupingUsed();
-		}
-
-		/**
-		 * @return the string without the grouping separators of its number, a prefix and suffix of the format,
-		 * which may contain the same character, left as they are
-		 */
-		private String withoutGrouping(String string) {
-			if (!grouping()) {
-				return string;
-			}
-			char groupingSeparator = parser.groupingSeparator();
-			if (string.indexOf(groupingSeparator) < 0) {
-				return string;
-			}
-			int numberStart = parser.numberStart(string);
-			int numberEnd = parser.numberEnd(string, numberStart);
-			StringBuilder builder = new StringBuilder(string.length());
-			for (int i = 0; i < string.length(); i++) {
-				if (i < numberStart || i >= numberEnd || string.charAt(i) != groupingSeparator) {
-					builder.append(string.charAt(i));
-				}
-			}
-
-			return builder.toString();
 		}
 
 		/**
@@ -698,58 +692,6 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					throw new IllegalArgumentException(MESSAGES.getString("grouping_separator_misplaced") + ": " + string);
 				}
 			}
-		}
-
-		/**
-		 * The text written may have gained or lost grouping separators, a leading zero, its sign, a prefix or a suffix,
-		 * compared to the edited one, and lost fraction digits.
-		 * @param edited the text as edited
-		 * @param position the caret position in the edited text, after what was inserted
-		 * @param written the text as written
-		 * @return the caret position in the text written, after as many characters of the fraction part if within it,
-		 * otherwise before as many digits of the integer part, and before a grouping separator rather than after it
-		 */
-		private int caretPosition(String edited, int position, String written) {
-			int editedIntegerEnd = integerEnd(edited);
-			int writtenIntegerEnd = integerEnd(written);
-			if (position > editedIntegerEnd) {
-				return Math.min(writtenIntegerEnd + position - editedIntegerEnd, parser.numberEnd(written, parser.numberStart(written)));
-			}
-			int digits = 0;
-			for (int i = position; i < editedIntegerEnd; i++) {
-				if (Character.isDigit(edited.charAt(i))) {
-					digits++;
-				}
-			}
-			char groupingSeparator = parser.groupingSeparator();
-			int index = writtenIntegerEnd;
-			while (index > 0) {
-				char character = written.charAt(index - 1);
-				if (Character.isDigit(character)) {
-					if (digits == 0) {
-						break;
-					}
-					digits--;
-				}
-				else if (character != groupingSeparator) {
-					// the sign or a prefix
-					break;
-				}
-				index--;
-			}
-
-			return index;
-		}
-
-		/**
-		 * @return the index of the decimal separator, otherwise the index following the number, where a suffix starts, if any
-		 */
-		private int integerEnd(String text) {
-			int numberStart = parser.numberStart(text);
-			int numberEnd = parser.numberEnd(text, numberStart);
-			int index = text.indexOf(parser.decimalSeparator(), numberStart);
-
-			return index < 0 || index >= numberEnd ? numberEnd : index;
 		}
 
 		void setMinimumValue(@Nullable Number minimumValue) {
