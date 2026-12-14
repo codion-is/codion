@@ -438,6 +438,25 @@ public final class NumberFieldTest {
 			backspace(field);
 			assertEquals("", field.getText());
 			assertNull(field.get());
+
+			// a minus sign typed in place of the zero before the decimal separator, which gets its zero back
+			NumberField<Double> doubleField = NumberField.builder()
+							.type(Double.class)
+							.format(new DecimalFormat("#,##0.###;" + prefix + "#,##0.###", DecimalFormatSymbols.getInstance(Locale.US)))
+							.build();
+			type(doubleField, '.');
+			assertEquals("0.", doubleField.getText());
+			doubleField.select(0, 1);
+			type(doubleField, '-');
+			assertEquals(prefix + "0.", doubleField.getText());
+			doubleField.setCaretPosition(doubleField.getText().length());
+			type(doubleField, '5');
+			assertEquals(-0.5, doubleField.get());
+			// as following the sign typed first
+			doubleField.set(null);
+			type(doubleField, '-');
+			type(doubleField, '.');
+			assertEquals(prefix + "0.", doubleField.getText());
 		}
 	}
 

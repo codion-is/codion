@@ -251,7 +251,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * @param text the text
 		 * @return the text starting with the negative prefix, in case it starts with the minus sign and not the prefix
 		 */
-		private String withNegativePrefix(String text) {
+		final String withNegativePrefix(String text) {
 			if (minusSignWithMarks() && !text.isEmpty() && !text.startsWith(negativePrefix())
 							&& text.charAt(0) == ((DecimalFormat) format).getDecimalFormatSymbols().getMinusSign()) {
 				return negativePrefix() + text.substring(1);
@@ -969,9 +969,11 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			}
 
 			@Override
-			public NumberParseResult<T> parse(String string) {
+			public NumberParseResult<T> parse(String text) {
 				DecimalFormat format = (DecimalFormat) format();
 				String decimalSeparator = String.valueOf(format.getDecimalFormatSymbols().getDecimalSeparator());
+				// the minus sign typed standing for the negative prefix
+				String string = withNegativePrefix(text);
 				if (format.getMaximumFractionDigits() > 0 &&
 								(string.equals(decimalSeparator) || string.equals(format.getNegativePrefix() + decimalSeparator))) {
 					return super.parse(string.replace(decimalSeparator, "0" + decimalSeparator));
