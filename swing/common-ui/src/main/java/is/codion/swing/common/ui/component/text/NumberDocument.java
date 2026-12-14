@@ -81,6 +81,26 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		return getDocumentFilter().parser.groupingSeparator();
 	}
 
+	/**
+	 * @return true if the negative prefix of the format is a minus sign along with direction marks, which are not visible
+	 */
+	final boolean minusSignWithMarks() {
+		return getDocumentFilter().parser.minusSignWithMarks();
+	}
+
+	/**
+	 * @return the minus sign and its direction marks in case the text starts with them, otherwise an empty string
+	 */
+	final String signWithMarks() {
+		String negativePrefix = format().getNegativePrefix();
+		try {
+			return minusSignWithMarks() && getText(0, getLength()).startsWith(negativePrefix) ? negativePrefix : "";
+		}
+		catch (BadLocationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
 	protected final void set(@Nullable T number) {
 		if (number == null || !finite(number)) {
 			// NaN and infinity, which the parser refuses, are shown as no text

@@ -28,6 +28,9 @@ import org.jspecify.annotations.Nullable;
 
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
+import javax.swing.text.JTextComponent;
+import javax.swing.text.NavigationFilter;
+import javax.swing.text.Position;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.math.BigDecimal;
@@ -82,6 +85,9 @@ public final class NumberField<T extends Number> extends HintTextField {
 		documentFilter.setMaximumValue(builder.maximum);
 		documentFilter.setLenientDecimalSeparator(builder.lenientDecimalSeparator);
 		addKeyListener(new GroupingSkipAdapter());
+		if (document.minusSignWithMarks()) {
+			setNavigationFilter(new SignNavigationFilter());
+		}
 		if (builder.grouping != null) {
 			document.setGroupingUsed(builder.grouping);
 		}
@@ -280,6 +286,49 @@ public final class NumberField<T extends Number> extends HintTextField {
 				}
 			}
 			catch (BadLocationException ignored) {/*Not happening*/}
+		}
+	}
+
+	/**
+	 * The minus sign of some formats has direction marks, which have no width, so that the caret has places among
+	 * them where it does not seem to move and a digit typed is refused. Keeps the caret before or after them.
+	 */
+	private final class SignNavigationFilter extends NavigationFilter {
+
+		@Override
+		public void setDot(FilterBypass filterBypass, int dot, Position.Bias bias) {
+			filterBypass.setDot(outsideSign(dot), bias);
+		}
+
+		@Override
+		public void moveDot(FilterBypass filterBypass, int dot, Position.Bias bias) {
+			filterBypass.moveDot(outsideSign(dot), bias);
+		}
+
+		@Override
+		public int getNextVisualPositionFrom(JTextComponent text, int position, Position.Bias bias, int direction,
+																				 Position.Bias[] biasReturn) throws BadLocationException {
+			int next = super.getNextVisualPositionFrom(text, position, bias, direction, biasReturn);
+			int signLength = document().signWithMarks().length();
+			if (next > 0 && next < signLength) {
+				// an arrow key steps over the sign and its marks, whichever way it goes
+				return next < position ? 0 : signLength;
+			}
+
+			return next;
+		}
+
+		/**
+		 * @return the position, or the one following the sign and its marks in case it is among them
+		 * and after the minus sign, the one before them in case it is before it
+		 */
+		private int outsideSign(int position) {
+			String sign = document().signWithMarks();
+			if (position <= 0 || position >= sign.length()) {
+				return position;
+			}
+
+			return position > sign.indexOf(document().format().getDecimalFormatSymbols().getMinusSign()) ? sign.length() : 0;
 		}
 	}
 

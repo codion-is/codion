@@ -547,6 +547,56 @@ public final class NumberFieldTest {
 	}
 
 	@Test
+	void caretOutsideMinusSignWithDirectionMarks() {
+		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+		// a mark before the minus sign, as in Hebrew and Arabic: no caret between the two, a digit typed there being refused
+		NumberField<Integer> field = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("#,##0;\u200E-#,##0", symbols))
+						.build();
+		field.set(-1234);
+		assertEquals("\u200E-1,234", field.getText());
+		field.setCaretPosition(1);
+		assertEquals(0, field.getCaretPosition());
+		field.setCaretPosition(2);
+		assertEquals(2, field.getCaretPosition());
+		type(field, '5');
+		assertEquals("\u200E-51,234", field.getText());
+		// nor a selection of a part of it
+		field.select(1, 4);
+		assertEquals(0, field.getSelectionStart());
+		assertEquals(4, field.getSelectionEnd());
+		field.setCaretPosition(4);
+		field.moveCaretPosition(1);
+		assertEquals(0, field.getSelectionStart());
+		// a positive number has none
+		field.set(1234);
+		field.setCaretPosition(1);
+		assertEquals(1, field.getCaretPosition());
+
+		// marks on both sides, as in Pashto: after the minus sign is after its mark
+		field = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("#,##0;\u200E-\u200E#,##0", symbols))
+						.build();
+		field.set(-1234);
+		field.setCaretPosition(1);
+		assertEquals(0, field.getCaretPosition());
+		field.setCaretPosition(2);
+		assertEquals(3, field.getCaretPosition());
+		type(field, '5');
+		assertEquals("\u200E-\u200E51,234", field.getText());
+		field.setCaretPosition(0);
+		assertEquals(0, field.getCaretPosition());
+
+		// a minus sign alone needs none of this
+		field = NumberField.builder()
+						.type(Integer.class)
+						.build();
+		assertNull(field.getNavigationFilter());
+	}
+
+	@Test
 	void minusSignWithDirectionMarks() {
 		// the negative prefix of Hebrew and Arabic, and of Persian and Pashto
 		for (String prefix : new String[] {"\u200E-", "\u200E-\u200E"}) {

@@ -320,7 +320,7 @@ public final class NumberFieldReferenceTest {
 					int position = random.nextInt(text.length() + 1);
 					operation = "caret to " + position;
 					expected = unchanged(text, value);
-					expected.textCaret = position;
+					expected.textCaret = outsideSign(text, position);
 					action = () -> field.setCaretPosition(position);
 				}
 				else if (choice < 88) {
@@ -798,6 +798,16 @@ public final class NumberFieldReferenceTest {
 			}
 
 			return builder.toString();
+		}
+
+		// no caret among a minus sign and its marks, which have no width: after them if after the minus sign, otherwise before
+		private int outsideSign(String text, int position) {
+			String prefix = config.negativePrefix;
+			if (prefix.length() > 1 && text.startsWith(prefix) && position > 0 && position < prefix.length()) {
+				return position > prefix.indexOf(config.minus) ? prefix.length() : 0;
+			}
+
+			return position;
 		}
 
 		// the digits as the locale writes them
