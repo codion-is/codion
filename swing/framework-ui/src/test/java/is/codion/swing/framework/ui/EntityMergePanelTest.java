@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import java.util.List;
+import java.util.ResourceBundle;
 
 import static is.codion.swing.common.ui.key.KeyEvents.keyStroke;
 import static java.awt.event.KeyEvent.VK_LEFT;
@@ -50,6 +51,8 @@ public final class EntityMergePanelTest {
 					.domain(new TestDomain())
 					.user(UNIT_TEST_USER)
 					.build();
+
+	private static final ResourceBundle MESSAGES = ResourceBundle.getBundle(EntityMergePanel.class.getName());
 
 	@Test
 	void twoWay() {
@@ -70,8 +73,9 @@ public final class EntityMergePanelTest {
 		// without a base, neither who changed a value nor its original
 		assertEquals(asList(MergeColumn.ATTRIBUTE, MergeColumn.MINE, MergeColumn.THEIRS),
 						table.model().columns().identifiers());
-		assertEquals("Yours", table.model().columns().caption(MergeColumn.MINE));
-		assertEquals("Theirs", table.model().columns().caption(MergeColumn.THEIRS));
+		// the default captions, in the language of the default locale
+		assertEquals(MESSAGES.getString("yours"), table.model().columns().caption(MergeColumn.MINE));
+		assertEquals(MESSAGES.getString("theirs"), table.model().columns().caption(MergeColumn.THEIRS));
 		assertEquals(2, table.model().items().included().size());
 		assertEquals(Employee.NAME.name(), table.model().getValueAt(0, 0));
 		assertEquals("MINE", table.model().getValueAt(0, 1));
@@ -117,7 +121,7 @@ public final class EntityMergePanelTest {
 		assertEquals("This device", table.model().columns().caption(MergeColumn.MINE));
 		assertEquals("The server", table.model().columns().caption(MergeColumn.THEIRS));
 		// name, salary and commission, changed by mine, theirs and both
-		assertEquals(asList("This device", "The server", "Both"), column(table, 1));
+		assertEquals(asList("This device", "The server", MESSAGES.getString("both")), column(table, 1));
 		assertEquals(asList("ALLEN", "1600", "300"), column(table, 2));
 	}
 

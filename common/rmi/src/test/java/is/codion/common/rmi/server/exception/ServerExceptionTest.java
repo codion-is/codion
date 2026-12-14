@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -205,8 +206,9 @@ public class ServerExceptionTest {
 
 			assertNotNull(exception.getMessage());
 			assertFalse(exception.getMessage().isEmpty());
-			// The message should be loaded from the resource bundle
-			assertEquals("This server is not accepting more connections", exception.getMessage());
+			// The message should be loaded from the resource bundle, in the language of the default locale
+			assertEquals(ResourceBundle.getBundle(ConnectionNotAvailableException.class.getName())
+							.getString("connection_not_available"), exception.getMessage());
 		}
 
 		@Test
