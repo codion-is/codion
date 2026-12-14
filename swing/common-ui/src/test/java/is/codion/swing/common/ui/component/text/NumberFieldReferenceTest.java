@@ -43,10 +43,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 /**
  * The number field under a reference model: random sequences of typing, deleting, moving the caret, selecting,
  * pasting and setting, on fields of every number type, with and without grouping, fraction digits and a range,
- * in a number of locales. After every step the text, the value, the caret and the notifications of the field
- * are compared with what a naive model makes of the same step, the model holding the rules: the text of a field
- * is what was typed, grouped by the format, its value is the number the text shows, and the caret stays by the
- * digits it was by. A key is the action its key binding calls, a paste is {@code replaceSelection()}.
+ * in a number of locales, two of them writing the minus sign with a direction mark. After every step the text,
+ * the value, the caret and the notifications of the field are compared with what a naive model makes of the same
+ * step, the model holding the rules: the text of a field is what was typed, grouped by the format, its value is
+ * the number the text shows, and the caret stays by the digits it was by. A key is the action its key binding
+ * calls, a paste is {@code replaceSelection()}.
  * <p>Run {@link #main(String[])} for a longer run: {@code [sequences] [steps] [seed]}.
  */
 public final class NumberFieldReferenceTest {
@@ -55,7 +56,7 @@ public final class NumberFieldReferenceTest {
 	private static final int STEPS = 60;
 	private static final long SEED = 1;
 
-	private static final String[] LOCALES = {"en-US", "is-IS", "fr-FR", "de-CH", "nb-NO", "sl-SI", "cs-CZ"};
+	private static final String[] LOCALES = {"en-US", "is-IS", "fr-FR", "de-CH", "nb-NO", "sl-SI", "cs-CZ", "he-IL", "ar-MA"};
 
 	@Test
 	void reference() {
@@ -136,6 +137,9 @@ public final class NumberFieldReferenceTest {
 		final char decimal;
 		final char groupingSeparator;
 		final char minus;
+		// the minus sign, with direction marks in some locales
+		final String negativePrefix;
+		final char zero;
 
 		Config(String locale, Kind kind, boolean grouping, int fractionDigits, BigDecimal minimum, BigDecimal maximum, boolean convert) {
 			this.locale = locale;
@@ -145,10 +149,13 @@ public final class NumberFieldReferenceTest {
 			this.minimum = minimum;
 			this.maximum = maximum;
 			this.convert = convert;
-			DecimalFormatSymbols symbols = ((DecimalFormat) NumberFormat.getNumberInstance(Locale.forLanguageTag(locale))).getDecimalFormatSymbols();
+			DecimalFormat format = (DecimalFormat) NumberFormat.getNumberInstance(Locale.forLanguageTag(locale));
+			DecimalFormatSymbols symbols = format.getDecimalFormatSymbols();
 			this.decimal = symbols.getDecimalSeparator();
 			this.groupingSeparator = symbols.getGroupingSeparator();
 			this.minus = symbols.getMinusSign();
+			this.negativePrefix = format.getNegativePrefix();
+			this.zero = symbols.getZeroDigit();
 		}
 
 		int maximumFractionDigits() {
@@ -367,15 +374,24 @@ public final class NumberFieldReferenceTest {
 				// the format adds them
 				inserted = inserted.replace(String.valueOf(config.groupingSeparator), "");
 			}
-			String candidate = text.substring(0, selectionStart) + inserted + text.substring(selectionEnd);
 
-			return evaluate(candidate, selectionStart + inserted.length(), single);
+			return replaced(text, selectionStart, selectionEnd, inserted, single);
+		}
+
+		private Expected replaced(String text, int start, int end, String inserted, boolean single) {
+			String prefix = config.negativePrefix;
+			if (prefix.length() > 1 && end > start && start < prefix.length() && text.startsWith(prefix)) {
+				// a part of the minus sign and its marks removed, all of it is
+				return evaluate(inserted + text.substring(Math.max(end, prefix.length())), inserted.length(), single);
+			}
+
+			return evaluate(text.substring(0, start) + inserted + text.substring(end), start + inserted.length(), single);
 		}
 
 		private Expected backspace(String text, int selectionStart, int selectionEnd, int caret) {
 			Expected expected;
 			if (selectionStart != selectionEnd) {
-				expected = evaluate(text.substring(0, selectionStart) + text.substring(selectionEnd), selectionStart, true);
+				expected = replaced(text, selectionStart, selectionEnd, "", true);
 			}
 			else if (caret == 0) {
 				expected = unchanged(text, field.get());
@@ -387,7 +403,7 @@ public final class NumberFieldReferenceTest {
 				expected.textCaret = caret - 1;
 			}
 			else {
-				expected = evaluate(text.substring(0, caret - 1) + text.substring(caret), caret - 1, true);
+				expected = replaced(text, caret - 1, caret, "", true);
 			}
 
 			return expected;
@@ -396,7 +412,7 @@ public final class NumberFieldReferenceTest {
 		private Expected delete(String text, int selectionStart, int selectionEnd, int caret) {
 			Expected expected;
 			if (selectionStart != selectionEnd) {
-				expected = evaluate(text.substring(0, selectionStart) + text.substring(selectionEnd), selectionStart, true);
+				expected = replaced(text, selectionStart, selectionEnd, "", true);
 			}
 			else if (caret == text.length()) {
 				expected = unchanged(text, field.get());
@@ -408,7 +424,7 @@ public final class NumberFieldReferenceTest {
 				expected.textCaret = caret + 1;
 			}
 			else {
-				expected = evaluate(text.substring(0, caret) + text.substring(caret + 1), caret, true);
+				expected = replaced(text, caret, caret + 1, "", true);
 			}
 
 			return expected;
@@ -454,6 +470,13 @@ public final class NumberFieldReferenceTest {
 		 * The rules: what a text means, edited to the candidate, the caret at the given index of the candidate.
 		 */
 		private Expected evaluate(String candidate, int caretInCandidate, boolean single) {
+			String prefix = config.negativePrefix;
+			if (prefix.length() > 1 && candidate.startsWith(prefix)) {
+				// the minus sign and its marks as one, the minus sign alone at the start standing for them
+				int afterPrefix = caretInCandidate - prefix.length() + 1;
+				caretInCandidate = caretInCandidate >= prefix.length() ? afterPrefix : caretInCandidate > prefix.indexOf(config.minus) ? 1 : 0;
+				candidate = config.minus + candidate.substring(prefix.length());
+			}
 			StringBuilder plain = new StringBuilder();
 			int caret = -1;
 			boolean decimalSeen = false;
@@ -500,7 +523,7 @@ public final class NumberFieldReferenceTest {
 				if (negative && !negativeAllowed()) {
 					return Expected.rejected();
 				}
-				expected.text = negative ? String.valueOf(config.minus) : "";
+				expected.text = negative ? config.negativePrefix : "";
 				expected.caret = caret;
 
 				return expected;
@@ -523,6 +546,8 @@ public final class NumberFieldReferenceTest {
 			if (leadingZeros > 0) {
 				integerPart = integerPart.substring(leadingZeros);
 			}
+			// the format reads every digit, those beyond the maximum fraction digits included
+			int significantDigits = significantDigits(integerPart, fraction);
 			if (fraction.length() > maximumFractionDigits) {
 				fraction = fraction.substring(0, maximumFractionDigits);
 			}
@@ -549,10 +574,10 @@ public final class NumberFieldReferenceTest {
 			if (minimum != null && value.compareTo(minimum) < 0 || maximum != null && value.compareTo(maximum) > 0) {
 				return single ? Expected.rejected() : Expected.exception();
 			}
-			if (config.kind == Kind.DOUBLE && significantDigits(integerPart, fraction) > 15) {
+			if (config.kind == Kind.DOUBLE && significantDigits > 15) {
 				expected.unchecked = true;
 			}
-			expected.text = (negative ? String.valueOf(config.minus) : "") + grouped(integerPart) + (separator ? config.decimal + fraction : "");
+			expected.text = (negative ? config.negativePrefix : "") + digits(grouped(integerPart)) + (separator ? config.decimal + digits(fraction) : "");
 			expected.value = value;
 			expected.caret = caret(plain.toString(), caret, (negative ? "-" : "") + integerPart + (separator ? "." + fraction : ""));
 
@@ -625,8 +650,8 @@ public final class NumberFieldReferenceTest {
 					fail("CARET " + caret + " where " + expected.textCaret + " expected");
 				}
 			}
-			else if (expected.caret != -1 && plainLength(text.substring(0, caret)) != expected.caret) {
-				fail("CARET after " + plainLength(text.substring(0, caret)) + " characters where after " + expected.caret + " expected");
+			else if (expected.caret != -1 && plainCaret(text, caret) != expected.caret) {
+				fail("CARET after " + plainCaret(text, caret) + " characters where after " + expected.caret + " expected");
 			}
 		}
 
@@ -681,7 +706,13 @@ public final class NumberFieldReferenceTest {
 					String integerPart = number.abs().toBigInteger().toString();
 					String fraction = number.abs().remainder(BigDecimal.ONE).signum() == 0 ? "" : number.abs().toPlainString().substring(integerPart.length() + 1);
 
-					return (number.signum() < 0 ? "-" : "") + (random.nextBoolean() ? grouped(integerPart) : integerPart) + (fraction.isEmpty() ? "" : config.decimal + fraction);
+					String unsigned = (random.nextBoolean() ? grouped(integerPart) : integerPart) + (fraction.isEmpty() ? "" : config.decimal + fraction);
+					if (random.nextBoolean()) {
+						// with its own minus sign and digits
+						return (number.signum() < 0 ? config.negativePrefix : "") + digits(unsigned);
+					}
+
+					return (number.signum() < 0 ? "-" : "") + unsigned;
 			}
 		}
 
@@ -725,6 +756,9 @@ public final class NumberFieldReferenceTest {
 
 		// the number a text shows, read character by character, null if none
 		private BigDecimal shown(String text) {
+			if (config.negativePrefix.length() > 1 && text.startsWith(config.negativePrefix)) {
+				text = config.minus + text.substring(config.negativePrefix.length());
+			}
 			StringBuilder plain = new StringBuilder();
 			for (char character : text.toCharArray()) {
 				if (character == config.minus) {
@@ -772,6 +806,30 @@ public final class NumberFieldReferenceTest {
 			}
 
 			return builder.toString();
+		}
+
+		// the digits as the locale writes them
+		private String digits(String string) {
+			if (config.zero == '0') {
+				return string;
+			}
+			StringBuilder builder = new StringBuilder();
+			for (char character : string.toCharArray()) {
+				builder.append(character >= '0' && character <= '9' ? (char) (config.zero + character - '0') : character);
+			}
+
+			return builder.toString();
+		}
+
+		// the number of characters other than grouping separators before the caret, the minus sign and its marks as one,
+		// negative for a caret among them
+		private int plainCaret(String text, int caret) {
+			String prefix = config.negativePrefix;
+			if (prefix.length() > 1 && text.startsWith(prefix) && caret > 0) {
+				return caret < prefix.length() ? -caret : plainLength(text.substring(prefix.length(), caret)) + 1;
+			}
+
+			return plainLength(text.substring(0, caret));
 		}
 
 		private int plainLength(String text) {
