@@ -43,11 +43,11 @@ import static org.junit.jupiter.api.Assertions.fail;
 /**
  * The number field under a reference model: random sequences of typing, deleting, moving the caret, selecting,
  * pasting and setting, on fields of every number type, with and without grouping, fraction digits and a range,
- * in a number of locales, two of them writing the minus sign with a direction mark. After every step the text,
- * the value, the caret and the notifications of the field are compared with what a naive model makes of the same
- * step, the model holding the rules: the text of a field is what was typed, grouped by the format, its value is
- * the number the text shows, and the caret stays by the digits it was by. A key is the action its key binding
- * calls, a paste is {@code replaceSelection()}.
+ * in a number of locales, some writing the minus sign with direction marks and digits of their own. After every
+ * step the text, the value, the caret and the notifications of the field are compared with what a naive model
+ * makes of the same step, the model holding the rules: the text of a field is what was typed, grouped by the
+ * format, its value is the number the text shows, and the caret stays by the digits it was by. A key is the action
+ * its key binding calls, a paste is {@code replaceSelection()}.
  * <p>Run {@link #main(String[])} for a longer run: {@code [sequences] [steps] [seed]}.
  */
 public final class NumberFieldReferenceTest {
@@ -56,7 +56,7 @@ public final class NumberFieldReferenceTest {
 	private static final int STEPS = 60;
 	private static final long SEED = 1;
 
-	private static final String[] LOCALES = {"en-US", "is-IS", "fr-FR", "de-CH", "nb-NO", "sl-SI", "cs-CZ", "he-IL", "ar-MA"};
+	private static final String[] LOCALES = {"en-US", "is-IS", "fr-FR", "de-CH", "nb-NO", "sl-SI", "cs-CZ", "he-IL", "ar-MA", "ar-EG", "fa-IR", "ps-AF", "ckb-IQ"};
 
 	@Test
 	void reference() {
@@ -292,8 +292,9 @@ public final class NumberFieldReferenceTest {
 				Runnable action;
 				int choice = random.nextInt(100);
 				if (choice < 45) {
-					char digit = (char) ('0' + random.nextInt(10));
-					operation = "type " + digit;
+					// of the keyboard or of the locale
+					char digit = (char) ((random.nextBoolean() ? '0' : config.zero) + random.nextInt(10));
+					operation = "type " + show(String.valueOf(digit));
 					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(digit)), true, false);
 					action = () -> type(field, digit);
 				}
