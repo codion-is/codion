@@ -22,8 +22,12 @@ import is.codion.common.reactive.value.Value;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.LookAndFeel;
+import javax.swing.UIManager;
+import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultEditorKit;
+import java.awt.Component;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -40,6 +44,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.awt.event.KeyEvent.*;
 import static java.util.Collections.singletonList;
@@ -388,6 +393,115 @@ public final class NumberFieldTest {
 		assertEquals(-5, swedish.get());
 		swedish.setText("-12");
 		assertEquals(-12, swedish.get());
+	}
+
+	@Test
+	void errorFeedback() throws Exception {
+		LookAndFeel lookAndFeel = UIManager.getLookAndFeel();
+		AtomicInteger feedback = new AtomicInteger();
+		UIManager.setLookAndFeel(new MetalLookAndFeel() {
+			@Override
+			public void provideErrorFeedback(Component component) {
+				feedback.incrementAndGet();
+			}
+		});
+		try {
+			DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+			NumberField<Integer> integerField = NumberField.builder()
+							.type(Integer.class)
+							.format(new DecimalFormat("#,##0", symbols))
+							.range(0, 100)
+							.build();
+			// a character refused: a letter, a decimal separator in an integer field, a minus sign with a minimum of zero
+			type(integerField, 'x');
+			assertEquals(1, feedback.get());
+			type(integerField, '.');
+			assertEquals(2, feedback.get());
+			type(integerField, '-');
+			assertEquals(3, feedback.get());
+			// taken
+			type(integerField, '1');
+			type(integerField, '2');
+			assertEquals("12", integerField.getText());
+			assertEquals(3, feedback.get());
+			// outside the range
+			type(integerField, '3');
+			assertEquals("12", integerField.getText());
+			assertEquals(4, feedback.get());
+			// a character which leaves the text as it was: a zero in front, a grouping separator
+			integerField.setCaretPosition(0);
+			type(integerField, '0');
+			assertEquals("12", integerField.getText());
+			assertEquals(5, feedback.get());
+			NumberField<Integer> strictField = NumberField.builder()
+							.type(Integer.class)
+							.format(new DecimalFormat("#,##0", symbols))
+							.lenientDecimalSeparator(false)
+							.build();
+			strictField.set(1234);
+			type(strictField, ',');
+			assertEquals("1,234", strictField.getText());
+			assertEquals(6, feedback.get());
+			// not a selection typed over with the same
+			integerField.selectAll();
+			type(integerField, '1');
+			assertEquals("1", integerField.getText());
+			integerField.selectAll();
+			type(integerField, '1');
+			assertEquals("1", integerField.getText());
+			assertEquals(6, feedback.get());
+			// nor a selection removed, or a value set
+			integerField.selectAll();
+			backspace(integerField);
+			integerField.set(50);
+			integerField.set(null);
+			assertEquals(6, feedback.get());
+
+			// a decimal separator and a digit in a field without fraction digits, 12.5 typed being 125
+			NumberField<Double> doubleField = NumberField.builder()
+							.type(Double.class)
+							.format(new DecimalFormat("#,##0.##", symbols))
+							.fractionDigits(0)
+							.build();
+			type(doubleField, '1');
+			type(doubleField, '2');
+			assertEquals(6, feedback.get());
+			type(doubleField, '.');
+			assertEquals("12", doubleField.getText());
+			assertEquals(7, feedback.get());
+			// a fraction digit beyond the maximum
+			doubleField = NumberField.builder()
+							.type(Double.class)
+							.format(new DecimalFormat("#,##0.##", symbols))
+							.build();
+			for (char character : "1.25".toCharArray()) {
+				type(doubleField, character);
+			}
+			assertEquals(7, feedback.get());
+			type(doubleField, '7');
+			assertEquals("1.25", doubleField.getText());
+			assertEquals(8, feedback.get());
+			// a text pasted which is not a number, refused without an exception
+			doubleField.replaceSelection("abc");
+			assertEquals("1.25", doubleField.getText());
+			assertEquals(9, feedback.get());
+			// one refused with an exception gives none, the exception being it
+			NumberField<Double> pasteField = doubleField;
+			assertThrows(IllegalArgumentException.class, () -> pasteField.replaceSelection("1,2,3"));
+			assertEquals(9, feedback.get());
+
+			// none
+			NumberField<Integer> silentField = NumberField.builder()
+							.type(Integer.class)
+							.errorFeedback(false)
+							.build();
+			type(silentField, 'x');
+			assertEquals(9, feedback.get());
+			assertTrue(NumberField.ERROR_FEEDBACK.getOrThrow());
+		}
+		finally {
+			UIManager.setLookAndFeel(lookAndFeel);
+		}
 	}
 
 	@Test

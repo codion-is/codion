@@ -22,7 +22,12 @@ import is.codion.swing.common.ui.component.value.ComponentValue;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.LookAndFeel;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.text.DefaultEditorKit;
+import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
@@ -37,6 +42,7 @@ import java.util.Deque;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -74,10 +80,20 @@ public final class NumberFieldReferenceTest {
 		System.out.println(failure == null ? sequences + " sequences of " + steps + " steps" : failure);
 	}
 
+	// the error feedback given, counted by the look and feel
+	private static final AtomicInteger FEEDBACK = new AtomicInteger();
+
 	private static String run(int sequences, int steps, long seed) {
 		// the fields take their symbols from the default locale
 		Locale defaultLocale = Locale.getDefault();
+		LookAndFeel lookAndFeel = UIManager.getLookAndFeel();
 		try {
+			UIManager.setLookAndFeel(new MetalLookAndFeel() {
+				@Override
+				public void provideErrorFeedback(Component component) {
+					FEEDBACK.incrementAndGet();
+				}
+			});
 			for (int sequence = 0; sequence < sequences; sequence++) {
 				// consecutive seeds give nearly the same first draws
 				Random random = new Random((seed * 1_000_003 + sequence) * 0x9E3779B97F4A7C15L);
@@ -95,8 +111,17 @@ public final class NumberFieldReferenceTest {
 
 			return null;
 		}
+		catch (UnsupportedLookAndFeelException e) {
+			throw new RuntimeException(e);
+		}
 		finally {
 			Locale.setDefault(defaultLocale);
+			try {
+				UIManager.setLookAndFeel(lookAndFeel);
+			}
+			catch (UnsupportedLookAndFeelException e) {
+				throw new RuntimeException(e);
+			}
 		}
 	}
 
@@ -192,6 +217,8 @@ public final class NumberFieldReferenceTest {
 		int caret = -1;
 		// the caret exactly, -1 if not checked
 		int textCaret = -1;
+		// true if the text component itself gives error feedback, for a backspace or a delete with nothing to remove
+		boolean nothingToRemove;
 
 		static Expected rejected() {
 			Expected expected = new Expected();
@@ -285,21 +312,26 @@ public final class NumberFieldReferenceTest {
 				int caret = field.getCaretPosition();
 				Number value = field.get();
 				notifications = 0;
+				FEEDBACK.set(0);
 				Expected expected;
 				String operation;
 				Runnable action;
+				// a single character inserted, typed or pasted
+				boolean single = false;
 				int choice = random.nextInt(100);
 				if (choice < 45) {
 					// of the keyboard or of the locale
 					char digit = (char) ((random.nextBoolean() ? '0' : config.zero) + random.nextInt(10));
 					operation = "type " + show(String.valueOf(digit));
 					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(digit)), true, false);
+					single = true;
 					action = () -> type(field, digit);
 				}
 				else if (choice < 55) {
 					char character = new char[] {config.decimal, config.groupingSeparator, '.', ',', '-', '-', config.minus, ' ', 'e', 'E'}[random.nextInt(10)];
 					operation = "type " + show(String.valueOf(character));
 					expected = edit(text, selectionStart, selectionEnd, transform(String.valueOf(character)), true, false);
+					single = true;
 					action = () -> type(field, character);
 				}
 				else if (choice < 67) {
@@ -330,6 +362,7 @@ public final class NumberFieldReferenceTest {
 					String pasted = pasted();
 					operation = "paste " + show(pasted);
 					expected = edit(text, selectionStart, selectionEnd, transform(pasted), pasted.length() <= 1, true);
+					single = pasted.length() == 1;
 					action = () -> field.replaceSelection(pasted);
 				}
 				else {
@@ -351,6 +384,13 @@ public final class NumberFieldReferenceTest {
 					trace.removeFirst();
 				}
 				check(expected, text, caret, value, threw);
+				// error feedback: an edit refused without an exception, a character inserted which leaves the text as it was,
+				// and the text component's own for a backspace or a delete with nothing to remove
+				boolean withoutEffect = single && selectionStart == selectionEnd && !expected.rejected && text.equals(expected.text);
+				int expectedFeedback = expected.nothingToRemove || (expected.rejected && !expected.exception) || withoutEffect ? 1 : 0;
+				if (FEEDBACK.get() != expectedFeedback) {
+					fail("FEEDBACK " + FEEDBACK.get() + " where " + expectedFeedback + " expected");
+				}
 			}
 		}
 
@@ -392,6 +432,7 @@ public final class NumberFieldReferenceTest {
 			else if (caret == 0) {
 				expected = unchanged(text, field.get());
 				expected.textCaret = 0;
+				expected.nothingToRemove = true;
 			}
 			else if (config.grouping && text.charAt(caret - 1) == config.groupingSeparator) {
 				// the caret moves past the separator
@@ -413,6 +454,7 @@ public final class NumberFieldReferenceTest {
 			else if (caret == text.length()) {
 				expected = unchanged(text, field.get());
 				expected.textCaret = caret;
+				expected.nothingToRemove = true;
 			}
 			else if (config.grouping && text.charAt(caret) == config.groupingSeparator) {
 				// the caret moves past the separator

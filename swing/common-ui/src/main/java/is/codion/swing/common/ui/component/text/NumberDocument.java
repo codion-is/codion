@@ -22,11 +22,14 @@ import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.resource.MessageBundle;
 import is.codion.swing.common.ui.component.text.NumberDocument.NumberParser.NumberParseResult;
+import is.codion.swing.common.ui.component.text.Parser.ParseResult;
 
 import org.jspecify.annotations.Nullable;
 
+import javax.swing.UIManager;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.PlainDocument;
@@ -583,6 +586,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 
 		private @Nullable JTextComponent textComponent;
 		private boolean lenientDecimalSeparator = true;
+		private boolean errorFeedback = true;
 
 		NumberParsingDocumentFilter(NumberParser<T> parser) {
 			super(parser);
@@ -623,12 +627,24 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
+		 * An edit refused without an exception gives error feedback, the exception of one refused with it being that.
+		 */
+		@Override
+		protected boolean validate(ParseResult<T> parseResult, boolean singleCharacter) {
+			if (valid(parseResult, singleCharacter)) {
+				return true;
+			}
+			errorFeedback();
+
+			return false;
+		}
+
+		/**
 		 * A single character edit, typing, is checked against the range widened to include zero, since
 		 * a value typed one digit at a time passes through it, and rejected silently, while a longer edit,
 		 * such as a paste, is checked against the range itself, throwing in case of a value outside it.
 		 */
-		@Override
-		protected boolean validate(Parser.ParseResult<T> parseResult, boolean singleCharacter) {
+		private boolean valid(ParseResult<T> parseResult, boolean singleCharacter) {
 			// the parse result comes from the NumberParser
 			Number overflow = ((NumberParseResult<T>) parseResult).overflow();
 			if (overflow != null) {
@@ -661,12 +677,28 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 */
 		@Override
 		protected void apply(FilterBypass filterBypass, int offset, int length, String string,
-												 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
-			filterBypass.replace(0, filterBypass.getDocument().getLength(), parseResult.text(), attributeSet);
+												 ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
+			Document document = filterBypass.getDocument();
+			if (length == 0 && string.length() == 1 && parseResult.text().equals(document.getText(0, document.getLength()))) {
+				// a character typed which the text does not take: a decimal separator in a field without fraction digits,
+				// a fraction digit beyond the maximum, 12.5 typed then being 125 and 1.257 being 1.25
+				errorFeedback();
+			}
+			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
 			value.set(parseResult.value());
 			if (textComponent != null) {
 				// the parse result comes from the NumberParser
 				textComponent.getCaret().setDot(((NumberParseResult<T>) parseResult).caret());
+			}
+		}
+
+		/**
+		 * Error feedback as the look and feel provides it, a beep by default, as a text field gives it for a backspace
+		 * with nothing to remove.
+		 */
+		private void errorFeedback() {
+			if (errorFeedback && textComponent != null) {
+				UIManager.getLookAndFeel().provideErrorFeedback(textComponent);
 			}
 		}
 
@@ -704,6 +736,10 @@ class NumberDocument<T extends Number> extends PlainDocument {
 
 		void setLenientDecimalSeparator(boolean lenientDecimalSeparator) {
 			this.lenientDecimalSeparator = lenientDecimalSeparator;
+		}
+
+		void setErrorFeedback(boolean errorFeedback) {
+			this.errorFeedback = errorFeedback;
 		}
 
 		/**

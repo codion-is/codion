@@ -76,6 +76,20 @@ public final class NumberField<T extends Number> extends HintTextField {
 	public static final PropertyValue<Boolean> LENIENT_DECIMAL_SEPARATOR =
 					booleanValue(NumberField.class.getName() + ".lenientDecimalSeparator", true);
 
+	/**
+	 * Specifies whether NumberFields give error feedback when a character typed is not taken: one refused, a letter
+	 * or a digit taking the number outside the range, or one which leaves the text as it was, a decimal separator in
+	 * a field without fraction digits or a fraction digit beyond the maximum, {@code 12.5} typed then being 125.
+	 * A text pasted which is refused without an exception gives it as well. The feedback is that of the look and feel,
+	 * a beep by default, see {@link javax.swing.LookAndFeel#provideErrorFeedback(java.awt.Component)}.
+	 * <ul>
+	 * <li>Value type: Boolean
+	 * <li>Default value: true
+	 * </ul>
+	 */
+	public static final PropertyValue<Boolean> ERROR_FEEDBACK =
+					booleanValue(NumberField.class.getName() + ".errorFeedback", true);
+
 	private NumberField(AbstractNumberFieldBuilder<T> builder) {
 		super(builder.createDocument());
 		NumberDocument<T> document = document();
@@ -84,6 +98,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 		documentFilter.setMinimumValue(builder.minimum);
 		documentFilter.setMaximumValue(builder.maximum);
 		documentFilter.setLenientDecimalSeparator(builder.lenientDecimalSeparator);
+		documentFilter.setErrorFeedback(builder.errorFeedback);
 		addKeyListener(new GroupingSkipAdapter());
 		if (document.minusSignWithMarks()) {
 			setNavigationFilter(new SignNavigationFilter());
@@ -250,6 +265,17 @@ public final class NumberField<T extends Number> extends HintTextField {
 		 * @see #LENIENT_DECIMAL_SEPARATOR
 		 */
 		Builder<T> lenientDecimalSeparator(boolean lenientDecimalSeparator);
+
+		/**
+		 * Specifies whether the number field gives error feedback when a character typed is not taken, one refused
+		 * or one which leaves the text as it was, or a text pasted is refused without an exception. The feedback is
+		 * that of the look and feel, a beep by default.
+		 * @param errorFeedback true if error feedback should be given
+		 * @return this builder instance
+		 * @see #ERROR_FEEDBACK
+		 * @see javax.swing.LookAndFeel#provideErrorFeedback(java.awt.Component)
+		 */
+		Builder<T> errorFeedback(boolean errorFeedback);
 	}
 
 	private final class GroupingSkipAdapter extends KeyAdapter {
@@ -374,6 +400,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 		private char decimalSeparator = 0;
 		private int fractionDigits = -1;
 		private boolean lenientDecimalSeparator = LENIENT_DECIMAL_SEPARATOR.getOrThrow();
+		private boolean errorFeedback = ERROR_FEEDBACK.getOrThrow();
 
 		protected AbstractNumberFieldBuilder(Class<T> type) {
 			super(type);
@@ -451,6 +478,12 @@ public final class NumberField<T extends Number> extends HintTextField {
 		@Override
 		public final Builder<T> lenientDecimalSeparator(boolean lenientDecimalSeparator) {
 			this.lenientDecimalSeparator = lenientDecimalSeparator;
+			return this;
+		}
+
+		@Override
+		public final Builder<T> errorFeedback(boolean errorFeedback) {
+			this.errorFeedback = errorFeedback;
 			return this;
 		}
 
