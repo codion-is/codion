@@ -37,6 +37,8 @@ import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
+import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public final class CalendarPanelTest {
@@ -76,6 +78,44 @@ public final class CalendarPanelTest {
 
 		panel.date().removeConsumer(dateConsumer);
 		panel.dateTime().removeConsumer(dateTimeConsumer);
+	}
+
+	@Test
+	void valueSetNotifiedOnce() {
+		// the year, month, day, hour, minute and zone being values of their own, set in turn
+		CalendarPanel panel = CalendarPanel.builder()
+						.value(LocalDateTime.of(2024, 1, 31, 16, 30))
+						.build();
+		List<LocalDate> dates = new ArrayList<>();
+		List<LocalDateTime> dateTimes = new ArrayList<>();
+		List<ZonedDateTime> zoned = new ArrayList<>();
+		panel.date().addConsumer(dates::add);
+		panel.dateTime().addConsumer(dateTimes::add);
+		panel.zonedDateTime().addConsumer(zoned::add);
+		// not the 31st of January 2025 and the 28th of February on the way
+		panel.date().set(LocalDate.of(2025, 2, 10));
+		assertEquals(singletonList(LocalDate.of(2025, 2, 10)), dates);
+		assertEquals(singletonList(LocalDateTime.of(2025, 2, 10, 16, 30)), dateTimes);
+		assertEquals(1, zoned.size());
+		panel.dateTime().set(LocalDateTime.of(2026, 3, 31, 8, 15));
+		assertEquals(asList(LocalDate.of(2025, 2, 10), LocalDate.of(2026, 3, 31)), dates);
+		assertEquals(asList(LocalDateTime.of(2025, 2, 10, 16, 30), LocalDateTime.of(2026, 3, 31, 8, 15)), dateTimes);
+		assertEquals(2, zoned.size());
+		// the date and time in another zone
+		ZonedDateTime tokyo = ZonedDateTime.of(LocalDateTime.of(2027, 4, 30, 9, 45), ZoneId.of("Asia/Tokyo"));
+		panel.zonedDateTime().set(tokyo);
+		assertEquals(3, dates.size());
+		assertEquals(3, dateTimes.size());
+		assertEquals(3, zoned.size());
+		assertEquals(tokyo, zoned.get(2));
+		// a month without the day shown, by key
+		panel.dateTime().set(LocalDateTime.of(2027, 3, 31, 9, 45));
+		dates.clear();
+		panel.nextMonth();
+		assertEquals(singletonList(LocalDate.of(2027, 4, 30)), dates);
+		// nothing changed, nothing notified
+		panel.date().set(LocalDate.of(2027, 4, 30));
+		assertEquals(1, dates.size());
 	}
 
 	@Test

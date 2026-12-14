@@ -241,6 +241,8 @@ public final class CalendarPanel extends JPanel {
 	private final ObservableState enabledState;
 	private final Signal<Integer> doubleClicked = Signal.signal();
 	private @Nullable JPanel weekNumberPanel;
+	// true while a date and time is being set, the year, month, day, hour, minute and zone in turn, notified as one
+	private boolean setting = false;
 
 	CalendarPanel(DefaultBuilder builder) {
 		this.includeTime = builder.includeTime;
@@ -282,7 +284,7 @@ public final class CalendarPanel extends JPanel {
 						.build();
 		zoneIdValue = Value.builder()
 						.nonNull(builder.zone)
-						.listener(this::updateDateTime)
+						.listener(updateDateTime)
 						.build();
 		date = new DefaultCalendarDate();
 		dateTime = new DefaultCalendarDateTime();
@@ -588,8 +590,7 @@ public final class CalendarPanel extends JPanel {
 		}
 
 		private void setYearMonthDayHourMinuteZoned(ZonedDateTime zonedDateTime) {
-			setYearMonthDayHourMinute(zonedDateTime.toLocalDateTime());
-			zoneIdValue.set(zonedDateTime.getZone());
+			setDateTime(zonedDateTime.toLocalDate(), zonedDateTime.getHour(), zonedDateTime.getMinute(), zonedDateTime.getZone());
 		}
 	}
 
@@ -943,15 +944,39 @@ public final class CalendarPanel extends JPanel {
 	}
 
 	private void setYearMonthDay(LocalDate localDate) {
-		yearValue.set(localDate.getYear());
-		monthValue.set(localDate.getMonth());
-		dayValue.set(localDate.getDayOfMonth());
+		setDateTime(localDate, hourValue.getOrThrow(), minuteValue.getOrThrow(), zoneIdValue.getOrThrow());
 	}
 
 	private void setYearMonthDayHourMinute(LocalDateTime localDateTime) {
-		setYearMonthDay(localDateTime.toLocalDate());
-		hourValue.set(localDateTime.getHour());
-		minuteValue.set(localDateTime.getMinute());
+		setDateTime(localDateTime.toLocalDate(), localDateTime.getHour(), localDateTime.getMinute(), zoneIdValue.getOrThrow());
+	}
+
+	/**
+	 * Sets the values in turn with their listeners held back, the date and time then updated and notified once,
+	 * and not for each value, with a date the caller did not set.
+	 */
+	private void setDateTime(LocalDate localDate, int hour, int minute, ZoneId zone) {
+		LocalDateTime previous = createLocalDateTime();
+		ZoneId previousZone = zoneIdValue.getOrThrow();
+		setting = true;
+		try {
+			yearValue.set(localDate.getYear());
+			monthValue.set(localDate.getMonth());
+			dayValue.set(localDate.getDayOfMonth());
+			hourValue.set(hour);
+			minuteValue.set(minute);
+			zoneIdValue.set(zone);
+		}
+		finally {
+			setting = false;
+		}
+		LocalDateTime current = createLocalDateTime();
+		if (!current.equals(previous) || !zone.equals(previousZone)) {
+			updateDateTime();
+			if (!YearMonth.from(current).equals(YearMonth.from(previous))) {
+				layoutDayPanel.run();
+			}
+		}
 	}
 
 	private LocalDateTime createLocalDateTime() {
@@ -1269,10 +1294,7 @@ public final class CalendarPanel extends JPanel {
 					}
 				}
 				else if (component instanceof FillerDayLabel) {
-					FillerDayLabel label = (FillerDayLabel) component;
-					yearValue.set(label.localDate.getYear());
-					monthValue.set(label.localDate.getMonth());
-					dayValue.set(label.localDate.getDayOfMonth());
+					setYearMonthDay(((FillerDayLabel) component).localDate);
 				}
 			}
 		}
@@ -1282,7 +1304,9 @@ public final class CalendarPanel extends JPanel {
 
 		@Override
 		public void run() {
-			updateDateTime();
+			if (!setting) {
+				updateDateTime();
+			}
 		}
 	}
 
@@ -1290,6 +1314,9 @@ public final class CalendarPanel extends JPanel {
 
 		@Override
 		public void run() {
+			if (setting) {
+				return;
+			}
 			if (isEventDispatchThread()) {
 				layoutDayPanel();
 			}

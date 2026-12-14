@@ -45,6 +45,8 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -107,9 +109,14 @@ public final class CalendarPanelReferenceTest {
 			WeekFields weekFields = WeekFields.of(locale);
 			List<String> log = new ArrayList<>();
 			log.add("built with " + expected);
+			List<LocalDate> dates = new ArrayList<>();
+			List<LocalDateTime> dateTimes = new ArrayList<>();
+			panel.date().addConsumer(dates::add);
+			panel.dateTime().addConsumer(dateTimes::add);
 			try {
 				check(panel, expected, weekFields);
 				for (int step = 0; step < steps; step++) {
+					LocalDateTime previous = expected;
 					int choice = random.nextInt(16);
 					if (choice == 0) {
 						LocalDate date = dateTime(random).toLocalDate();
@@ -136,6 +143,17 @@ public final class CalendarPanelReferenceTest {
 										: expected.plus(next ? 1 : -1, unit);
 					}
 					check(panel, expected, weekFields);
+					// a change notified once, with the new value and no other on the way
+					List<LocalDateTime> expectedDateTimes = expected.equals(previous) ? emptyList() : singletonList(expected);
+					if (!expectedDateTimes.equals(dateTimes)) {
+						fail("NOTIFIED " + dateTimes + " where " + expectedDateTimes + " expected");
+					}
+					List<LocalDate> expectedDates = expected.toLocalDate().equals(previous.toLocalDate()) ? emptyList() : singletonList(expected.toLocalDate());
+					if (!expectedDates.equals(dates)) {
+						fail("NOTIFIED " + dates + " where " + expectedDates + " expected");
+					}
+					dates.clear();
+					dateTimes.clear();
 				}
 			}
 			catch (RuntimeException | AssertionError e) {
