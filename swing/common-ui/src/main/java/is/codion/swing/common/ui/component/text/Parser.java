@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * @param <T> the value type
  */
 @FunctionalInterface
-public interface Parser<T> {
+interface Parser<T> {
 
 	/**
 	 * Parses a value from the given text
