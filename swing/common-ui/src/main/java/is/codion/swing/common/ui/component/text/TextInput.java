@@ -174,12 +174,6 @@ public final class TextInput extends JPanel {
 	public interface Builder extends ComponentValueBuilder<TextInput, String, Builder> {
 
 		/**
-		 * @param updateOn specifies when the underlying value should be updated
-		 * @return this builder instance
-		 */
-		Builder updateOn(UpdateOn updateOn);
-
-		/**
 		 * @param columns the number of colums in the text field
 		 * @return this builder instance
 		 */
@@ -325,12 +319,6 @@ public final class TextInput extends JPanel {
 		private @Nullable String dialogTitle;
 
 		private DefaultBuilder() {}
-
-		@Override
-		public TextInput.Builder updateOn(UpdateOn updateOn) {
-			textFieldBuilder.updateOn(updateOn);
-			return this;
-		}
 
 		@Override
 		public TextInput.Builder columns(int columns) {

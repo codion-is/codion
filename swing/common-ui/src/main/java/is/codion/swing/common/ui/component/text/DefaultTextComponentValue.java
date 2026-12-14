@@ -30,8 +30,8 @@ final class DefaultTextComponentValue<T, C extends JTextComponent> extends Abstr
 
 	private final @Nullable Format format;
 
-	DefaultTextComponentValue(C textComponent, @Nullable Format format, UpdateOn updateOn) {
-		super(textComponent, null, updateOn);
+	DefaultTextComponentValue(C textComponent, @Nullable Format format) {
+		super(textComponent);
 		this.format = format;
 	}
 

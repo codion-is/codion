@@ -27,8 +27,6 @@ import javax.swing.text.AbstractDocument;
 import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import javax.swing.text.JTextComponent;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.util.function.Consumer;
 
 /**
@@ -40,48 +38,32 @@ import java.util.function.Consumer;
 public abstract class AbstractTextComponentValue<C extends JTextComponent, T> extends AbstractComponentValue<C, T> {
 
 	/**
-	 * Instantiates a new {@link AbstractTextComponentValue}, with the {@link UpdateOn#VALUE_CHANGE}
-	 * update on policy and no null value.
+	 * Instantiates a new {@link AbstractTextComponentValue}, with no null value.
 	 * @param component the component
+	 * @throws NullPointerException in case component is null
 	 */
 	protected AbstractTextComponentValue(C component) {
 		this(component, null);
 	}
 
 	/**
-	 * Instantiates a new {@link AbstractTextComponentValue}, with the {@link UpdateOn#VALUE_CHANGE}
-	 * update on policy.
+	 * Instantiates a new {@link AbstractTextComponentValue}
 	 * @param component the component
 	 * @param nullValue the value to use instead of null
-	 */
-	protected AbstractTextComponentValue(C component, @Nullable T nullValue) {
-		this(component, nullValue, UpdateOn.VALUE_CHANGE);
-	}
-
-	/**
-	 * Instantiates a new {@link AbstractComponentValue}
-	 * @param component the component
-	 * @param nullValue the value to use instead of null
-	 * @param updateOn the update on policy
 	 * @throws NullPointerException in case component is null
 	 */
-	protected AbstractTextComponentValue(C component, @Nullable T nullValue, UpdateOn updateOn) {
+	protected AbstractTextComponentValue(C component, @Nullable T nullValue) {
 		super(component, nullValue);
 		DocumentFilter documentFilter = ((AbstractDocument) component.getDocument()).getDocumentFilter();
 		if (documentFilter instanceof ParsingDocumentFilter<?>) {
 			((ParsingDocumentFilter<T>) documentFilter).addValidator(AbstractTextComponentValue.this::validate);
 		}
-		if (updateOn == UpdateOn.VALUE_CHANGE) {
-			Document document = component.getDocument();
-			if (document instanceof NumberDocument) {
-				((NumberDocument<Number>) document).observable().addConsumer(new NotifyOnNumberChanged());
-			}
-			else {
-				ParsingDocumentFilter.addTextListener(document, this::notifyObserver);
-			}
+		Document document = component.getDocument();
+		if (document instanceof NumberDocument) {
+			((NumberDocument<Number>) document).observable().addConsumer(new NotifyOnNumberChanged());
 		}
 		else {
-			component.addFocusListener(new NotifyOnFocusLost());
+			ParsingDocumentFilter.addTextListener(document, this::notifyObserver);
 		}
 	}
 
@@ -99,15 +81,6 @@ public abstract class AbstractTextComponentValue<C extends JTextComponent, T> ex
 		@Override
 		public void accept(Number value) {
 			notifyObserver();
-		}
-	}
-
-	private final class NotifyOnFocusLost extends FocusAdapter {
-		@Override
-		public void focusLost(FocusEvent e) {
-			if (!e.isTemporary()) {
-				notifyObserver();
-			}
 		}
 	}
 }

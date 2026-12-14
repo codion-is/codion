@@ -24,8 +24,8 @@ import javax.swing.JTextField;
 
 final class CharacterFieldValue extends AbstractTextComponentValue<JTextField, Character> {
 
-	CharacterFieldValue(JTextField textField, UpdateOn updateOn) {
-		super(textField, null, updateOn);
+	CharacterFieldValue(JTextField textField) {
+		super(textField);
 	}
 
 	@Override

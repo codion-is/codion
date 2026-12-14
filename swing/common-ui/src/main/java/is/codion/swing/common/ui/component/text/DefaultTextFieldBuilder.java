@@ -126,10 +126,10 @@ class DefaultTextFieldBuilder<C extends JTextField, T, B extends TextFieldBuilde
 	protected ComponentValue<C, T> createValue(C component) {
 		requireNonNull(component);
 		if (type.equals(Character.class)) {
-			return (ComponentValue<C, T>) new CharacterFieldValue(component, updateOn());
+			return (ComponentValue<C, T>) new CharacterFieldValue(component);
 		}
 
-		return new DefaultTextComponentValue<>(component, format, updateOn());
+		return new DefaultTextComponentValue<>(component, format);
 	}
 
 	protected final @Nullable Format format() {

@@ -47,7 +47,6 @@ abstract class AbstractTextComponentBuilder<C extends JTextComponent, T, B exten
 	private final List<CaretListener> caretListeners = new ArrayList<>();
 	private final List<Function<? super C, DocumentListener>> documentListeners = new ArrayList<>();
 
-	private UpdateOn updateOn = UpdateOn.VALUE_CHANGE;
 	private @Nullable Boolean editable;
 	private boolean upperCase;
 	private boolean lowerCase;
@@ -72,12 +71,6 @@ abstract class AbstractTextComponentBuilder<C extends JTextComponent, T, B exten
 	@Override
 	public final B editable(boolean editable) {
 		this.editable = editable;
-		return self();
-	}
-
-	@Override
-	public final B updateOn(UpdateOn updateOn) {
-		this.updateOn = requireNonNull(updateOn);
 		return self();
 	}
 
@@ -250,13 +243,6 @@ abstract class AbstractTextComponentBuilder<C extends JTextComponent, T, B exten
 	 * @return a JTextComponent or subclass
 	 */
 	protected abstract C createTextComponent();
-
-	/**
-	 * @return the {@link UpdateOn} policy set via {@link #updateOn(UpdateOn)}
-	 */
-	protected final UpdateOn updateOn() {
-		return updateOn;
-	}
 
 	private void setCaretPosition(C component) {
 		if (caretPosition != null) {

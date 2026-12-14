@@ -39,7 +39,6 @@ import is.codion.swing.common.ui.component.text.TemporalInput;
 import is.codion.swing.common.ui.component.text.TextAreaBuilder;
 import is.codion.swing.common.ui.component.text.TextComponentBuilder.CaretPosition;
 import is.codion.swing.common.ui.component.text.TextInput;
-import is.codion.swing.common.ui.component.text.UpdateOn;
 import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.control.Controls;
@@ -334,7 +333,6 @@ public final class ComponentsTest {
 										.dateTimePattern("dd-MM-yyyy")
 										.columns(8)
 										.selectAllOnFocusGained(true)
-										.updateOn(UpdateOn.VALUE_CHANGE)
 										.buildValue();
 		assertNull(componentValue.get());
 
@@ -870,7 +868,6 @@ public final class ComponentsTest {
 						.transferFocusOnEnter(true)
 						.autoscrolls(true)
 						.rowsColumns(4, 2)
-						.updateOn(UpdateOn.VALUE_CHANGE)
 						.lineWrap(true)
 						.wrapStyleWord(true)
 						.link(value);
@@ -918,7 +915,6 @@ public final class ComponentsTest {
 						.maximumLength(10)
 						.caption("caption")
 						.dialogTitle("title")
-						.updateOn(UpdateOn.VALUE_CHANGE)
 						.link(value)
 						.buildValue();
 		TextInput textInput = componentValue.component();

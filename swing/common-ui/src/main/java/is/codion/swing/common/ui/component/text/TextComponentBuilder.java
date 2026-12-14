@@ -59,13 +59,6 @@ public interface TextComponentBuilder<C extends JTextComponent, T, B extends Tex
 	B editable(boolean editable);
 
 	/**
-	 * Default {@link UpdateOn#VALUE_CHANGE}
-	 * @param updateOn specifies when the underlying value should be updated
-	 * @return this builder instance
-	 */
-	B updateOn(UpdateOn updateOn);
-
-	/**
 	 * @param upperCase if true the text component convert all lower case input to upper case
 	 * @return this builder instance
 	 */

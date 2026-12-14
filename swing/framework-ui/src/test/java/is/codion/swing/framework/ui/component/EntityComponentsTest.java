@@ -30,7 +30,6 @@ import is.codion.swing.common.model.component.combobox.SwingFilterComboBoxModel;
 import is.codion.swing.common.ui.component.button.NullableCheckBox;
 import is.codion.swing.common.ui.component.combobox.Completion;
 import is.codion.swing.common.ui.component.text.TextInput;
-import is.codion.swing.common.ui.component.text.UpdateOn;
 import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.framework.model.SwingEntityEditModel;
 import is.codion.swing.framework.model.SwingEntityEditor;
@@ -287,7 +286,6 @@ public final class EntityComponentsTest {
 						entityComponents.textArea(Detail.STRING)
 										.transferFocusOnEnter(true)
 										.rowsColumns(4, 2)
-										.updateOn(UpdateOn.VALUE_CHANGE)
 										.lineWrap(true)
 										.wrapStyleWord(true)
 										.link(editor.value(Detail.STRING))
@@ -304,7 +302,6 @@ public final class EntityComponentsTest {
 										.transferFocusOnEnter(true)
 										.columns(10)
 										.buttonFocusable(true)
-										.updateOn(UpdateOn.VALUE_CHANGE)
 										.link(editor.value(Detail.STRING))
 										.buildValue();
 		TextInput inputPanel = componentValue.component();

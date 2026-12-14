@@ -22,20 +22,13 @@ import is.codion.swing.common.ui.component.value.AbstractComponentValue;
 
 import org.jspecify.annotations.Nullable;
 
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.time.temporal.Temporal;
 
 final class TemporalFieldValue<T extends Temporal> extends AbstractComponentValue<TemporalField<T>, T> {
 
-	TemporalFieldValue(TemporalField<T> component, UpdateOn updateOn) {
+	TemporalFieldValue(TemporalField<T> component) {
 		super(component);
-		if (updateOn == UpdateOn.VALUE_CHANGE) {
-			component.observable().addListener(this::notifyObserver);
-		}
-		else {
-			component.addFocusListener(new NotifyOnFocusLost());
-		}
+		component.observable().addListener(this::notifyObserver);
 	}
 
 	@Override
@@ -51,14 +44,5 @@ final class TemporalFieldValue<T extends Temporal> extends AbstractComponentValu
 	@Override
 	protected void setComponentValue(@Nullable T value) {
 		component().set(value);
-	}
-
-	private final class NotifyOnFocusLost extends FocusAdapter {
-		@Override
-		public void focusLost(FocusEvent e) {
-			if (!e.isTemporary()) {
-				notifyObserver();
-			}
-		}
 	}
 }

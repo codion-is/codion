@@ -447,7 +447,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<BigInteger>, BigInteger> createValue(NumberField<BigInteger> component) {
-			return new BigIntegerFieldValue(component, nullable, updateOn());
+			return new BigIntegerFieldValue(component, nullable);
 		}
 	}
 
@@ -464,7 +464,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<BigDecimal>, BigDecimal> createValue(NumberField<BigDecimal> component) {
-			return new BigDecimalFieldValue(component, nullable, updateOn());
+			return new BigDecimalFieldValue(component, nullable);
 		}
 	}
 
@@ -481,7 +481,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<Double>, Double> createValue(NumberField<Double> component) {
-			return new DoubleFieldValue(component, nullable, updateOn());
+			return new DoubleFieldValue(component, nullable);
 		}
 	}
 
@@ -498,7 +498,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<Short>, Short> createValue(NumberField<Short> component) {
-			return new ShortFieldValue(component, nullable, updateOn());
+			return new ShortFieldValue(component, nullable);
 		}
 	}
 
@@ -515,7 +515,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<Integer>, Integer> createValue(NumberField<Integer> component) {
-			return new IntegerFieldValue(component, nullable, updateOn());
+			return new IntegerFieldValue(component, nullable);
 		}
 	}
 
@@ -532,14 +532,14 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		@Override
 		protected ComponentValue<NumberField<Long>, Long> createValue(NumberField<Long> component) {
-			return new LongFieldValue(component, nullable, updateOn());
+			return new LongFieldValue(component, nullable);
 		}
 	}
 
 	private static final class ShortFieldValue extends AbstractTextComponentValue<NumberField<Short>, Short> {
 
-		private ShortFieldValue(NumberField<Short> shortField, boolean nullable, UpdateOn updateOn) {
-			super(shortField, nullable ? null : (short) 0, updateOn);
+		private ShortFieldValue(NumberField<Short> shortField, boolean nullable) {
+			super(shortField, nullable ? null : (short) 0);
 		}
 
 		@Override
@@ -560,8 +560,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 	private static final class DoubleFieldValue extends AbstractTextComponentValue<NumberField<Double>, Double> {
 
-		private DoubleFieldValue(NumberField<Double> doubleField, boolean nullable, UpdateOn updateOn) {
-			super(doubleField, nullable ? null : 0d, updateOn);
+		private DoubleFieldValue(NumberField<Double> doubleField, boolean nullable) {
+			super(doubleField, nullable ? null : 0d);
 		}
 
 		@Override
@@ -582,8 +582,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 	private static final class IntegerFieldValue extends AbstractTextComponentValue<NumberField<Integer>, Integer> {
 
-		private IntegerFieldValue(NumberField<Integer> integerField, boolean nullable, UpdateOn updateOn) {
-			super(integerField, nullable ? null : 0, updateOn);
+		private IntegerFieldValue(NumberField<Integer> integerField, boolean nullable) {
+			super(integerField, nullable ? null : 0);
 		}
 
 		@Override
@@ -604,8 +604,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 	private static final class BigIntegerFieldValue extends AbstractTextComponentValue<NumberField<BigInteger>, BigInteger> {
 
-		private BigIntegerFieldValue(NumberField<BigInteger> integerField, boolean nullable, UpdateOn updateOn) {
-			super(integerField, nullable ? null : BigInteger.ZERO, updateOn);
+		private BigIntegerFieldValue(NumberField<BigInteger> integerField, boolean nullable) {
+			super(integerField, nullable ? null : BigInteger.ZERO);
 		}
 
 		@Override
@@ -626,8 +626,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 	private static final class LongFieldValue extends AbstractTextComponentValue<NumberField<Long>, Long> {
 
-		private LongFieldValue(NumberField<Long> longField, boolean nullable, UpdateOn updateOn) {
-			super(longField, nullable ? null : 0L, updateOn);
+		private LongFieldValue(NumberField<Long> longField, boolean nullable) {
+			super(longField, nullable ? null : 0L);
 		}
 
 		@Override
@@ -648,8 +648,8 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 	private static final class BigDecimalFieldValue extends AbstractTextComponentValue<NumberField<BigDecimal>, BigDecimal> {
 
-		private BigDecimalFieldValue(NumberField<BigDecimal> doubleField, boolean nullable, UpdateOn updateOn) {
-			super(doubleField, nullable ? null : BigDecimal.ZERO, updateOn);
+		private BigDecimalFieldValue(NumberField<BigDecimal> doubleField, boolean nullable) {
+			super(doubleField, nullable ? null : BigDecimal.ZERO);
 		}
 
 		@Override

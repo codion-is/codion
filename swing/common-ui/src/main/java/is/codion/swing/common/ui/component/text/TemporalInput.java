@@ -169,12 +169,6 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		Builder<T> columns(int columns);
 
 		/**
-		 * @param updateOn specifies when the underlying value should be updated
-		 * @return this builder instance
-		 */
-		Builder<T> updateOn(UpdateOn updateOn);
-
-		/**
 		 * Default false.
 		 * @param buttonFocusable true if the calendar button should be focusable
 		 * @return this builder instance
@@ -257,7 +251,6 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		private final TemporalField.Builder<T> temporalFieldBuilder;
 
 		private boolean buttonFocusable;
-		private UpdateOn updateOn = UpdateOn.VALUE_CHANGE;
 
 		private DefaultBuilder(Class<T> type) {
 			if (!CalendarPanel.supports(type)) {
@@ -281,12 +274,6 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		@Override
 		public Builder<T> columns(int columns) {
 			temporalFieldBuilder.columns(columns);
-			return this;
-		}
-
-		@Override
-		public Builder<T> updateOn(UpdateOn updateOn) {
-			this.updateOn = requireNonNull(updateOn);
 			return this;
 		}
 
@@ -321,7 +308,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 		@Override
 		protected ComponentValue<TemporalInput<T>, T> createValue(TemporalInput<T> component) {
-			return new TemporalInputValue<>(component, updateOn);
+			return new TemporalInputValue<>(component);
 		}
 
 		@Override
@@ -353,17 +340,9 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 	private static final class TemporalInputValue<T extends Temporal> extends AbstractComponentValue<TemporalInput<T>, T> {
 
-		private TemporalInputValue(TemporalInput<T> temporalInput, UpdateOn updateOn) {
+		private TemporalInputValue(TemporalInput<T> temporalInput) {
 			super(temporalInput);
-			if (updateOn == UpdateOn.VALUE_CHANGE) {
-				temporalInput.temporalField().observable().addListener(this::notifyObserver);
-			}
-			else {
-				NotifyOnFocusLost notifyOnFocusLost = new NotifyOnFocusLost();
-				temporalInput.temporalField().addFocusListener(notifyOnFocusLost);
-				// the calendar may be confirmed with the focus on the button
-				temporalInput.calendarButton().addFocusListener(notifyOnFocusLost);
-			}
+			temporalInput.temporalField().observable().addListener(this::notifyObserver);
 		}
 
 		@Override
@@ -379,16 +358,6 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 		@Override
 		protected void setComponentValue(@Nullable T value) {
 			component().set(value);
-		}
-
-		private final class NotifyOnFocusLost extends FocusAdapter {
-
-			@Override
-			public void focusLost(FocusEvent e) {
-				if (!e.isTemporary()) {
-					notifyObserver();
-				}
-			}
 		}
 	}
 }

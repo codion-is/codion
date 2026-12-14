@@ -673,7 +673,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		protected ComponentValue<TemporalField<T>, T> createValue(TemporalField<T> component) {
-			return new TemporalFieldValue<>(component, updateOn());
+			return new TemporalFieldValue<>(component);
 		}
 
 		private DateTimeParser<T> dateTimeParser() {

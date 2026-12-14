@@ -26,8 +26,6 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
-import java.awt.event.FocusEvent;
-import java.awt.event.FocusListener;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -130,19 +128,15 @@ public final class TemporalFieldTest {
 		assertEquals("15-06-85", twoDigitField.getText());
 		assertEquals(LocalDate.of(1985, 6, 15), twoDigitField.get());
 
-		// linked and updating when the focus leaves, nothing typed
-		for (UpdateOn updateOn : UpdateOn.values()) {
-			Value<LocalDateTime> linked = Value.nullable(dateTime);
-			ComponentValue<TemporalField<LocalDateTime>, LocalDateTime> componentValue = TemporalField.builder()
-							.type(LocalDateTime.class)
-							.dateTimePattern("dd-MM-yyyy HH:mm")
-							.updateOn(updateOn)
-							.link(linked)
-							.buildValue();
-			assertEquals(dateTime, componentValue.get());
-			focusLost(componentValue.component());
-			assertEquals(dateTime, linked.get());
-		}
+		// linked, nothing typed
+		Value<LocalDateTime> linked = Value.nullable(dateTime);
+		ComponentValue<TemporalField<LocalDateTime>, LocalDateTime> componentValue = TemporalField.builder()
+						.type(LocalDateTime.class)
+						.dateTimePattern("dd-MM-yyyy HH:mm")
+						.link(linked)
+						.buildValue();
+		assertEquals(dateTime, componentValue.get());
+		assertEquals(dateTime, linked.get());
 	}
 
 	@Test
@@ -621,13 +615,6 @@ public final class TemporalFieldTest {
 						.type(OffsetDateTime.class)
 						.dateTimePattern("dd-MM-yyyy HH:mm")
 						.build();
-	}
-
-	private static void focusLost(JComponent component) {
-		FocusEvent focusLost = new FocusEvent(component, FocusEvent.FOCUS_LOST, false);
-		for (FocusListener listener : component.getFocusListeners()) {
-			listener.focusLost(focusLost);
-		}
 	}
 
 	private static void perform(JComponent component, KeyStroke keyStroke) {

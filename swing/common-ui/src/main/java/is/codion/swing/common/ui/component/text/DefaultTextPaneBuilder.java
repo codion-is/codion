@@ -62,6 +62,6 @@ final class DefaultTextPaneBuilder extends AbstractTextComponentBuilder<JTextPan
 
 	@Override
 	protected ComponentValue<JTextPane, String> createValue(JTextPane component) {
-		return new DefaultTextComponentValue<>(component, null, updateOn());
+		return new DefaultTextComponentValue<>(component, null);
 	}
 }
