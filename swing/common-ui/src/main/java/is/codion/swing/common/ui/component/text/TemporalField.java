@@ -427,7 +427,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 	/**
 	 * Sets the date and time selected, with the seconds of the value, the calendar having hours and minutes only.
-	 * For an OffsetDateTime or an Instant the text is set, as if typed. With an offset in the pattern,
+	 * For an OffsetDateTime or an Instant it is taken as if typed. With an offset in the pattern,
 	 * an OffsetDateTime keeps its own, and an Instant, or a field without a value, gets the zone's at the
 	 * date and time selected, as text without an offset is parsed, one the zone skips refused, its offset left out.
 	 * @param selected the date and time selected
@@ -439,30 +439,69 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 			set((T) dateTime);
 			return;
 		}
-		if (!offset) {
-			setText(formatter.format(dateTime));
-			return;
-		}
 		T temporal = get();
-		if (temporal instanceof OffsetDateTime) {
+		if (offset && temporal instanceof OffsetDateTime) {
+			OffsetDateTime inOffset = dateTime.atOffset(((OffsetDateTime) temporal).getOffset());
 			// without the zone, which would convert the value to it
-			setText(formatter.withZone(null).format(dateTime.atOffset(((OffsetDateTime) temporal).getOffset())));
+			selected(formatter.withZone(null).format(inOffset), inOffset);
 			return;
 		}
 		ZoneId zone = formatter.getZone();
 		if (zone == null) {
 			zone = ZoneId.systemDefault();
 		}
+		// with an offset in the pattern a field without a value gets the zone's, not the one of the value last set
 		OffsetDateTime inZone = OffsetDateTimeParser.inZone(dateTime, zone,
-						edited instanceof Instant ? ((Instant) edited).atZone(zone).toOffsetDateTime() : null);
-		if (inZone == null) {
+						offset && edited instanceof OffsetDateTime ? null : edited(zone));
+		if (inZone != null) {
+			// shown in the zone of the formatter
+			selected(offset ? formatter.format(inZone) : formatter.format(dateTime), inZone);
+		}
+		else if (offset) {
 			// the text before the offset, the rest left for the mask to fill
 			String text = formatter.withZone(null).format(dateTime.atOffset(ZoneOffset.UTC));
 			setText(text.substring(0, textPattern.indexOf(Mask.OFFSET)));
 		}
 		else {
-			// an Instant in the zone of the formatter
-			setText(formatter.format(inZone));
+			setText(formatter.format(dateTime));
+		}
+	}
+
+	/**
+	 * @param zone the zone an Instant is shown in
+	 * @return the value being edited as an OffsetDateTime, null if there is none
+	 */
+	private @Nullable OffsetDateTime edited(ZoneId zone) {
+		if (edited instanceof OffsetDateTime) {
+			return (OffsetDateTime) edited;
+		}
+
+		return edited instanceof Instant ? ((Instant) edited).atZone(zone).toOffsetDateTime() : null;
+	}
+
+	/**
+	 * Sets the value selected, with the seconds the text does not show, in case the formatter shows it as the given
+	 * text, otherwise the text, which is then read without them.
+	 * @param text the text the date and time selected is shown as
+	 * @param selected the value selected
+	 */
+	private void selected(String text, OffsetDateTime selected) {
+		T temporal = (T) (Instant.class.equals(type()) ? selected.toInstant() : selected);
+		if (shownAs(temporal, text)) {
+			set(temporal);
+		}
+		else {
+			setText(text);
+		}
+	}
+
+	private boolean shownAs(T temporal, String text) {
+		try {
+			return formatter.format(temporal).equals(text);
+		}
+		catch (DateTimeException e) {
+			// a formatter without a zone can not show an Instant
+			return false;
 		}
 	}
 

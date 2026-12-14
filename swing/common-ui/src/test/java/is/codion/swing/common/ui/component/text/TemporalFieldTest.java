@@ -589,6 +589,45 @@ public final class TemporalFieldTest {
 			assertEquals("16-06-2026 13:31:45", offsetField.getText());
 			assertEquals(OffsetDateTime.parse("2026-06-16T13:31:45-04:00"), offsetField.get());
 
+			// those the pattern does not show, in the offset of the value edited
+			OffsetDateTime tokyo = OffsetDateTime.parse("2026-06-15T12:30:45.123+09:00");
+			TemporalField<OffsetDateTime> offsetMinutes = offsetDateTimeField();
+			offsetMinutes.set(tokyo);
+			offsetMinutes.calendarSelected(LocalDateTime.of(2026, 6, 16, 0, 31));
+			assertEquals("16-06-2026 00:31", offsetMinutes.getText());
+			assertEquals(OffsetDateTime.parse("2026-06-16T13:31:45.123+09:00"), offsetMinutes.get());
+			// the value notified being the one with them
+			Value<OffsetDateTime> linked = Value.nullable(tokyo);
+			TemporalField<OffsetDateTime> linkedField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.link(linked)
+							.build();
+			linkedField.calendarSelected(LocalDateTime.of(2026, 6, 16, 0, 31));
+			assertEquals(OffsetDateTime.parse("2026-06-16T13:31:45.123+09:00"), linked.get());
+			// a time the zone skips is still no value
+			offsetMinutes.calendarSelected(LocalDateTime.of(2026, 3, 8, 2, 30));
+			assertNull(offsetMinutes.get());
+			// an offset in the pattern, its own date and time
+			TemporalField<OffsetDateTime> offsetShown = offsetDateTimeField("dd-MM-yyyy HH:mm xxx");
+			offsetShown.set(tokyo);
+			offsetShown.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
+			assertEquals("16-06-2026 13:31 +09:00", offsetShown.getText());
+			assertEquals(OffsetDateTime.parse("2026-06-16T13:31:45.123+09:00"), offsetShown.get());
+
+			Instant instant = Instant.parse("2026-06-15T16:30:45.123Z");
+			TemporalField<Instant> instantMinutes = instantField("dd-MM-yyyy HH:mm");
+			instantMinutes.set(instant);
+			instantMinutes.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
+			assertEquals("16-06-2026 13:31", instantMinutes.getText());
+			assertEquals(Instant.parse("2026-06-16T17:31:45.123Z"), instantMinutes.get());
+			// an offset in the pattern, the zone's
+			TemporalField<Instant> instantOffsetShown = instantField("dd-MM-yyyy HH:mm xxx");
+			instantOffsetShown.set(instant);
+			instantOffsetShown.calendarSelected(LocalDateTime.of(2026, 1, 16, 13, 31));
+			assertEquals("16-01-2026 13:31 -05:00", instantOffsetShown.getText());
+			assertEquals(Instant.parse("2026-01-16T18:31:45.123Z"), instantOffsetShown.get());
+
 			TemporalField<Instant> instantField = instantField("dd-MM-yyyy HH:mm:ss");
 			instantField.set(Instant.parse("2026-06-15T16:30:45Z"));
 			instantField.calendarSelected(LocalDateTime.of(2026, 6, 16, 13, 31));
