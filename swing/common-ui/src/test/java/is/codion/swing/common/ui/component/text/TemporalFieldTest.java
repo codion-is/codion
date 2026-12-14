@@ -241,6 +241,18 @@ public final class TemporalFieldTest {
 		field.set(LocalDate.of(1900, 2, 28));
 		field.setText("29-02-00");
 		assertNotEquals(LocalDate.of(2000, 2, 29), field.get());
+		// a year before the common era, its two digits those of the year of the era, 45 BCE
+		field.set(LocalDate.of(-44, 3, 15));
+		assertEquals("15-03-45", field.getText());
+		field.setText("16-03-45");
+		assertEquals(LocalDate.of(-44, 3, 16), field.get());
+		field.setText("16-03-44");
+		assertEquals(LocalDate.of(2044, 3, 16), field.get());
+		// 1 BCE
+		field.set(LocalDate.of(0, 3, 15));
+		assertEquals("15-03-01", field.getText());
+		field.setText("16-03-01");
+		assertEquals(LocalDate.of(0, 3, 16), field.get());
 		// nothing being edited
 		field.set(null);
 		field.setText("16-06-85");

@@ -317,7 +317,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	private static <T extends Temporal> T inCentury(T temporal, int year) {
 		if (temporal.isSupported(ChronoField.YEAR)) {
 			int parsedYear = temporal.get(ChronoField.YEAR);
-			if (parsedYear != year && (parsedYear - year) % 100 == 0) {
+			// the digits shown are those of the year of the era, 45 for the year -44
+			int yearOfEra = year > 0 ? year : 1 - year;
+			if (parsedYear != year && (parsedYear - yearOfEra) % 100 == 0) {
 				return (T) temporal.with(ChronoField.YEAR, year);
 			}
 		}

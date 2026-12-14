@@ -21,9 +21,12 @@ package is.codion.swing.common.ui.component.calendar;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.DefaultKeyboardFocusManager;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.time.DayOfWeek;
@@ -35,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static java.util.Arrays.asList;
@@ -199,6 +203,46 @@ public final class CalendarPanelTest {
 
 		panel.dateTime().set(startDate.withMonth(1));
 		assertEquals(startDate.withMonth(1), panel.dateTime().get());
+	}
+
+	@Test
+	void focusLeftWhereItIs() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			AtomicReference<Component> focusOwner = new AtomicReference<>(new JTextField());
+			AtomicInteger cleared = new AtomicInteger();
+			KeyboardFocusManager focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+			KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
+				@Override
+				public Component getFocusOwner() {
+					return focusOwner.get();
+				}
+
+				@Override
+				public void clearFocusOwner() {
+					cleared.incrementAndGet();
+				}
+			});
+			try {
+				// the focus elsewhere, in a field of the form the calendar is in
+				CalendarPanel panel = CalendarPanel.builder()
+								.value(LocalDate.of(2026, 5, 15))
+								.build();
+				assertEquals(0, cleared.get());
+				panel.date().set(LocalDate.of(2026, 7, 10));
+				panel.nextYear();
+				assertEquals(0, cleared.get());
+				// on a day, which is about to be removed and laid out again
+				focusOwner.set(dayLabel(panel, "10", true));
+				panel.date().set(LocalDate.of(2026, 8, 10));
+				assertEquals(1, cleared.get());
+				// the same month, the days as they are
+				panel.date().set(LocalDate.of(2026, 8, 11));
+				assertEquals(1, cleared.get());
+			}
+			finally {
+				KeyboardFocusManager.setCurrentKeyboardFocusManager(focusManager);
+			}
+		});
 	}
 
 	@Test
