@@ -1052,7 +1052,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		 */
 		private static @Nullable OffsetDateTime withOffset(CharSequence text, DateTimeFormatter formatter) {
 			try {
-				return OffsetDateTime.parse(text, formatter);
+				// without the zone of the formatter, which gives an offset of its own in case it is one
+				return OffsetDateTime.parse(text, formatter.withZone(null));
 			}
 			catch (DateTimeException e) {
 				//assuming 'Unable to obtain OffsetDateTime from TemporalAccessor', the text has no offset

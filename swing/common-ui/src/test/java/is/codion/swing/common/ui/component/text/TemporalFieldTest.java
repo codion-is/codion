@@ -33,6 +33,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.Year;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.TimeZone;
 
@@ -722,6 +723,37 @@ public final class TemporalFieldTest {
 							.build();
 			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30+09:00"));
 			assertEquals("15-06-2026 05:30", offsetField.getText());
+			// a zone which is an offset: a time typed is brought to the offset of the value edited, as in any zone
+			offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter.withZone(ZoneOffset.UTC))
+							.build();
+			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30+09:00"));
+			assertEquals("15-06-2026 03:30", offsetField.getText());
+			offsetField.setText("15-06-2026 03:31");
+			assertEquals(OffsetDateTime.parse("2026-06-15T12:31+09:00"), offsetField.get());
+			// a new value gets the offset of the zone
+			offsetField.set(null);
+			offsetField.setText("15-06-2026 03:31");
+			assertEquals(OffsetDateTime.parse("2026-06-15T03:31Z"), offsetField.get());
+			instantField = TemporalField.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter.withZone(ZoneOffset.ofHours(9)))
+							.build();
+			instantField.set(Instant.parse("2026-06-15T03:30:00Z"));
+			assertEquals("15-06-2026 12:30", instantField.getText());
+			instantField.setText("15-06-2026 12:31");
+			assertEquals(Instant.parse("2026-06-15T03:31:00Z"), instantField.get());
+			// an offset in the pattern, the one typed taken
+			offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm xxx")
+							.dateTimeFormatter(offsetFormatter.withZone(ZoneOffset.UTC))
+							.build();
+			offsetField.setText("15-06-2026 12:31 +09:00");
+			assertEquals(OffsetDateTime.parse("2026-06-15T12:31+09:00"), offsetField.get());
 			// a type without an instant is left as it is
 			TemporalField<LocalDateTime> localField = TemporalField.builder()
 							.type(LocalDateTime.class)
