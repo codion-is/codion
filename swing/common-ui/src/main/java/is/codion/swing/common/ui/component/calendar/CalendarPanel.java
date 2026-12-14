@@ -52,6 +52,7 @@ import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
@@ -915,7 +916,11 @@ public final class CalendarPanel extends JPanel {
 	}
 
 	private void layoutDayPanel() {
-		getCurrentKeyboardFocusManager().clearFocusOwner();
+		// the day with the focus is about to be removed, the focus then moving on to the next component
+		boolean focused = focused();
+		if (focused) {
+			getCurrentKeyboardFocusManager().clearFocusOwner();
+		}
 		dayGridPanel.removeAll();
 
 		updateWeekNumbers();
@@ -938,7 +943,9 @@ public final class CalendarPanel extends JPanel {
 		while (counter++ < DAY_GRID_CELLS) {
 			dayGridPanel.add(new FillerDayLabel(LocalDate.of(nextMonth.getYear(), nextMonth.getMonth(), nextMonthDay++)));
 		}
-		requestInputFocus();
+		if (focused) {
+			requestInputFocus();
+		}
 		validate();
 		repaint();
 	}
@@ -999,8 +1006,21 @@ public final class CalendarPanel extends JPanel {
 		offsetDateTime.value.set(zoned.toOffsetDateTime());
 		todaySelected.set(todaySelected());
 		updateDayLabelBorders();
-		requestInputFocus();
+		if (focused()) {
+			// follows the day
+			requestInputFocus();
+		}
 		invokeLater(this::updateFormattedDate);
+	}
+
+	/**
+	 * @return true if the focus is within this panel, a date set from elsewhere not taking it
+	 */
+	private boolean focused() {
+		Component focusOwner = getCurrentKeyboardFocusManager().getFocusOwner();
+
+		// or on a day no longer laid out, the month having changed, until the focus requested arrives
+		return focusOwner != null && (isDescendingFrom(focusOwner, this) || dayLabels.containsValue(focusOwner));
 	}
 
 	private void updateDayLabelBorders() {
@@ -1296,6 +1316,8 @@ public final class CalendarPanel extends JPanel {
 				else if (component instanceof FillerDayLabel) {
 					setYearMonthDay(((FillerDayLabel) component).localDate);
 				}
+				// a day clicked with the focus elsewhere
+				requestInputFocus();
 			}
 		}
 	}
