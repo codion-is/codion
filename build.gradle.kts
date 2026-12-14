@@ -186,11 +186,19 @@ configure(subprojects.filter { it.name != "codion-framework-bom" && it.name != "
     // -PtestJdk=21 runs the tests on another JDK, the lowest supported one, before a release
     // -PtestZone=Asia/Kolkata runs the tests in another time zone, America/St_Johns by default,
     // a half-hour offset with daylight saving, so that nothing passes by being in UTC
+    // -PtestLocale=en-US runs the tests in another locale, nb-NO by default, with a decimal comma, a no-break space
+    // for grouping, a minus sign which is not the hyphen and aa sorted last, so that nothing passes by being in en-US
     tasks.withType<Test>().configureEach {
         project.findProperty("testJdk")?.let { testJdk ->
             javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(testJdk.toString()) }
         }
         systemProperty("user.timezone", project.findProperty("testZone") ?: "America/St_Johns")
+        val testLocale = (project.findProperty("testLocale") ?: "nb-NO").toString()
+        val (language, country) = testLocale.split("-")
+        systemProperty("user.language", language)
+        systemProperty("user.country", country)
+        // Gradle does not count these two among the inputs of a test task, a change of locale would not run the tests again
+        inputs.property("testLocale", testLocale)
     }
 
     // Built by JDK 25, to Java 21 bytecode and API

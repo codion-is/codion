@@ -365,7 +365,7 @@ public final class NumberFieldTest {
 						.type(Integer.class)
 						.build();
 		integerField.getDocument().insertString(0, "-", null);
-		assertEquals("-", integerField.getText());
+		assertEquals(minus("-"), integerField.getText());
 		assertNull(integerField.get());
 		assertNull(integerField.observable().get());
 		integerField.getDocument().insertString(1, "5", null);
@@ -634,7 +634,7 @@ public final class NumberFieldTest {
 		assertEquals(Integer.MIN_VALUE, integerField.get());
 		IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> integerField.setText("3000000000"));
 		assertTrue(exception.getMessage().endsWith(": 2147483647"));
-		assertEquals("-2147483648", integerField.getText());
+		assertEquals(minus("-2147483648"), integerField.getText());
 
 		NumberField<Long> longField = NumberField.builder()
 						.type(Long.class)
@@ -656,13 +656,13 @@ public final class NumberFieldTest {
 
 		document.insertString(0, "-", null);
 		document.insertString(1, "0", null);
-		assertEquals("-0", bigDecimalField.getText());
+		assertEquals(minus("-0"), bigDecimalField.getText());
 		document.insertString(2, ".", null);
-		assertEquals("-0.", bigDecimalField.getText());
+		assertEquals(minus("-0."), bigDecimalField.getText());
 		document.insertString(3, "0", null);
-		assertEquals("-0.0", bigDecimalField.getText());
+		assertEquals(minus("-0.0"), bigDecimalField.getText());
 		document.insertString(4, "5", null);
-		assertEquals("-0.05", bigDecimalField.getText());
+		assertEquals(minus("-0.05"), bigDecimalField.getText());
 		assertEquals(new BigDecimal("-0.05"), bigDecimalField.get());
 	}
 
@@ -870,13 +870,13 @@ public final class NumberFieldTest {
 		assertEquals(5, decimalField.getCaretPosition());
 		// and removed
 		decimalField.setText("-6928");
-		assertEquals("-6,928", decimalField.getText());
+		assertEquals(minus("-6,928"), decimalField.getText());
 		decimalField.setCaretPosition(1);
 		delete(decimalField);
-		assertEquals("-928", decimalField.getText());
+		assertEquals(minus("-928"), decimalField.getText());
 		assertEquals(1, decimalField.getCaretPosition());
 		type(decimalField, '5');
-		assertEquals("-5,928", decimalField.getText());
+		assertEquals(minus("-5,928"), decimalField.getText());
 		assertEquals(2, decimalField.getCaretPosition());
 		// a zero added in front
 		decimalField.setText("25");
@@ -1208,7 +1208,7 @@ public final class NumberFieldTest {
 		for (char character : "-1234.5".toCharArray()) {
 			type(spaceField, character);
 		}
-		assertEquals("-1\u00A0234,5", spaceField.getText());
+		assertEquals(minus("-1\u00A0234,5"), spaceField.getText());
 		assertEquals(new BigDecimal("-1234.5"), spaceField.get());
 		spaceField.setText("");
 		for (char character : "1234,5".toCharArray()) {
@@ -1314,7 +1314,7 @@ public final class NumberFieldTest {
 		NumberDocument<Double> doubleDocument = doubleField.document();
 		doubleDocument.insertString(0, "-", null);
 		doubleDocument.insertString(1, ".", null);
-		assertEquals("-0.", doubleField.getText());
+		assertEquals(minus("-0."), doubleField.getText());
 		assertEquals(3, doubleField.getCaretPosition());
 		doubleDocument.insertString(3, "5", null);
 		assertEquals(Double.valueOf(-0.5), doubleField.get());
@@ -1327,7 +1327,7 @@ public final class NumberFieldTest {
 		NumberDocument<BigDecimal> bigDecimalDocument = bigDecimalField.document();
 		bigDecimalDocument.insertString(0, "-", null);
 		bigDecimalDocument.insertString(1, ".", null);
-		assertEquals("-0.", bigDecimalField.getText());
+		assertEquals(minus("-0."), bigDecimalField.getText());
 		bigDecimalDocument.insertString(3, "5", null);
 		assertEquals(new BigDecimal("-0.5"), bigDecimalField.get());
 	}
@@ -1538,6 +1538,11 @@ public final class NumberFieldTest {
 		negativeField.setText("");
 		negativeDocument.insertString(0, "5", null);
 		assertEquals("", negativeField.getText());
+	}
+
+	// the minus sign as the default locale writes it
+	private static String minus(String text) {
+		return text.replace('-', DecimalFormatSymbols.getInstance().getMinusSign());
 	}
 
 	private static void type(NumberField<?> field, char character) {

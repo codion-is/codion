@@ -120,6 +120,7 @@ These are established across the codebase. New code follows them, and code that 
 - Tests run against in-memory H2 databases. Each module with database tests has its schema and data in `src/test/sql/create_h2_db.sql`, the test user `scott:tiger` (`codion.test.user`), with `codion.db.url` set by the root build.
 - Database or driver specific behaviour is verified against the real databases, not reasoned from documentation. When modifying database related code, test with more than H2.
 - A condition model means the same whether translated into a query condition or used as a table filter, and tests compare the two, row for row.
+- Gradle runs the tests in the zone `America/St_Johns` and the locale `nb-NO`, so that nothing passes by being in UTC or en-US: a half-hour offset with daylight saving, a decimal comma, a no-break space for grouping, a minus sign which is not the hyphen, and `aa` sorted last. `-PtestZone` and `-PtestLocale` run them in another. An expected value takes its separators and minus sign from the format, or the test sets them.
 
 ## Documentation
 

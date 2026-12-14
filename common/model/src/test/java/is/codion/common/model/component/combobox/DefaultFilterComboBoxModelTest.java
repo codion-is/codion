@@ -678,9 +678,10 @@ public final class DefaultFilterComboBoxModelTest {
 		model.selection().item().set(SIGGI);
 		List<List<String>> included = new ArrayList<>();
 		model.selection().item().addListener(() -> included.add(model.items().included().get()));
-		model.items().replace(SIGGI, "aaron");
+		//not a name starting with aa, which Norwegian and Danish sort last, as the letter å
+		model.items().replace(SIGGI, "adam");
 		//the replacement sorted before the selection notifies
-		assertEquals(singletonList(asList("aaron", ANNA, KALLI)), included);
+		assertEquals(singletonList(asList("adam", ANNA, KALLI)), included);
 	}
 
 	@Test
