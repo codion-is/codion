@@ -186,8 +186,6 @@ public final class NumberFieldReferenceTest {
 
 		boolean rejected;
 		boolean exception;
-		// the model has no expectation, a Double beyond its precision
-		boolean unchecked;
 		String text;
 		BigDecimal value;
 		// the number of characters other than grouping separators before the caret, -1 if not checked
@@ -341,7 +339,8 @@ public final class NumberFieldReferenceTest {
 				else {
 					Number number = random.nextInt(8) == 0 ? null : toType(number());
 					operation = "set " + number;
-					expected = set(number == null ? null : new BigDecimal(number.toString()).stripTrailingZeros());
+					expected = set(number == null ? null : new BigDecimal(number.toString()).stripTrailingZeros(),
+									number instanceof Double ? new BigDecimal((Double) number) : null);
 					action = () -> field.set(number);
 				}
 				boolean threw = false;
@@ -431,7 +430,7 @@ public final class NumberFieldReferenceTest {
 			return expected;
 		}
 
-		private Expected set(BigDecimal number) {
+		private Expected set(BigDecimal number, BigDecimal exact) {
 			Expected expected;
 			if (number == null) {
 				expected = new Expected();
@@ -441,8 +440,9 @@ public final class NumberFieldReferenceTest {
 				expected = Expected.exception();
 			}
 			else {
-				// formatted, the fraction digits beyond the maximum dropped and no trailing zeros
-				BigDecimal shown = number.setScale(Math.min(number.scale() < 0 ? 0 : number.scale(), config.maximumFractionDigits()), RoundingMode.DOWN);
+				// rounded to the maximum fraction digits, half even as a format rounds, a Double by its exact value, and no trailing zeros
+				int scale = Math.min(Math.max(number.scale(), 0), config.maximumFractionDigits());
+				BigDecimal shown = (exact != null && number.scale() > scale ? exact : number).setScale(scale, RoundingMode.HALF_EVEN);
 				if (shown.signum() == 0) {
 					shown = BigDecimal.ZERO;
 				}
@@ -462,7 +462,6 @@ public final class NumberFieldReferenceTest {
 			Expected expected = new Expected();
 			expected.text = text;
 			expected.value = value == null ? null : new BigDecimal(value.toString());
-			expected.unchecked = value instanceof Double;
 
 			return expected;
 		}
@@ -547,8 +546,6 @@ public final class NumberFieldReferenceTest {
 			if (leadingZeros > 0) {
 				integerPart = integerPart.substring(leadingZeros);
 			}
-			// the format reads every digit, those beyond the maximum fraction digits included
-			int significantDigits = significantDigits(integerPart, fraction);
 			if (fraction.length() > maximumFractionDigits) {
 				fraction = fraction.substring(0, maximumFractionDigits);
 			}
@@ -574,9 +571,6 @@ public final class NumberFieldReferenceTest {
 			}
 			if (minimum != null && value.compareTo(minimum) < 0 || maximum != null && value.compareTo(maximum) > 0) {
 				return single ? Expected.rejected() : Expected.exception();
-			}
-			if (config.kind == Kind.DOUBLE && significantDigits > 15) {
-				expected.unchecked = true;
 			}
 			expected.text = (negative ? config.negativePrefix : "") + digits(grouped(integerPart)) + (separator ? config.decimal + digits(fraction) : "");
 			expected.value = value;
@@ -627,9 +621,6 @@ public final class NumberFieldReferenceTest {
 			// the field with the model
 			if (threw != expected.exception) {
 				fail(threw ? "THREW, not expected to" : "DID NOT THROW");
-			}
-			if (expected.unchecked) {
-				return;
 			}
 			String expectedText = expected.rejected ? textBefore : expected.text;
 			if (!text.equals(expectedText)) {
@@ -842,12 +833,6 @@ public final class NumberFieldReferenceTest {
 			}
 
 			return length;
-		}
-
-		private static int significantDigits(String integerPart, String fraction) {
-			String digits = (integerPart + fraction).replaceFirst("^0+", "");
-
-			return digits.length();
 		}
 
 		private void type(NumberField<?> numberField, char character) {

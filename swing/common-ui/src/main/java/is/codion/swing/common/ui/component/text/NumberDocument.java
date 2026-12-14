@@ -33,11 +33,10 @@ import javax.swing.text.JTextComponent;
 import javax.swing.text.PlainDocument;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.RoundingMode;
+import java.math.MathContext;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
-import java.text.ParsePosition;
 import java.util.Objects;
 
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -71,8 +70,15 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		return (NumberParsingDocumentFilter<T>) super.getDocumentFilter();
 	}
 
-	protected final NumberFormat format() {
-		return ((NumberParser<T>) getDocumentFilter().parser()).format();
+	protected final DecimalFormat format() {
+		return getDocumentFilter().parser.format();
+	}
+
+	/**
+	 * @return the grouping separator the text is written with
+	 */
+	final char groupingSeparator() {
+		return getDocumentFilter().parser.groupingSeparator();
 	}
 
 	protected final void set(@Nullable T number) {
@@ -82,12 +88,12 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			return;
 		}
 		getDocumentFilter().validateRange(number);
-		setText(format().format(number));
+		setText(getDocumentFilter().parser.text(number));
 	}
 
 	protected final @Nullable T get() {
 		try {
-			return getDocumentFilter().parser().parse(getText(0, getLength())).value();
+			return getDocumentFilter().parser.parse(getText(0, getLength())).value();
 		}
 		catch (BadLocationException e) {
 			throw new RuntimeException(e);
@@ -120,24 +126,24 @@ class NumberDocument<T extends Number> extends PlainDocument {
 	}
 
 	void setDecimalSeparator(char decimalSeparator) {
-		DecimalFormatSymbols symbols = ((DecimalFormat) format()).getDecimalFormatSymbols();
+		DecimalFormatSymbols symbols = format().getDecimalFormatSymbols();
 		if (decimalSeparator == symbols.getGroupingSeparator()) {
 			symbols.setGroupingSeparator(symbols.getDecimalSeparator());
 		}
 		symbols.setDecimalSeparator(decimalSeparator);
 		T value = get();
-		((DecimalFormat) format()).setDecimalFormatSymbols(symbols);
+		format().setDecimalFormatSymbols(symbols);
 		set(value);
 	}
 
 	void setGroupingSeparator(char groupingSeparator) {
-		DecimalFormatSymbols symbols = ((DecimalFormat) format()).getDecimalFormatSymbols();
+		DecimalFormatSymbols symbols = format().getDecimalFormatSymbols();
 		if (groupingSeparator == symbols.getDecimalSeparator()) {
 			symbols.setDecimalSeparator(symbols.getGroupingSeparator());
 		}
 		symbols.setGroupingSeparator(groupingSeparator);
 		T value = get();
-		((DecimalFormat) format()).setDecimalFormatSymbols(symbols);
+		format().setDecimalFormatSymbols(symbols);
 		set(value);
 	}
 
@@ -174,102 +180,198 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		return !(number instanceof Double || number instanceof Float) || Double.isFinite(number.doubleValue());
 	}
 
-	static class NumberParser<T extends Number> implements Parser<T> {
+	/**
+	 * Reads the text of a number field and writes it, the format giving the symbols and the settings: one pass over the
+	 * text gives the sign, the integer digits and the fraction digits as typed, anything else being refused, the text
+	 * then being written from those, grouped, with the prefix, suffix and digits of the format.
+	 */
+	static final class NumberParser<T extends Number> implements Parser<T> {
 
-		private static final String MINUS_SIGN = "-";
+		private static final char CURRENCY_SIGN = '¤';
+		private static final long ONES = 11_111_111_111L;
 
-		private final NumberFormat format;
+		private final DecimalFormat format;
 		private final Class<T> clazz;
+		private final boolean decimal;
 
-		protected NumberParser(NumberFormat format, Class<T> clazz) {
-			this.format = requireNonNull(format);
-			this.format.setRoundingMode(RoundingMode.DOWN);
+		NumberParser(NumberFormat format, Class<T> clazz) {
+			if (!(requireNonNull(format) instanceof DecimalFormat)) {
+				throw new IllegalArgumentException("A number field requires a DecimalFormat: " + format.getClass().getName());
+			}
+			this.format = (DecimalFormat) format;
 			this.clazz = requireNonNull(clazz);
-			if (clazz.equals(BigInteger.class) && format instanceof DecimalFormat) {
-				// a Long or Double can not hold every BigInteger
-				((DecimalFormat) format).setParseBigDecimal(true);
+			this.decimal = clazz.equals(Double.class) || clazz.equals(BigDecimal.class);
+			if (number(this.format.format(ONES)).contains(this.format.getDecimalFormatSymbols().getExponentSeparator())) {
+				throw new IllegalArgumentException("A number field does not support a scientific format: " + this.format.toPattern());
 			}
-		}
-
-		@Override
-		public NumberParseResult<T> parse(String text) {
-			String string = withNegativePrefix(text);
-			if (string.isEmpty()) {
-				return new DefaultNumberParseResult<>(string, null);
-			}
-			if (string.equals(negativePrefix())) {
-				// the start of a negative number
-				return new DefaultNumberParseResult<>(string, null);
-			}
-
-			Number number = parseFormat(string);
-			T parsedNumber = number == null ? null : (T) toType(clazz, number);
-			if (parsedNumber != null) {
-				String formattedNumber = format.format(parsedNumber);
-				if (negativeZero(string, parsedNumber)) {
-					// BigDecimal has no negative zero, format the Double one
-					formattedNumber = format.format(-0d);
-				}
-				//handle trailing decimal symbol and trailing decimal zeros, within the maximum fraction digits
-				if (format instanceof DecimalFormat && format.getMaximumFractionDigits() > 0) {
-					String decimalSeparator =
-									String.valueOf(((DecimalFormat) format).getDecimalFormatSymbols().getDecimalSeparator());
-					int decimalSeparatorIndex = string.indexOf(decimalSeparator);
-					// the fraction digits beyond the maximum are dropped, the trailing zeros are those of the ones kept
-					String kept = decimalSeparatorIndex >= 0 && fractionDigits(string, decimalSeparator) > format.getMaximumFractionDigits() ?
-									string.substring(0, decimalSeparatorIndex + 1 + format.getMaximumFractionDigits()) : string;
-					if (!formattedNumber.contains(decimalSeparator) && kept.endsWith(decimalSeparator)) {
-						formattedNumber += decimalSeparator;
-					}
-					if (decimalSeparatorIndex >= 0 && zero(kept.charAt(kept.length() - 1))) {
-						formattedNumber += (formattedNumber.contains(decimalSeparator) ? "" : decimalSeparator) +
-										trailingDecimalZeros(kept, decimalSeparatorIndex,
-														format.getMaximumFractionDigits() - fractionDigits(formattedNumber, decimalSeparator),
-														((DecimalFormat) format).getDecimalFormatSymbols().getZeroDigit());
-					}
-				}
-
-				// the value of the formatted text, which may have dropped fraction digits
-				return new DefaultNumberParseResult<>(formattedNumber, parseNumber(formattedNumber), true);
-			}
-			if (number != null) {
-				// exceeds the range of the number type
-				return DefaultNumberParseResult.overflow(string, number);
-			}
-
-			return new DefaultNumberParseResult<>(string, null, false);
 		}
 
 		/**
-		 * @return the underlying format
+		 * @param text the text as edited
+		 * @return the text as the field shows it along with its number, unsuccessful in case the text is not a number
 		 */
-		protected final NumberFormat format() {
+		@Override
+		public NumberParseResult<T> parse(String text) {
+			String string = text;
+			boolean negative = false;
+			String positivePrefix = format.getPositivePrefix();
+			String negativePrefix = format.getNegativePrefix();
+			if (!negativePrefix.isEmpty() && !negativePrefix.equals(positivePrefix) && string.startsWith(negativePrefix)) {
+				negative = true;
+				string = string.substring(negativePrefix.length());
+			}
+			else {
+				if (!string.isEmpty() && string.charAt(0) == format.getDecimalFormatSymbols().getMinusSign()) {
+					// the minus sign alone, as typed, standing for the negative prefix and suffix
+					negative = true;
+					string = string.substring(1);
+				}
+				if (!positivePrefix.isEmpty() && string.startsWith(positivePrefix)) {
+					string = string.substring(positivePrefix.length());
+				}
+			}
+			String positiveSuffix = format.getPositiveSuffix();
+			String negativeSuffix = format.getNegativeSuffix();
+			int numberEnd = numberEnd(string, 0);
+			if (numberEnd < string.length()) {
+				if (negativePrefix.equals(positivePrefix) && !negativeSuffix.equals(positiveSuffix) && string.endsWith(negativeSuffix)) {
+					// the suffix alone telling a negative number from a positive one
+					negative = true;
+				}
+				string = string.substring(0, numberEnd);
+			}
+			StringBuilder integer = new StringBuilder();
+			StringBuilder fraction = new StringBuilder();
+			boolean separator = false;
+			char decimalSeparator = decimalSeparator();
+			char groupingSeparator = groupingSeparator();
+			for (int i = 0; i < string.length(); i++) {
+				char character = string.charAt(i);
+				int digit = Character.digit(character, 10);
+				if (digit >= 0) {
+					(separator ? fraction : integer).append((char) ('0' + digit));
+				}
+				else if (character == decimalSeparator && decimal && !separator) {
+					separator = true;
+				}
+				else if (character != groupingSeparator || !format.isGroupingUsed()) {
+					// a second sign or separator, a letter, the exponent symbol among them, a grouping separator without grouping
+					return new NumberParseResult<>(text, null, false, null);
+				}
+			}
+			if (integer.length() == 0 && fraction.length() == 0 && !separator) {
+				// no text, or the start of a negative number
+				return new NumberParseResult<>(negative ? negativePrefix + negativeSuffix : "", null, true, null);
+			}
+			int maximumFractionDigits = decimal ? format.getMaximumFractionDigits() : 0;
+			if (integer.length() == 0) {
+				if (fraction.length() == 0 && maximumFractionDigits == 0) {
+					return new NumberParseResult<>(text, null, false, null);
+				}
+				// a zero in front of the decimal separator
+				integer.append('0');
+			}
+			while (integer.length() > 1 && integer.charAt(0) == '0') {
+				integer.deleteCharAt(0);
+			}
+			if (fraction.length() > maximumFractionDigits) {
+				// the fraction digits beyond the maximum are dropped
+				fraction.setLength(maximumFractionDigits);
+			}
+			BigDecimal number = new BigDecimal((negative ? "-" : "") + integer + (fraction.length() == 0 ? "" : "." + fraction));
+			if (negative && number.signum() == 0 && !decimal) {
+				// an integer has no negative zero
+				negative = false;
+			}
+			if (format.getMultiplier() != 1) {
+				number = number.divide(BigDecimal.valueOf(format.getMultiplier()), MathContext.DECIMAL128);
+			}
+			T value = toType(number, negative);
+			if (value == null) {
+				// not finite, or exceeds the range of the number type
+				return new NumberParseResult<>(text, null, false, decimal ? null : number);
+			}
+
+			return new NumberParseResult<>(text(negative, integer.toString(), fraction.toString(),
+							separator && maximumFractionDigits > 0), value, true, null);
+		}
+
+		/**
+		 * @param number the number, finite
+		 * @return the text the field shows the number as, rounded to the maximum fraction digits of the format
+		 * with its rounding mode, as the format rounds it, and with at least its minimum fraction digits
+		 */
+		String text(Number number) {
+			BigDecimal shown = bigDecimal(number);
+			if (format.getMultiplier() != 1) {
+				shown = shown.multiply(BigDecimal.valueOf(format.getMultiplier()));
+			}
+			int maximumFractionDigits = decimal ? format.getMaximumFractionDigits() : 0;
+			if (shown.scale() > maximumFractionDigits) {
+				// a double by its exact value, as a format rounds it
+				shown = (number instanceof Double && format.getMultiplier() == 1 ? new BigDecimal(number.doubleValue()) : shown)
+								.setScale(maximumFractionDigits, format.getRoundingMode());
+			}
+			if (shown.scale() > 0) {
+				shown = shown.stripTrailingZeros();
+			}
+			int minimumFractionDigits = decimal ? Math.min(format.getMinimumFractionDigits(), maximumFractionDigits) : 0;
+			if (shown.scale() < minimumFractionDigits) {
+				shown = shown.setScale(minimumFractionDigits);
+			}
+			// zero and less than zero: the negative zero of a double, and a negative number rounded to zero
+			boolean negative = decimal && (number instanceof Double ?
+							Double.compare(number.doubleValue(), 0d) < 0 : bigDecimal(number).signum() < 0) || shown.signum() < 0;
+			String plain = shown.abs().toPlainString();
+			int separator = plain.indexOf('.');
+
+			return text(negative, separator < 0 ? plain : plain.substring(0, separator),
+							separator < 0 ? "" : plain.substring(separator + 1), separator >= 0);
+		}
+
+		/**
+		 * @return the format, the source of the symbols and settings
+		 */
+		DecimalFormat format() {
 			return format;
 		}
 
 		/**
-		 * The negative prefix of some formats is a minus sign with direction marks, the minus sign alone being what is typed.
-		 * @param text the text
-		 * @return the text starting with the negative prefix, in case it starts with the minus sign and not the prefix
+		 * @return the decimal separator, the monetary one for a currency format
 		 */
-		final String withNegativePrefix(String text) {
-			if (minusSignWithMarks() && !text.isEmpty() && !text.startsWith(negativePrefix())
-							&& text.charAt(0) == ((DecimalFormat) format).getDecimalFormatSymbols().getMinusSign()) {
-				return negativePrefix() + text.substring(1);
+		char decimalSeparator() {
+			DecimalFormatSymbols symbols = format.getDecimalFormatSymbols();
+
+			return currency() ? symbols.getMonetaryDecimalSeparator() : symbols.getDecimalSeparator();
+		}
+
+		/**
+		 * @return the grouping separator, the one a currency format writes for a currency format, which may be another
+		 */
+		char groupingSeparator() {
+			DecimalFormatSymbols symbols = format.getDecimalFormatSymbols();
+			if (currency() && format.isGroupingUsed()) {
+				char one = (char) (symbols.getZeroDigit() + 1);
+				String ones = number(format.format(ONES));
+				for (int i = 0; i < ones.length(); i++) {
+					if (ones.charAt(i) != one) {
+						return ones.charAt(i);
+					}
+				}
 			}
 
-			return text;
+			return symbols.getGroupingSeparator();
 		}
 
 		/**
 		 * @return true if the negative prefix is a minus sign along with direction marks, which are not visible
 		 */
-		final boolean minusSignWithMarks() {
-			String negativePrefix = negativePrefix();
-			if (negativePrefix.length() < 2 || !(format instanceof DecimalFormat)) {
+		boolean minusSignWithMarks() {
+			String negativePrefix = format.getNegativePrefix();
+			if (negativePrefix.length() < 2) {
 				return false;
 			}
-			char minusSign = ((DecimalFormat) format).getDecimalFormatSymbols().getMinusSign();
+			char minusSign = format.getDecimalFormatSymbols().getMinusSign();
 			boolean minus = false;
 			for (int i = 0; i < negativePrefix.length(); i++) {
 				if (negativePrefix.charAt(i) == minusSign) {
@@ -284,87 +386,11 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * @return the prefix of a negative number
-		 */
-		final String negativePrefix() {
-			return format instanceof DecimalFormat ? ((DecimalFormat) format).getNegativePrefix() : MINUS_SIGN;
-		}
-
-		/**
-		 * @param string the parsed string
-		 * @param number the parsed number
-		 * @return true if the string represents a negative zero, which a BigDecimal can not hold
-		 */
-		private boolean negativeZero(String string, T number) {
-			if (number instanceof BigDecimal && ((BigDecimal) number).signum() == 0 && format instanceof DecimalFormat) {
-				String negativePrefix = ((DecimalFormat) format).getNegativePrefix();
-
-				return !negativePrefix.isEmpty() && string.startsWith(negativePrefix);
-			}
-
-			return false;
-		}
-
-		/**
-		 * @param text the text to parse
-		 * @return a number if the format can parse it and it fits the number type, null otherwise
-		 */
-		private @Nullable T parseNumber(String text) {
-			Number number = parseFormat(text);
-
-			return number == null ? null : (T) toType(clazz, number);
-		}
-
-		/**
-		 * @param text the text to parse
-		 * @return the number parsed by the format, null if it can not parse the text or in case of NaN, infinity or an exponent
-		 */
-		private @Nullable Number parseFormat(String text) {
-			if (text.isEmpty() || exponent(text)) {
-				return null;
-			}
-
-			ParsePosition position = new ParsePosition(0);
-			Number number = format.parse(text, position);
-			if (position.getIndex() != text.length() || position.getErrorIndex() != -1 || !finite(number)) {
-				return null;
-			}
-
-			return number;
-		}
-
-		/**
-		 * A {@link DecimalFormat} reads an exponent whatever its pattern.
-		 * @param text the text to parse
-		 * @return true if the number in the text, between the prefix and suffix of the format, contains the
-		 * exponent separator and the format does not write a number with it
-		 */
-		private boolean exponent(String text) {
-			if (format instanceof DecimalFormat) {
-				String exponentSeparator = ((DecimalFormat) format).getDecimalFormatSymbols().getExponentSeparator();
-
-				return number(text).contains(exponentSeparator) && !number(format.format(1)).contains(exponentSeparator);
-			}
-
-			return false;
-		}
-
-		/**
-		 * @return the string without the prefix and suffix of the format
-		 */
-		private String number(String string) {
-			int numberStart = numberStart(string);
-
-			return string.substring(numberStart, numberEnd(string, numberStart));
-		}
-
-		/**
 		 * @return the index following the prefix of the format the string starts with, if any
 		 */
-		private int numberStart(String string) {
-			DecimalFormat decimalFormat = (DecimalFormat) format;
+		int numberStart(String string) {
 			int start = 0;
-			for (String prefix : new String[] {decimalFormat.getPositivePrefix(), decimalFormat.getNegativePrefix()}) {
+			for (String prefix : new String[] {format.getPositivePrefix(), format.getNegativePrefix()}) {
 				if (prefix.length() > start && string.startsWith(prefix)) {
 					start = prefix.length();
 				}
@@ -376,10 +402,9 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		/**
 		 * @return the index of the suffix of the format the string ends with, if any, otherwise its length
 		 */
-		private int numberEnd(String string, int numberStart) {
-			DecimalFormat decimalFormat = (DecimalFormat) format;
+		int numberEnd(String string, int numberStart) {
 			int end = string.length();
-			for (String suffix : new String[] {decimalFormat.getPositiveSuffix(), decimalFormat.getNegativeSuffix()}) {
+			for (String suffix : new String[] {format.getPositiveSuffix(), format.getNegativeSuffix()}) {
 				if (string.length() - suffix.length() >= numberStart && string.length() - suffix.length() < end && string.endsWith(suffix)) {
 					end = string.length() - suffix.length();
 				}
@@ -388,148 +413,99 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			return end;
 		}
 
-		private static @Nullable Number toType(Class<? extends Number> clazz, Number number) {
-			if (clazz.equals(Short.class)) {
-				return toShort(number);
+		/**
+		 * @return the string without the prefix and suffix of the format
+		 */
+		private String number(String string) {
+			int numberStart = numberStart(string);
+
+			return string.substring(numberStart, numberEnd(string, numberStart));
+		}
+
+		private boolean currency() {
+			return format.toPattern().indexOf(CURRENCY_SIGN) >= 0;
+		}
+
+		/**
+		 * @param negative true if the number is negative, a negative zero included
+		 * @param integer the integer digits, without leading zeros
+		 * @param fraction the fraction digits
+		 * @param separator true if the decimal separator is shown
+		 * @return the text: the prefix, the integer digits, at least as many as the minimum of the format and grouped,
+		 * the decimal separator, the fraction digits and the suffix, the digits being those of the format
+		 */
+		private String text(boolean negative, String integer, String fraction, boolean separator) {
+			DecimalFormatSymbols symbols = format.getDecimalFormatSymbols();
+			char zeroDigit = symbols.getZeroDigit();
+			StringBuilder builder = new StringBuilder(negative ? format.getNegativePrefix() : format.getPositivePrefix());
+			int integerDigits = Math.max(integer.length(), format.getMinimumIntegerDigits());
+			int groupingSize = format.isGroupingUsed() ? format.getGroupingSize() : 0;
+			char groupingSeparator = groupingSize > 0 ? groupingSeparator() : 0;
+			for (int i = 0; i < integerDigits; i++) {
+				if (i > 0 && groupingSize > 0 && (integerDigits - i) % groupingSize == 0) {
+					builder.append(groupingSeparator);
+				}
+				int index = i - (integerDigits - integer.length());
+				builder.append((char) (zeroDigit + (index < 0 ? 0 : integer.charAt(index) - '0')));
+			}
+			if (separator) {
+				builder.append(decimalSeparator());
+				for (int i = 0; i < fraction.length(); i++) {
+					builder.append((char) (zeroDigit + fraction.charAt(i) - '0'));
+				}
+			}
+
+			return builder.append(negative ? format.getNegativeSuffix() : format.getPositiveSuffix()).toString();
+		}
+
+		/**
+		 * @param number the number the text shows
+		 * @param negative true if the text shows a negative number, a negative zero included
+		 * @return the number as the type of the field, null if it is not finite or exceeds the range of the type
+		 */
+		private @Nullable T toType(BigDecimal number, boolean negative) {
+			if (clazz.equals(BigDecimal.class)) {
+				return (T) number;
+			}
+			if (clazz.equals(Double.class)) {
+				double value = number.doubleValue();
+				if (Double.isInfinite(value)) {
+					return null;
+				}
+
+				return (T) Double.valueOf(negative && value == 0d ? -0d : value);
+			}
+			BigInteger integer = number.toBigInteger();
+			if (clazz.equals(BigInteger.class)) {
+				return (T) integer;
+			}
+			if (clazz.equals(Long.class)) {
+				return integer.bitLength() >= Long.SIZE ? null : (T) Long.valueOf(integer.longValue());
 			}
 			if (clazz.equals(Integer.class)) {
-				return toInteger(number);
+				return integer.bitLength() >= Integer.SIZE ? null : (T) Integer.valueOf(integer.intValue());
 			}
-			else if (clazz.equals(BigInteger.class)) {
-				return toBigInteger(number);
-			}
-			else if (clazz.equals(Long.class)) {
-				return toLong(number);
-			}
-			else if (clazz.equals(Double.class)) {
-				return toDouble(number);
-			}
-			else if (clazz.equals(BigDecimal.class)) {
-				return toBigDecimal(number);
+			if (clazz.equals(Short.class)) {
+				return integer.bitLength() >= Short.SIZE ? null : (T) Short.valueOf(integer.shortValue());
 			}
 
 			throw new IllegalArgumentException("Unsupported type class: " + clazz);
 		}
 
-		private static @Nullable Number toShort(Number number) {
-			BigInteger integer = toBigInteger(number);
-
-			return integer == null || integer.bitLength() >= Short.SIZE ? null : integer.shortValue();
-		}
-
-		private static @Nullable Number toInteger(Number number) {
-			BigInteger integer = toBigInteger(number);
-
-			return integer == null || integer.bitLength() >= Integer.SIZE ? null : integer.intValue();
-		}
-
-		private static @Nullable Number toLong(Number number) {
-			BigInteger integer = toBigInteger(number);
-
-			return integer == null || integer.bitLength() >= Long.SIZE ? null : integer.longValue();
-		}
-
-		private static Number toDouble(Number number) {
-			if (number instanceof Double) {
-				return number;
-			}
-
-			return Double.valueOf(number.doubleValue());
-		}
-
-		private static Number toBigDecimal(Number number) {
-			if (number instanceof BigDecimal) {
-				return number;
-			}
-
-			return BigDecimal.valueOf(number.doubleValue());
-		}
-
-		/**
-		 * @param number the number
-		 * @return the integer part of the given number, null in case of NaN or infinity
-		 */
-		private static @Nullable BigInteger toBigInteger(Number number) {
-			if (number instanceof BigInteger) {
-				return (BigInteger) number;
-			}
-			if (number instanceof BigDecimal) {
-				return ((BigDecimal) number).toBigInteger();
-			}
-			if (number instanceof Double || number instanceof Float) {
-				double value = number.doubleValue();
-
-				return Double.isNaN(value) || Double.isInfinite(value) ? null : BigDecimal.valueOf(value).toBigInteger();
-			}
-
-			return BigInteger.valueOf(number.longValue());
-		}
-
-		/**
-		 * @param string the string
-		 * @param decimalSeparatorIndex the index of the decimal separator in the string
-		 * @param maximum the maximum number of zeros
-		 * @param zeroDigit the zero of the format
-		 * @return the trailing decimal zeros of the given string, at most {@code maximum}, as the format writes them
-		 */
-		private static String trailingDecimalZeros(String string, int decimalSeparatorIndex, int maximum, char zeroDigit) {
-			StringBuilder builder = new StringBuilder();
-			int index = string.length() - 1;
-			char c = string.charAt(index);
-			while (zero(c) && index > decimalSeparatorIndex && builder.length() < maximum) {
-				builder.append(zeroDigit);
-				c = string.charAt(--index);
-			}
-
-			return builder.toString();
-		}
-
-		/**
-		 * @return true if the character is a zero, the one of the keyboard or of the digits of a locale, a format reading both
-		 */
-		private static boolean zero(char character) {
-			return Character.digit(character, 10) == 0;
-		}
-
-		private static int fractionDigits(String number, String decimalSeparator) {
-			int decimalSeparatorIndex = number.indexOf(decimalSeparator);
-
-			return decimalSeparatorIndex < 0 ? 0 : number.length() - decimalSeparatorIndex - 1;
-		}
-
-		protected interface NumberParseResult<T extends Number> extends ParseResult<T> {
-
-			/**
-			 * @return the parsed number in case it exceeds the range of the number type, otherwise null
-			 */
-			@Nullable Number overflow();
-		}
-
-		protected static final class DefaultNumberParseResult<T extends Number>
-						extends DefaultParseResult<T> implements NumberParseResult<T> {
+		static final class NumberParseResult<T extends Number> extends DefaultParseResult<T> {
 
 			private final @Nullable Number overflow;
 
-			private DefaultNumberParseResult(String text, @Nullable T value) {
-				this(text, value, true);
-			}
-
-			private DefaultNumberParseResult(String text, @Nullable T value, boolean successful) {
-				this(text, value, successful, null);
-			}
-
-			private DefaultNumberParseResult(String text, @Nullable T value, boolean successful, @Nullable Number overflow) {
+			private NumberParseResult(String text, @Nullable T value, boolean successful, @Nullable Number overflow) {
 				super(text, value, successful);
 				this.overflow = overflow;
 			}
 
-			@Override
-			public @Nullable Number overflow() {
+			/**
+			 * @return the number in case it exceeds the range of the number type, otherwise null
+			 */
+			@Nullable Number overflow() {
 				return overflow;
-			}
-
-			private static <T extends Number> DefaultNumberParseResult<T> overflow(String text, Number number) {
-				return new DefaultNumberParseResult<>(text, null, false, number);
 			}
 		}
 	}
@@ -558,8 +534,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * The format adds the grouping separators, so the text is parsed without them, a deletion leaving one last
-		 * included. A string of more than one character, pasted or set, must have them where the format puts them.
+		 * The grouping separators are written by the field, so the text is read without them, a deletion leaving one last
+		 * included. A string of more than one character, pasted or set, must have them where the field puts them.
 		 * @throws IllegalArgumentException in case the string inserted has a grouping separator out of place
 		 */
 		@Override
@@ -584,7 +560,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		private String after(String text, int offset, int length) {
 			int end = offset + length;
 			if (removesSign(text, offset, length)) {
-				end = Math.max(end, parser.negativePrefix().length());
+				end = Math.max(end, parser.format().getNegativePrefix().length());
 			}
 
 			return withoutGrouping(text.substring(end));
@@ -595,7 +571,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * @return true if the edit removes a part of such a prefix, which is then removed as one
 		 */
 		private boolean removesSign(String text, int offset, int length) {
-			String negativePrefix = parser.negativePrefix();
+			String negativePrefix = parser.format().getNegativePrefix();
 
 			return parser.minusSignWithMarks() && length > 0 && offset < negativePrefix.length() && text.startsWith(negativePrefix);
 		}
@@ -626,8 +602,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					rangeValidator.validate(number);
 				}
 			}
-			else if (parseResult.text().equals(parser.negativePrefix()) && !rangeValidator.negativeAllowed()) {
-				// a lone minus sign, when negative values are not allowed
+			else if (!parseResult.text().isEmpty() && !rangeValidator.negativeAllowed()) {
+				// the start of a negative number, a lone minus sign, when negative values are not allowed
 				return false;
 			}
 
@@ -635,14 +611,14 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * Replaces the whole text with the formatted one, grouping separators included
+		 * Replaces the whole text with the one written from what was read, grouping separators included
 		 */
 		@Override
 		protected void apply(FilterBypass filterBypass, int offset, int length, String string,
 												 Parser.ParseResult<T> parseResult, @Nullable AttributeSet attributeSet) throws BadLocationException {
 			Document document = filterBypass.getDocument();
 			String text = document.getText(0, document.getLength());
-			// as parsed
+			// as read
 			String edited = edited(text, offset, length, string);
 			int position = edited.length() - after(text, offset, length).length();
 			filterBypass.replace(0, document.getLength(), parseResult.text(), attributeSet);
@@ -653,7 +629,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		private boolean grouping() {
-			return parser.format instanceof DecimalFormat && parser.format.isGroupingUsed();
+			return parser.format().isGroupingUsed();
 		}
 
 		/**
@@ -664,7 +640,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			if (!grouping()) {
 				return string;
 			}
-			char groupingSeparator = ((DecimalFormat) parser.format).getDecimalFormatSymbols().getGroupingSeparator();
+			char groupingSeparator = parser.groupingSeparator();
 			if (string.indexOf(groupingSeparator) < 0) {
 				return string;
 			}
@@ -686,11 +662,11 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * puts none: not between a digit and a group of digits, or after the decimal separator
 		 */
 		private void validateGrouping(String string) {
-			DecimalFormat format = (DecimalFormat) parser.format;
-			char groupingSeparator = format.getDecimalFormatSymbols().getGroupingSeparator();
+			DecimalFormat format = parser.format();
+			char groupingSeparator = parser.groupingSeparator();
 			int numberStart = parser.numberStart(string);
 			int numberEnd = parser.numberEnd(string, numberStart);
-			int decimalSeparatorIndex = string.indexOf(format.getDecimalFormatSymbols().getDecimalSeparator(), numberStart);
+			int decimalSeparatorIndex = string.indexOf(parser.decimalSeparator(), numberStart);
 			for (int index = string.indexOf(groupingSeparator, numberStart); index >= 0 && index < numberEnd;
 					 index = string.indexOf(groupingSeparator, index + 1)) {
 				int digits = 0;
@@ -705,23 +681,19 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * The formatted text may have gained or lost grouping separators, a leading zero or its sign, compared to the
-		 * edited one, and lost fraction digits.
+		 * The text written may have gained or lost grouping separators, a leading zero, its sign, a prefix or a suffix,
+		 * compared to the edited one, and lost fraction digits.
 		 * @param edited the text as edited
 		 * @param position the caret position in the edited text, after what was inserted
-		 * @param formatted the text as formatted
-		 * @return the caret position in the formatted text, after as many characters of the fraction part if within it,
+		 * @param written the text as written
+		 * @return the caret position in the text written, after as many characters of the fraction part if within it,
 		 * otherwise before as many digits of the integer part, and before a grouping separator rather than after it
 		 */
-		private int caretPosition(String edited, int position, String formatted) {
-			if (!(parser.format instanceof DecimalFormat)) {
-				return Math.min(position, formatted.length());
-			}
-			DecimalFormatSymbols symbols = ((DecimalFormat) parser.format).getDecimalFormatSymbols();
-			int editedIntegerEnd = integerEnd(edited, symbols.getDecimalSeparator());
-			int formattedIntegerEnd = integerEnd(formatted, symbols.getDecimalSeparator());
+		private int caretPosition(String edited, int position, String written) {
+			int editedIntegerEnd = integerEnd(edited);
+			int writtenIntegerEnd = integerEnd(written);
 			if (position > editedIntegerEnd) {
-				return Math.min(formattedIntegerEnd + position - editedIntegerEnd, formatted.length());
+				return Math.min(writtenIntegerEnd + position - editedIntegerEnd, parser.numberEnd(written, parser.numberStart(written)));
 			}
 			int digits = 0;
 			for (int i = position; i < editedIntegerEnd; i++) {
@@ -729,17 +701,18 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					digits++;
 				}
 			}
-			int index = formattedIntegerEnd;
+			char groupingSeparator = parser.groupingSeparator();
+			int index = writtenIntegerEnd;
 			while (index > 0) {
-				char character = formatted.charAt(index - 1);
+				char character = written.charAt(index - 1);
 				if (Character.isDigit(character)) {
 					if (digits == 0) {
 						break;
 					}
 					digits--;
 				}
-				else if (character != symbols.getGroupingSeparator()) {
-					// the sign
+				else if (character != groupingSeparator) {
+					// the sign or a prefix
 					break;
 				}
 				index--;
@@ -749,25 +722,14 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		}
 
 		/**
-		 * @return the index of the decimal separator, otherwise the index following the last digit, if any
+		 * @return the index of the decimal separator, otherwise the index following the number, where a suffix starts, if any
 		 */
-		private static int integerEnd(String text, char decimalSeparator) {
-			int index = text.indexOf(decimalSeparator);
-			if (index < 0) {
-				index = text.length();
-				while (index > 0 && !Character.isDigit(text.charAt(index - 1))) {
-					index--;
-				}
-				if (index == 0) {
-					index = text.length();
-				}
-			}
+		private int integerEnd(String text) {
+			int numberStart = parser.numberStart(text);
+			int numberEnd = parser.numberEnd(text, numberStart);
+			int index = text.indexOf(parser.decimalSeparator(), numberStart);
 
-			return index;
-		}
-
-		Parser<T> parser() {
-			return parser;
+			return index < 0 || index >= numberEnd ? numberEnd : index;
 		}
 
 		void setMinimumValue(@Nullable Number minimumValue) {
@@ -804,11 +766,10 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * grouping separator, typed, is taken as the decimal separator.
 		 */
 		private String convertDecimalSeparator(String text) {
-			if (lenientDecimalSeparator && text.length() == 1 && parser.format instanceof DecimalFormat) {
-				DecimalFormatSymbols formatSymbols = ((DecimalFormat) parser.format).getDecimalFormatSymbols();
+			if (lenientDecimalSeparator && text.length() == 1) {
 				char character = text.charAt(0);
-				if (character == formatSymbols.getGroupingSeparator() || character == '.' || character == ',') {
-					return String.valueOf(formatSymbols.getDecimalSeparator());
+				if (character == parser.groupingSeparator() || character == '.' || character == ',') {
+					return String.valueOf(parser.decimalSeparator());
 				}
 			}
 
@@ -820,11 +781,7 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		 * so interpret a hyphen-minus as the minus sign of the format.
 		 */
 		private String convertMinusSign(String text) {
-			if (parser.format instanceof DecimalFormat) {
-				return text.replace('-', ((DecimalFormat) parser.format).getDecimalFormatSymbols().getMinusSign());
-			}
-
-			return text;
+			return text.replace('-', parser.format().getDecimalFormatSymbols().getMinusSign());
 		}
 
 		private static final class NumberRangeValidator {
@@ -955,11 +912,9 @@ class NumberDocument<T extends Number> extends PlainDocument {
 
 		static final int MAXIMUM_FRACTION_DIGITS = 340;
 
-		DecimalDocument(DecimalFormat format, boolean parseBigDecimal) {
-			super(new NumberParsingDocumentFilter<>(new DecimalDocumentParser<>(format, parseBigDecimal)));
-			if (parseBigDecimal) {
-				format.setParseBigDecimal(true);
-			}
+		DecimalDocument(DecimalFormat format, boolean bigDecimal) {
+			super(new NumberParsingDocumentFilter<>(new NumberParser<>(format,
+							bigDecimal ? (Class<T>) BigDecimal.class : (Class<T>) Double.class)));
 		}
 
 		void setMaximumFractionDigits(int maximumFractionDigits) {
@@ -968,28 +923,6 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			}
 			format().setMaximumFractionDigits(maximumFractionDigits == -1 ? MAXIMUM_FRACTION_DIGITS : maximumFractionDigits);
 			setText("");
-		}
-
-		/* Automatically adds a 0 in front of a decimal separator, when it's the first character entered or follows a leading minus sign */
-		private static final class DecimalDocumentParser<T extends Number> extends NumberParser<T> {
-
-			private DecimalDocumentParser(DecimalFormat format, boolean parseBigDecimal) {
-				super(format, parseBigDecimal ? (Class<T>) BigDecimal.class : (Class<T>) Double.class);
-			}
-
-			@Override
-			public NumberParseResult<T> parse(String text) {
-				DecimalFormat format = (DecimalFormat) format();
-				String decimalSeparator = String.valueOf(format.getDecimalFormatSymbols().getDecimalSeparator());
-				// the minus sign typed standing for the negative prefix
-				String string = withNegativePrefix(text);
-				if (format.getMaximumFractionDigits() > 0 &&
-								(string.equals(decimalSeparator) || string.equals(format.getNegativePrefix() + decimalSeparator))) {
-					return super.parse(string.replace(decimalSeparator, "0" + decimalSeparator));
-				}
-
-				return super.parse(string);
-			}
 		}
 	}
 }

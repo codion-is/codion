@@ -31,9 +31,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.text.ChoiceFormat;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -316,15 +318,13 @@ public final class NumberFieldTest {
 		assertEquals("12345", bigIntegerField.getText());
 		assertEquals(BigInteger.valueOf(12345), bigIntegerField.get());
 
-		// a format writing the exponent separator itself reads it
+		// a scientific format is not supported
 		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
-		NumberField<Double> scientificField = NumberField.builder()
+		assertThrows(IllegalArgumentException.class, () -> NumberField.builder()
 						.type(Double.class)
 						.format(new DecimalFormat("0.###E0", symbols))
-						.build();
-		scientificField.set(1234d);
-		assertEquals("1.234E3", scientificField.getText());
-		assertEquals(1234d, scientificField.get());
+						.build());
+		// the exponent separator in a suffix is not one
 		NumberField<Double> suffixField = NumberField.builder()
 						.type(Double.class)
 						.format(new DecimalFormat("#,##0.## 'E'", symbols))
@@ -388,6 +388,162 @@ public final class NumberFieldTest {
 		assertEquals(-5, swedish.get());
 		swedish.setText("-12");
 		assertEquals(-12, swedish.get());
+	}
+
+	@Test
+	void prefixAndSuffix() {
+		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+		// written by the field, as the grouping separators are: a percent format typed into from empty
+		NumberField<Double> percentField = NumberField.builder()
+						.type(Double.class)
+						.format(NumberFormat.getPercentInstance(Locale.US))
+						.build();
+		type(percentField, '5');
+		assertEquals("5%", percentField.getText());
+		assertEquals(1, percentField.getCaretPosition());
+		assertEquals(0.05, percentField.get());
+		type(percentField, '0');
+		assertEquals("50%", percentField.getText());
+		assertEquals(0.5, percentField.get());
+		percentField.set(0.25);
+		assertEquals("25%", percentField.getText());
+		// the last digit removed leaves no text
+		percentField.setCaretPosition(2);
+		backspace(percentField);
+		backspace(percentField);
+		assertEquals("", percentField.getText());
+		assertNull(percentField.get());
+		// a negative number started
+		type(percentField, '-');
+		assertEquals("-%", percentField.getText());
+		assertEquals(1, percentField.getCaretPosition());
+		assertNull(percentField.get());
+		type(percentField, '5');
+		assertEquals("-5%", percentField.getText());
+		assertEquals(-0.05, percentField.get());
+		// the suffix can not be removed
+		percentField.setCaretPosition(3);
+		backspace(percentField);
+		assertEquals("-5%", percentField.getText());
+
+		NumberField<BigDecimal> currencyField = NumberField.builder()
+						.type(BigDecimal.class)
+						.format(NumberFormat.getCurrencyInstance(Locale.US))
+						.build();
+		for (char character : "1234.5".toCharArray()) {
+			type(currencyField, character);
+		}
+		assertEquals("$1,234.5", currencyField.getText());
+		assertEquals(new BigDecimal("1234.5"), currencyField.get());
+		// a value set has the fraction digits of the format, at least
+		currencyField.set(new BigDecimal("1234.5"));
+		assertEquals("$1,234.50", currencyField.getText());
+		assertEquals(0, new BigDecimal("1234.5").compareTo(currencyField.get()));
+		// made negative with a minus sign typed in front
+		currencyField.setCaretPosition(0);
+		type(currencyField, '-');
+		assertEquals("-$1,234.50", currencyField.getText());
+		assertEquals(2, currencyField.getCaretPosition());
+		assertEquals(0, new BigDecimal("-1234.5").compareTo(currencyField.get()));
+		// and positive with it removed
+		currencyField.setCaretPosition(1);
+		backspace(currencyField);
+		assertEquals("$1,234.50", currencyField.getText());
+
+		// a negative number in parentheses
+		NumberField<Integer> parenthesesField = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("#,##0;(#,##0)", symbols))
+						.build();
+		parenthesesField.set(-1234);
+		assertEquals("(1,234)", parenthesesField.getText());
+		assertEquals(-1234, parenthesesField.get());
+		parenthesesField.setCaretPosition(6);
+		type(parenthesesField, '5');
+		assertEquals("(12,345)", parenthesesField.getText());
+		parenthesesField.set(null);
+		type(parenthesesField, '-');
+		assertEquals("()", parenthesesField.getText());
+		type(parenthesesField, '7');
+		assertEquals("(7)", parenthesesField.getText());
+		assertEquals(-7, parenthesesField.get());
+		// the opening one removed, positive
+		parenthesesField.setCaretPosition(1);
+		backspace(parenthesesField);
+		assertEquals("7", parenthesesField.getText());
+		assertEquals(7, parenthesesField.get());
+
+		// a minus sign following the number
+		NumberField<Integer> trailingField = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("#,##0;#,##0-", symbols))
+						.build();
+		trailingField.set(-1234);
+		assertEquals("1,234-", trailingField.getText());
+		assertEquals(-1234, trailingField.get());
+		trailingField.set(null);
+		type(trailingField, '5');
+		type(trailingField, '-');
+		assertEquals("5-", trailingField.getText());
+		assertEquals(-5, trailingField.get());
+		// the caret stays by the number, the sign being removed from behind it
+		assertEquals(1, trailingField.getCaretPosition());
+		trailingField.setCaretPosition(2);
+		backspace(trailingField);
+		assertEquals("5", trailingField.getText());
+		assertEquals(5, trailingField.get());
+	}
+
+	@Test
+	void minimumDigits() {
+		DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance(Locale.US);
+		// the minimum fraction digits are those of a value set, typing shows what is typed
+		NumberField<Double> field = NumberField.builder()
+						.type(Double.class)
+						.format(new DecimalFormat("#,##0.00", symbols))
+						.build();
+		field.set(1234.5);
+		assertEquals("1,234.50", field.getText());
+		assertEquals(1234.5, field.get());
+		field.set(3d);
+		assertEquals("3.00", field.getText());
+		field.set(null);
+		for (char character : "12.5".toCharArray()) {
+			type(field, character);
+		}
+		assertEquals("12.5", field.getText());
+		assertEquals(12.5, field.get());
+		// no more than the maximum
+		type(field, '7');
+		type(field, '9');
+		assertEquals("12.57", field.getText());
+
+		// the minimum integer digits are always shown
+		NumberField<Integer> integerField = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("000", symbols))
+						.build();
+		type(integerField, '7');
+		assertEquals("007", integerField.getText());
+		assertEquals(7, integerField.get());
+		type(integerField, '5');
+		assertEquals("075", integerField.getText());
+		assertEquals(75, integerField.get());
+		integerField.set(12345);
+		assertEquals("12345", integerField.getText());
+	}
+
+	@Test
+	void formatNotSupported() {
+		// a format which is not a DecimalFormat
+		assertThrows(IllegalArgumentException.class, () -> NumberField.builder()
+						.type(Double.class)
+						.format(new ChoiceFormat("0#none|1#one"))
+						.build());
+		assertThrows(IllegalArgumentException.class, () -> NumberField.builder()
+						.type(Integer.class)
+						.format(new SimpleDateFormat("yyyy"))
+						.build());
 	}
 
 	@Test
@@ -947,7 +1103,17 @@ public final class NumberFieldTest {
 						.groupingSeparator('.')
 						.fractionDigits(2)
 						.build();
+		// a value set is rounded, as a format rounds it
 		doubleField.set(5.1254);
+		assertEquals("5,13", doubleField.getText());
+		assertEquals(5.13, doubleField.get());
+		doubleField.set(5.1234);
+		assertEquals("5,12", doubleField.getText());
+		// by its exact value, a little less than 1.015
+		doubleField.set(1.015);
+		assertEquals("1,01", doubleField.getText());
+		// a text is cut
+		doubleField.setText("5,129");
 		assertEquals("5,12", doubleField.getText());
 		doubleField.setText("5,123");
 		assertEquals("5,12", doubleField.getText());

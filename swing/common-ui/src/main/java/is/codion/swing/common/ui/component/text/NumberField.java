@@ -33,6 +33,7 @@ import java.awt.event.KeyEvent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
+import java.text.Format;
 import java.text.NumberFormat;
 import java.util.Optional;
 
@@ -44,6 +45,15 @@ import static java.util.Objects.requireNonNull;
 /**
  * A text field for numbers.
  * Use {@link #builder()} for {@link Builder} instances.
+ * <p>The field reads and writes its text itself, a {@link DecimalFormat} given to the builder supplying the symbols
+ * and the settings: whether and how the digits are grouped, the separators, the digits, the minimum integer digits,
+ * the maximum fraction digits, the prefix and suffix of a positive and a negative number, a percent or a currency
+ * sign among them, and the multiplier of a percent format. The prefix and suffix are written by the field, as the
+ * grouping separators are, a minus sign typed in front making the number negative whatever the format writes.
+ * <p>A number set is rounded to the maximum fraction digits with the rounding mode of the format, as the format
+ * rounds it, and shown with at least its minimum fraction digits. A number being typed is shown as typed, with
+ * the fraction digits beyond the maximum dropped.
+ * <p>A scientific format, and a format which is not a {@link DecimalFormat}, is refused when the field is built.
  * <p>A text pasted is read with the separators of the format, so a decimal with exactly three fraction digits from
  * a source using the other separators can not be told from a grouped number, {@code 1.234} being 1234 where a
  * period groups.
@@ -71,9 +81,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 		documentFilter.setMinimumValue(builder.minimum);
 		documentFilter.setMaximumValue(builder.maximum);
 		documentFilter.setLenientDecimalSeparator(builder.lenientDecimalSeparator);
-		if (document.format() instanceof DecimalFormat) {
-			addKeyListener(new GroupingSkipAdapter());
-		}
+		addKeyListener(new GroupingSkipAdapter());
 		if (builder.grouping != null) {
 			document.setGroupingUsed(builder.grouping);
 		}
@@ -255,7 +263,7 @@ public final class NumberField<T extends Number> extends HintTextField {
 
 		private void skipGroupingSeparator(boolean forward) {
 			NumberDocument<?> numberDocument = document();
-			char groupingSeparator = ((DecimalFormat) numberDocument.format()).getDecimalFormatSymbols().getGroupingSeparator();
+			char groupingSeparator = numberDocument.groupingSeparator();
 			try {
 				int caretPosition = getCaretPosition();
 				if (forward && caretPosition < getDocument().getLength() - 1) {
@@ -405,8 +413,12 @@ public final class NumberField<T extends Number> extends HintTextField {
 		protected abstract NumberDocument<T> createDocument();
 
 		protected final NumberFormat initializeFormat(NumberFormat defaultFormat) {
-			NumberFormat format = (NumberFormat) format();
-			if (format != null) {
+			Format given = format();
+			if (given != null) {
+				if (!(given instanceof DecimalFormat)) {
+					throw new IllegalArgumentException("A number field requires a DecimalFormat: " + given.getClass().getName());
+				}
+				NumberFormat format = (NumberFormat) given;
 				NumberFormat cloned = (NumberFormat) format.clone();
 				cloned.setGroupingUsed(format.isGroupingUsed());
 				cloned.setMaximumIntegerDigits(format.getMaximumIntegerDigits());
