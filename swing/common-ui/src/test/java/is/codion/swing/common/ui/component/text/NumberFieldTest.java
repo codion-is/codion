@@ -332,6 +332,31 @@ public final class NumberFieldTest {
 		suffixField.set(1234.5);
 		assertEquals("1,234.5 E", suffixField.getText());
 		assertEquals(1234.5, suffixField.get());
+		// in its prefix or suffix only, not in the number
+		NumberField<Integer> suffixIntegerField = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("#,##0 'E'", symbols))
+						.build();
+		suffixIntegerField.set(12);
+		assertEquals("12 E", suffixIntegerField.getText());
+		suffixIntegerField.getDocument().insertString(1, "E", null);
+		assertEquals("12 E", suffixIntegerField.getText());
+		assertEquals(12, suffixIntegerField.get());
+		NumberField<Integer> prefixField = NumberField.builder()
+						.type(Integer.class)
+						.format(new DecimalFormat("'SEK'#,##0", symbols))
+						.build();
+		prefixField.set(12);
+		assertEquals("SEK12", prefixField.getText());
+		prefixField.getDocument().insertString(4, "E", null);
+		assertEquals("SEK12", prefixField.getText());
+		assertEquals(12, prefixField.get());
+		prefixField.getDocument().insertString(5, "0", null);
+		assertEquals("SEK120", prefixField.getText());
+		prefixField.set(-12);
+		assertEquals("-SEK12", prefixField.getText());
+		prefixField.getDocument().insertString(5, "E", null);
+		assertEquals("-SEK12", prefixField.getText());
 	}
 
 	@Test

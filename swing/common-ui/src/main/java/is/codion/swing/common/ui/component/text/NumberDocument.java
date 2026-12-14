@@ -335,17 +335,56 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		/**
 		 * A {@link DecimalFormat} reads an exponent whatever its pattern.
 		 * @param text the text to parse
-		 * @return true if the text contains the exponent separator and the format does not write it
+		 * @return true if the number in the text, between the prefix and suffix of the format, contains the
+		 * exponent separator and the format does not write a number with it
 		 */
 		private boolean exponent(String text) {
 			if (format instanceof DecimalFormat) {
 				String exponentSeparator = ((DecimalFormat) format).getDecimalFormatSymbols().getExponentSeparator();
 
-				return text.contains(exponentSeparator) &&
-								!format.format(1).contains(exponentSeparator) && !format.format(-1).contains(exponentSeparator);
+				return number(text).contains(exponentSeparator) && !number(format.format(1)).contains(exponentSeparator);
 			}
 
 			return false;
+		}
+
+		/**
+		 * @return the string without the prefix and suffix of the format
+		 */
+		private String number(String string) {
+			int numberStart = numberStart(string);
+
+			return string.substring(numberStart, numberEnd(string, numberStart));
+		}
+
+		/**
+		 * @return the index following the prefix of the format the string starts with, if any
+		 */
+		private int numberStart(String string) {
+			DecimalFormat decimalFormat = (DecimalFormat) format;
+			int start = 0;
+			for (String prefix : new String[] {decimalFormat.getPositivePrefix(), decimalFormat.getNegativePrefix()}) {
+				if (prefix.length() > start && string.startsWith(prefix)) {
+					start = prefix.length();
+				}
+			}
+
+			return start;
+		}
+
+		/**
+		 * @return the index of the suffix of the format the string ends with, if any, otherwise its length
+		 */
+		private int numberEnd(String string, int numberStart) {
+			DecimalFormat decimalFormat = (DecimalFormat) format;
+			int end = string.length();
+			for (String suffix : new String[] {decimalFormat.getPositiveSuffix(), decimalFormat.getNegativeSuffix()}) {
+				if (string.length() - suffix.length() >= numberStart && string.length() - suffix.length() < end && string.endsWith(suffix)) {
+					end = string.length() - suffix.length();
+				}
+			}
+
+			return end;
 		}
 
 		private static @Nullable Number toType(Class<? extends Number> clazz, Number number) {
@@ -620,8 +659,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 			if (string.indexOf(groupingSeparator) < 0) {
 				return string;
 			}
-			int numberStart = numberStart(string);
-			int numberEnd = numberEnd(string, numberStart);
+			int numberStart = parser.numberStart(string);
+			int numberEnd = parser.numberEnd(string, numberStart);
 			StringBuilder builder = new StringBuilder(string.length());
 			for (int i = 0; i < string.length(); i++) {
 				if (i < numberStart || i >= numberEnd || string.charAt(i) != groupingSeparator) {
@@ -640,8 +679,8 @@ class NumberDocument<T extends Number> extends PlainDocument {
 		private void validateGrouping(String string) {
 			DecimalFormat format = (DecimalFormat) parser.format;
 			char groupingSeparator = format.getDecimalFormatSymbols().getGroupingSeparator();
-			int numberStart = numberStart(string);
-			int numberEnd = numberEnd(string, numberStart);
+			int numberStart = parser.numberStart(string);
+			int numberEnd = parser.numberEnd(string, numberStart);
 			int decimalSeparatorIndex = string.indexOf(format.getDecimalFormatSymbols().getDecimalSeparator(), numberStart);
 			for (int index = string.indexOf(groupingSeparator, numberStart); index >= 0 && index < numberEnd;
 					 index = string.indexOf(groupingSeparator, index + 1)) {
@@ -654,36 +693,6 @@ class NumberDocument<T extends Number> extends PlainDocument {
 					throw new IllegalArgumentException(MESSAGES.getString("grouping_separator_misplaced") + ": " + string);
 				}
 			}
-		}
-
-		/**
-		 * @return the index following the prefix of the format the string starts with, if any
-		 */
-		private int numberStart(String string) {
-			DecimalFormat format = (DecimalFormat) parser.format;
-			int start = 0;
-			for (String prefix : new String[] {format.getPositivePrefix(), format.getNegativePrefix()}) {
-				if (prefix.length() > start && string.startsWith(prefix)) {
-					start = prefix.length();
-				}
-			}
-
-			return start;
-		}
-
-		/**
-		 * @return the index of the suffix of the format the string ends with, if any, otherwise its length
-		 */
-		private int numberEnd(String string, int numberStart) {
-			DecimalFormat format = (DecimalFormat) parser.format;
-			int end = string.length();
-			for (String suffix : new String[] {format.getPositiveSuffix(), format.getNegativeSuffix()}) {
-				if (string.length() - suffix.length() >= numberStart && string.length() - suffix.length() < end && string.endsWith(suffix)) {
-					end = string.length() - suffix.length();
-				}
-			}
-
-			return end;
 		}
 
 		/**

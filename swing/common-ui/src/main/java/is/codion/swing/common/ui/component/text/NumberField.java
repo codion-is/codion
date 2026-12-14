@@ -44,6 +44,9 @@ import static java.util.Objects.requireNonNull;
 /**
  * A text field for numbers.
  * Use {@link #builder()} for {@link Builder} instances.
+ * <p>A text pasted is read with the separators of the format, so a decimal with exactly three fraction digits from
+ * a source using the other separators can not be told from a grouped number, {@code 1.234} being 1234 where a
+ * period groups.
  * @param <T> the Number type
  */
 public final class NumberField<T extends Number> extends HintTextField {
