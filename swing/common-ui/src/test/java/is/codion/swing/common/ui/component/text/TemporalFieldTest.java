@@ -32,6 +32,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.Year;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.TimeZone;
 
 import static java.awt.event.KeyEvent.VK_UP;
@@ -563,6 +565,64 @@ public final class TemporalFieldTest {
 			field.calendarSelected(LocalDateTime.parse("2026-11-01T01:45"));
 			assertEquals("01-11-2026 01:45 -05:00", field.getText());
 			assertEquals(Instant.parse("2026-11-01T06:45:00Z"), field.get());
+		});
+	}
+
+	@Test
+	void formatterWithoutZone() {
+		inZone(NEW_YORK, () -> {
+			// shown and read in the zone of the JVM, as with the formatter of a pattern
+			DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
+			TemporalField<OffsetDateTime> offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter)
+							.build();
+			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30+09:00"));
+			assertEquals("14-06-2026 23:30", offsetField.getText());
+			offsetField.setText("14-06-2026 23:31");
+			assertEquals(OffsetDateTime.parse("2026-06-15T12:31+09:00"), offsetField.get());
+			TemporalField<Instant> instantField = TemporalField.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter)
+							.build();
+			instantField.set(Instant.parse("2026-06-15T03:30:00Z"));
+			assertEquals("14-06-2026 23:30", instantField.getText());
+			instantField.setText("14-06-2026 23:31");
+			assertEquals(Instant.parse("2026-06-15T03:31:00Z"), instantField.get());
+			// an offset in the pattern, an OffsetDateTime in its own, an Instant in the zone's
+			DateTimeFormatter offsetFormatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm xxx");
+			offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm xxx")
+							.dateTimeFormatter(offsetFormatter)
+							.build();
+			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30+09:00"));
+			assertEquals("15-06-2026 12:30 +09:00", offsetField.getText());
+			instantField = TemporalField.builder()
+							.type(Instant.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm xxx")
+							.dateTimeFormatter(offsetFormatter)
+							.build();
+			instantField.set(Instant.parse("2026-06-15T03:30:00Z"));
+			assertEquals("14-06-2026 23:30 -04:00", instantField.getText());
+			// the zone of a formatter with one is kept
+			offsetField = TemporalField.builder()
+							.type(OffsetDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter.withZone(ZoneId.of("Europe/Berlin")))
+							.build();
+			offsetField.set(OffsetDateTime.parse("2026-06-15T12:30+09:00"));
+			assertEquals("15-06-2026 05:30", offsetField.getText());
+			// a type without an instant is left as it is
+			TemporalField<LocalDateTime> localField = TemporalField.builder()
+							.type(LocalDateTime.class)
+							.dateTimePattern("dd-MM-yyyy HH:mm")
+							.dateTimeFormatter(formatter)
+							.build();
+			localField.set(LocalDateTime.of(2026, 6, 15, 12, 30));
+			assertEquals("15-06-2026 12:30", localField.getText());
 		});
 	}
 

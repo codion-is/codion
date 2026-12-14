@@ -164,7 +164,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		super(createFormatter(builder.mask.mask));
 		setToolTipText(builder.dateTimePattern);
 		this.type = builder.type;
-		this.formatter = builder.dateTimeFormatter;
+		this.formatter = inZone(builder.dateTimeFormatter, builder.type, builder.mask.offset);
 		this.dateTimeParser = builder.dateTimeParser();
 		this.textPattern = builder.mask.textPattern;
 		this.offset = builder.mask.offset;
@@ -307,6 +307,18 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		}
 
 		return (T) temporal.plus(amount, chronoUnit);
+	}
+
+	/**
+	 * A value holding an instant is shown in a zone, an OffsetDateTime in its own offset in case the pattern shows one.
+	 * @return the formatter, in the zone of the JVM in case it has none and the type is one to be shown in a zone
+	 */
+	private static DateTimeFormatter inZone(DateTimeFormatter formatter, Class<?> type, boolean offset) {
+		if (formatter.getZone() == null && (Instant.class.equals(type) || (OffsetDateTime.class.equals(type) && !offset))) {
+			return formatter.withZone(ZoneId.systemDefault());
+		}
+
+		return formatter;
 	}
 
 	/**
@@ -564,6 +576,8 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 		 * Sets the {@link DateTimeFormatter} for this field, this formatter must
 		 * be able to parse the date time pattern this field is based on.
 		 * {@link #dateTimePattern(String)} called after this replaces the formatter.
+		 * A formatter without a zone is given the zone of the JVM for an {@link Instant}, and for an
+		 * {@link OffsetDateTime} unless the pattern shows an offset, the field showing and reading the value in it.
 		 * @param dateTimeFormatter the date/time formatter
 		 * @return this builder instance
 		 */
