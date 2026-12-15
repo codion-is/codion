@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.99
+### is.codion.framework.db
+- AbstractEntityConnection.close() no longer checks the underlying connection before closing it, a round trip over RMI, asking only when closing it fails.
 ### is.codion.framework.db.http
 - HttpEntityConnection now connects with one request, where it made two, both asking the server whether a transaction is open.
 - HttpEntityConnection bug fixed, a request interrupted is no longer logged as an error with its stack trace, the interrupt now reported as an InterruptedIOException, where an IOException hid it.

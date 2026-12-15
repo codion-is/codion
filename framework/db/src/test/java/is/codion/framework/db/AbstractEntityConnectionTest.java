@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db;
 
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.reactive.state.State;
 import is.codion.common.utilities.proxy.ProxyBuilder;
 import is.codion.common.utilities.user.User;
@@ -206,6 +207,43 @@ public final class AbstractEntityConnectionTest {
 			//a session on a server which is still there for example
 			connection.close();
 			assertEquals(1, connection.closed.get());
+		}
+
+		@Test
+		@DisplayName("closing does not check the underlying connection first")
+		void close_noValidityCheck() {
+			//a round trip on some transports, asked only when the close fails
+			AtomicInteger checks = new AtomicInteger();
+			EntityConnection connection = new CountingConnectionBuilder(checks)
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			int checked = checks.get();
+			connection.close();
+			assertEquals(checked, checks.get());
+		}
+
+		@Test
+		@DisplayName("a close failing on a valid underlying connection is thrown")
+		void close_failsConnectionValid_thrown() {
+			CountingConnection connection = new CountingConnectionBuilder(new AtomicInteger())
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.failClose = true;
+			assertThrows(DatabaseException.class, connection::close);
+		}
+
+		@Test
+		@DisplayName("a close failing on an underlying connection which has gone bad is not thrown")
+		void close_failsConnectionDead_notThrown() {
+			CountingConnection connection = new CountingConnectionBuilder(new AtomicInteger())
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.killUnderlying();
+			connection.failClose = true;
+			assertDoesNotThrow(() -> connection.close());
 		}
 
 		@Test
@@ -768,6 +806,7 @@ public final class AbstractEntityConnectionTest {
 		private final AtomicInteger checks;
 
 		private volatile State alive = State.state(true);
+		private volatile boolean failClose;
 
 		private CountingConnection(CountingConnectionBuilder builder) {
 			super(builder);
@@ -798,6 +837,9 @@ public final class AbstractEntityConnectionTest {
 								return connected.is();
 							})
 							.method("close", parameters -> {
+								if (failClose) {
+									throw new DatabaseException("close failed");
+								}
 								connected.set(false);
 
 								return null;

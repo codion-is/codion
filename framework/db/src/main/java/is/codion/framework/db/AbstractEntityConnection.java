@@ -151,7 +151,9 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	 * <p>Closing does not wait for an underlying connection being established by another thread,
 	 * an attempt which may take as long as an unreachable server takes to time out. One established
 	 * after the close is closed in turn, and the operation which established it refused.
-	 * <p>An underlying connection which has gone bad is closed as well, best effort, see {@link #close(EntityConnection)}.
+	 * <p>A failure to close the underlying connection is thrown, unless it has gone bad, a connection which has gone bad
+	 * being closed best effort, see {@link #close(EntityConnection)}. Whether it has is asked only when closing it fails,
+	 * so a close which works costs no validity check, a round trip on some transports.
 	 * <p>Closing an already closed connection has no effect.
 	 */
 	@Override
@@ -163,13 +165,15 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		this.connection = null;
 		this.transactionConnection = null;
 		if (connection != null) {
-			if (valid(connection)) {
+			try {
 				close(connection);
 			}
-			else {
-				//best effort, as when one is replaced or discarded, a transport releasing what it holds
-				//for the connection, a session on a server which is still there for example
-				closeSilently(connection);
+			catch (RuntimeException e) {
+				//one which has gone bad closed best effort, as when one is replaced or discarded, a transport releasing what
+				//it holds for the connection, a session on a server which is still there for example
+				if (valid(connection)) {
+					throw e;
+				}
 			}
 		}
 	}
