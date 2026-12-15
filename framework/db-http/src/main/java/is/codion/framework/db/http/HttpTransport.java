@@ -38,6 +38,8 @@ interface HttpTransport {
 	 * @param body the request body or null in case of no body
 	 * @return the response
 	 * @throws java.net.SocketTimeoutException in case of a timeout, connecting or waiting for the response
+	 * @throws java.io.InterruptedIOException in case the thread is interrupted while waiting, where the transport
+	 * notices it, the interrupt status kept: the {@link java.net.HttpURLConnection} based transport on a desktop JVM does not
 	 * @throws IOException in case of another I/O error
 	 */
 	Response post(String url, String[] headers, byte @Nullable [] body) throws IOException;

@@ -20,6 +20,7 @@ package is.codion.framework.db.http;
 
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
+import is.codion.framework.domain.entity.condition.Condition;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -27,14 +28,18 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
@@ -110,6 +115,59 @@ public class HttpEntityConnectionTest {
 			server.stop(0);
 			executor.shutdownNow();
 		}
+	}
+
+	@Test
+	void interruptedRequest() throws Exception {
+		//a request interrupted fails with the transport's InterruptedIOException, the thread's interrupt status kept
+		CountDownLatch requested = new CountDownLatch(1);
+		CountDownLatch released = new CountDownLatch(1);
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			if (operation(exchange).equals("select")) {
+				requested.countDown();
+				try {
+					released.await(10, TimeUnit.SECONDS);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			respond(exchange, "false");
+		});
+		try (EntityConnection connection = builder(server).build()) {
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			Thread selecting = new Thread(() -> {
+				try {
+					connection.select(Condition.all(TestDomain.Department.TYPE));
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			selecting.start();
+			assertTrue(requested.await(10, TimeUnit.SECONDS));
+			selecting.interrupt();
+			selecting.join(10_000);
+			assertInstanceOf(InterruptedIOException.class, thrown.get().getCause());
+			assertTrue(interrupted.get());
+		}
+		finally {
+			released.countDown();
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void interruptedNotFailed() {
+		//an interrupt goes unlogged, a timeout, an InterruptedIOException as well, being a failure
+		assertTrue(AbstractHttpEntityConnection.interrupted(new InterruptedException()));
+		assertTrue(AbstractHttpEntityConnection.interrupted(new InterruptedIOException()));
+		assertFalse(AbstractHttpEntityConnection.interrupted(new SocketTimeoutException()));
+		assertFalse(AbstractHttpEntityConnection.interrupted(new IOException()));
 	}
 
 	private static HttpEntityConnection.Builder builder(HttpServer server) {

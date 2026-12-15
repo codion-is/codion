@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.net.CookieManager;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -90,8 +91,13 @@ final class JdkHttpTransport implements HttpTransport {
 			throw timeout;
 		}
 		catch (InterruptedException e) {
+			// The JDK cancels the exchange, closing its connection. Reported as an IOException reports an interrupt, the
+			// thread's interrupt status kept
 			Thread.currentThread().interrupt();
-			throw new IOException(e);
+			InterruptedIOException interrupted = new InterruptedIOException(e.getMessage());
+			interrupted.initCause(e);
+
+			throw interrupted;
 		}
 	}
 

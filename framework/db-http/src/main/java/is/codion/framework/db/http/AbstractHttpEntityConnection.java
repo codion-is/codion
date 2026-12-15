@@ -39,6 +39,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.SocketTimeoutException;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -429,19 +431,21 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	}
 
 	protected static RuntimeException handleException(Exception exception) {
-		if (exception instanceof InterruptedException) {
+		if (interrupted(exception)) {
+			// a request cancelled rather than failed, not logged, the thread's interrupt status kept for the caller
 			Thread.currentThread().interrupt();
 		}
+		else {
+			LOG.error(exception.getMessage(), exception);
+		}
 
-		return logAndWrap(exception);
+		return Exceptions.runtime(exception);
 	}
 
-	private static RuntimeException logAndWrap(Exception e) {
-		if (e instanceof InterruptedException) {
-			throw new RuntimeException(e);
-		}
-		LOG.error(e.getMessage(), e);
-		throw Exceptions.runtime(e);
+	// An interrupt, which a transport reports as an InterruptedIOException, a SocketTimeoutException extending it being a failure
+	static boolean interrupted(Exception exception) {
+		return exception instanceof InterruptedException ||
+						(exception instanceof InterruptedIOException && !(exception instanceof SocketTimeoutException));
 	}
 
 	private static String createBaseUrl(DefaultBuilder builder, String path) {

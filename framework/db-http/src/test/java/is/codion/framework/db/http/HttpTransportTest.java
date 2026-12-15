@@ -26,11 +26,14 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPOutputStream;
 
@@ -63,6 +66,33 @@ public final class HttpTransportTest {
 	@Test
 	void timeout_urlConnection() throws IOException {
 		timeout(new UrlConnectionTransport(TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void interrupt_jdk() throws Exception {
+		// the exchange cancelled, reported as an interrupt rather than a timeout, the thread's interrupt status kept
+		try (ServerSocket silent = new ServerSocket(0)) {
+			silent.setSoTimeout(SERVER_TIMEOUT);
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			Thread posting = new Thread(() -> {
+				try {
+					new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT).post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null);
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			posting.start();
+			try (Socket accepted = silent.accept()) {
+				posting.interrupt();
+				posting.join(SERVER_TIMEOUT);
+			}
+			assertInstanceOf(InterruptedIOException.class, thrown.get());
+			assertFalse(thrown.get() instanceof SocketTimeoutException);
+			assertTrue(interrupted.get());
+		}
 	}
 
 	@Test
