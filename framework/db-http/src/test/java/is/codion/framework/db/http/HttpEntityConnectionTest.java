@@ -21,11 +21,29 @@ package is.codion.framework.db.http;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class HttpEntityConnectionTest {
+
+	private static final int TIMEOUT = 200;
+	private static final String IS_TRANSACTION_OPEN = "isTransactionOpen";
+	private static final String CLOSE = "close";
 
 	@Test
 	void connectionTypeHttp_resolvesHttpBuilder() {
@@ -39,6 +57,94 @@ public class HttpEntityConnectionTest {
 		}
 		finally {
 			EntityConnection.CLIENT_CONNECTION_TYPE.set(null);
+		}
+	}
+
+	@Test
+	void buildRequestsOnce() throws IOException {
+		//the connection established on the server by a single request, which asks whether a transaction is open
+		List<String> requests = new CopyOnWriteArrayList<>();
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			requests.add(operation(exchange));
+			respond(exchange, "false");
+		});
+		try {
+			EntityConnection connection = builder(server).build();
+			assertEquals(List.of(IS_TRANSACTION_OPEN), requests);
+			connection.close();
+			assertEquals(List.of(IS_TRANSACTION_OPEN, CLOSE), requests);
+		}
+		finally {
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void closeWithoutAnswer() throws IOException {
+		//a connection the server never answered has no session there to end, so it is closed without a request, which
+		//would wait on a server out of reach as long as the one which failed
+		List<String> requests = new CopyOnWriteArrayList<>();
+		CountDownLatch released = new CountDownLatch(1);
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			String operation = operation(exchange);
+			requests.add(operation);
+			if (operation.equals(IS_TRANSACTION_OPEN)) {
+				try {
+					released.await(10, TimeUnit.SECONDS);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			respond(exchange, "false");
+		});
+		try {
+			assertThrows(RuntimeException.class, () -> builder(server).socketTimeout(TIMEOUT).build());
+			assertEquals(List.of(IS_TRANSACTION_OPEN), requests);
+		}
+		finally {
+			released.countDown();
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	private static HttpEntityConnection.Builder builder(HttpServer server) {
+		return HttpEntityConnection.builder()
+						.hostname("localhost")
+						.port(server.getAddress().getPort())
+						.https(false)
+						.json(true)
+						.domain(new TestDomain())
+						.clientType("HttpEntityConnectionTest")
+						.user(User.parse("scott:tiger"));
+	}
+
+	// each request on a thread of its own, so one waiting does not hold up the next
+	private static HttpServer server(ExecutorService executor, HttpHandler handler) throws IOException {
+		HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+		server.createContext("/", handler);
+		server.setExecutor(executor);
+		server.start();
+
+		return server;
+	}
+
+	private static String operation(HttpExchange exchange) {
+		String path = exchange.getRequestURI().getPath();
+
+		return path.substring(path.lastIndexOf('/') + 1);
+	}
+
+	private static void respond(HttpExchange exchange, String body) throws IOException {
+		exchange.getRequestBody().readAllBytes();
+		byte[] bytes = body.getBytes(UTF_8);
+		exchange.sendResponseHeaders(200, bytes.length);
+		try (OutputStream output = exchange.getResponseBody()) {
+			output.write(bytes);
 		}
 	}
 }

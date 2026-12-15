@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.99
+### is.codion.framework.db.http
+- HttpEntityConnection now connects with one request, where it made two, both asking the server whether a transaction is open.
 
 ## 0.18.98
 ### is.codion.common.i18n

@@ -84,6 +84,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	protected final String[] headers;
 
 	private boolean closed;
+	//whether the server has answered a request of this connection, which only then holds a session there, as far as it
+	//knows, guarded by the transport lock
+	private boolean answered;
 	//whether this connection has a transaction open, as far as it knows, sent with each request, the server
 	//creating the session a request does not find, and handing back one it holds, guarded by the transport lock
 	private boolean transactionOpen;
@@ -101,16 +104,11 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		this.headers = initializeHeaders(builder, user);
 		this.id = requireNonNull(builder.connectionId, "connectionId must be specified");
 		this.clientType = requireNonNull(builder.clientType, "clientType must be specified");
-		// An injected domain is used directly (built in-process); otherwise the entity definitions are fetched
-		// from the server — the secure default, keeping the domain implementation (table names, queries) off the client.
-		// Either way a request establishes the connection on the server, validating the user's credentials.
-		if (builder.domain != null) {
-			this.entities = builder.domain.entities();
-			establish();
-		}
-		else {
-			this.entities = initializeEntities();
-		}
+		// An injected domain is used directly (built in-process), the connection established on the server by its first
+		// request, the one AbstractEntityConnection makes at once, asking whether a transaction is open, which validates the
+		// user's credentials. Otherwise the entity definitions are fetched from the server, the secure default, keeping the
+		// domain implementation (table names, queries) off the client, that request establishing the connection.
+		this.entities = builder.domain == null ? initializeEntities() : builder.domain.entities();
 	}
 
 	@Override
@@ -144,7 +142,11 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	public final void close() {
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createRequest("close")));
+				//a connection the server has never answered has no session there to end, and with the server out of reach
+				//the close would wait as long as the request which failed
+				if (answered) {
+					throwIfError(execute(createRequest("close")));
+				}
 				closed = true;
 			}
 			catch (Exception exception) {
@@ -366,19 +368,6 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		}
 	}
 
-	// The connection established where no entities are fetched, by the cheapest request, whose result goes unread,
-	// so its deserialization, which may depend on subclass state, is not involved
-	private void establish() {
-		synchronized (transport) {
-			try {
-				throwIfError(execute(createRequest("isTransactionOpen")));
-			}
-			catch (Exception exception) {
-				throw handleException(exception);
-			}
-		}
-	}
-
 	/**
 	 * Must be called while holding the transport lock.
 	 * @param request the request
@@ -389,8 +378,10 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		String[] requestHeaders = copyOf(headers, headers.length + 2);
 		requestHeaders[headers.length] = TRANSACTION_OPEN;
 		requestHeaders[headers.length + 1] = String.valueOf(transactionOpen);
+		HttpTransport.Response response = transport.post(request.url, requestHeaders, request.body);
+		answered = true;
 
-		return transport.post(request.url, requestHeaders, request.body);
+		return response;
 	}
 
 	protected final Request createRequest(String path) {
@@ -415,8 +406,8 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 
 	/**
 	 * Returns the exception the given error response describes, the wire format of an error being mode specific.
-	 * <p>Note that this is called from the constructor, via {@link #initializeEntities()} or {@link #establish()},
-	 * so it must not depend on subclass state; the request establishing the connection is the only one made before
+	 * <p>Note that this is called from the constructor, via {@link #initializeEntities()}, where the entities are
+	 * fetched from the server, so it must not depend on subclass state; that request is the only one made before
 	 * the subclass is initialized.
 	 * @param response the error response, its status being something other than 200
 	 * @return the exception to throw
