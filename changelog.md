@@ -1,6 +1,8 @@
 Codion Change Log
 =================
 
+## 0.18.99
+
 ## 0.18.98
 ### is.codion.common.i18n
 - Hreinsa mnemonic changed from E to H, conflicted with Eyða.
