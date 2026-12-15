@@ -18,7 +18,6 @@
  */
 package is.codion.common.rmi.server;
 
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -101,8 +100,8 @@ final class DefaultServerLocator implements Server.Locator {
 																																							 List<Server<T, A>> full) {
 		LOG.info("Found server \"{}\"", serverName);
 		try {
-			Server<T, A> server = getIfReachable((Server<T, A>) registry.lookup(serverName), requestedServerPort);
-			if (server != null) {
+			Server<T, A> server = (Server<T, A>) registry.lookup(serverName);
+			if (servingOn(server, requestedServerPort)) {
 				if (server.connectionsAvailable()) {
 					LOG.info("Adding server \"{}\"", serverName);
 					available.add(server);
@@ -118,16 +117,21 @@ final class DefaultServerLocator implements Server.Locator {
 		}
 	}
 
-	private static <T extends Remote, A extends ServerAdmin> @Nullable Server<T, A> getIfReachable(Server<T, A> server,
-																																																 int requestedServerPort) throws RemoteException {
+	// The server's information asked only where a port is required, a round trip, connectionsAvailable() asked next
+	// proving the server reachable
+	private static boolean servingOn(Server<?, ?> server, int requestedServerPort) throws RemoteException {
+		if (requestedServerPort == -1) {
+			return true;
+		}
 		ServerInformation serverInformation = server.information();
-		if (requestedServerPort != -1 && serverInformation.port() != requestedServerPort) {
+		if (serverInformation.port() != requestedServerPort) {
 			LOG.warn("Server \"{}\" is serving on port {}, requested port was {}",
 							serverInformation.name(), serverInformation.port(), requestedServerPort);
-			return null;
+
+			return false;
 		}
 
-		return server;
+		return true;
 	}
 
 	static final class DefaultBuilder implements Server.Locator.Builder {

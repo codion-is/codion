@@ -24,11 +24,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.rmi.NotBoundException;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.Registry;
+import java.rmi.server.UnicastRemoteObject;
 import java.util.Collection;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -105,6 +109,41 @@ public class DefaultServerLocatorTest {
 			unbind(registry, fullServerName);
 			unbind(registry, SERVER_NAME);
 			fullServer.shutdown();
+		}
+	}
+
+	@Test
+	void informationOnlyForARequiredPort() throws RemoteException, NotBoundException {
+		//a round trip, asked only where a port is required, connectionsAvailable() proving the server reachable
+		AtomicInteger informations = new AtomicInteger();
+		Remote counting = (Remote) Proxy.newProxyInstance(Server.class.getClassLoader(), new Class<?>[] {Server.class},
+						(proxy, method, args) -> {
+							if (method.getName().equals("information")) {
+								informations.incrementAndGet();
+							}
+							try {
+								return method.invoke(server, args);
+							}
+							catch (InvocationTargetException e) {
+								throw e.getCause();
+							}
+						});
+		Registry registry = Server.Locator.registry(Registry.REGISTRY_PORT);
+		registry.rebind(SERVER_NAME, UnicastRemoteObject.exportObject(counting, 0));
+		try {
+			locate();
+			assertEquals(0, informations.get());
+			Server.Locator.builder()
+							.hostname("localhost")
+							.namePrefix(SERVER_NAME)
+							.registryPort(Registry.REGISTRY_PORT)
+							.port(12345)
+							.locate();
+			assertEquals(1, informations.get());
+		}
+		finally {
+			unbind(registry, SERVER_NAME);
+			UnicastRemoteObject.unexportObject(counting, true);
 		}
 	}
 
