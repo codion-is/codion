@@ -645,6 +645,86 @@ public final class AbstractEntityConnectionTest {
 	}
 
 	@Nested
+	@DisplayName("Retrying")
+	class Retrying {
+
+		@Test
+		@DisplayName("an operation failing without having run runs again on a new connection, none validated")
+		void operation_connectionGone_runsAgain() {
+			RetryingConnection connection = new RetryingConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.cacheQueries();
+			connection.killUnderlying();
+
+			assertDoesNotThrow(connection::cacheQueries);
+			assertEquals(2, connection.connections.get());
+			//validating on every call, VALIDITY_CHECK_INTERVAL being 0, had the transport not opted out
+			assertEquals(0, connection.checks.get());
+		}
+
+		@Test
+		@DisplayName("an operation failing otherwise is not run again")
+		void operation_failsOtherwise_notRunAgain() {
+			RetryingConnection connection = new RetryingConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.failOtherwise = true;
+
+			assertThrows(DatabaseException.class, connection::cacheQueries);
+			assertEquals(1, connection.connections.get());
+		}
+
+		@Test
+		@DisplayName("an operation in a transaction is not run again")
+		void operation_transactionOpen_notRunAgain() {
+			RetryingConnection connection = new RetryingConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.startTransaction();
+			connection.killUnderlying();
+
+			//the transaction gone with the connection, which must not pass unnoticed
+			IllegalStateException exception = assertThrows(IllegalStateException.class, connection::cacheQueries);
+			assertEquals(GONE, exception.getMessage());
+			assertEquals(1, connection.connections.get());
+			assertTrue(connection.transactionOpen());
+		}
+
+		@Test
+		@DisplayName("a transaction failing to start without having run starts on a new connection")
+		void startTransaction_connectionGone_startsAgain() {
+			RetryingConnection connection = new RetryingConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.killUnderlying();
+
+			connection.startTransaction();
+			assertTrue(connection.transactionOpen());
+			assertEquals(2, connection.connections.get());
+		}
+
+		@Test
+		@DisplayName("an operation failing again on the new connection is thrown")
+		void operation_failsAgain_thrown() {
+			RetryingConnection connection = new RetryingConnectionBuilder()
+							.user(UNIT_TEST_USER)
+							.domain(TestDomain.DOMAIN)
+							.build();
+			connection.killUnderlying();
+			connection.unreachable = true;
+
+			IllegalStateException exception = assertThrows(IllegalStateException.class, connection::cacheQueries);
+			assertEquals(GONE, exception.getMessage());
+			assertEquals(2, connection.connections.get());
+		}
+	}
+
+	@Nested
 	@DisplayName("Thread Safety")
 	class ThreadSafety {
 
@@ -845,6 +925,93 @@ public final class AbstractEntityConnectionTest {
 								return null;
 							})
 							.build();
+		}
+	}
+
+	private static final String GONE = "gone";
+
+	// A transport which tells an operation failing for its connection gone, without having run, validating none
+	private static final class RetryingConnection extends AbstractEntityConnection {
+
+		private final AtomicInteger connections = new AtomicInteger();
+		private final AtomicInteger checks = new AtomicInteger();
+
+		private volatile State alive = State.state(true);
+		//the connections established from now on gone as well, a server not reachable
+		private volatile boolean unreachable;
+		private volatile boolean failOtherwise;
+
+		private RetryingConnection(RetryingConnectionBuilder builder) {
+			super(builder);
+		}
+
+		/**
+		 * Simulates the current underlying connection going bad, a server restarted say, without this instance being told.
+		 */
+		private void killUnderlying() {
+			alive.set(false);
+		}
+
+		@Override
+		protected boolean validates() {
+			return false;
+		}
+
+		@Override
+		protected boolean retryable(RuntimeException exception) {
+			return GONE.equals(exception.getMessage());
+		}
+
+		@Override
+		protected EntityConnection connect() {
+			State connected = State.state(!unreachable);
+			alive = connected;
+			connections.incrementAndGet();
+
+			return ProxyBuilder.of(EntityConnection.class)
+							.method("entities", parameters -> ENTITIES)
+							.method("transactionOpen", parameters -> false)
+							.method("connected", parameters -> {
+								checks.incrementAndGet();
+
+								return connected.is();
+							})
+							//stands in for any operation
+							.method("cacheQueries", parameters -> {
+								if (connected.is()) {
+									if (failOtherwise) {
+										throw new DatabaseException("failed");
+									}
+
+									return (QueryCache) () -> {};
+								}
+								throw new IllegalStateException(GONE);
+							})
+							.method("startTransaction", parameters -> {
+								if (connected.is()) {
+									return null;
+								}
+								throw new IllegalStateException(GONE);
+							})
+							.method("rollbackTransaction", parameters -> null)
+							.method("close", parameters -> {
+								connected.set(false);
+
+								return null;
+							})
+							.build();
+		}
+	}
+
+	private static final class RetryingConnectionBuilder extends AbstractBuilder<RetryingConnection, RetryingConnectionBuilder> {
+
+		private RetryingConnectionBuilder() {
+			super(EntityConnection.CONNECTION_TYPE_LOCAL);
+		}
+
+		@Override
+		protected RetryingConnection createConnection() {
+			return new RetryingConnection(this);
 		}
 	}
 

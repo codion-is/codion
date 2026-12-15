@@ -38,6 +38,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.Serial;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -162,6 +163,32 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 				}
 			}
 		}
+	}
+
+	/**
+	 * False, a validity check being a round trip, the connection re-established once an operation fails for it having
+	 * gone bad instead, see {@link #retryable(RuntimeException)}.
+	 * @return false
+	 */
+	@Override
+	protected boolean validates() {
+		return false;
+	}
+
+	/**
+	 * @param exception the exception an operation failed with
+	 * @return true if this connection's remote call failed for the server no longer knowing the connection, restarted or
+	 * having ended its session, or for the server not being reachable, the call never having run
+	 */
+	@Override
+	protected boolean retryable(RuntimeException exception) {
+		return exception instanceof RemoteCallFailed && ((RemoteCallFailed) exception).gone();
+	}
+
+	// A remote call failing for the server no longer having the connection's object, or no connection to the server
+	// being made, the call never having run
+	private static boolean gone(@Nullable Throwable exception) {
+		return exception instanceof NoSuchObjectException || exception instanceof ConnectException;
 	}
 
 	// A refused login as the http connections throw it, the AuthenticationException the database refused it with, or
@@ -341,7 +368,10 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 				return remoteMethod.invoke(serverConnection, args);
 			}
 			catch (InvocationTargetException e) {
-				LOG.error(e.getMessage(), e);
+				//a connection gone retried on a new one, see retryable()
+				if (!gone(e.getCause())) {
+					LOG.error(e.getMessage(), e);
+				}
 				throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
 			}
 			catch (Exception e) {
@@ -414,8 +444,11 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 			try {
 				return serverConnection.connected();
 			}
-			catch (NoSuchObjectException | ConnectException e) {
-				return false;
+			catch (RemoteException e) {
+				if (gone(e)) {
+					return false;
+				}
+				throw e;
 			}
 		}
 
@@ -428,11 +461,7 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 		}
 
 		private static DatabaseException remoteCallFailed(RemoteException exception) {
-			DatabaseException databaseException = new DatabaseException(failed("Remote call failed", exception));
-			//DatabaseException only chains a SQLException cause, without this the client side trace dead-ends here
-			databaseException.initCause(exception);
-
-			return databaseException;
+			return new RemoteCallFailed(failed("Remote call failed", exception), exception);
 		}
 
 		private static Method remoteMethod(Method method) {
@@ -507,6 +536,33 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 		}
 
 		return message;
+	}
+
+	/**
+	 * A remote call of this connection failing, told from an exception the server answered with, which may be the same, a
+	 * server calling another through a connection of its own, the flag transient, false where it arrived from a server.
+	 */
+	static final class RemoteCallFailed extends DatabaseException {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		// not final, which would make it a constant, true after deserialization as well
+		private transient boolean own = true;
+
+		RemoteCallFailed(String message, RemoteException cause) {
+			super(message);
+			//DatabaseException only chains a SQLException cause, without this the client side trace dead-ends here
+			initCause(cause);
+		}
+
+		/**
+		 * @return true if this connection's call failed for the server no longer knowing the connection, or not being
+		 * reachable, the call never having run
+		 */
+		boolean gone() {
+			return own && ManagedRemoteEntityConnection.gone(getCause());
+		}
 	}
 
 	private interface Lock {}

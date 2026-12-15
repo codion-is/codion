@@ -39,14 +39,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 /**
  * <p>An abstract self-managing {@link EntityConnection}, one which establishes the underlying connection on
- * demand, validates it before each operation and re-establishes it when it has gone bad. The same instance
- * therefore serves for the lifetime of a client, there being no need to fetch a connection per operation.
+ * demand and re-establishes it when it has gone bad: found by validating it before an operation, or, where the
+ * transport tells an operation which failed for that reason without having run, by running the operation again on
+ * a new one, see {@link #retryable(RuntimeException)}. The same instance therefore serves for the lifetime of a
+ * client, there being no need to fetch a connection per operation.
  * <p>It is a connection <i>going bad</i> that is healed: {@link #close()} is terminal, subsequent
  * operations throw {@link IllegalStateException}, an explicit close being a decision, not a mishap.
  * <p>The transaction state lives on this instance rather than being asked of the underlying connection,
@@ -189,10 +193,12 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	}
 
 	/**
-	 * <p>Starts a transaction on the underlying connection. Should the call fail, the underlying connection is asked
-	 * whether a transaction is open, and one found is rolled back: a call failing on its way back from a server
-	 * has started the transaction, without this instance knowing, in which subsequent operations would go uncommitted.
-	 * A connection which can not be asked is discarded, and the next operation establishes a fresh one.
+	 * <p>Starts a transaction on the underlying connection. Should the call fail without having run, the underlying
+	 * connection having gone bad, see {@link #retryable(RuntimeException)}, it runs again once on a new one. Should it
+	 * fail otherwise, the underlying connection is asked whether a transaction is open, and one found is rolled back:
+	 * a call failing on its way back from a server has started the transaction, without this instance knowing, in
+	 * which subsequent operations would go uncommitted. A connection which can not be asked is discarded, and the next
+	 * operation establishes a fresh one.
 	 */
 	@Override
 	public final void startTransaction() {
@@ -201,11 +207,15 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		}
 		EntityConnection connection = delegate();
 		try {
-			connection.startTransaction();
+			start(connection);
 		}
-		catch (Exception e) {
-			rollbackUnknownTransaction(connection);
-			throw e;
+		catch (RuntimeException exception) {
+			if (!retryable(exception)) {
+				throw exception;
+			}
+			LOG.info("Connection gone bad, reconnecting and starting the transaction again: {}", exception.getMessage());
+			connection = replace(connection);
+			start(connection);
 		}
 		transactionConnection = connection;
 	}
@@ -261,147 +271,147 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 
 	@Override
 	public final QueryCache cacheQueries() {
-		return delegate().cacheQueries();
+		return call(connection -> connection.cacheQueries());
 	}
 
 	@Override
 	public final <C extends EntityConnection, P extends @Nullable Object, R extends @Nullable Object> R execute(FunctionType<C, @Nullable P, R> functionType) {
-		return delegate().execute(functionType);
+		return call(connection -> connection.execute(functionType));
 	}
 
 	@Override
 	public final <C extends EntityConnection, P extends @Nullable Object, R extends @Nullable Object> R execute(FunctionType<C, P, R> functionType, P parameter) {
-		return delegate().execute(functionType, parameter);
+		return call(connection -> connection.execute(functionType, parameter));
 	}
 
 	@Override
 	public final <C extends EntityConnection, P extends @Nullable Object> void execute(ProcedureType<C, @Nullable P> procedureType) {
-		delegate().execute(procedureType);
+		run(connection -> connection.execute(procedureType));
 	}
 
 	@Override
 	public final <C extends EntityConnection, P extends @Nullable Object> void execute(ProcedureType<C, P> procedureType, P parameter) {
-		delegate().execute(procedureType, parameter);
+		run(connection -> connection.execute(procedureType, parameter));
 	}
 
 	@Override
 	public final Entity.Key insert(Entity entity) {
-		return delegate().insert(entity);
+		return call(connection -> connection.insert(entity));
 	}
 
 	@Override
 	public final Entity insertSelect(Entity entity) {
-		return delegate().insertSelect(entity);
+		return call(connection -> connection.insertSelect(entity));
 	}
 
 	@Override
 	public final Collection<Entity.Key> insert(Collection<Entity> entities) {
-		return delegate().insert(entities);
+		return call(connection -> connection.insert(entities));
 	}
 
 	@Override
 	public final Collection<Entity> insertSelect(Collection<Entity> entities) {
-		return delegate().insertSelect(entities);
+		return call(connection -> connection.insertSelect(entities));
 	}
 
 	@Override
 	public final void update(Entity entity) {
-		delegate().update(entity);
+		run(connection -> connection.update(entity));
 	}
 
 	@Override
 	public final Entity updateSelect(Entity entity) {
-		return delegate().updateSelect(entity);
+		return call(connection -> connection.updateSelect(entity));
 	}
 
 	@Override
 	public final void update(Collection<Entity> entities) {
-		delegate().update(entities);
+		run(connection -> connection.update(entities));
 	}
 
 	@Override
 	public final Collection<Entity> updateSelect(Collection<Entity> entities) {
-		return delegate().updateSelect(entities);
+		return call(connection -> connection.updateSelect(entities));
 	}
 
 	@Override
 	public final int update(Update update) {
-		return delegate().update(update);
+		return call(connection -> connection.update(update));
 	}
 
 	@Override
 	public final void delete(Entity.Key key) {
-		delegate().delete(key);
+		run(connection -> connection.delete(key));
 	}
 
 	@Override
 	public final void delete(Collection<Entity.Key> keys) {
-		delegate().delete(keys);
+		run(connection -> connection.delete(keys));
 	}
 
 	@Override
 	public final int delete(Condition condition) {
-		return delegate().delete(condition);
+		return call(connection -> connection.delete(condition));
 	}
 
 	@Override
 	public final <T> List<@Nullable T> values(Values<T> values) {
-		return delegate().values(values);
+		return call(connection -> connection.values(values));
 	}
 
 	@Override
 	public final Entity select(Entity.Key key) {
-		return delegate().select(key);
+		return call(connection -> connection.select(key));
 	}
 
 	@Override
 	public final Entity selectSingle(Condition condition) {
-		return delegate().selectSingle(condition);
+		return call(connection -> connection.selectSingle(condition));
 	}
 
 	@Override
 	public final Entity selectSingle(Select select) {
-		return delegate().selectSingle(select);
+		return call(connection -> connection.selectSingle(select));
 	}
 
 	@Override
 	public final Collection<Entity> select(Collection<Entity.Key> keys) {
-		return delegate().select(keys);
+		return call(connection -> connection.select(keys));
 	}
 
 	@Override
 	public final List<Entity> select(Condition condition) {
-		return delegate().select(condition);
+		return call(connection -> connection.select(condition));
 	}
 
 	@Override
 	public final List<Entity> select(Select select) {
-		return delegate().select(select);
+		return call(connection -> connection.select(select));
 	}
 
 	@Override
 	public final Map<EntityType, Collection<Entity>> dependencies(Collection<Entity> entities) {
-		return delegate().dependencies(entities);
+		return call(connection -> connection.dependencies(entities));
 	}
 
 	@Override
 	public final int count(Count count) {
-		return delegate().count(count);
+		return call(connection -> connection.count(count));
 	}
 
 	@Override
 	public final <P extends @Nullable Object, R> R report(ReportType<P, R> reportType, P parameter) {
-		return delegate().report(reportType, parameter);
+		return call(connection -> connection.report(reportType, parameter));
 	}
 
 	@Override
 	public final EntityResultIterator iterator(Condition condition) {
-		return delegate().iterator(condition);
+		return call(connection -> connection.iterator(condition));
 	}
 
 	@Override
 	public final EntityResultIterator iterator(Select select) {
-		return delegate().iterator(select);
+		return call(connection -> connection.iterator(select));
 	}
 
 	@Override
@@ -445,7 +455,8 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 
 	/**
 	 * <p>Returns the underlying connection, establishing it if this is the first use and re-establishing it if
-	 * it has gone bad. Called before each operation, hence {@link EntityConnection#VALIDITY_CHECK_INTERVAL}.
+	 * it has been found to have gone bad, by a validity check, at most once within
+	 * {@link EntityConnection#VALIDITY_CHECK_INTERVAL}, unless the transport does not validate, see {@link #validates()}.
 	 * <p>Note that a connection with an open transaction is returned as is, without validation, so that an
 	 * operation on one which has gone bad fails rather than the transaction being discarded without the
 	 * caller ever hearing about it, see {@link #startTransaction()}.
@@ -464,36 +475,38 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 		// the validity check blocks for the duration of any operation in progress
 		// on the connection, so it must not be performed while holding the lock
 		EntityConnection connection = this.connection;
-		if (connection != null && validated(connection)) {
+		if (connection != null && (!validates() || validated(connection))) {
 			return connection;
 		}
-		EntityConnection invalid = null;
-		try {
-			synchronized (lock) {
-				//so a close while we were validating can not be followed by a re-establishment
-				verifyOpen();
-				//read once, close() clearing it without the lock
-				EntityConnection current = this.connection;
-				if (current != null && current != connection) {
-					return current; //re-established by another thread while we were validating
-				}
-				if (current != null) {
-					LOG.info("Previous connection invalid, reconnecting");
-					invalid = current;
-					this.connection = null;
-				}
 
-				return doConnect();
-			}
-		}
-		finally {
-			if (invalid != null) {
-				//closed without holding the lock, as by close() and discard(): closing takes the connection's own
-				//monitor, which a thread inside a function on it holds, while that function may be reaching for the lock.
-				//So after the replacement has connected, which a transport closing by id guards against, see close()
-				closeSilently(invalid);
-			}
-		}
+		return replace(connection);
+	}
+
+	/**
+	 * <p>Returns true if the underlying connection is validated before an operation, at most once within
+	 * {@link EntityConnection#VALIDITY_CHECK_INTERVAL}, and re-established should it have gone bad. True by default.
+	 * <p>A transport whose validity check costs a round trip, and which tells an operation which failed for the
+	 * connection having gone bad without having run, see {@link #retryable(RuntimeException)}, returns false,
+	 * re-establishing the connection only once an operation fails.
+	 * @return true if the underlying connection is validated before an operation
+	 */
+	protected boolean validates() {
+		return true;
+	}
+
+	/**
+	 * <p>Returns true if the given exception, which an operation on the underlying connection failed with, shows
+	 * that the operation never ran, the underlying connection having gone bad: a server no longer knowing it, or not
+	 * reachable, for example. Such an operation, outside a transaction, runs again once, on a new underlying
+	 * connection, as does a failed {@link #startTransaction()}. False by default.
+	 * <p>Note that an exception which does not show the operation never ran must not be retryable, the operation
+	 * possibly having run, an insert for example.
+	 * @param exception the exception an operation failed with
+	 * @return true if the operation never ran, and can run again on a new underlying connection
+	 * @see #validates()
+	 */
+	protected boolean retryable(RuntimeException exception) {
+		return false;
 	}
 
 	/**
@@ -536,6 +549,77 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 	private void verifyOpen() {
 		if (closed) {
 			throw new IllegalStateException("Connection has been closed");
+		}
+	}
+
+	// Replaces the given underlying connection, null before the first, with a new one, unless another thread has
+	// replaced it already
+	private EntityConnection replace(@Nullable EntityConnection connection) {
+		EntityConnection invalid = null;
+		try {
+			synchronized (lock) {
+				//so a close while we were validating can not be followed by a re-establishment
+				verifyOpen();
+				//read once, close() clearing it without the lock
+				EntityConnection current = this.connection;
+				if (current != null && current != connection) {
+					return current; //re-established by another thread while we were validating
+				}
+				if (current != null) {
+					LOG.info("Previous connection invalid, reconnecting");
+					invalid = current;
+					this.connection = null;
+				}
+
+				return doConnect();
+			}
+		}
+		finally {
+			if (invalid != null) {
+				//closed without holding the lock, as by close() and discard(): closing takes the connection's own
+				//monitor, which a thread inside a function on it holds, while that function may be reaching for the lock.
+				//So after the replacement has connected, which a transport closing by id guards against, see close()
+				closeSilently(invalid);
+			}
+		}
+	}
+
+	// An operation on the underlying connection, run again once on a new one should it fail outside a transaction
+	// without having run, the underlying connection having gone bad, see retryable()
+	private <T extends @Nullable Object> T call(Function<EntityConnection, T> operation) {
+		EntityConnection connection = delegate();
+		try {
+			return operation.apply(connection);
+		}
+		catch (RuntimeException exception) {
+			if (connection == transactionConnection || !retryable(exception)) {
+				throw exception;
+			}
+			LOG.info("Connection gone bad, reconnecting and running the operation again: {}", exception.getMessage());
+
+			return operation.apply(replace(connection));
+		}
+	}
+
+	private void run(Consumer<EntityConnection> operation) {
+		call(connection -> {
+			operation.accept(connection);
+
+			return null;
+		});
+	}
+
+	// Starts a transaction on the given connection, one found open after a failure rolled back, unless the failure shows
+	// that the call never ran, see retryable()
+	private void start(EntityConnection connection) {
+		try {
+			connection.startTransaction();
+		}
+		catch (RuntimeException exception) {
+			if (!retryable(exception)) {
+				rollbackUnknownTransaction(connection);
+			}
+			throw exception;
 		}
 	}
 

@@ -4,9 +4,12 @@ Codion Change Log
 ## 0.18.99
 ### is.codion.framework.db
 - AbstractEntityConnection.close() no longer checks the underlying connection before closing it, a round trip over RMI, asking only when closing it fails.
+- AbstractEntityConnection.validates() and retryable() added, a transport which tells an operation failing for its connection having gone bad without having run, running it again once on a new connection, outside a transaction, rather than validating the connection before an operation.
 ### is.codion.framework.db.http
 - HttpEntityConnection now connects with one request, where it made two, both asking the server whether a transaction is open.
 - HttpEntityConnection bug fixed, a request interrupted is no longer logged as an error with its stack trace, the interrupt now reported as an InterruptedIOException, where an IOException hid it.
+### is.codion.framework.db.rmi
+- RemoteEntityConnection no longer validates the connection with a round trip before an operation, an operation failing for the server no longer knowing the connection, or not being reachable, running again on a new one instead, the failure no longer logged as an error.
 
 ## 0.18.98
 ### is.codion.common.i18n

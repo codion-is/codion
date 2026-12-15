@@ -32,6 +32,7 @@ import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
+import is.codion.framework.db.rmi.ManagedRemoteEntityConnection.RemoteCallFailed;
 import is.codion.framework.db.rmi.TestDomain.Department;
 import is.codion.framework.db.rmi.TestDomain.Employee;
 import is.codion.framework.domain.entity.Entity;
@@ -46,8 +47,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.rmi.ConnectException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.util.Arrays;
@@ -135,6 +141,23 @@ public class RemoteEntityConnectionTest {
 	}
 
 	@Test
+	void sessionEndedReconnects() throws RemoteException {
+		//the server no longer knowing the connection's object, a NoSuchObjectException, the call never having run: run
+		//again on a new connection, the connection not validated before a call, which, an hour apart, could not heal it
+		EntityConnection.VALIDITY_CHECK_INTERVAL.set(3_600_000L);
+		EntityConnection reconnecting = createConnection();
+		try {
+			int departments = reconnecting.count(all(Department.TYPE));
+			admin.disconnect(reconnecting.id());
+			assertEquals(departments, reconnecting.count(all(Department.TYPE)));
+		}
+		finally {
+			EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
+			reconnecting.close();
+		}
+	}
+
+	@Test
 	void reconnectConnectionNotAvailable() throws RemoteException {
 		//a server not accepting more connections hides from discovery, a new client finding none available, but a client
 		//reconnecting by name, its session ended, an idle timeout say, reaches it: a DatabaseException with the server's
@@ -168,6 +191,30 @@ public class RemoteEntityConnectionTest {
 		DatabaseException exception = assertThrows(DatabaseException.class,
 						() -> connection().execute(TestDomain.UNREADABLE_FUNCTION));
 		assertTrue(exception.getMessage().contains("Unreadable on the client"), exception.getMessage());
+	}
+
+	@Test
+	void serverFailureNotRetried() {
+		// a function failing on the server for a remote call of its own, its cause a ConnectException, as this connection's
+		// own remote call failing would be: the function ran, the server having answered, so it is not run again
+		TestDomain.UNREACHABLE_CALLS.set(0);
+		assertThrows(DatabaseException.class, () -> connection().execute(TestDomain.UNREACHABLE_FUNCTION));
+		assertEquals(1, TestDomain.UNREACHABLE_CALLS.get());
+	}
+
+	@Test
+	void remoteCallFailedFromServerNotRetried() throws Exception {
+		// this connection's own remote call failing is retried, the same failure arriving from a server, a server calling
+		// another through a connection of its own, is not
+		RemoteCallFailed own = new RemoteCallFailed("Remote call failed", new ConnectException("Connection refused"));
+		assertTrue(own.gone());
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+			output.writeObject(own);
+		}
+		try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+			assertFalse(((RemoteCallFailed) input.readObject()).gone());
+		}
 	}
 
 	@Test

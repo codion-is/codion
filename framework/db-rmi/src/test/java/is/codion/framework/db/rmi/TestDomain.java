@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db.rmi;
 
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
@@ -35,9 +36,11 @@ import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.Serial;
 import java.io.Serializable;
+import java.rmi.ConnectException;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static is.codion.common.utilities.item.Item.item;
 import static is.codion.framework.domain.entity.OrderBy.ascending;
@@ -181,11 +184,20 @@ public final class TestDomain extends DomainModel {
 	public static final FunctionType<EntityConnection, Object, List<Object>> FUNCTION_ID = FunctionType.functionType("functionId");
 	public static final ProcedureType<EntityConnection, Object> PROCEDURE_ID = ProcedureType.procedureType("procedureId");
 	public static final FunctionType<EntityConnection, Object, Unreadable> UNREADABLE_FUNCTION = FunctionType.functionType("unreadableFunction");
+	public static final FunctionType<EntityConnection, Object, Object> UNREACHABLE_FUNCTION = FunctionType.functionType("unreachableFunction");
+	public static final AtomicInteger UNREACHABLE_CALLS = new AtomicInteger();
 
 	void operations() {
 		add(PROCEDURE_ID, (connection, objects) -> {});
 		add(FUNCTION_ID, (connection, objects) -> emptyList());
 		add(UNREADABLE_FUNCTION, (connection, object) -> new Unreadable());
+		add(UNREACHABLE_FUNCTION, (connection, object) -> {
+			// as a function calling another server would fail, its own remote connection not reaching it
+			UNREACHABLE_CALLS.incrementAndGet();
+			DatabaseException exception = new DatabaseException("Remote call failed");
+			exception.initCause(new ConnectException("Connection refused"));
+			throw exception;
+		});
 	}
 
 	/**
