@@ -40,6 +40,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.io.Serial;
 import java.net.SocketTimeoutException;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -402,7 +403,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 
 	protected final void throwIfError(HttpTransport.Response response) throws Exception {
 		if (response.statusCode() != HTTP_STATUS_OK) {
-			throw decodeError(response);
+			throw new ServerFailure(decodeError(response));
 		}
 	}
 
@@ -415,6 +416,21 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	 * @return the exception to throw
 	 */
 	protected abstract Exception decodeError(HttpTransport.Response response);
+
+	// The exception the server answered a request with, decoded, see throwIfError(), which handleException() unwraps,
+	// without a stack trace of its own
+	private static final class ServerFailure extends Exception {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		private final Exception failure;
+
+		private ServerFailure(Exception failure) {
+			super(failure.getMessage(), failure, false, false);
+			this.failure = failure;
+		}
+	}
 
 	/**
 	 * A http request: a url and an optional body.
@@ -431,6 +447,14 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	}
 
 	protected static RuntimeException handleException(Exception exception) {
+		if (exception instanceof ServerFailure) {
+			// the server's, logged there, where it failed, at the level of what failed: a database refusing a write is
+			// an outcome, not a fault
+			Exception failure = ((ServerFailure) exception).failure;
+			LOG.debug(failure.getMessage(), failure);
+
+			return Exceptions.runtime(failure);
+		}
 		if (interrupted(exception)) {
 			// a request cancelled rather than failed, not logged, the thread's interrupt status kept for the caller
 			Thread.currentThread().interrupt();

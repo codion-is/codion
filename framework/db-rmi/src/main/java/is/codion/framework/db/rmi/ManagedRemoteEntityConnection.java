@@ -368,11 +368,17 @@ final class ManagedRemoteEntityConnection extends AbstractEntityConnection
 				return remoteMethod.invoke(serverConnection, args);
 			}
 			catch (InvocationTargetException e) {
-				//a connection gone retried on a new one, see retryable()
-				if (!gone(e.getCause())) {
-					LOG.error(e.getMessage(), e);
+				Throwable cause = e.getCause();
+				if (!(cause instanceof RemoteException)) {
+					// the server's, logged there, where it failed, at the level of what failed: a database refusing a write
+					// is an outcome, not a fault
+					LOG.debug(cause.getMessage(), cause);
 				}
-				throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
+				else if (!gone(cause)) {
+					// a connection gone is retried on a new one, see retryable()
+					LOG.error(cause.getMessage(), cause);
+				}
+				throw cause instanceof Exception ? (Exception) cause : e;
 			}
 			catch (Exception e) {
 				LOG.error(e.getMessage(), e);
