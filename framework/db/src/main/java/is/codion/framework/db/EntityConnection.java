@@ -198,9 +198,10 @@ public interface EntityConnection extends AutoCloseable {
 
 	/**
 	 * Specifies the minimum time between connection validity checks, in milliseconds.
-	 * <p>A self-managing connection, see {@link #builder()}, verifies that the underlying connection is still
-	 * alive before each operation, which costs a round trip to the database or server. A connection validated
-	 * within this interval is used unchecked.
+	 * <p>A self-managing connection, see {@link #builder()}, whose transport validates the underlying connection, a
+	 * local one, verifies that it is still alive before an operation, a round trip to the database for most drivers.
+	 * A connection validated within this interval is used unchecked. The RMI and HTTP connections do not validate,
+	 * see {@link AbstractEntityConnection#validates()}.
 	 * <p>A connection dying within the interval is therefore not detected until it elapses, until then
 	 * operations fail as they would on any broken connection. Specify 0 to check before every operation.
 	 * <ul>

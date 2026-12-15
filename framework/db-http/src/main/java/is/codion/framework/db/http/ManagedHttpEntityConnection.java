@@ -105,6 +105,15 @@ final class ManagedHttpEntityConnection extends AbstractEntityConnection
 	}
 
 	/**
+	 * False, the underlying connection never going bad, the server replacing a session lost from the request itself.
+	 * @return false
+	 */
+	@Override
+	protected boolean validates() {
+		return false;
+	}
+
+	/**
 	 * Closes the given connection, ending this client's session on the server, should it hold the session, the
 	 * server knowing a client by its id alone. A connection which has been replaced does not, the server having
 	 * handed the session to its replacement, and closing it would end the session of its replacement.

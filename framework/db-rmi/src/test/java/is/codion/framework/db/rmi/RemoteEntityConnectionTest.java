@@ -84,8 +84,6 @@ public class RemoteEntityConnectionTest {
 
 	@BeforeAll
 	public static void setUp() throws Exception {
-		//check on every call
-		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
 		configuration = RemoteEntityConnectionBuilderTest.configure();
 		EntityServer.startServer(configuration);
 		server = (Server<ServerEntityConnection, EntityServerAdmin>)
@@ -112,7 +110,6 @@ public class RemoteEntityConnectionTest {
 	@AfterAll
 	public static void tearDown() throws RemoteException {
 		admin.shutdown();
-		EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
 	}
 
 	@Test
@@ -152,7 +149,7 @@ public class RemoteEntityConnectionTest {
 			assertEquals(departments, reconnecting.count(all(Department.TYPE)));
 		}
 		finally {
-			EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
+			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
 			reconnecting.close();
 		}
 	}

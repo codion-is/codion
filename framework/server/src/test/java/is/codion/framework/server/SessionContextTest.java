@@ -310,8 +310,6 @@ public final class SessionContextTest {
 
 	@Test
 	void clientConnectingAgainKeepsItsSession() throws Exception {
-		//so that the connection is replaced the moment it has gone bad
-		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
 		EntityServer server = EntityServer.startServer(configure(false));
 		try {
 			EntityConnection connection = connection();
@@ -329,7 +327,6 @@ public final class SessionContextTest {
 		}
 		finally {
 			server.shutdown();
-			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
 		}
 	}
 

@@ -349,15 +349,7 @@ public class EntityServerTest {
 
 	@Test
 	void remoteEntityConnection() throws Exception {
-		//this asserts reconnection the moment the server disconnects the client,
-		//so the connection must be checked on every call rather than once per interval
-		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
-		try {
-			remoteEntityConnectionTest();
-		}
-		finally {
-			EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
-		}
+		remoteEntityConnectionTest();
 	}
 
 	private void remoteEntityConnectionTest() throws Exception {

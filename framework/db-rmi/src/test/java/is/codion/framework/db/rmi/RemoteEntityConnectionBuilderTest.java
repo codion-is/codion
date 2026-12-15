@@ -33,8 +33,6 @@ import is.codion.framework.server.EntityServer;
 import is.codion.framework.server.EntityServerAdmin;
 import is.codion.framework.server.EntityServerConfiguration;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.rmi.NotBoundException;
@@ -54,17 +52,6 @@ public class RemoteEntityConnectionBuilderTest {
 
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
-
-	@BeforeEach
-	void setUp() {
-		//check on every call, this test asserts both failure and healing the moment the server goes away or returns
-		EntityConnection.VALIDITY_CHECK_INTERVAL.set(0L);
-	}
-
-	@AfterEach
-	void tearDown() {
-		EntityConnection.VALIDITY_CHECK_INTERVAL.remove();
-	}
 
 	@Test
 	void test() throws RemoteException, ServerAuthenticationException, NotBoundException {
