@@ -12,6 +12,7 @@ Codion Change Log
 - HttpEntityConnection bug fixed, a request interrupted is no longer logged as an error with its stack trace, the interrupt now reported as an InterruptedIOException, where an IOException hid it.
 - HttpEntityConnection no longer validates the underlying connection before an operation, which never goes bad, the server replacing a session lost from the request itself.
 - HttpEntityConnection, an exception the server answers a request with, a database refusing a write for example, is now logged at DEBUG, the server having logged it where it failed, where it was logged as an error with its stack trace.
+- HttpEntityConnection, a request the server does not answer, refused, not routing, an unknown host or a timeout, is now logged at WARN, naming the server, without its stack trace, where it was logged as an error, the JDK's ConnectException with no message.
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection no longer validates the connection with a round trip before an operation, an operation failing for the server no longer knowing the connection, or not being reachable, running again on a new one instead, the failure no longer logged as an error.
 - RemoteEntityConnection, an exception a remote call fails with on the server, a database refusing a write for example, is now logged at DEBUG, the server having logged it where it failed, where it was logged as an error with its stack trace.

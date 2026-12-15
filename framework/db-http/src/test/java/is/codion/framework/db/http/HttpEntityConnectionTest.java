@@ -30,8 +30,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
+import java.net.NoRouteToHostException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -168,6 +172,18 @@ public class HttpEntityConnectionTest {
 		assertTrue(AbstractHttpEntityConnection.interrupted(new InterruptedIOException()));
 		assertFalse(AbstractHttpEntityConnection.interrupted(new SocketTimeoutException()));
 		assertFalse(AbstractHttpEntityConnection.interrupted(new IOException()));
+	}
+
+	@Test
+	void unansweredNotFailed() {
+		//the server not reachable or not answering in time, logged at WARN, measured on the desktop and on Android
+		assertTrue(AbstractHttpEntityConnection.unanswered(new ConnectException()));
+		assertTrue(AbstractHttpEntityConnection.unanswered(new NoRouteToHostException()));
+		assertTrue(AbstractHttpEntityConnection.unanswered(new UnknownHostException()));
+		assertTrue(AbstractHttpEntityConnection.unanswered(new SocketTimeoutException()));
+		//a connection reset, the request possibly having reached the server, is a failure
+		assertFalse(AbstractHttpEntityConnection.unanswered(new SocketException("Connection reset")));
+		assertFalse(AbstractHttpEntityConnection.unanswered(new IOException()));
 	}
 
 	private static HttpEntityConnection.Builder builder(HttpServer server) {

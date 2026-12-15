@@ -41,7 +41,10 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.Serial;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -446,7 +449,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		}
 	}
 
-	protected static RuntimeException handleException(Exception exception) {
+	protected final RuntimeException handleException(Exception exception) {
 		if (exception instanceof ServerFailure) {
 			// the server's, logged there, where it failed, at the level of what failed: a database refusing a write is
 			// an outcome, not a fault
@@ -459,11 +462,23 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 			// a request cancelled rather than failed, not logged, the thread's interrupt status kept for the caller
 			Thread.currentThread().interrupt();
 		}
+		else if (unanswered(exception)) {
+			// an outcome rather than a fault, a device out of coverage for example, the local connection logging a timeout
+			// at WARN as well; the exception named, the JDK's ConnectException having no message
+			LOG.warn("No answer from {}: {}", baseurl, exception.toString());
+		}
 		else {
 			LOG.error(exception.getMessage(), exception);
 		}
 
 		return Exceptions.runtime(exception);
+	}
+
+	// The server not reachable, or not answering in time: refused, not routing, an unknown host, a timeout, connecting
+	// or waiting for the response
+	static boolean unanswered(Exception exception) {
+		return exception instanceof ConnectException || exception instanceof NoRouteToHostException ||
+						exception instanceof UnknownHostException || exception instanceof SocketTimeoutException;
 	}
 
 	// An interrupt, which a transport reports as an InterruptedIOException, a SocketTimeoutException extending it being a failure
