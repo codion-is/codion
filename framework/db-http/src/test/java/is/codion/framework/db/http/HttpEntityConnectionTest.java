@@ -122,6 +122,35 @@ public class HttpEntityConnectionTest {
 	}
 
 	@Test
+	void closeInterrupted() throws IOException {
+		//closed on an interrupted thread, a cancel, without a request, which would fail, the session left to the server's
+		//idle timeout, the thread's interrupt status kept
+		List<String> requests = new CopyOnWriteArrayList<>();
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			requests.add(operation(exchange));
+			respond(exchange, "false");
+		});
+		try {
+			EntityConnection connection = builder(server).build();
+			Thread.currentThread().interrupt();
+			try {
+				assertDoesNotThrow(() -> connection.close());
+				assertTrue(Thread.currentThread().isInterrupted());
+			}
+			finally {
+				Thread.interrupted();
+			}
+			assertFalse(connection.connected());
+			assertEquals(List.of(IS_TRANSACTION_OPEN), requests);
+		}
+		finally {
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
 	void interruptedRequest() throws Exception {
 		//a request interrupted fails with the transport's InterruptedIOException, the thread's interrupt status kept
 		CountDownLatch requested = new CountDownLatch(1);

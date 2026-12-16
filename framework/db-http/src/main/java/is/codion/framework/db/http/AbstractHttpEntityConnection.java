@@ -152,8 +152,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		synchronized (transport) {
 			try {
 				//a connection the server has never answered has no session there to end, and with the server out of reach
-				//the close would wait as long as the request which failed
-				if (answered) {
+				//the close would wait as long as the request which failed; on an interrupted thread, a cancel, no request is
+				//sent, the session left to the server's idle timeout rather than the cancel waiting on the server
+				if (answered && !Thread.currentThread().isInterrupted()) {
 					throwIfError(execute(createRequest("close")));
 				}
 				closed = true;
