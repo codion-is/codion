@@ -39,7 +39,8 @@ interface HttpTransport {
 	 * @param body the request body or null in case of no body
 	 * @return the response, its body read as it arrives, which the caller closes
 	 * @throws java.net.SocketTimeoutException in case of a timeout, connecting or waiting for the response, and for the
-	 * {@link java.net.HttpURLConnection} based transport, a read of the response waiting for data
+	 * {@link java.net.http.HttpClient} based transport sending the request pausing, for the
+	 * {@link java.net.HttpURLConnection} based transport a read of the response waiting for data
 	 * @throws java.io.InterruptedIOException in case the thread is interrupted, the request then not sent, or interrupted
 	 * while waiting for the response or reading it, the interrupt status kept; on a desktop JVM the
 	 * {@link java.net.HttpURLConnection} based transport notices one connecting, or while a read of the response waits for
@@ -68,7 +69,8 @@ interface HttpTransport {
 	 * available — notably on Android.
 	 * @param connectTimeout the connect timeout in milliseconds
 	 * @param socketTimeout the socket timeout in milliseconds, bounding the wait for the response, and for the
-	 * {@link java.net.HttpURLConnection} based transport each read of it
+	 * {@link java.net.http.HttpClient} based transport each pause in sending the request, for the
+	 * {@link java.net.HttpURLConnection} based transport each read of the response
 	 * @return a new {@link HttpTransport} instance
 	 */
 	static HttpTransport instance(int connectTimeout, int socketTimeout) {

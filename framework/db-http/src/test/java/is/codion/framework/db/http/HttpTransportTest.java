@@ -23,6 +23,7 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,6 +35,7 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,6 +50,11 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class HttpTransportTest {
 
 	private static final int TIMEOUT = 200;
+	// a request of 40 MB read at 16 MB/s, two and a half seconds against a timeout of half a second, the client's send
+	// buffer, which the system sizes up to 4 MB, emptied within the timeout once the request is written to it
+	private static final int UPLOAD = 40_000_000;
+	private static final int UPLOAD_RATE = 16_000_000;
+	private static final int UPLOAD_TIMEOUT = 500;
 	private static final int SERVER_TIMEOUT = 10_000;
 	private static final String[] HEADERS = {"Content-Type", "text/plain"};
 
@@ -70,6 +77,20 @@ public final class HttpTransportTest {
 	@Test
 	void timeout_urlConnection() throws IOException {
 		timeout(new UrlConnectionTransport(TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void timeoutWithoutBody_jdk() throws IOException {
+		// a request without a body, or with an empty one, which HttpClient never asks for, is sent whole, so one not
+		// answered in time fails for the response, not for nothing of it having been sent, as one with a body does
+		HttpTransport transport = new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT);
+		try (ServerSocket silent = new ServerSocket(0)) {
+			String url = "http://localhost:" + silent.getLocalPort() + "/";
+			for (byte[] body : new byte[][] {null, new byte[0], new byte[100]}) {
+				SocketTimeoutException timeout = assertThrows(SocketTimeoutException.class, () -> transport.post(url, HEADERS, body));
+				assertTrue(timeout.getMessage().startsWith("No response within"), timeout.getMessage());
+			}
+		}
 	}
 
 	@Test
@@ -173,6 +194,32 @@ public final class HttpTransportTest {
 		flowingPastTimeout(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
 	}
 
+	@Test
+	void slowUpload_jdk() throws Exception {
+		slowUpload(new JdkHttpTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
+	}
+
+	@Test
+	void slowUpload_urlConnection() throws Exception {
+		slowUpload(new UrlConnectionTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
+	}
+
+	@Test
+	void stalledUpload_jdk() throws Exception {
+		// sending stopped, the server no longer reading, failing as a timeout, a pause no longer than the timeout and the
+		// wait for the response after it; HttpURLConnection bounds no pause in sending on a desktop JVM
+		CountDownLatch released = new CountDownLatch(1);
+		try (ServerSocket server = slowServer(100_000, released)) {
+			long start = System.nanoTime();
+			assertThrows(SocketTimeoutException.class, () -> new JdkHttpTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT)
+							.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD]).close());
+			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 2));
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
 	// The socket timeout bounds the wait for the response, not the response as a whole: one arriving for longer than the
 	// timeout, never pausing as long, read whole, as a download outlasting it is; JDK 26's HttpClient applying its request
 	// timeout until the body is read
@@ -198,6 +245,92 @@ public final class HttpTransportTest {
 		finally {
 			server.stop(0);
 		}
+	}
+
+	// The socket timeout bounds a pause in sending, not the request as a whole: one sent for longer than the timeout, as a
+	// large push over a slow link is, sent whole
+	private static void slowUpload(HttpTransport transport) throws Exception {
+		CountDownLatch released = new CountDownLatch(1);
+		try (ServerSocket server = slowServer(UPLOAD, released);
+				 HttpTransport.Response response = transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD])) {
+			assertEquals(200, response.statusCode());
+			assertEquals(String.valueOf(UPLOAD), new String(response.body().readAllBytes(), UTF_8));
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
+	// A server reading a request body no faster than UPLOAD_RATE, its receive buffer small, so the client's sending follows
+	// the reading, as over a slow link, rather than filling the system's buffers; reading no more than the given bytes, then
+	// waiting to be released, or answering with the bytes read
+	private static ServerSocket slowServer(int limit, CountDownLatch released) throws IOException {
+		ServerSocket server = new ServerSocket();
+		server.setReceiveBufferSize(64 * 1024);
+		server.bind(new InetSocketAddress("localhost", 0));
+		Thread serving = new Thread(() -> {
+			try (Socket socket = server.accept()) {
+				InputStream input = new BufferedInputStream(socket.getInputStream());
+				long length = contentLength(input);
+				long read = 0;
+				long start = System.nanoTime();
+				byte[] buffer = new byte[16 * 1024];
+				while (read < length && read < limit) {
+					int count = input.read(buffer, 0, (int) Math.min(buffer.length, length - read));
+					if (count == -1) {
+						return;
+					}
+					read += count;
+					long wait = start + read * 1_000_000_000L / UPLOAD_RATE - System.nanoTime();
+					if (wait > 0) {
+						Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
+					}
+				}
+				if (read < length) {
+					released.await();
+					return;
+				}
+				byte[] answer = String.valueOf(read).getBytes(UTF_8);
+				OutputStream output = socket.getOutputStream();
+				output.write(("HTTP/1.1 200 OK\r\nContent-Length: " + answer.length + "\r\nConnection: close\r\n\r\n").getBytes(UTF_8));
+				output.write(answer);
+				output.flush();
+			}
+			catch (IOException e) {
+				// the client gone
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		serving.setDaemon(true);
+		serving.start();
+
+		return server;
+	}
+
+	// The request's headers read, its content length returned
+	private static long contentLength(InputStream input) throws IOException {
+		long length = 0;
+		StringBuilder line = new StringBuilder();
+		int character;
+		while ((character = input.read()) != -1) {
+			if (character == '\n') {
+				String header = line.toString().trim();
+				if (header.isEmpty()) {
+					return length;
+				}
+				if (header.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+					length = Long.parseLong(header.substring("content-length:".length()).trim());
+				}
+				line.setLength(0);
+			}
+			else {
+				line.append((char) character);
+			}
+		}
+
+		return length;
 	}
 
 	// A server never answering, the connection accepted by the system's backlog alone, each transport reporting it alike

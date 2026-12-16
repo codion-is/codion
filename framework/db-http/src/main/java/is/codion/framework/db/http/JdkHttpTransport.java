@@ -29,15 +29,19 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.GZIPInputStream;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
@@ -49,9 +53,10 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
  * <p>{@link java.net.http.HttpClient} neither asks for a compressed response nor decompresses one, so this transport
  * does both: it asks for gzip, which the EntityService compresses a response with when asked, entities in JSON
  * shrinking to about a tenth, and decompresses a gzip response, as it is read.
- * <p>The socket timeout bounds the wait for the response, not the response as a whole, so it is applied here rather
- * than as the request's timeout, which {@link java.net.http.HttpClient} applies until the response body has been read
- * from JDK 26, a download outlasting it failing every time.
+ * <p>The socket timeout bounds each pause in sending the request and the wait for the response, not the request or the
+ * response as a whole, so it is applied here rather than as the request's timeout, which {@link java.net.http.HttpClient}
+ * applies from the start of the request, until the response body has been read from JDK 26, a large upload or download
+ * outlasting it failing every time.
  */
 final class JdkHttpTransport implements HttpTransport {
 
@@ -82,13 +87,14 @@ final class JdkHttpTransport implements HttpTransport {
 		if (Thread.currentThread().isInterrupted()) {
 			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
 		}
+		Sending sending = new Sending(body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body));
 		HttpRequest request = HttpRequest.newBuilder()
 						.uri(URI.create(url))
-						.POST(body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body))
+						.POST(sending)
 						.headers(headers)
 						.header(ACCEPT_ENCODING, GZIP)
 						.build();
-		HttpResponse<InputStream> response = response(httpClient.sendAsync(request, BodyHandlers.ofInputStream()), url);
+		HttpResponse<InputStream> response = response(httpClient.sendAsync(request, BodyHandlers.ofInputStream()), sending, url);
 		try {
 			return new Response(response.statusCode(), body(response));
 		}
@@ -98,20 +104,20 @@ final class JdkHttpTransport implements HttpTransport {
 		}
 	}
 
-	// The response, waited for no longer than the socket timeout; the exchange cancelled, closing its connection, where
-	// it is not answered in time or the thread is interrupted, as HttpClient.send() cancels it
-	private HttpResponse<InputStream> response(CompletableFuture<HttpResponse<InputStream>> response,
+	// The response, the request sent first, then waited for no longer than the socket timeout; the exchange cancelled,
+	// closing its connection, where it times out or the thread is interrupted, as HttpClient.send() cancels it
+	private HttpResponse<InputStream> response(CompletableFuture<HttpResponse<InputStream>> response, Sending sending,
 																						 String url) throws IOException {
 		try {
-			return socketTimeout > 0 ? response.get(socketTimeout, MILLISECONDS) : response.get();
+			if (socketTimeout == 0) {
+				return response.get();
+			}
+			send(response, sending, url);
+
+			return response.get(socketTimeout, MILLISECONDS);
 		}
 		catch (TimeoutException e) {
-			response.cancel(true);
-			// As HttpURLConnection reports it, callers not having to know of java.net.http
-			SocketTimeoutException timeout = new SocketTimeoutException("No response within " + socketTimeout + " ms: " + url);
-			timeout.initCause(e);
-
-			throw timeout;
+			throw timeout(response, "No response within " + socketTimeout + " ms: " + url, e);
 		}
 		catch (InterruptedException e) {
 			response.cancel(true);
@@ -125,6 +131,38 @@ final class JdkHttpTransport implements HttpTransport {
 		catch (ExecutionException e) {
 			throw failure(e.getCause());
 		}
+	}
+
+	// Waits for the request to be sent, or answered before it is, for as long as sending it goes on, failing where nothing
+	// more of it is sent within the socket timeout, its length and the link's speed not bounded
+	private void send(CompletableFuture<HttpResponse<InputStream>> response, Sending sending, String url)
+					throws InterruptedException, ExecutionException, SocketTimeoutException {
+		CompletableFuture<Object> sentOrAnswered = CompletableFuture.anyOf(sending.sent, response);
+		long sent = sending.bytes.get();
+		while (true) {
+			try {
+				sentOrAnswered.get(socketTimeout, MILLISECONDS);
+
+				return;
+			}
+			catch (TimeoutException e) {
+				long sentSince = sending.bytes.get();
+				if (sentSince == sent) {
+					throw timeout(response, "Nothing of the request sent within " + socketTimeout + " ms: " + url, e);
+				}
+				sent = sentSince;
+			}
+		}
+	}
+
+	// The exchange cancelled, closing its connection, a timeout reported as HttpURLConnection reports one, callers not
+	// having to know of java.net.http
+	private static SocketTimeoutException timeout(CompletableFuture<?> response, String message, TimeoutException cause) {
+		response.cancel(true);
+		SocketTimeoutException timeout = new SocketTimeoutException(message);
+		timeout.initCause(cause);
+
+		return timeout;
 	}
 
 	// What the exchange failed with, a timeout connecting reported as HttpURLConnection reports one
@@ -164,6 +202,55 @@ final class JdkHttpTransport implements HttpTransport {
 		body.unread(first);
 
 		return new GZIPInputStream(body);
+	}
+
+	// The request body as it is handed on to be sent, counted, which the client does as it writes it, and when all of it
+	// has been; an empty one, which the client never asks for, sent from the start
+	private static final class Sending implements BodyPublisher {
+
+		private final BodyPublisher body;
+		private final AtomicLong bytes = new AtomicLong();
+		private final CompletableFuture<@Nullable Void> sent = new CompletableFuture<>();
+
+		private Sending(BodyPublisher body) {
+			this.body = body;
+			if (body.contentLength() == 0) {
+				sent.complete(null);
+			}
+		}
+
+		@Override
+		public long contentLength() {
+			return body.contentLength();
+		}
+
+		@Override
+		public void subscribe(Flow.Subscriber<? super ByteBuffer> subscriber) {
+			body.subscribe(new Flow.Subscriber<ByteBuffer>() {
+
+				@Override
+				public void onSubscribe(Flow.Subscription subscription) {
+					subscriber.onSubscribe(subscription);
+				}
+
+				@Override
+				public void onNext(ByteBuffer item) {
+					bytes.addAndGet(item.remaining());
+					subscriber.onNext(item);
+				}
+
+				@Override
+				public void onError(Throwable throwable) {
+					subscriber.onError(throwable);
+				}
+
+				@Override
+				public void onComplete() {
+					subscriber.onComplete();
+					sent.complete(null);
+				}
+			});
+		}
 	}
 
 	private static final class SynchronousExecutor implements Executor {
