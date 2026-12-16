@@ -325,17 +325,17 @@ public final class ConnectionPoolMonitor {
 		}
 		List<ConnectionPoolState> snapshotStatistics = statistics.snapshot();
 		if (!snapshotStatistics.isEmpty()) {
-			XYSeries snapshotInPoolSeries = new XYSeries("In pool");
+			XYSeries snapshotSizeSeries = new XYSeries("Size");
 			XYSeries snapshotInUseSeries = new XYSeries("In use");
 			XYSeries snapshotWaitingSeries = new XYSeries("Waiting");
 			for (ConnectionPoolState inPool : snapshotStatistics) {
-				snapshotInPoolSeries.add(inPool.timestamp(), inPool.size());
+				snapshotSizeSeries.add(inPool.timestamp(), inPool.size());
 				snapshotInUseSeries.add(inPool.timestamp(), inPool.inUse());
 				snapshotWaitingSeries.add(inPool.timestamp(), inPool.waiting());
 			}
 
 			this.snapshotStatisticsCollection.removeAllSeries();
-			this.snapshotStatisticsCollection.addSeries(snapshotInPoolSeries);
+			this.snapshotStatisticsCollection.addSeries(snapshotSizeSeries);
 			this.snapshotStatisticsCollection.addSeries(snapshotInUseSeries);
 			this.snapshotStatisticsCollection.addSeries(snapshotWaitingSeries);
 		}
