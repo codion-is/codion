@@ -46,6 +46,15 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 	}
 
 	@Test
+	void serializationFailsEarly() {
+		//within the part of the response held back, nothing sent, answered with the server's internal error, the response
+		//failing to be written being its fault, a value json has no serializer for, rather than the client's bad request
+		try (EntityConnection connection = createConnection()) {
+			assertThrowsExactly(DatabaseException.class, () -> connection.execute(TestDomain.UNSERIALIZABLE_FUNCTION, 0));
+		}
+	}
+
+	@Test
 	void serverStackFramesDoNotCrossTheWire() {
 		EntityConnection connection = createConnection();
 		Entity department = connection.selectSingle(Department.NAME.equalTo("SALES"));

@@ -16,6 +16,9 @@ Codion Change Log
 ### is.codion.framework.db.rmi
 - RemoteEntityConnection no longer validates the connection with a round trip before an operation, an operation failing for the server no longer knowing the connection, or not being reachable, running again on a new one instead, the failure no longer logged as an error.
 - RemoteEntityConnection, an exception a remote call fails with on the server, a database refusing a write for example, is now logged at DEBUG, the server having logged it where it failed, where it was logged as an error with its stack trace.
+### is.codion.framework.servlet
+- EntityService bug fixed, a response failing to be serialized as json, a value it has no serializer for for example, is now answered as the server's internal error and logged as one, where it was taken for the client's bad request, logged at DEBUG.
+- EntityService now writes a response as it is serialized, rather than whole in memory first, a response carrying 31.6 MB of images allocating nothing more to write, where it allocated about 210 MB as json and 140 MB serialized; a response failing to serialize after its first 32 KB has been sent is broken off, which the client fails to read, where it was answered with the exception.
 
 ## 0.18.98
 ### is.codion.common.i18n

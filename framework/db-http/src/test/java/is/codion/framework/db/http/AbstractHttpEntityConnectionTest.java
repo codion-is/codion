@@ -539,6 +539,19 @@ abstract class AbstractHttpEntityConnectionTest {
 	}
 
 	@Test
+	void largeResponse() {
+		//written to the response as it is serialized, its first part held back, the rest passed on, compressed
+		assertEquals(TestDomain.strings(2_000), connection.execute(TestDomain.STRINGS_FUNCTION, 2_000));
+	}
+
+	@Test
+	void serializationFailsLate() {
+		//past the part held back, the response broken off, which the client fails to read, rather than taking it for an answer
+		assertThrows(RuntimeException.class, () -> connection.execute(TestDomain.UNSERIALIZABLE_FUNCTION, 100_000));
+		assertEquals(2, connection.execute(TestDomain.INTEGER_FUNCTION, 1));
+	}
+
+	@Test
 	void writeReadBlob() {
 		byte[] bytes = new byte[1024];
 		new Random().nextBytes(bytes);

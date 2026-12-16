@@ -55,6 +55,10 @@ public final class TestObjectMapperConfigurer implements EntityObjectMapper.Conf
 						.returnType(TestDomain.DATE_FUNCTION, LocalDate.class)
 						.returnType(TestDomain.NULL_FUNCTION, Entity.class)
 						//UNREGISTERED_RETURN_FUNCTION has no return type and UNREGISTERED_PARAMETER_FUNCTION no parameter type, on purpose
-						.returnType(TestDomain.UNREGISTERED_PARAMETER_FUNCTION, Integer.class);
+						.returnType(TestDomain.UNREGISTERED_PARAMETER_FUNCTION, Integer.class)
+						.parameter(TestDomain.STRINGS_FUNCTION, Integer.class)
+						.returnType(TestDomain.STRINGS_FUNCTION, new TypeReference<>() {})
+						.parameter(TestDomain.UNSERIALIZABLE_FUNCTION, Integer.class)
+						.returnType(TestDomain.UNSERIALIZABLE_FUNCTION, new TypeReference<>() {});
 	}
 }

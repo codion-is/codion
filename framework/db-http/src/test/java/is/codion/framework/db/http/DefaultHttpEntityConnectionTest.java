@@ -19,7 +19,14 @@
 package is.codion.framework.db.http;
 
 import is.codion.common.utilities.user.User;
+import is.codion.framework.db.EntityConnection;
 
+import org.junit.jupiter.api.Test;
+
+import java.io.NotSerializableException;
+
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityConnectionTest {
 
@@ -32,5 +39,19 @@ public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityCon
 						.domain(TestDomain.DOMAIN)
 						.user(UNIT_TEST_USER)
 						.clientType("DefaultHttpEntityConnectionTest"));
+	}
+
+	@Test
+	void serializationFailsEarly() {
+		//within the part of the response held back, nothing sent, answered with the server's exception
+		try (EntityConnection connection = HttpEntityConnection.builder()
+						.json(false)
+						.domain(TestDomain.DOMAIN)
+						.user(UNIT_TEST_USER)
+						.clientType("DefaultHttpEntityConnectionTest")
+						.build()) {
+			RuntimeException exception = assertThrows(RuntimeException.class, () -> connection.execute(TestDomain.UNSERIALIZABLE_FUNCTION, 0));
+			assertInstanceOf(NotSerializableException.class, exception.getCause());
+		}
 	}
 }

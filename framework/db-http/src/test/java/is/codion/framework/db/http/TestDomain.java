@@ -35,6 +35,7 @@ import is.codion.framework.domain.report.ReportType;
 import java.io.Serializable;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static is.codion.common.utilities.item.Item.item;
@@ -208,6 +209,13 @@ public final class TestDomain extends DomainModel {
 	public static final FunctionType<EntityConnection, Void, Entity> NULL_FUNCTION = FunctionType.functionType("nullFunction");
 	public static final FunctionType<EntityConnection, Void, Integer> UNREGISTERED_RETURN_FUNCTION = FunctionType.functionType("unregisteredReturnFunction");
 	public static final FunctionType<EntityConnection, String, Integer> UNREGISTERED_PARAMETER_FUNCTION = FunctionType.functionType("unregisteredParameterFunction");
+	//the given number of strings, a thousand characters each, a response as large as asked
+	public static final FunctionType<EntityConnection, Integer, List<String>> STRINGS_FUNCTION = FunctionType.functionType("stringsFunction");
+	//a string of the given length, then a value which neither the json nor the serial connection serializes
+	public static final FunctionType<EntityConnection, Integer, List<Object>> UNSERIALIZABLE_FUNCTION = FunctionType.functionType("unserializableFunction");
+
+	//not Serializable, and without properties, which json refuses
+	public static final class Unserializable {}
 
 	void operations() {
 		add(PROCEDURE, (connection, parameter) -> {});
@@ -220,6 +228,17 @@ public final class TestDomain extends DomainModel {
 		add(NULL_FUNCTION, (connection, parameter) -> null);
 		add(UNREGISTERED_RETURN_FUNCTION, (connection, parameter) -> 42);
 		add(UNREGISTERED_PARAMETER_FUNCTION, (connection, parameter) -> 42);
+		add(STRINGS_FUNCTION, (connection, count) -> strings(count));
+		add(UNSERIALIZABLE_FUNCTION, (connection, length) -> asList("x".repeat(length), new Unserializable()));
+	}
+
+	public static List<String> strings(int count) {
+		List<String> strings = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			strings.add(String.valueOf(i).repeat(1_000).substring(0, 1_000));
+		}
+
+		return strings;
 	}
 
 	/**

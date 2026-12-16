@@ -59,10 +59,12 @@ import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.NullNode;
@@ -83,6 +85,9 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.OutputStream;
+import java.io.Serial;
 import java.io.UncheckedIOException;
 import java.rmi.RemoteException;
 import java.time.DateTimeException;
@@ -298,8 +303,8 @@ public final class EntityService implements AuxiliaryServer {
 		private void serial(Context context) {
 			try {
 				ServerEntityConnection connection = authenticate(context);
-				context.status(HttpStatus.OK_200)
-								.result(serialize(connection.entities()));
+				context.status(HttpStatus.OK_200);
+				writeSerial(context, connection.entities());
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -328,8 +333,8 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.transactionOpen()));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.transactionOpen());
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -341,8 +346,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				ObjectMapper objectMapper = objectMapper(connection.entities());
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(connection.transactionOpen()));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), connection.transactionOpen());
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -398,8 +403,8 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.savepoint()));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.savepoint());
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -411,8 +416,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				ObjectMapper objectMapper = objectMapper(connection.entities());
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(connection.savepoint()));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), connection.savepoint());
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -521,8 +526,8 @@ public final class EntityService implements AuxiliaryServer {
 								(FunctionType<EntityConnection, @Nullable Object, @Nullable Object>) parameters.get(0);
 				Object parameter = parameters.size() > 1 ? parameters.get(1) : null;
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.execute(functionType, parameter)));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.execute(functionType, parameter));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -548,8 +553,8 @@ public final class EntityService implements AuxiliaryServer {
 				JavaType returnType = objectMapper.returnType(functionType);
 
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writerFor(returnType).writeValueAsString(connection.execute(functionType, parameter)));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writerFor(returnType), connection.execute(functionType, parameter));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -565,8 +570,8 @@ public final class EntityService implements AuxiliaryServer {
 				List<Object> parameters = deserialize(context.req());
 				ReportType<@Nullable Object, ?> reportType = (ReportType<@Nullable Object, ?>) parameters.get(0);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.report(reportType, parameters.get(1))));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.report(reportType, parameters.get(1)));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -591,8 +596,8 @@ public final class EntityService implements AuxiliaryServer {
 				JavaType returnType = objectMapper.returnType(reportType);
 
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writerFor(returnType).writeValueAsString(connection.report(reportType, parameter)));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writerFor(returnType), connection.report(reportType, parameter));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -606,8 +611,8 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.dependencies(deserialize(context.req()))));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.dependencies(deserialize(context.req())));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -621,8 +626,8 @@ public final class EntityService implements AuxiliaryServer {
 				List<Entity> entities = objectMapper.readValue(context.req().getInputStream(), ENTITY_LIST_REFERENCE);
 				Map<EntityType, Collection<Entity>> dependencies = connection.dependencies(entities);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(dependencies));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), dependencies);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -637,8 +642,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				int rowCount = connection.count((Count) deserialize(context.req()));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(rowCount));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, rowCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -651,8 +656,8 @@ public final class EntityService implements AuxiliaryServer {
 				ObjectMapper objectMapper = objectMapper(connection.entities());
 				int rowCount = connection.count(objectMapper.readValue(context.req().getInputStream(), Count.class));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(rowCount));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), rowCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -667,8 +672,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				Values<?> values = deserialize(context.req());
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(connection.values(values)));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, connection.values(values));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -681,8 +686,8 @@ public final class EntityService implements AuxiliaryServer {
 				ObjectMapper objectMapper = objectMapper(connection.entities());
 				Values<?> values = objectMapper.readValue(context.req().getInputStream(), Values.class);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(connection.values(values)));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), connection.values(values));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -698,8 +703,8 @@ public final class EntityService implements AuxiliaryServer {
 				Collection<Entity.Key> keys = deserialize(context.req());
 				Collection<Entity> selected = connection.select(keys);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(selected));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, selected);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -713,8 +718,8 @@ public final class EntityService implements AuxiliaryServer {
 				List<Entity.Key> keys = objectMapper.readValue(context.req().getInputStream(), KEY_LIST_REFERENCE);
 				Collection<Entity> selected = connection.select(keys);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(selected));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), selected);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -730,8 +735,8 @@ public final class EntityService implements AuxiliaryServer {
 				Select select = deserialize(context.req());
 				List<Entity> selected = connection.select(select);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(selected));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, selected);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -745,8 +750,8 @@ public final class EntityService implements AuxiliaryServer {
 				Select selectJson = objectMapper.readValue(context.req().getInputStream(), Select.class);
 				List<Entity> selected = connection.select(selectJson);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(selected));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), selected);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -761,8 +766,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				Collection<Entity.Key> keys = connection.insert((Collection<Entity>) deserialize(context.req()));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(keys));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, keys);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -776,8 +781,8 @@ public final class EntityService implements AuxiliaryServer {
 				Collection<Entity> entities = objectMapper.readValue(context.req().getInputStream(), ENTITY_LIST_REFERENCE);
 				Collection<Entity.Key> keys = connection.insert(entities);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(keys));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), keys);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -792,8 +797,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				Collection<Entity> entities = connection.insertSelect((Collection<Entity>) deserialize(context.req()));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(entities));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, entities);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -807,8 +812,8 @@ public final class EntityService implements AuxiliaryServer {
 				Collection<Entity> entities = objectMapper.readValue(context.req().getInputStream(), ENTITY_LIST_REFERENCE);
 				Collection<Entity> inserted = connection.insertSelect(entities);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(inserted));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), inserted);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -850,8 +855,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				Collection<Entity> updated = connection.updateSelect((Collection<Entity>) deserialize(context.req()));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(updated));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, updated);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -865,8 +870,8 @@ public final class EntityService implements AuxiliaryServer {
 				List<Entity> entities = objectMapper.readValue(context.req().getInputStream(), ENTITY_LIST_REFERENCE);
 				Collection<Entity> updated = connection.updateSelect(entities);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(updated));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), updated);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -881,8 +886,8 @@ public final class EntityService implements AuxiliaryServer {
 				ServerEntityConnection connection = authenticate(context);
 				int updateCount = connection.update((Update) deserialize(context.req()));
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(updateCount));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, updateCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -896,8 +901,8 @@ public final class EntityService implements AuxiliaryServer {
 				Update update = objectMapper.readValue(context.req().getInputStream(), Update.class);
 				int updateCount = connection.update(update);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(updateCount));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), updateCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -913,8 +918,8 @@ public final class EntityService implements AuxiliaryServer {
 				Condition condition = deserialize(context.req());
 				int deleteCount = connection.delete(condition);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_OCTET_STREAM)
-								.result(serialize(deleteCount));
+								.contentType(ContentType.APPLICATION_OCTET_STREAM);
+				writeSerial(context, deleteCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -928,8 +933,8 @@ public final class EntityService implements AuxiliaryServer {
 				Condition deleteCondition = objectMapper.readValue(context.req().getInputStream(), Condition.class);
 				int deleteCount = connection.delete(deleteCondition);
 				context.status(HttpStatus.OK_200)
-								.contentType(ContentType.APPLICATION_JSON)
-								.result(objectMapper.writeValueAsString(deleteCount));
+								.contentType(ContentType.APPLICATION_JSON);
+				writeJson(context, objectMapper.writer(), deleteCount);
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -1271,10 +1276,34 @@ public final class EntityService implements AuxiliaryServer {
 	 * routes for the operations which carry no payload being wired to the serial handler.
 	 */
 	private void handleException(Context context, Exception exception) {
+		if (exception instanceof ResponseFailed) {
+			responseFailed(context, (ResponseFailed) exception);
+		}
+		else {
+			respond(context, errorKind(exception), exception);
+		}
+	}
+
+	// A response failing to be written is the server's fault whatever the exception, a value json has no serializer for
+	// say, which errorKind() would take for the client's bad request. Answered with it where nothing has been sent;
+	// otherwise, the status sent, which it can not replace, left broken off, which the client fails to read, a write
+	// failing once part of it has gone being the client gone, as Javalin logs it
+	private void responseFailed(Context context, ResponseFailed failed) {
+		if (!failed.sent) {
+			respond(context, ErrorKind.INTERNAL, failed.failure);
+		}
+		else if (failed.writeFailed) {
+			LOG.debug("Response not sent in full, the client gone", failed.failure);
+		}
+		else {
+			log(ErrorKind.INTERNAL, failed.failure, UUID.randomUUID().toString());
+		}
+	}
+
+	private void respond(Context context, ErrorKind kind, Exception exception) {
 		if (Boolean.TRUE.equals(context.attribute(AUTHENTICATED))) {
 			discardRequestBody(context);
 		}
-		ErrorKind kind = errorKind(exception);
 		String correlationId = UUID.randomUUID().toString();
 		log(kind, exception, correlationId);
 		context.status(kind.status());
@@ -1550,5 +1579,137 @@ public final class EntityService implements AuxiliaryServer {
 		 * filtering configuration impossible (by default).
 		 */
 		return (T) new ObjectInputStream(request.getInputStream()).readObject();
+	}
+
+	// The value, Java serialized, null as an empty response, see Serializer.serialize(), written as it is serialized
+	private static void writeSerial(Context context, @Nullable Object value) throws Exception {
+		Answer answer = new Answer(context);
+		try {
+			if (value != null) {
+				ObjectOutputStream output = new ObjectOutputStream(answer);
+				output.writeObject(value);
+				output.flush();
+			}
+			answer.close();
+		}
+		catch (IOException | RuntimeException e) {
+			throw answer.failed(e);
+		}
+	}
+
+	// The value as json, written as it is serialized. Jackson not closing the stream, which it does on failing as well,
+	// passing on what is held, an early failure then answered as one sent in part
+	private static void writeJson(Context context, ObjectWriter writer, @Nullable Object value) throws Exception {
+		Answer answer = new Answer(context);
+		try {
+			writer.without(JsonGenerator.Feature.AUTO_CLOSE_TARGET).writeValue(answer, value);
+			answer.close();
+		}
+		catch (IOException | RuntimeException e) {
+			throw answer.failed(e);
+		}
+	}
+
+	/**
+	 * The response's stream, as it is serialized, Javalin compressing it as asked, so that a response is never held whole,
+	 * a large one, a select or a sync carrying images, costing several times its size otherwise.
+	 * <p>The first {@value #HELD} bytes are held back, so a response failing within them, or smaller, has sent nothing, and
+	 * is answered with the exception instead. Once they have gone, the status with them, a failure leaves the response
+	 * broken off, which the client fails to read, json or serialized, see {@link ResponseFailed}.
+	 */
+	private static final class Answer extends OutputStream {
+
+		private static final int HELD = 32_768;
+
+		private final Context context;
+		private final byte[] held = new byte[HELD];
+
+		private int count;
+		private @Nullable OutputStream response;
+		private boolean writeFailed;
+
+		private Answer(Context context) {
+			this.context = context;
+		}
+
+		@Override
+		public void write(int b) throws IOException {
+			write(new byte[] {(byte) b}, 0, 1);
+		}
+
+		@Override
+		public void write(byte[] bytes, int offset, int length) throws IOException {
+			if (response == null) {
+				if (count + length <= HELD) {
+					System.arraycopy(bytes, offset, held, count, length);
+					count += length;
+
+					return;
+				}
+				pass();
+			}
+			send(bytes, offset, length);
+		}
+
+		// nothing flushed before the response is complete, see close()
+		@Override
+		public void flush() {}
+
+		// the response complete, what is held sent, the compression finished
+		@Override
+		public void close() throws IOException {
+			if (response == null) {
+				pass();
+			}
+			try {
+				requireNonNull(response).close();
+			}
+			catch (IOException e) {
+				writeFailed = true;
+				throw e;
+			}
+		}
+
+		private ResponseFailed failed(Exception exception) {
+			return new ResponseFailed(exception, response != null, writeFailed);
+		}
+
+		private void pass() throws IOException {
+			response = context.outputStream();
+			send(held, 0, count);
+		}
+
+		private void send(byte[] bytes, int offset, int length) throws IOException {
+			try {
+				requireNonNull(response).write(bytes, offset, length);
+			}
+			catch (IOException e) {
+				//the client gone, most likely
+				writeFailed = true;
+				throw e;
+			}
+		}
+	}
+
+	/**
+	 * A response failing to be written, the server's fault, see {@link #responseFailed(Context, ResponseFailed)}.
+	 */
+	private static final class ResponseFailed extends RuntimeException {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		private final Exception failure;
+		//part of it sent, the status with it, so it can not be answered with the failure
+		private final boolean sent;
+		//writing to the response failing, the client gone most likely
+		private final boolean writeFailed;
+
+		private ResponseFailed(Exception failure, boolean sent, boolean writeFailed) {
+			super(failure.getMessage(), failure, false, false);
+			this.failure = failure;
+			this.sent = sent;
+			this.writeFailed = writeFailed;
+		}
 	}
 }
