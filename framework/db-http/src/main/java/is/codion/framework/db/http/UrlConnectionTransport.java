@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -45,6 +46,8 @@ import java.util.Map;
 final class UrlConnectionTransport implements HttpTransport {
 
 	private static final Map<String, List<String>> NO_REQUEST_HEADERS = Collections.emptyMap();
+	// the request body written this much at a time, each write watched for a pause
+	private static final int PART = 64 * 1024;
 
 	private final CookieManager cookieManager = new CookieManager();
 	private final int connectTimeout;
@@ -80,8 +83,10 @@ final class UrlConnectionTransport implements HttpTransport {
 			if (body != null) {
 				connection.setDoOutput(true);
 				connection.setFixedLengthStreamingMode(body.length);
-				try (OutputStream outputStream = connection.getOutputStream()) {
-					outputStream.write(body);
+				try (OutputStream outputStream = requestBody(connection, url)) {
+					for (int offset = 0; offset < body.length; offset += PART) {
+						outputStream.write(body, offset, Math.min(PART, body.length - offset));
+					}
 				}
 			}
 			int statusCode = connection.getResponseCode();
@@ -103,6 +108,14 @@ final class UrlConnectionTransport implements HttpTransport {
 				connection.addRequestProperty(cookie.getKey(), value);
 			}
 		}
+	}
+
+	// HttpURLConnection bounding no pause in sending, a write blocking for longer than the socket timeout ending the
+	// exchange, as an interrupt does
+	private OutputStream requestBody(HttpURLConnection connection, String url) throws IOException {
+		OutputStream body = connection.getOutputStream();
+
+		return socketTimeout > 0 ? new RequestBody(body, new Watchdog(socketTimeout, connection::disconnect), socketTimeout, url) : body;
 	}
 
 	// Non-2xx/3xx bodies come from the error stream, getInputStream() throwing, which may be null, the body empty
@@ -174,6 +187,90 @@ final class UrlConnectionTransport implements HttpTransport {
 			Thread disconnect = new Thread(connection::disconnect, "Disconnect " + url);
 			disconnect.setDaemon(true);
 			disconnect.start();
+		}
+	}
+
+	// The request body, a write, flush or close blocking for longer than the socket timeout disconnecting, which fails it,
+	// reported as a timeout
+	private static final class RequestBody extends FilterOutputStream {
+
+		private final Watchdog watchdog;
+		private final int socketTimeout;
+		private final String url;
+
+		private RequestBody(OutputStream body, Watchdog watchdog, int socketTimeout, String url) {
+			super(body);
+			this.watchdog = watchdog;
+			this.socketTimeout = socketTimeout;
+			this.url = url;
+		}
+
+		@Override
+		public void write(int value) throws IOException {
+			watchdog.blocking();
+			try {
+				out.write(value);
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public void write(byte[] bytes, int offset, int length) throws IOException {
+			watchdog.blocking();
+			try {
+				out.write(bytes, offset, length);
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public void flush() throws IOException {
+			watchdog.blocking();
+			try {
+				out.flush();
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public void close() throws IOException {
+			watchdog.blocking();
+			try {
+				out.close();
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+				watchdog.close();
+			}
+		}
+
+		private IOException stalled(IOException exception) {
+			if (!watchdog.stalled()) {
+				return exception;
+			}
+			SocketTimeoutException timeout = new SocketTimeoutException("Nothing more of the request sent within " +
+							socketTimeout + " ms: " + url);
+			timeout.initCause(exception);
+
+			return timeout;
 		}
 	}
 

@@ -43,7 +43,7 @@ final class Watchdog implements AutoCloseable {
 
 	/**
 	 * @param timeout the longest a call may block, in milliseconds, positive
-	 * @param abort ends the exchange, failing the blocked call, run on the watchdog's thread
+	 * @param abort ends the exchange, failing the blocked call, run on a thread of its own
 	 */
 	Watchdog(int timeout, Runnable abort) {
 		this.timeout = MILLISECONDS.toNanos(timeout);
@@ -81,17 +81,26 @@ final class Watchdog implements AutoCloseable {
 		check.cancel(false);
 	}
 
+	// The abort runs on a thread of its own, as it may block: on a desktop JVM HttpURLConnection's disconnect of a TLS
+	// connection waits for the lock the stalled write holds, so one blocked abort costs a thread, not every watchdog's
+	// checks
 	private void check() {
 		long since = blockedSince;
 		if (since != NOT_BLOCKED && System.nanoTime() - since > timeout) {
 			stalled = true;
 			check.cancel(false);
-			try {
-				abort.run();
-			}
-			catch (RuntimeException e) {
-				// the exchange ending regardless, its call failing
-			}
+			Thread aborting = new Thread(this::abort, "Codion HTTP watchdog abort");
+			aborting.setDaemon(true);
+			aborting.start();
+		}
+	}
+
+	private void abort() {
+		try {
+			abort.run();
+		}
+		catch (RuntimeException e) {
+			// the exchange ending regardless, its call failing
 		}
 	}
 

@@ -226,18 +226,12 @@ public final class HttpTransportTest {
 
 	@Test
 	void stalledUpload_jdk() throws Exception {
-		// sending stopped, the server no longer reading, failing as a timeout, a pause no longer than the timeout and the
-		// wait for the response after it; HttpURLConnection bounds no pause in sending on a desktop JVM
-		CountDownLatch released = new CountDownLatch(1);
-		try (ServerSocket server = slowServer(100_000, released)) {
-			long start = System.nanoTime();
-			assertThrows(SocketTimeoutException.class, () -> new JdkHttpTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT)
-							.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD]).close());
-			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 2));
-		}
-		finally {
-			released.countDown();
-		}
+		stalledUpload(new JdkHttpTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
+	}
+
+	@Test
+	void stalledUpload_urlConnection() throws Exception {
+		stalledUpload(new UrlConnectionTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
 	}
 
 	// The socket timeout bounds the wait for the response, not the response as a whole: one arriving for longer than the
@@ -323,6 +317,20 @@ public final class HttpTransportTest {
 		}
 	}
 
+	// Sending stopped, the server no longer reading, failing as a timeout, promptly, a pause no longer than the timeout
+	private static void stalledUpload(HttpTransport transport) throws Exception {
+		CountDownLatch released = new CountDownLatch(1);
+		try (ServerSocket server = slowServer(100_000, released)) {
+			long start = System.nanoTime();
+			assertThrows(SocketTimeoutException.class, () ->
+							transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD]).close());
+			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 2));
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
 	// A server reading a request body no faster than UPLOAD_RATE, its receive buffer small, so the client's sending follows
 	// the reading, as over a slow link, rather than filling the system's buffers; reading no more than the given bytes, then
 	// waiting to be released, or answering with the bytes read
@@ -349,7 +357,7 @@ public final class HttpTransportTest {
 					}
 				}
 				if (read < length) {
-					released.await();
+					released.await(SERVER_TIMEOUT, MILLISECONDS);
 					return;
 				}
 				byte[] answer = String.valueOf(read).getBytes(UTF_8);
