@@ -34,6 +34,8 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,6 +98,16 @@ public final class HttpTransportTest {
 			assertFalse(thrown.get() instanceof SocketTimeoutException);
 			assertTrue(interrupted.get());
 		}
+	}
+
+	@Test
+	void interruptedNotSent_jdk() throws IOException {
+		interruptedNotSent(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interruptedNotSent_urlConnection() throws IOException {
+		interruptedNotSent(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
 	}
 
 	@Test
@@ -185,6 +197,36 @@ public final class HttpTransportTest {
 		try (ServerSocket silent = new ServerSocket(0)) {
 			assertThrows(SocketTimeoutException.class, () ->
 							transport.post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null));
+		}
+	}
+
+	// A request on an interrupted thread not sent, failing as an interrupt, the thread's interrupt status kept, so an
+	// interrupt reaching the thread while it waited for an answer, which a transport may not notice, cancels the next
+	// request at the latest: Android's HttpURLConnection, OkHttp, would clear it checking its pooled connection's health,
+	// and send the request after all. The request after it shows the interrupted one never arrived.
+	private static void interruptedNotSent(HttpTransport transport) throws IOException {
+		List<String> requests = new CopyOnWriteArrayList<>();
+		HttpServer server = server(exchange -> {
+			requests.add(exchange.getRequestURI().getPath());
+			respond(exchange, new byte[0]);
+		});
+		try {
+			String url = "http://localhost:" + server.getAddress().getPort();
+			Thread.currentThread().interrupt();
+			try {
+				assertThrows(InterruptedIOException.class, () -> transport.post(url + "/interrupted", HEADERS, null));
+				assertTrue(Thread.currentThread().isInterrupted());
+			}
+			finally {
+				Thread.interrupted();
+			}
+			try (HttpTransport.Response response = transport.post(url + "/after", HEADERS, null)) {
+				assertEquals(200, response.statusCode());
+			}
+			assertEquals(List.of("/after"), requests);
+		}
+		finally {
+			server.stop(0);
 		}
 	}
 

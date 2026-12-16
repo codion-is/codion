@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.CookieManager;
 import java.net.HttpURLConnection;
@@ -52,6 +53,13 @@ final class UrlConnectionTransport implements HttpTransport {
 
 	@Override
 	public Response post(String url, String[] headers, byte @Nullable [] body) throws IOException {
+		// The thread interrupted, the request is not sent, as JdkHttpTransport does not send it, the interrupt status kept.
+		// Android's HttpURLConnection, OkHttp, notices an interrupt reading, not waiting for an answer, and one reaching the
+		// thread while it waited would be lost here, cleared by its check of the pooled connection's health, the request
+		// sent after all; a desktop JVM's does not notice one at all
+		if (Thread.currentThread().isInterrupted()) {
+			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
+		}
 		URI uri = URI.create(url);
 		HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
 		connection.setRequestMethod("POST");
