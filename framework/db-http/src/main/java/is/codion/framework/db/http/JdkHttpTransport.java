@@ -20,7 +20,6 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
-import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -35,8 +34,13 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeoutException;
 import java.util.zip.GZIPInputStream;
+
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 /**
  * The default {@link HttpTransport} implementation, based on {@link java.net.http.HttpClient}.
@@ -45,6 +49,9 @@ import java.util.zip.GZIPInputStream;
  * <p>{@link java.net.http.HttpClient} neither asks for a compressed response nor decompresses one, so this transport
  * does both: it asks for gzip, which the EntityService compresses a response with when asked, entities in JSON
  * shrinking to about a tenth, and decompresses a gzip response, as it is read.
+ * <p>The socket timeout bounds the wait for the response, not the response as a whole, so it is applied here rather
+ * than as the request's timeout, which {@link java.net.http.HttpClient} applies until the response body has been read
+ * from JDK 26, a download outlasting it failing every time.
  */
 final class JdkHttpTransport implements HttpTransport {
 
@@ -53,67 +60,103 @@ final class JdkHttpTransport implements HttpTransport {
 	private static final String GZIP = "gzip";
 
 	private final HttpClient httpClient;
-	private final @Nullable Duration socketTimeout;
+	private final int socketTimeout;
 
 	JdkHttpTransport(int connectTimeout, int socketTimeout) {
 		HttpClient.Builder builder = HttpClient.newBuilder()
 						.executor(new SynchronousExecutor())
 						.cookieHandler(new CookieManager());
-		// Both builders reject a non-positive duration, so zero (no timeout) is expressed by leaving the value
-		// unset - which is the HttpClient default in either case.
+		// The builder rejects a non-positive duration, so zero (no timeout) is expressed by leaving the value
+		// unset - which is the HttpClient default.
 		if (connectTimeout > 0) {
 			builder.connectTimeout(Duration.ofMillis(connectTimeout));
 		}
 		this.httpClient = builder.build();
-		this.socketTimeout = socketTimeout > 0 ? Duration.ofMillis(socketTimeout) : null;
+		this.socketTimeout = Math.max(socketTimeout, 0);
 	}
 
 	@Override
 	public Response post(String url, String[] headers, byte @Nullable [] body) throws IOException {
-		HttpRequest.Builder builder = HttpRequest.newBuilder()
+		// The thread interrupted, the request is not sent, sendAsync() writing it to a pooled connection at once, before
+		// the wait for the response notices the interrupt, the interrupt status kept
+		if (Thread.currentThread().isInterrupted()) {
+			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
+		}
+		HttpRequest request = HttpRequest.newBuilder()
 						.uri(URI.create(url))
 						.POST(body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body))
 						.headers(headers)
-						.header(ACCEPT_ENCODING, GZIP);
-		if (socketTimeout != null) {
-			builder.timeout(socketTimeout);
-		}
-		HttpRequest request = builder.build();
+						.header(ACCEPT_ENCODING, GZIP)
+						.build();
+		HttpResponse<InputStream> response = response(httpClient.sendAsync(request, BodyHandlers.ofInputStream()), url);
 		try {
-			HttpResponse<InputStream> response = httpClient.send(request, BodyHandlers.ofInputStream());
-			try {
-				return new Response(response.statusCode(), body(response));
-			}
-			catch (IOException | RuntimeException e) {
-				response.body().close();
-				throw e;
-			}
+			return new Response(response.statusCode(), body(response));
 		}
-		catch (HttpTimeoutException e) {
+		catch (IOException | RuntimeException e) {
+			response.body().close();
+			throw e;
+		}
+	}
+
+	// The response, waited for no longer than the socket timeout; the exchange cancelled, closing its connection, where
+	// it is not answered in time or the thread is interrupted, as HttpClient.send() cancels it
+	private HttpResponse<InputStream> response(CompletableFuture<HttpResponse<InputStream>> response,
+																						 String url) throws IOException {
+		try {
+			return socketTimeout > 0 ? response.get(socketTimeout, MILLISECONDS) : response.get();
+		}
+		catch (TimeoutException e) {
+			response.cancel(true);
 			// As HttpURLConnection reports it, callers not having to know of java.net.http
-			throw timeout(e);
+			SocketTimeoutException timeout = new SocketTimeoutException("No response within " + socketTimeout + " ms: " + url);
+			timeout.initCause(e);
+
+			throw timeout;
 		}
 		catch (InterruptedException e) {
-			// The JDK cancels the exchange, closing its connection. Reported as an IOException reports an interrupt, the
-			// thread's interrupt status kept
+			response.cancel(true);
+			// Reported as an IOException reports an interrupt, the thread's interrupt status kept
 			Thread.currentThread().interrupt();
 			InterruptedIOException interrupted = new InterruptedIOException(e.getMessage());
 			interrupted.initCause(e);
 
 			throw interrupted;
 		}
+		catch (ExecutionException e) {
+			throw failure(e.getCause());
+		}
+	}
+
+	// What the exchange failed with, a timeout connecting reported as HttpURLConnection reports one
+	private static IOException failure(Throwable cause) {
+		if (cause instanceof HttpTimeoutException) {
+			SocketTimeoutException timeout = new SocketTimeoutException(cause.getMessage());
+			timeout.initCause(cause);
+
+			return timeout;
+		}
+		if (cause instanceof IOException) {
+			return (IOException) cause;
+		}
+		if (cause instanceof RuntimeException) {
+			throw (RuntimeException) cause;
+		}
+		if (cause instanceof Error) {
+			throw (Error) cause;
+		}
+
+		return new IOException(cause);
 	}
 
 	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction
 	private static InputStream body(HttpResponse<InputStream> response) throws IOException {
-		InputStream received = new ResponseBody(response.body());
 		boolean gzip = response.headers().firstValue(CONTENT_ENCODING)
 						.map(GZIP::equalsIgnoreCase)
 						.orElse(false);
 		if (!gzip) {
-			return received;
+			return response.body();
 		}
-		PushbackInputStream body = new PushbackInputStream(received);
+		PushbackInputStream body = new PushbackInputStream(response.body());
 		int first = body.read();
 		if (first == -1) {
 			return body;
@@ -121,59 +164,6 @@ final class JdkHttpTransport implements HttpTransport {
 		body.unread(first);
 
 		return new GZIPInputStream(body);
-	}
-
-	// A timeout reading the response body, which the JDK reports from JDK 26 as an IOException caused by an
-	// HttpTimeoutException, the request's timeout covering the body, reported as HttpURLConnection reports one
-	static IOException timeout(IOException exception) {
-		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-			if (cause instanceof HttpTimeoutException) {
-				SocketTimeoutException timeout = new SocketTimeoutException(cause.getMessage());
-				timeout.initCause(exception);
-
-				return timeout;
-			}
-		}
-
-		return exception;
-	}
-
-	// The response body as received, a timeout reading it reported as one
-	private static final class ResponseBody extends FilterInputStream {
-
-		private ResponseBody(InputStream body) {
-			super(body);
-		}
-
-		@Override
-		public int read() throws IOException {
-			try {
-				return super.read();
-			}
-			catch (IOException exception) {
-				throw timeout(exception);
-			}
-		}
-
-		@Override
-		public int read(byte[] bytes, int offset, int length) throws IOException {
-			try {
-				return super.read(bytes, offset, length);
-			}
-			catch (IOException exception) {
-				throw timeout(exception);
-			}
-		}
-
-		@Override
-		public long skip(long count) throws IOException {
-			try {
-				return super.skip(count);
-			}
-			catch (IOException exception) {
-				throw timeout(exception);
-			}
-		}
 	}
 
 	private static final class SynchronousExecutor implements Executor {

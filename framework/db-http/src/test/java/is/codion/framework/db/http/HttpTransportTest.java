@@ -33,7 +33,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
-import java.net.http.HttpTimeoutException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -45,7 +44,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public final class HttpTransportTest {
 
@@ -166,48 +164,40 @@ public final class HttpTransportTest {
 	}
 
 	@Test
-	void timeoutReading_jdk() throws Exception {
-		// from JDK 26 the request's timeout covers the response body, which the JDK reports reading it as an IOException
-		// caused by an HttpTimeoutException, reported as HttpURLConnection reports a timeout; up to JDK 25 the read waits
-		assumeTrue(Runtime.version().feature() >= 26);
-		CountDownLatch stalled = new CountDownLatch(1);
+	void flowingPastTimeout_jdk() throws IOException {
+		flowingPastTimeout(new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void flowingPastTimeout_urlConnection() throws IOException {
+		flowingPastTimeout(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	// The socket timeout bounds the wait for the response, not the response as a whole: one arriving for longer than the
+	// timeout, never pausing as long, read whole, as a download outlasting it is; JDK 26's HttpClient applying its request
+	// timeout until the body is read
+	private static void flowingPastTimeout(HttpTransport transport) throws IOException {
+		int parts = 20;
 		HttpServer server = server(exchange -> {
 			exchange.getRequestBody().readAllBytes();
 			exchange.sendResponseHeaders(200, 0);
-			OutputStream output = exchange.getResponseBody();
-			output.write(new byte[1_000]);
-			output.flush();
-			try {
-				stalled.await();
+			try (OutputStream output = exchange.getResponseBody()) {
+				for (int i = 0; i < parts; i++) {
+					output.write(new byte[1_000]);
+					output.flush();
+					Thread.sleep(TIMEOUT / 4);
+				}
 			}
 			catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
-			exchange.close();
 		});
-		try {
-			JdkHttpTransport transport = new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT);
-			assertThrows(SocketTimeoutException.class, () -> {
-				try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
-					response.body().readAllBytes();
-				}
-			});
+		try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+			assertEquals(parts * 1_000, response.body().readAllBytes().length);
 		}
 		finally {
-			stalled.countDown();
 			server.stop(0);
 		}
-	}
-
-	@Test
-	void timeoutMapped_jdk() {
-		// a timeout while the body is read, as the JDK reports it from JDK 26, testable on any JDK
-		IOException closed = new IOException("closed", new HttpTimeoutException("request timed out"));
-		IOException mapped = JdkHttpTransport.timeout(closed);
-		assertInstanceOf(SocketTimeoutException.class, mapped);
-		assertSame(closed, mapped.getCause());
-		IOException other = new IOException("closed");
-		assertSame(other, JdkHttpTransport.timeout(other));
 	}
 
 	// A server never answering, the connection accepted by the system's backlog alone, each transport reporting it alike
@@ -302,7 +292,8 @@ public final class HttpTransportTest {
 	// A request on an interrupted thread not sent, failing as an interrupt, the thread's interrupt status kept, so an
 	// interrupt reaching the thread while it waited for an answer, which a transport may not notice, cancels the next
 	// request at the latest: Android's HttpURLConnection, OkHttp, would clear it checking its pooled connection's health,
-	// and send the request after all. The request after it shows the interrupted one never arrived.
+	// and send the request after all. A request before it pools the connection, which a transport may write the request
+	// to at once, the request after it showing the interrupted one never arrived.
 	private static void interruptedNotSent(HttpTransport transport) throws IOException {
 		List<String> requests = new CopyOnWriteArrayList<>();
 		HttpServer server = server(exchange -> {
@@ -311,6 +302,9 @@ public final class HttpTransportTest {
 		});
 		try {
 			String url = "http://localhost:" + server.getAddress().getPort();
+			try (HttpTransport.Response response = transport.post(url + "/before", HEADERS, null)) {
+				response.body().readAllBytes();
+			}
 			Thread.currentThread().interrupt();
 			try {
 				assertThrows(InterruptedIOException.class, () -> transport.post(url + "/interrupted", HEADERS, null));
@@ -322,7 +316,7 @@ public final class HttpTransportTest {
 			try (HttpTransport.Response response = transport.post(url + "/after", HEADERS, null)) {
 				assertEquals(200, response.statusCode());
 			}
-			assertEquals(List.of("/after"), requests);
+			assertEquals(List.of("/before", "/after"), requests);
 		}
 		finally {
 			server.stop(0);
