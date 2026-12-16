@@ -25,6 +25,7 @@ import is.codion.demos.world.domain.api.World.Country;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.local.LocalEntityConnection;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 public final class CountryTableModelTest {
@@ -39,11 +40,19 @@ public final class CountryTableModelTest {
 			tableModel.query().conditions().get(Country.CODE).set().equalTo("ISL");
 			tableModel.items().refresh();
 			tableModel.selection().index().set(0);
-			tableModel.fillCountryReport(new ProgressReporter<String>() {
+			tableModel.fillCountryReport(new ProgressReporter<Void>() {
 				@Override
 				public void report(int progress) {}
 				@Override
-				public void publish(String... chunks) {}
+				public void maximum(int maximum) {}
+				@Override
+				public void message(@Nullable String message) {}
+				@Override
+				public void publish(Void... chunks) {}
+				@Override
+				public boolean cancelled() {
+					return false;
+				}
 			});
 		}
 	}

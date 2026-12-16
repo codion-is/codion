@@ -81,6 +81,21 @@ public final class ProgressDialog extends JDialog {
 	}
 
 	/**
+	 * Sets the maximum progress of the underlying JProgressBar, 0 rendering it indeterminate
+	 * @param maximum the maximum progress, 0 for indeterminate
+	 * @throws IllegalArgumentException in case the maximum is negative
+	 */
+	public void setMaximum(int maximum) {
+		if (maximum < 0) {
+			throw new IllegalArgumentException("Maximum progress must not be negative: " + maximum);
+		}
+		progressBar.setIndeterminate(maximum == 0);
+		if (maximum > 0) {
+			progressBar.setMaximum(maximum);
+		}
+	}
+
+	/**
 	 * Sets the message displayed on the JProgress bar
 	 * @param message the message
 	 */
@@ -151,9 +166,11 @@ public final class ProgressDialog extends JDialog {
 		Builder indeterminate(boolean indeterminate);
 
 		/**
-		 * Note that calling this method renders the progress bar determinate
-		 * @param maximum the maximum progress, 100 by default
+		 * Note that calling this method renders the progress bar determinate, or indeterminate for 0, as
+		 * {@link ProgressDialog#setMaximum(int)} does
+		 * @param maximum the maximum progress, 100 by default, 0 for indeterminate
 		 * @return this ProgressDialogBuilder instance
+		 * @throws IllegalArgumentException in case the maximum is negative
 		 * @see #indeterminate(boolean)
 		 */
 		Builder maximum(int maximum);
@@ -236,10 +253,10 @@ public final class ProgressDialog extends JDialog {
 		@Override
 		public Builder maximum(int maximum) {
 			if (maximum < 0) {
-				throw new IllegalArgumentException("Maximum progress must be a positive integer");
+				throw new IllegalArgumentException("Maximum progress must not be negative: " + maximum);
 			}
 			this.maximum = maximum;
-			return indeterminate(false);
+			return indeterminate(maximum == 0);
 		}
 
 		@Override

@@ -19,6 +19,7 @@
 package is.codion.manual.javadoc;
 
 import is.codion.common.model.worker.ProgressWorker;
+import is.codion.common.model.worker.ProgressWorker.Progress;
 import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
 
 import java.util.List;
@@ -37,7 +38,7 @@ final class ProgressWorkerSnippets {
             .onSuccess(this::handleSuccess)
             .onResult(this::handleResult)
             .onProgress(this::displayProgress)
-            .onPublish(this::publishMessage)
+            .onPublish(this::displayChunks)
             .onCancelled(this::displayCancelledMessage)
             .onException(this::displayException)
             .execute(); // @end
@@ -45,6 +46,19 @@ final class ProgressWorkerSnippets {
 
   private String performTask(ProgressReporter<String> progress) {
     return "";
+  }
+
+  void stages(ProgressReporter<Void> progress, int size) {
+    progress.message("Downloading"); // @start region=stages
+    progress.maximum(size);
+    for (int downloaded = 0; downloaded < size; downloaded++) {
+      if (progress.cancelled()) {
+        return;
+      }
+      progress.report(downloaded);
+    }
+    progress.message("Installing");
+    progress.maximum(0); // @end
   }
 
   private void setBusy(boolean busy) {}
@@ -57,9 +71,9 @@ final class ProgressWorkerSnippets {
 
   private void handleResult(String result) {}
 
-  private void displayProgress(Integer progress) {}
+  private void displayProgress(Progress progress) {}
 
-  private void publishMessage(List<String> messages) {}
+  private void displayChunks(List<String> chunks) {}
 
   private void displayCancelledMessage() {}
 

@@ -33,6 +33,7 @@ import net.sf.jasperreports.engine.JRDataSource;
 import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JRField;
 import net.sf.jasperreports.engine.base.JRBaseField;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -51,16 +52,27 @@ public final class CountryReportDataSourceTest {
 	void iterate() throws JRException {
 		try (EntityConnection connection = createConnection()) {
 			Value<Integer> progressCounter = Value.nullable();
-			Value<String> publishedValue = Value.nullable();
-			ProgressReporter<String> progress = new ProgressReporter<>() {
+			Value<String> message = Value.nullable();
+			ProgressReporter<Void> progress = new ProgressReporter<>() {
 				@Override
 				public void report(int progress) {
 					progressCounter.set(progress);
 				}
 
 				@Override
-				public void publish(String... chunks) {
-					publishedValue.set(chunks[0]);
+				public void maximum(int maximum) {}
+
+				@Override
+				public void message(@Nullable String text) {
+					message.set(text);
+				}
+
+				@Override
+				public void publish(Void... chunks) {}
+
+				@Override
+				public boolean cancelled() {
+					return false;
 				}
 			};
 
@@ -95,7 +107,7 @@ public final class CountryReportDataSourceTest {
 			assertEquals("Reykjavík", icelandCityDataSource.getFieldValue(field(City.NAME)));
 
 			assertEquals(2, progressCounter.get());
-			assertEquals("Iceland", publishedValue.get());
+			assertEquals("Iceland", message.get());
 		}
 	}
 

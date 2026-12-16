@@ -34,6 +34,7 @@ import is.codion.swing.framework.ui.TestDomain.Employee;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -569,7 +570,18 @@ public final class EntityTableExportPanelTest {
 			public void report(int progress) {}
 
 			@Override
+			public void maximum(int maximum) {}
+
+			@Override
+			public void message(@Nullable String message) {}
+
+			@Override
 			public void publish(Void... chunks) {}
+
+			@Override
+			public boolean cancelled() {
+				return false;
+			}
 		};
 
 		String text = exportModel.exportToString().execute(progress);

@@ -356,11 +356,6 @@ final class EntityTableExportModel {
 			this.maximum = maximum;
 		}
 
-		@Override
-		public final int maximum() {
-			return maximum;
-		}
-
 		final State cancel() {
 			return cancel;
 		}
@@ -378,6 +373,7 @@ final class EntityTableExportModel {
 
 			@Override
 			public Path execute(ProgressReporter<Void> progress) throws Exception {
+				progress.maximum(maximum);
 				try (BufferedWriter output = Files.newBufferedWriter(file)) {
 					EntityExport.builder()
 									.entityType(entityType)
@@ -417,6 +413,7 @@ final class EntityTableExportModel {
 
 			@Override
 			public String execute(ProgressReporter<Void> progress) {
+				progress.maximum(maximum);
 				StringBuilder builder = new StringBuilder();
 				EntityExport.builder()
 								.entityType(entityType)

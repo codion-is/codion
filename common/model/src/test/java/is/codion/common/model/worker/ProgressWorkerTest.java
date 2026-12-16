@@ -19,6 +19,7 @@
 package is.codion.common.model.worker;
 
 import is.codion.common.model.CancelException;
+import is.codion.common.model.worker.ProgressWorker.Progress;
 import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
 import is.codion.common.model.worker.ProgressWorker.ProgressTask;
 import is.codion.common.model.worker.ProgressWorker.ResultTask;
@@ -69,7 +70,7 @@ public final class ProgressWorkerTest {
 		ProgressWorker.builder()
 						.task(task)
 						.onStarted(() -> stateChanges.add(0))
-						.onProgress(progressValue::set)
+						.onProgress(progress -> progressValue.set(progress.value()))
 						.onPublish(chunks -> messageValue.set(chunks.get(0)))
 						.onDone(() -> {
 							stateChanges.add(1);
@@ -339,7 +340,7 @@ public final class ProgressWorkerTest {
 
 		ProgressWorker.builder()
 						.task(task)
-						.onProgress(progressValue::set)
+						.onProgress(progress -> progressValue.set(progress.value()))
 						.onPublish(publishedMessages::addAll)
 						.onResult(result -> {
 							assertEquals("Task completed", result);
@@ -409,7 +410,7 @@ public final class ProgressWorkerTest {
 
 		ProgressWorker.builder()
 						.task(task)
-						.onProgress(progressReports::add)
+						.onProgress(progress -> progressReports.add(progress.value()))
 						.onDone(latch::countDown)
 						.execute();
 
@@ -663,6 +664,78 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
+	void progressStages() throws Exception {
+		// each change reaching the handlers as the whole of the progress, a new maximum starting from 0, 0 indeterminate
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<Progress> reported = synchronizedList(new ArrayList<>());
+			ProgressTask<String> task = progress -> {
+				progress.message("Downloading");
+				progress.maximum(10);
+				progress.report(5);
+				progress.message("Installing");
+				progress.maximum(0);
+			};
+			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onProgress(reported::add));
+			worker.get();
+			dispatcher.flush();
+			assertEquals(5, reported.size());
+			assertProgress(reported.get(0), 0, ProgressWorker.DEFAULT_MAXIMUM, "Downloading");
+			assertProgress(reported.get(1), 0, 10, "Downloading");
+			assertProgress(reported.get(2), 5, 10, "Downloading");
+			assertProgress(reported.get(3), 5, 10, "Installing");
+			assertProgress(reported.get(4), 0, 0, "Installing");
+			assertFalse(reported.get(3).indeterminate());
+			assertTrue(reported.get(4).indeterminate());
+		}
+	}
+
+	@Test
+	void negativeMaximum() {
+		ProgressTask<String> task = progress -> progress.maximum(-1);
+		ExecutionException exception = assertThrows(ExecutionException.class, () -> ProgressWorker.builder()
+						.task(task)
+						.onException(e -> {})
+						.execute()
+						.get());
+		assertInstanceOf(IllegalArgumentException.class, exception.getCause());
+	}
+
+	@Test
+	void cancelledNoticedByTheTask() throws Exception {
+		// cancelled without an interrupt, which a task using a database connection must not get, noticed between its steps
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch noticed = new CountDownLatch(1);
+		AtomicBoolean interrupted = new AtomicBoolean();
+		ProgressTask<String> task = progress -> {
+			started.countDown();
+			long until = System.nanoTime() + SECONDS.toNanos(5);
+			while (!progress.cancelled() && System.nanoTime() < until) {
+				Thread.onSpinWait();
+			}
+			interrupted.set(Thread.currentThread().isInterrupted());
+			if (progress.cancelled()) {
+				noticed.countDown();
+			}
+		};
+		ProgressWorker<?, ?> worker = ProgressWorker.builder()
+						.task(task)
+						.execute();
+		assertTrue(started.await(5, SECONDS));
+		assertTrue(worker.cancel(false));
+		assertTrue(noticed.await(5, SECONDS));
+		assertFalse(interrupted.get());
+	}
+
+	private static void assertProgress(Progress progress, int value, int maximum, String message) {
+		assertEquals(value, progress.value());
+		assertEquals(maximum, progress.maximum());
+		assertEquals(message, progress.message());
+	}
+
+	@Test
 	void cancelledProgressDropped() throws Exception {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = synchronizedList(new ArrayList<>());
@@ -681,6 +754,8 @@ public final class ProgressWorkerTest {
 					catch (InterruptedException e) {/*ignored*/}
 				}
 				progress.report(50);
+				progress.maximum(10);
+				progress.message("message");
 				progress.publish("chunk");
 				reportedLatch.countDown();
 			};

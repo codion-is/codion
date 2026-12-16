@@ -81,7 +81,7 @@ import static java.util.Objects.requireNonNull;
  *         .onSuccess(this::handleSuccess)
  *         .onResult(this::handleResult)
  *         .onProgress(this::displayProgress)
- *         .onPublish(this::publishMessage)
+ *         .onPublish(this::displayChunks)
  *         .onCancelled(this::displayCancelledMessage)
  *         .onException(this::displayException)
  *         .execute(); // @end}
@@ -93,8 +93,8 @@ import static java.util.Objects.requireNonNull;
 public final class ProgressWorker<T extends @Nullable Object, V> {
 
 	/**
-	 * The default progress maximum, 100.
-	 * @see ProgressTask#maximum()
+	 * The maximum a progress task starts with, 100, until it sets its own.
+	 * @see ProgressReporter#maximum(int)
 	 */
 	public static final int DEFAULT_MAXIMUM = 100;
 
@@ -107,7 +107,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	private final List<Consumer<Boolean>> onWorking;
 	private final List<Runnable> onSuccess;
 	private final List<Consumer<? super T>> onResult;
-	private final List<Consumer<Integer>> onProgress;
+	private final List<Consumer<Progress>> onProgress;
 	private final List<Consumer<List<V>>> onPublish;
 	private final List<Consumer<Exception>> onException;
 	private final List<Runnable> onCancelled;
@@ -169,7 +169,8 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 * <p>The {@code onDone} and {@code onCancelled} handlers are called as soon as the task is cancelled,
 	 * while it may still be running, until it notices the interruption or completes. Its result is discarded,
 	 * and any progress it reports or chunks it publishes once cancelled are dropped.
-	 * <p>Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
+	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps.
+	 * Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
 	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one.
 	 * @param mayInterruptIfRunning true if the thread executing the task should be interrupted
 	 * @return false if the task could not be cancelled, typically because it has already completed
@@ -385,18 +386,11 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		/**
 		 * Executes the task.
-		 * @param progress the progress reporter for reporting progress (0 - maximum()) or publishing an intermediate result or message.
+		 * @param progress the progress reporter, for reporting the progress, its maximum and a message, publishing
+		 * intermediate results, and noticing a cancel
 		 * @throws Exception in case of an exception
 		 */
 		void execute(ProgressReporter<V> progress) throws Exception;
-
-		/**
-		 * Default {@link #DEFAULT_MAXIMUM} (100)
-		 * @return the maximum progress this task will report
-		 */
-		default int maximum() {
-			return DEFAULT_MAXIMUM;
-		}
 	}
 
 	/**
@@ -409,19 +403,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		/**
 		 * Executes the task.
-		 * @param progress the progress reporter for reporting progress (0 - maximum()) or publishing an intermediate result or message.
+		 * @param progress the progress reporter, for reporting the progress, its maximum and a message, publishing
+		 * intermediate results, and noticing a cancel
 		 * @return the task result
 		 * @throws Exception in case of an exception
 		 */
 		T execute(ProgressReporter<V> progress) throws Exception;
-
-		/**
-		 * Default {@link #DEFAULT_MAXIMUM} (100)
-		 * @return the maximum progress this task will report
-		 */
-		default int maximum() {
-			return DEFAULT_MAXIMUM;
-		}
 	}
 
 	/**
@@ -519,10 +506,11 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	public interface ProgressHandler<V> extends Handler {
 
 		/**
-		 * Called using the {@link Dispatcher} when progress is reported, unless the task has been cancelled.
-		 * @param progress the progress value
+		 * Called using the {@link Dispatcher} when the progress, its maximum or its message changes, unless the task has
+		 * been cancelled.
+		 * @param progress the progress, as a whole
 		 */
-		default void onProgress(int progress) {}
+		default void onProgress(Progress progress) {}
 
 		/**
 		 * Called using the {@link Dispatcher} when intermediate results are available, unless the task has been cancelled.
@@ -559,20 +547,82 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	}
 
 	/**
-	 * Reports progress and publishes intermediate results for a ProgressWorker
+	 * A task's progress, its maximum and a message, for a progress task to report, intermediate results for it to
+	 * publish, and whether it has been cancelled.
+	 * <p>A task starts determinate, at {@link #DEFAULT_MAXIMUM}, without a message. Each change to its progress, maximum
+	 * or message reaches the {@code onProgress} handlers as a {@link Progress}, all three as they are, so a task may
+	 * move through stages, one it counts followed by an indeterminate one, checking for a cancel between its steps:
+	 * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "stages":
+	 * progress.message("Downloading"); // @start region=stages
+	 * progress.maximum(size);
+	 * for (int downloaded = 0; downloaded < size; downloaded++) {
+	 *   if (progress.cancelled()) {
+	 *     return;
+	 *   }
+	 *   progress.report(downloaded);
+	 * }
+	 * progress.message("Installing");
+	 * progress.maximum(0); // @end}
 	 * @param <V> the intermediate result type
 	 */
 	public interface ProgressReporter<V> {
 
 		/**
-		 * @param progress the progress, 0 - maximum.
+		 * @param progress the progress, 0 - maximum
 		 */
 		void report(int progress);
 
 		/**
+		 * Sets the maximum progress, the progress starting from 0 again: a positive maximum renders the progress
+		 * determinate, 0 indeterminate.
+		 * @param maximum the maximum progress, 0 for indeterminate
+		 * @throws IllegalArgumentException in case the maximum is negative
+		 */
+		void maximum(int maximum);
+
+		/**
+		 * @param message a message describing what the task is doing, null for none
+		 */
+		void message(@Nullable String message);
+
+		/**
+		 * Publishes intermediate results, for the {@code onPublish} handlers.
 		 * @param chunks the chunks to publish
 		 */
 		void publish(V... chunks);
+
+		/**
+		 * Whether the task has been cancelled, for it to check between its steps and stop, {@link ProgressWorker#cancel(boolean)}
+		 * interrupting the task's thread only when asked to.
+		 * @return true if the task has been cancelled
+		 */
+		boolean cancelled();
+	}
+
+	/**
+	 * A task's progress as it reported it last, see {@link ProgressReporter}.
+	 */
+	public interface Progress {
+
+		/**
+		 * @return the progress, 0 - {@link #maximum()}
+		 */
+		int value();
+
+		/**
+		 * @return the maximum progress, 0 when indeterminate
+		 */
+		int maximum();
+
+		/**
+		 * @return true if the progress is indeterminate, its maximum 0
+		 */
+		boolean indeterminate();
+
+		/**
+		 * @return the message describing what the task is doing, null for none
+		 */
+		@Nullable String message();
 	}
 
 	/**
@@ -631,11 +681,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		Builder<T, V> onResult(Consumer<? super T> onResult);
 
 		/**
-		 * Adds a handler called using the {@link Dispatcher} when progress is reported, unless the task has been cancelled.
+		 * Adds a handler called using the {@link Dispatcher} when the progress, its maximum or its message changes,
+		 * with all three as they are, unless the task has been cancelled.
 		 * @param onProgress the handler to add
 		 * @return this builder instance
 		 */
-		Builder<T, V> onProgress(Consumer<Integer> onProgress);
+		Builder<T, V> onProgress(Consumer<Progress> onProgress);
 
 		/**
 		 * Adds a handler called using the {@link Dispatcher} when chunks are available for publishing,
@@ -687,16 +738,24 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 	private final class TaskProgressReporter implements ProgressReporter<V> {
 
+		private final AtomicReference<DefaultProgress> current = new AtomicReference<>(new DefaultProgress(0, DEFAULT_MAXIMUM, null));
+
 		@Override
 		public void report(int progress) {
-			if (!onProgress.isEmpty() && !future.isCancelled()) {
-				dispatchExecutor.execute(() -> {
-					// dispatched before the task was cancelled but run after, when the handlers may no longer expect it
-					if (!future.isCancelled()) {
-						onProgress.forEach(c -> c.accept(progress));
-					}
-				});
+			dispatch(current.updateAndGet(previous -> new DefaultProgress(progress, previous.maximum, previous.message)));
+		}
+
+		@Override
+		public void maximum(int maximum) {
+			if (maximum < 0) {
+				throw new IllegalArgumentException("Maximum progress must not be negative: " + maximum);
 			}
+			dispatch(current.updateAndGet(previous -> new DefaultProgress(0, maximum, previous.message)));
+		}
+
+		@Override
+		public void message(@Nullable String message) {
+			dispatch(current.updateAndGet(previous -> new DefaultProgress(previous.value, previous.maximum, message)));
 		}
 
 		@Override
@@ -708,6 +767,60 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 					}
 				});
 			}
+		}
+
+		@Override
+		public boolean cancelled() {
+			return future.isCancelled();
+		}
+
+		private void dispatch(Progress progress) {
+			if (!onProgress.isEmpty() && !future.isCancelled()) {
+				dispatchExecutor.execute(() -> {
+					// dispatched before the task was cancelled but run after, when the handlers may no longer expect it
+					if (!future.isCancelled()) {
+						onProgress.forEach(c -> c.accept(progress));
+					}
+				});
+			}
+		}
+	}
+
+	private static final class DefaultProgress implements Progress {
+
+		private final int value;
+		private final int maximum;
+		private final @Nullable String message;
+
+		private DefaultProgress(int value, int maximum, @Nullable String message) {
+			this.value = value;
+			this.maximum = maximum;
+			this.message = message;
+		}
+
+		@Override
+		public int value() {
+			return value;
+		}
+
+		@Override
+		public int maximum() {
+			return maximum;
+		}
+
+		@Override
+		public boolean indeterminate() {
+			return maximum == 0;
+		}
+
+		@Override
+		public @Nullable String message() {
+			return message;
+		}
+
+		@Override
+		public String toString() {
+			return value + "/" + maximum + (message == null ? "" : " " + message);
 		}
 	}
 
@@ -793,7 +906,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		private @Nullable List<Consumer<Boolean>> onWorking;
 		private @Nullable List<Runnable> onSuccess;
 		private @Nullable List<Consumer<? super T>> onResult;
-		private @Nullable List<Consumer<Integer>> onProgress;
+		private @Nullable List<Consumer<Progress>> onProgress;
 		private @Nullable List<Consumer<List<V>>> onPublish;
 		private @Nullable List<Consumer<Exception>> onException;
 		private @Nullable List<Runnable> onCancelled;
@@ -851,7 +964,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		}
 
 		@Override
-		public Builder<T, V> onProgress(Consumer<Integer> onProgress) {
+		public Builder<T, V> onProgress(Consumer<Progress> onProgress) {
 			this.onProgress = initialize(this.onProgress);
 			this.onProgress.add(requireNonNull(onProgress));
 			return this;
@@ -917,7 +1030,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 			return onResult == null ? emptyList() : onResult;
 		}
 
-		private List<Consumer<Integer>> onProgress() {
+		private List<Consumer<Progress>> onProgress() {
 			return onProgress == null ? emptyList() : onProgress;
 		}
 

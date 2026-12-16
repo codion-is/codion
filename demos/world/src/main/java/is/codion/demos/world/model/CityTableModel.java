@@ -85,11 +85,6 @@ public final class CityTableModel extends SwingEntityTableModel {
 							.toList();
 		}
 
-		@Override
-		public int maximum() {
-			return cities.size();
-		}
-
 		public State cancelled() {
 			return cancelled;
 		}
@@ -107,11 +102,14 @@ public final class CityTableModel extends SwingEntityTableModel {
 
 		@Override
 		public Collection<Entity> execute(ProgressReporter<Entity> progress) throws IOException {
+			progress.maximum(cities.size());
 			Collection<Entity> updatedCities = new ArrayList<>();
 			Iterator<Entity> citiesIterator = cities.iterator();
 			CityEditModel editModel = (CityEditModel) editModel();
 			while (citiesIterator.hasNext() && !cancelled.is()) {
-				Entity city = editModel.populateLocation(citiesIterator.next());
+				Entity next = citiesIterator.next();
+				progress.message(next.get(City.NAME));
+				Entity city = editModel.populateLocation(next);
 				updatedCities.add(city);
 				progress.publish(city);
 				progress.report(updatedCities.size());

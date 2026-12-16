@@ -44,7 +44,9 @@ import static is.codion.common.utilities.Configuration.integerValue;
 /**
  * A builder for a {@link ProgressWorker} implementation which displays a progress bar in a modal dialog
  * while background work is being performed.
- * The progress bar can be of type 'indeterminate' or with the progress ranging from 0 to 100.
+ * The progress bar is indeterminate for a task without progress, and follows a progress task's
+ * {@link ProgressWorker.Progress}: determinate from 0 to its maximum, indeterminate while its maximum is 0,
+ * its message on the bar where {@link #stringPainted(boolean) painted}.
  * <p>
  * By default, the progress dialog uses a delayed show/hide mechanism to prevent flickering
  * for fast operations:
@@ -111,38 +113,22 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 		<T extends @Nullable Object> ProgressWorkerDialogBuilder<T, ?> task(ResultTask<T> task);
 
 		/**
-		 * Note, also sets the progress bar type to 'determinate'.
 		 * @param task the task to run, if it implements {@link ProgressTaskHandler} its handler methods are wired automatically
 		 * @param <V> the worker intermediate result type
-		 * @return a new determinate {@link ProgressWorkerDialogBuilder} instance
-		 * @see ProgressWorkerDialogBuilder#indeterminate(boolean)
+		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
+		 * {@link ProgressWorker#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<V> ProgressWorkerDialogBuilder<?, V> task(ProgressTask<V> task);
 
 		/**
-		 * Note, also sets the progress bar type to 'determinate'.
 		 * @param task the task to run, if it implements {@link ProgressResultTaskHandler} its handler methods are wired automatically
 		 * @param <T> the worker result type
 		 * @param <V> the worker intermediate result type
-		 * @return a new determinate {@link ProgressWorkerDialogBuilder} instance
-		 * @see ProgressWorkerDialogBuilder#indeterminate(boolean)
+		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
+		 * {@link ProgressWorker#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<T extends @Nullable Object, V> ProgressWorkerDialogBuilder<T, V> task(ProgressResultTask<T, V> task);
 	}
-
-	/**
-	 * @param indeterminate true if the progress bar should be indeterminate
-	 * @return this Builder instance
-	 */
-	ProgressWorkerDialogBuilder<T, V> indeterminate(boolean indeterminate);
-
-	/**
-	 * Note that calling this method renders the progress bar determinate
-	 * @param maximum the maximum progress, 100 by default
-	 * @return this Builder instance
-	 * @see #indeterminate(boolean)
-	 */
-	ProgressWorkerDialogBuilder<T, V> maximum(int maximum);
 
 	/**
 	 * @param stringPainted the string painted status of the progress bar

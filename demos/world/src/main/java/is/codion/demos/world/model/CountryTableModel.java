@@ -49,7 +49,8 @@ public final class CountryTableModel extends SwingEntityTableModel {
 		query().attributes().included(Country.FLAG).addListener(items()::refresh);
 	}
 
-	public JasperPrint fillCountryReport(ProgressReporter<String> progress) {
+	public JasperPrint fillCountryReport(ProgressReporter<Void> progress) {
+		progress.maximum(selection().count());
 		CountryReportDataSource dataSource =
 						new CountryReportDataSource(selection().items().get().iterator(),
 										connection(), progress);

@@ -20,6 +20,7 @@ package is.codion.manual.common.model.worker;
 
 import is.codion.common.model.CancelException;
 import is.codion.common.model.worker.ProgressWorker;
+import is.codion.common.model.worker.ProgressWorker.Progress;
 import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
 import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
 import is.codion.common.model.worker.ProgressWorker.ProgressTaskHandler;
@@ -163,16 +164,18 @@ final class ProgressWorkerDemo {
 		// A progress aware task, producing no result
 		ProgressWorker.ProgressTask<String> task = progress -> {
 			// Perform the task
+			progress.message("Working");
 			progress.report(42);
-			progress.publish("Message");
+			// Publish an intermediate result
+			progress.publish("Intermediate result");
 		};
 
 		ProgressWorker.builder()
 						.task(task)
 						.onProgress(progress ->
-										System.out.println("Progress: " + progress))
-						.onPublish(message ->
-										showMessageDialog(applicationFrame, message))
+										System.out.println(progress.message() + ": " + progress.value()))
+						.onPublish(results ->
+										showMessageDialog(applicationFrame, results))
 						.onException(exception ->
 										Dialogs.exception()
 														.owner(applicationFrame)
@@ -190,21 +193,23 @@ final class ProgressWorkerDemo {
 
 			@Override
 			public void execute(ProgressReporter<String> progress) throws Exception {
-				// Perform the task
-				for (int i = 0; i < maximum(); i++) {
-					progress.report(i);
-					progress.publish("Message " + i);
+				// Perform the task, in ten steps, stopping if cancelled
+				progress.maximum(10);
+				for (int i = 0; i < 10 && !progress.cancelled(); i++) {
+					progress.message("Step " + i);
+					progress.publish("Result " + i);
+					progress.report(i + 1);
 				}
 			}
 
 			@Override
-			public void onProgress(int progress) {
-				System.out.println("Progress: " + progress);
+			public void onProgress(Progress progress) {
+				System.out.println(progress.message() + ": " + progress.value() + "/" + progress.maximum());
 			}
 
 			@Override
-			public void onPublish(List<String> message) {
-				displayMessage(message);
+			public void onPublish(List<String> results) {
+				displayResults(results);
 			}
 
 			// Called first on exception: log the error (model-level)
@@ -224,7 +229,7 @@ final class ProgressWorkerDemo {
 		// end::progressTaskHandler[]
 	}
 
-	private static void displayMessage(List<String> message) {}
+	private static void displayResults(List<String> results) {}
 
 	// tag::layeredModel[]
 	// A model class that exposes a task for importing data.
@@ -325,7 +330,7 @@ final class ProgressWorkerDemo {
 	}
 
 	// tag::progressResultTask1[]
-	static final class DemoProgressResultTask implements ProgressResultTaskHandler<Integer, String> {
+	static final class DemoProgressResultTask implements ProgressResultTaskHandler<Integer, Void> {
 
 		private final JProgressBar progressBar = progressBar()
 						.indeterminate(false)
@@ -361,7 +366,8 @@ final class ProgressWorkerDemo {
 		private int taskSize;
 
 		@Override
-		public Integer execute(ProgressReporter<String> progress) throws Exception {
+		public Integer execute(ProgressReporter<Void> progress) throws Exception {
+			progress.maximum(taskSize);
 			List<Integer> result = new ArrayList<>();
 			for (int i = 0; i < taskSize; i++) {
 				Thread.sleep(50);
@@ -378,23 +384,15 @@ final class ProgressWorkerDemo {
 		}
 
 		@Override
-		public int maximum() {
-			return taskSize;
-		}
-
-		@Override
 		public void onStarted() {
 			dialog.setVisible(true);
 		}
 
 		@Override
-		public void onProgress(int progress) {
-			progressBar.setValue(progress);
-		}
-
-		@Override
-		public void onPublish(List<String> strings) {
-			progressBar.setString(strings.get(0));
+		public void onProgress(Progress progress) {
+			progressBar.setMaximum(progress.maximum());
+			progressBar.setValue(progress.value());
+			progressBar.setString(progress.message());
 		}
 
 		@Override
@@ -427,22 +425,21 @@ final class ProgressWorkerDemo {
 		// Makes this task reusable by resetting the internal state
 		private DemoProgressResultTask prepare(int taskSize) {
 			this.taskSize = taskSize;
-			progressBar.getModel().setMaximum(taskSize);
 			cancelled.set(false);
 
 			return this;
 		}
 
-		private void reportProgress(ProgressReporter<String> reporter, int progress) {
+		private void reportProgress(ProgressReporter<Void> reporter, int progress) {
 			reporter.report(progress);
 			if (progress < taskSize * 0.5) {
-				reporter.publish("Going strong");
+				reporter.message("Going strong");
 			}
 			else if (progress > taskSize * 0.5 && progress < taskSize * 0.85) {
-				reporter.publish("Half way there");
+				reporter.message("Half way there");
 			}
 			else if (progress > taskSize * 0.85) {
-				reporter.publish("Almost done");
+				reporter.message("Almost done");
 			}
 		}
 	}

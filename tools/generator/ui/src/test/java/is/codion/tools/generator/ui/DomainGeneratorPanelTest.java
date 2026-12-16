@@ -23,6 +23,7 @@ import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
 import is.codion.common.utilities.user.User;
 import is.codion.tools.generator.model.DomainGeneratorModel;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 public class DomainGeneratorPanelTest {
@@ -37,12 +38,23 @@ public class DomainGeneratorPanelTest {
 		model.schemaModel().items().refresh();
 		model.schemaModel().items().included().sort();
 		model.schemaModel().selection().index().set(1);
-		model.populate().execute(new ProgressReporter<String>() {
+		model.populate().execute(new ProgressReporter<Void>() {
 			@Override
 			public void report(int progress) {}
 
 			@Override
-			public void publish(String... chunks) {}
+			public void maximum(int maximum) {}
+
+			@Override
+			public void message(@Nullable String message) {}
+
+			@Override
+			public void publish(Void... chunks) {}
+
+			@Override
+			public boolean cancelled() {
+				return false;
+			}
 		});
 	}
 }

@@ -446,25 +446,21 @@ public final class DomainGeneratorModel {
 		return PACKAGE_PATTERN.matcher(packageName).matches();
 	}
 
-	public final class PopulateTask implements ProgressTaskHandler<String> {
+	public final class PopulateTask implements ProgressTaskHandler<Void> {
 
 		private final State cancelled = State.state();
 
 		@Override
-		public void execute(ProgressReporter<String> progress) throws Exception {
+		public void execute(ProgressReporter<Void> progress) throws Exception {
 			AtomicInteger counter = new AtomicInteger();
+			progress.maximum(schemaModel().selection().count());
 			schemaTableModel.selection().items().get().forEach(schema -> {
 				if (!cancelled.is()) {
-					progress.publish(schema.name());
+					progress.message(schema.name());
 					schema.domain(schemaDomain(schema));
 					progress.report(counter.incrementAndGet());
 				}
 			});
-		}
-
-		@Override
-		public int maximum() {
-			return schemaModel().selection().count();
 		}
 
 		public State cancelled() {

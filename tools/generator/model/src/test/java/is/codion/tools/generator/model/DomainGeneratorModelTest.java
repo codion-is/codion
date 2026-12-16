@@ -25,6 +25,7 @@ import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.tools.generator.model.DomainGeneratorModel.EntityColumns;
 import is.codion.tools.generator.model.DomainGeneratorModel.SchemaColumns;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -34,12 +35,23 @@ public final class DomainGeneratorModelTest {
 	private static final User UNIT_TEST_USER =
 					User.parse(System.getProperty("codion.test.user", "scott:tiger"));
 
-	private static final ProgressReporter<String> PROGRESS = new ProgressReporter<>() {
+	private static final ProgressReporter<Void> PROGRESS = new ProgressReporter<>() {
 		@Override
 		public void report(int progress) {}
 
 		@Override
-		public void publish(String... chunks) {}
+		public void maximum(int maximum) {}
+
+		@Override
+		public void message(@Nullable String message) {}
+
+		@Override
+		public void publish(Void... chunks) {}
+
+		@Override
+		public boolean cancelled() {
+			return false;
+		}
 	};
 
 	@Test

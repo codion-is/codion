@@ -37,6 +37,12 @@ include::{dir-source}/is/codion/manual/common/model/worker/ProgressWorkerDemo.ja
 
 == {url-javadoc}{common-model}/is/codion/common/model/worker/ProgressWorker.ProgressTask.html[ProgressTask]
 
+A progress task reports through a {url-javadoc}{common-model}/is/codion/common/model/worker/ProgressWorker.ProgressReporter.html[ProgressReporter]:
+
+* **its progress, its maximum and a message,** which reach the `onProgress` handlers together, as a {url-javadoc}{common-model}/is/codion/common/model/worker/ProgressWorker.Progress.html[Progress]. A maximum of 0 renders the progress indeterminate, so a task may move through stages, some counted and some not, each with its own message;
+* **intermediate results,** published for the `onPublish` handlers;
+* **whether it has been cancelled,** for the task to check between its steps and stop.
+
 [source,java,indent=0]
 ----
 include::{dir-source}/is/codion/manual/common/model/worker/ProgressWorkerDemo.java[tags=progressTaskWorker]

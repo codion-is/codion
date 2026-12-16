@@ -43,7 +43,7 @@ public final class CountryReportDataSource extends JasperReportsDataSource<Entit
 
 	CountryReportDataSource(Iterator<Entity> countryIterator,
 													EntityConnection connection,
-													ProgressReporter<String> progress) {
+													ProgressReporter<Void> progress) {
 		super(countryIterator, new CountryValueProvider(),
 						new CountryReportProgressReporter(progress));
 		this.connection = connection;
@@ -100,15 +100,15 @@ public final class CountryReportDataSource extends JasperReportsDataSource<Entit
 	private static final class CountryReportProgressReporter implements Consumer<Entity> {
 
 		private final AtomicInteger counter = new AtomicInteger();
-		private final ProgressReporter<String> progress;
+		private final ProgressReporter<Void> progress;
 
-		private CountryReportProgressReporter(ProgressReporter<String> progress) {
+		private CountryReportProgressReporter(ProgressReporter<Void> progress) {
 			this.progress = progress;
 		}
 
 		@Override
 		public void accept(Entity country) {
-			progress.publish(country.get(Country.NAME));
+			progress.message(country.get(Country.NAME));
 			progress.report(counter.incrementAndGet());
 		}
 	}

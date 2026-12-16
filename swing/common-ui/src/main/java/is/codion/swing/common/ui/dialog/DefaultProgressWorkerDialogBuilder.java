@@ -20,6 +20,7 @@ package is.codion.swing.common.ui.dialog;
 
 import is.codion.common.i18n.Messages;
 import is.codion.common.model.worker.ProgressWorker;
+import is.codion.common.model.worker.ProgressWorker.Progress;
 import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
 import is.codion.common.model.worker.ProgressWorker.ProgressTask;
 import is.codion.common.model.worker.ProgressWorker.ResultTask;
@@ -42,7 +43,6 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -74,26 +74,15 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
 	}
 
+	// a progress task starts determinate, at the default maximum, until it sets its own
 	DefaultProgressWorkerDialogBuilder(ProgressTask<V> task) {
 		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
-		this.progressDialogBuilder.maximum(task.maximum());
+		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ProgressResultTask<T, V> task) {
 		this.progressWorkerBuilder = ProgressWorker.builder().task(task);
-		this.progressDialogBuilder.maximum(task.maximum());
-	}
-
-	@Override
-	public ProgressWorkerDialogBuilder<T, V> indeterminate(boolean indeterminate) {
-		progressDialogBuilder.indeterminate(indeterminate);
-		return this;
-	}
-
-	@Override
-	public ProgressWorkerDialogBuilder<T, V> maximum(int maximum) {
-		progressDialogBuilder.maximum(maximum);
-		return this;
+		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
 	}
 
 	@Override
@@ -226,8 +215,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		return progressWorkerBuilder
 						.onStarted(dialog::show)
-						.onProgress(progressDialog::setProgress)
-						.onPublish(chunks -> progressDialog.setMessage(message(chunks)))
+						.onProgress(progress -> display(progress, progressDialog))
 						.onDone(dialog::hide)
 						.build();
 	}
@@ -373,17 +361,19 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		@Override
 		public <V> ProgressWorkerDialogBuilder<?, V> task(ProgressTask<V> task) {
-			return new DefaultProgressWorkerDialogBuilder<>(requireNonNull(task)).indeterminate(false);
+			return new DefaultProgressWorkerDialogBuilder<>(requireNonNull(task));
 		}
 
 		@Override
 		public <T extends @Nullable Object, V> ProgressWorkerDialogBuilder<T, V> task(ProgressResultTask<T, V> task) {
-			return new DefaultProgressWorkerDialogBuilder<>(requireNonNull(task)).indeterminate(false);
+			return new DefaultProgressWorkerDialogBuilder<>(requireNonNull(task));
 		}
 	}
 
-	private @Nullable String message(List<V> chunks) {
-		return chunks.isEmpty() ? null : Objects.toString(chunks.get(chunks.size() - 1));
+	private static void display(Progress progress, ProgressDialog progressDialog) {
+		progressDialog.setMaximum(progress.maximum());
+		progressDialog.setProgress(progress.value());
+		progressDialog.setMessage(progress.message());
 	}
 
 	private class DisplayExceptionInDialog implements Consumer<Exception> {

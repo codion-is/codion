@@ -32,13 +32,19 @@ import org.junit.jupiter.api.Test;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.event.KeyEvent;
 import java.util.Collections;
 
 import static is.codion.swing.common.ui.control.Control.command;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public final class DialogsTest {
 
@@ -78,7 +84,6 @@ public final class DialogsTest {
 						.onSuccess("Success", "Success")
 						.onWorking(working -> {})
 						.stringPainted(true)
-						.indeterminate(false)
 						.build();
 	}
 
@@ -169,7 +174,7 @@ public final class DialogsTest {
 
 	@Test
 	void progress() {
-		Dialogs.progress()
+		ProgressDialog dialog = Dialogs.progress()
 						.owner(new JLabel())
 						.title("title")
 						.indeterminate(true)
@@ -178,6 +183,27 @@ public final class DialogsTest {
 						.westComponent(new JPanel())
 						.control(Control.builder().command(() -> {}))
 						.build();
+		// a progress task's stages, determinate and not
+		dialog.setMaximum(10);
+		dialog.setProgress(5);
+		dialog.setMaximum(0);
+		assertThrows(IllegalArgumentException.class, () -> dialog.setMaximum(-1));
+	}
+
+	@Test
+	void progressMaximum() {
+		// a maximum of 0 indeterminate, as ProgressDialog.setMaximum(0) renders it, a positive one determinate
+		assertTrue(progressBar(Dialogs.progress()
+						.owner(new JLabel())
+						.maximum(0)
+						.build()).isIndeterminate());
+		JProgressBar determinate = progressBar(Dialogs.progress()
+						.owner(new JLabel())
+						.maximum(10)
+						.build());
+		assertFalse(determinate.isIndeterminate());
+		assertEquals(10, determinate.getMaximum());
+		assertThrows(IllegalArgumentException.class, () -> Dialogs.progress().maximum(-1));
 	}
 
 	@Test
@@ -223,5 +249,21 @@ public final class DialogsTest {
 						.selectedItem("hello"));
 		assertThrows(IllegalArgumentException.class, () -> Dialogs.select().comboBox(Collections.singletonList("helloist"))
 						.selectedItem("hello"));
+	}
+
+	private static JProgressBar progressBar(Container container) {
+		for (Component component : container.getComponents()) {
+			if (component instanceof JProgressBar) {
+				return (JProgressBar) component;
+			}
+			if (component instanceof Container) {
+				JProgressBar progressBar = progressBar((Container) component);
+				if (progressBar != null) {
+					return progressBar;
+				}
+			}
+		}
+
+		return null;
 	}
 }

@@ -66,13 +66,12 @@ final class CountryTablePanel extends EntityTablePanel {
 		Dialogs.progressWorker()
 						.task(this::fillCountryReport)
 						.owner(this)
-						.maximum(model().selection().count())
 						.stringPainted(true)
 						.onResult(this::viewReport)
 						.execute();
 	}
 
-	private JasperPrint fillCountryReport(ProgressReporter<String> progress) {
+	private JasperPrint fillCountryReport(ProgressReporter<Void> progress) {
 		CountryTableModel countryTableModel = (CountryTableModel) model();
 
 		return countryTableModel.fillCountryReport(progress);
