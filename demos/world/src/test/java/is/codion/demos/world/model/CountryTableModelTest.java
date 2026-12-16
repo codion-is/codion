@@ -50,6 +50,8 @@ public final class CountryTableModelTest {
 				@Override
 				public void publish(Void... chunks) {}
 				@Override
+				public void cancellable(boolean cancellable) {}
+				@Override
 				public boolean cancelled() {
 					return false;
 				}

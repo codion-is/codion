@@ -674,6 +674,7 @@ public final class ProgressWorkerTest {
 				progress.report(5);
 				progress.message("Installing");
 				progress.maximum(0);
+				progress.cancellable(false);
 			};
 			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
 							.task(task)
@@ -681,7 +682,7 @@ public final class ProgressWorkerTest {
 							.onProgress(reported::add));
 			worker.get();
 			dispatcher.flush();
-			assertEquals(5, reported.size());
+			assertEquals(6, reported.size());
 			assertProgress(reported.get(0), 0, ProgressWorker.DEFAULT_MAXIMUM, "Downloading");
 			assertProgress(reported.get(1), 0, 10, "Downloading");
 			assertProgress(reported.get(2), 5, 10, "Downloading");
@@ -689,6 +690,49 @@ public final class ProgressWorkerTest {
 			assertProgress(reported.get(4), 0, 0, "Installing");
 			assertFalse(reported.get(3).indeterminate());
 			assertTrue(reported.get(4).indeterminate());
+			// cancellable until the task says otherwise, the rest as it was
+			assertTrue(reported.get(4).cancellable());
+			assertProgress(reported.get(5), 0, 0, "Installing");
+			assertFalse(reported.get(5).cancellable());
+		}
+	}
+
+	@Test
+	void progressFromSeveralThreads() throws Exception {
+		// changes made from two threads, each its own field rising, delivered in the order they were made, never an older
+		// state after a newer one, the latest last
+		int count = 20_000;
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<Progress> reported = synchronizedList(new ArrayList<>());
+			ProgressTask<String> task = progress -> {
+				Thread reporting = new Thread(() -> {
+					for (int i = 1; i <= count; i++) {
+						progress.report(i);
+					}
+				});
+				reporting.start();
+				for (int i = 1; i <= count; i++) {
+					progress.message(String.valueOf(i));
+				}
+				reporting.join();
+			};
+			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onProgress(reported::add));
+			worker.get();
+			dispatcher.flush();
+			int value = 0;
+			int message = 0;
+			for (Progress progress : reported) {
+				int reportedMessage = progress.message() == null ? 0 : Integer.parseInt(progress.message());
+				assertTrue(progress.value() >= value && reportedMessage >= message,
+								progress + " delivered after " + value + ", " + message);
+				value = progress.value();
+				message = reportedMessage;
+			}
+			assertEquals(count, value);
+			assertEquals(count, message);
 		}
 	}
 

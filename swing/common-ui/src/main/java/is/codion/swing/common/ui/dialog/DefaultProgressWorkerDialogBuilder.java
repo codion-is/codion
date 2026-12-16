@@ -25,6 +25,7 @@ import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
 import is.codion.common.model.worker.ProgressWorker.ProgressTask;
 import is.codion.common.model.worker.ProgressWorker.ResultTask;
 import is.codion.common.model.worker.ProgressWorker.Task;
+import is.codion.common.reactive.state.State;
 import is.codion.swing.common.model.action.DelayedAction;
 import is.codion.swing.common.ui.control.Control;
 
@@ -43,6 +44,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -65,6 +67,8 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private final List<Consumer<Exception>> onException = new ArrayList<>(singleton(displayExceptionInDialog));
 	private int showDelay = SHOW_DELAY.getOrThrow();
 	private int hideDelay = HIDE_DELAY.getOrThrow();
+	private boolean cancellable = false;
+	private boolean interruptible = false;
 
 	DefaultProgressWorkerDialogBuilder(Task task) {
 		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
@@ -88,6 +92,18 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> stringPainted(boolean stringPainted) {
 		progressDialogBuilder.stringPainted(stringPainted);
+		return this;
+	}
+
+	@Override
+	public ProgressWorkerDialogBuilder<T, V> cancellable(boolean cancellable) {
+		this.cancellable = cancellable;
+		return this;
+	}
+
+	@Override
+	public ProgressWorkerDialogBuilder<T, V> interruptible(boolean interruptible) {
+		this.interruptible = interruptible;
 		return this;
 	}
 
@@ -203,6 +219,16 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	public ProgressWorker<T, V> build() {
 		onBuildConsumers.forEach(progressDialogBuilder::onBuild);
 		onException.forEach(progressWorkerBuilder::onException);
+		// the cancel enabled while the task's progress is cancellable, the worker it cancels built below
+		State cancelEnabled = State.state(true);
+		AtomicReference<ProgressWorker<T, V>> worker = new AtomicReference<>();
+		if (cancellable) {
+			progressDialogBuilder.control(Control.builder()
+							.command(() -> cancel(worker.get()))
+							.caption(Messages.cancel())
+							.mnemonic(Messages.cancelMnemonic())
+							.enabled(cancelEnabled));
+		}
 
 		ProgressDialog progressDialog = progressDialogBuilder
 						.owner(owner)
@@ -213,11 +239,22 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		DisplayDialog dialog = new DisplayDialog(progressDialog, owner == null ? null : new InputBlocker(owner));
 
-		return progressWorkerBuilder
+		worker.set(progressWorkerBuilder
 						.onStarted(dialog::show)
-						.onProgress(progress -> display(progress, progressDialog))
+						.onProgress(progress -> {
+							display(progress, progressDialog);
+							cancelEnabled.set(progress.cancellable());
+						})
 						.onDone(dialog::hide)
-						.build();
+						.build());
+
+		return worker.get();
+	}
+
+	private void cancel(@Nullable ProgressWorker<T, V> worker) {
+		if (worker != null) {
+			worker.cancel(interruptible);
+		}
 	}
 
 	/**

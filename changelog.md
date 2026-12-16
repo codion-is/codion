@@ -5,6 +5,7 @@ Codion Change Log
 ### is.codion.common.model
 - ProgressReporter.maximum() and message() added, a task setting its maximum as it goes, 0 rendering its progress indeterminate, so it may move through stages, each with its message, where the maximum was the task's own, fixed before it ran, and a message was published as an intermediate result; ProgressWorker.Progress added, the onProgress() handlers now getting the progress, its maximum and its message as a whole, where they got the progress alone; ProgressTask.maximum() and ProgressResultTask.maximum() removed.
 - ProgressReporter.cancelled() added, for a task to notice a cancel between its steps without being interrupted, which a task using a database connection must not be.
+- ProgressReporter.cancellable() added, a task declaring whether it may be cancelled now, false for a stage it must finish once begun, Progress.cancellable() carrying it.
 ### is.codion.common.rmi
 - Server.Locator no longer asks a server for its information, a round trip, where no port is required, connectionsAvailable() proving the server reachable.
 ### is.codion.framework.db
@@ -27,6 +28,7 @@ Codion Change Log
 - EntityService now writes a response as it is serialized, rather than whole in memory first, a response carrying 31.6 MB of images allocating nothing more to write, where it allocated about 210 MB as json and 140 MB serialized; a response failing to serialize after its first 32 KB has been sent is broken off, which the client fails to read, where it was answered with the exception.
 ### is.codion.swing.common.ui
 - ProgressWorkerDialogBuilder, the progress bar now follows the task's progress, its maximum and its message, and no longer shows what the task publishes as its message, indeterminate() and maximum() removed; ProgressDialog.setMaximum() added, 0 rendering the progress bar indeterminate, as ProgressDialog.Builder.maximum(0) now does, where it rendered it determinate.
+- ProgressWorkerDialogBuilder.cancellable() and interruptible() added, a cancel button enabled while the task's progress is cancellable, interrupting the task's thread where interruptible.
 ### is.codion.tools.monitor.model
 - ConnectionPoolMonitor, pool snapshot graph caption fixed.
 

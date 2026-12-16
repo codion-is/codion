@@ -579,6 +579,9 @@ public final class EntityTableExportPanelTest {
 			public void publish(Void... chunks) {}
 
 			@Override
+			public void cancellable(boolean cancellable) {}
+
+			@Override
 			public boolean cancelled() {
 				return false;
 			}

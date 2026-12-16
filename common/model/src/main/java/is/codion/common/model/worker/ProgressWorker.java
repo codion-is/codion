@@ -39,6 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
@@ -171,7 +172,10 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 * and any progress it reports or chunks it publishes once cancelled are dropped.
 	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps.
 	 * Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
-	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one.
+	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one. Nor for a
+	 * task in a transaction on an HTTP connection, which can not roll it back once interrupted, the request refused, the
+	 * server rolling it back at the connection's next request, or at its idle timeout where none comes, its locks held
+	 * until then.
 	 * @param mayInterruptIfRunning true if the thread executing the task should be interrupted
 	 * @return false if the task could not be cancelled, typically because it has already completed
 	 */
@@ -547,11 +551,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	}
 
 	/**
-	 * A task's progress, its maximum and a message, for a progress task to report, intermediate results for it to
-	 * publish, and whether it has been cancelled.
-	 * <p>A task starts determinate, at {@link #DEFAULT_MAXIMUM}, without a message. Each change to its progress, maximum
-	 * or message reaches the {@code onProgress} handlers as a {@link Progress}, all three as they are, so a task may
-	 * move through stages, one it counts followed by an indeterminate one, checking for a cancel between its steps:
+	 * A task's progress, its maximum, a message and whether it may be cancelled, for a progress task to report,
+	 * intermediate results for it to publish, and whether it has been cancelled.
+	 * <p>A task starts determinate, at {@link #DEFAULT_MAXIMUM}, without a message, cancellable. Each change reaches the
+	 * {@code onProgress} handlers as a {@link Progress}, the whole of it as it is, so a task may move through stages,
+	 * one it counts, checking for a cancel between its steps, followed by an indeterminate one, which it must finish once
+	 * begun:
 	 * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "stages":
 	 * progress.message("Downloading"); // @start region=stages
 	 * progress.maximum(size);
@@ -562,7 +567,8 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 *   progress.report(downloaded);
 	 * }
 	 * progress.message("Installing");
-	 * progress.maximum(0); // @end}
+	 * progress.maximum(0);
+	 * progress.cancellable(false); // @end}
 	 * @param <V> the intermediate result type
 	 */
 	public interface ProgressReporter<V> {
@@ -584,6 +590,14 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		 * @param message a message describing what the task is doing, null for none
 		 */
 		void message(@Nullable String message);
+
+		/**
+		 * Whether the task may be cancelled now, false for a stage it must finish once begun, a progress dialog offering a
+		 * cancel enabling it accordingly. A cancel arriving anyway, before the dialog knows, is for the task to handle as it
+		 * would any other, at its next check of {@link #cancelled()}.
+		 * @param cancellable true if the task may be cancelled now
+		 */
+		void cancellable(boolean cancellable);
 
 		/**
 		 * Publishes intermediate results, for the {@code onPublish} handlers.
@@ -623,6 +637,11 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		 * @return the message describing what the task is doing, null for none
 		 */
 		@Nullable String message();
+
+		/**
+		 * @return true if the task may be cancelled now, see {@link ProgressReporter#cancellable(boolean)}
+		 */
+		boolean cancellable();
 	}
 
 	/**
@@ -738,11 +757,11 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 	private final class TaskProgressReporter implements ProgressReporter<V> {
 
-		private final AtomicReference<DefaultProgress> current = new AtomicReference<>(new DefaultProgress(0, DEFAULT_MAXIMUM, null));
+		private DefaultProgress current = new DefaultProgress(0, DEFAULT_MAXIMUM, null, true);
 
 		@Override
 		public void report(int progress) {
-			dispatch(current.updateAndGet(previous -> new DefaultProgress(progress, previous.maximum, previous.message)));
+			update(previous -> new DefaultProgress(progress, previous.maximum, previous.message, previous.cancellable));
 		}
 
 		@Override
@@ -750,12 +769,17 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 			if (maximum < 0) {
 				throw new IllegalArgumentException("Maximum progress must not be negative: " + maximum);
 			}
-			dispatch(current.updateAndGet(previous -> new DefaultProgress(0, maximum, previous.message)));
+			update(previous -> new DefaultProgress(0, maximum, previous.message, previous.cancellable));
 		}
 
 		@Override
 		public void message(@Nullable String message) {
-			dispatch(current.updateAndGet(previous -> new DefaultProgress(previous.value, previous.maximum, message)));
+			update(previous -> new DefaultProgress(previous.value, previous.maximum, message, previous.cancellable));
+		}
+
+		@Override
+		public void cancellable(boolean cancellable) {
+			update(previous -> new DefaultProgress(previous.value, previous.maximum, previous.message, cancellable));
 		}
 
 		@Override
@@ -772,6 +796,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		@Override
 		public boolean cancelled() {
 			return future.isCancelled();
+		}
+
+		// The change and its dispatch as one, changes made from several threads reaching the handlers in the order made
+		private synchronized void update(UnaryOperator<DefaultProgress> change) {
+			current = change.apply(current);
+			dispatch(current);
 		}
 
 		private void dispatch(Progress progress) {
@@ -791,11 +821,13 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		private final int value;
 		private final int maximum;
 		private final @Nullable String message;
+		private final boolean cancellable;
 
-		private DefaultProgress(int value, int maximum, @Nullable String message) {
+		private DefaultProgress(int value, int maximum, @Nullable String message, boolean cancellable) {
 			this.value = value;
 			this.maximum = maximum;
 			this.message = message;
+			this.cancellable = cancellable;
 		}
 
 		@Override
@@ -819,8 +851,13 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		}
 
 		@Override
+		public boolean cancellable() {
+			return cancellable;
+		}
+
+		@Override
 		public String toString() {
-			return value + "/" + maximum + (message == null ? "" : " " + message);
+			return value + "/" + maximum + (message == null ? "" : " " + message) + (cancellable ? "" : ", not cancellable");
 		}
 	}
 

@@ -58,7 +58,8 @@ final class ProgressWorkerSnippets {
       progress.report(downloaded);
     }
     progress.message("Installing");
-    progress.maximum(0); // @end
+    progress.maximum(0);
+    progress.cancellable(false); // @end
   }
 
   private void setBusy(boolean busy) {}

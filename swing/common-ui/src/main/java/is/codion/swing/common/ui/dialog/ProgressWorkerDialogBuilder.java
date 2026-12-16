@@ -137,6 +137,26 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	ProgressWorkerDialogBuilder<T, V> stringPainted(boolean stringPainted);
 
 	/**
+	 * Offers a cancel, a button cancelling the worker, enabled while the task's progress is cancellable, see
+	 * {@link ProgressWorker.ProgressReporter#cancellable(boolean)}. The task notices it by
+	 * {@link ProgressWorker.ProgressReporter#cancelled()}, or by its thread being interrupted, see
+	 * {@link #interruptible(boolean)}.
+	 * @param cancellable true if the dialog offers a cancel, false by default
+	 * @return this Builder instance
+	 */
+	ProgressWorkerDialogBuilder<T, V> cancellable(boolean cancellable);
+
+	/**
+	 * Whether a cancel interrupts the task's thread, for a task blocked waiting, on a network say, to notice it at once.
+	 * Not for a task whose database connection an interrupt harms, nor for one in a transaction on an HTTP connection,
+	 * which can not roll it back once interrupted, see {@link ProgressWorker#cancel(boolean)}.
+	 * @param interruptible true if a cancel interrupts the task's thread, false by default
+	 * @return this Builder instance
+	 * @see #cancellable(boolean)
+	 */
+	ProgressWorkerDialogBuilder<T, V> interruptible(boolean interruptible);
+
+	/**
 	 * @param border the border to add around the progress bar
 	 * @return this Builder instance
 	 */

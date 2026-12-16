@@ -84,6 +84,8 @@ public final class DialogsTest {
 						.onSuccess("Success", "Success")
 						.onWorking(working -> {})
 						.stringPainted(true)
+						.cancellable(true)
+						.interruptible(true)
 						.build();
 	}
 
