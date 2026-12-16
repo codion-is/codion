@@ -383,14 +383,15 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 	 * the server log entry.
 	 */
 	@Override
-	protected Exception decodeError(HttpTransport.Response response) {
+	protected Exception decodeError(HttpTransport.Response response) throws IOException {
+		byte[] body = bytes(response.body());
 		ErrorEnvelope envelope;
 		try {
-			envelope = ErrorEnvelope.fromJson(response.body());
+			envelope = ErrorEnvelope.fromJson(body);
 		}
 		catch (IOException e) {
 			//not an envelope at all, a proxy error page or an unmatched route
-			return new DatabaseException("HTTP " + response.statusCode() + ": " + new String(response.body(), UTF_8));
+			return new DatabaseException("HTTP " + response.statusCode() + ": " + new String(body, UTF_8));
 		}
 
 		return envelope.errorKind()
@@ -513,21 +514,28 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		return createRequest(path, data.getBytes(UTF_8));
 	}
 
+	// The response's value, parsed as it is read, the response closed
 	private <T> T handleJsonResponse(HttpTransport.Response response, ObjectMapper mapper, TypeReference<T> typeReference) throws Exception {
-		throwIfError(response);
+		try (HttpTransport.Response closed = response) {
+			requireOk(closed);
 
-		return mapper.readValue(new String(response.body(), UTF_8), typeReference);
+			return mapper.readValue(closed.body(), typeReference);
+		}
 	}
 
 	private <T> T handleJsonResponse(HttpTransport.Response response, ObjectMapper mapper, Class<T> type) throws Exception {
-		throwIfError(response);
+		try (HttpTransport.Response closed = response) {
+			requireOk(closed);
 
-		return mapper.readValue(new String(response.body(), UTF_8), type);
+			return mapper.readValue(closed.body(), type);
+		}
 	}
 
 	private <T> T handleJsonResponse(HttpTransport.Response response, ObjectMapper mapper, JavaType javaType) throws Exception {
-		throwIfError(response);
+		try (HttpTransport.Response closed = response) {
+			requireOk(closed);
 
-		return mapper.readValue(new String(response.body(), UTF_8), javaType);
+			return mapper.readValue(closed.body(), javaType);
+		}
 	}
 }

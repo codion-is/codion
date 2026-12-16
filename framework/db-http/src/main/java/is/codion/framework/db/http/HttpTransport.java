@@ -21,6 +21,7 @@ package is.codion.framework.db.http;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Performs the actual HTTP communication for {@link HttpEntityConnection} — an internal detail of the connection.
@@ -36,7 +37,7 @@ interface HttpTransport {
 	 * @param url the full request url
 	 * @param headers the request headers, as a flat array of name, value, name, value...
 	 * @param body the request body or null in case of no body
-	 * @return the response
+	 * @return the response, its body read as it arrives, which the caller closes
 	 * @throws java.net.SocketTimeoutException in case of a timeout, connecting or waiting for the response
 	 * @throws java.io.InterruptedIOException in case the thread is interrupted while waiting, where the transport
 	 * notices it, the interrupt status kept: the {@link java.net.HttpURLConnection} based transport on a desktop JVM does not
@@ -45,11 +46,18 @@ interface HttpTransport {
 	Response post(String url, String[] headers, byte @Nullable [] body) throws IOException;
 
 	/**
-	 * An HTTP response.
+	 * An HTTP response, its body read as it arrives rather than held whole, a large one costing several times its size
+	 * otherwise. Closing it releases the connection it arrived on.
 	 * @param statusCode the HTTP status code
 	 * @param body the response body
 	 */
-	record Response(int statusCode, byte[] body) {}
+	record Response(int statusCode, InputStream body) implements AutoCloseable {
+
+		@Override
+		public void close() throws IOException {
+			body.close();
+		}
+	}
 
 	/**
 	 * Returns a {@link HttpTransport} instance: the {@link java.net.http.HttpClient} (HTTP/2) transport where that

@@ -20,10 +20,11 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.PushbackInputStream;
 import java.net.CookieManager;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -43,7 +44,7 @@ import java.util.zip.GZIPInputStream;
  * the module is unavailable.
  * <p>{@link java.net.http.HttpClient} neither asks for a compressed response nor decompresses one, so this transport
  * does both: it asks for gzip, which the EntityService compresses a response with when asked, entities in JSON
- * shrinking to about a tenth, and decompresses a gzip response.
+ * shrinking to about a tenth, and decompresses a gzip response, as it is read.
  */
 final class JdkHttpTransport implements HttpTransport {
 
@@ -79,16 +80,18 @@ final class JdkHttpTransport implements HttpTransport {
 		}
 		HttpRequest request = builder.build();
 		try {
-			HttpResponse<byte[]> response = httpClient.send(request, BodyHandlers.ofByteArray());
-
-			return new Response(response.statusCode(), body(response));
+			HttpResponse<InputStream> response = httpClient.send(request, BodyHandlers.ofInputStream());
+			try {
+				return new Response(response.statusCode(), body(response));
+			}
+			catch (IOException | RuntimeException e) {
+				response.body().close();
+				throw e;
+			}
 		}
 		catch (HttpTimeoutException e) {
 			// As HttpURLConnection reports it, callers not having to know of java.net.http
-			SocketTimeoutException timeout = new SocketTimeoutException(e.getMessage());
-			timeout.initCause(e);
-
-			throw timeout;
+			throw timeout(e);
 		}
 		catch (InterruptedException e) {
 			// The JDK cancels the exchange, closing its connection. Reported as an IOException reports an interrupt, the
@@ -101,16 +104,75 @@ final class JdkHttpTransport implements HttpTransport {
 		}
 	}
 
-	private static byte[] body(HttpResponse<byte[]> response) throws IOException {
-		byte[] body = response.body();
+	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction
+	private static InputStream body(HttpResponse<InputStream> response) throws IOException {
+		InputStream received = new ResponseBody(response.body());
 		boolean gzip = response.headers().firstValue(CONTENT_ENCODING)
 						.map(GZIP::equalsIgnoreCase)
 						.orElse(false);
-		if (!gzip || body.length == 0) {
+		if (!gzip) {
+			return received;
+		}
+		PushbackInputStream body = new PushbackInputStream(received);
+		int first = body.read();
+		if (first == -1) {
 			return body;
 		}
-		try (InputStream input = new GZIPInputStream(new ByteArrayInputStream(body))) {
-			return input.readAllBytes();
+		body.unread(first);
+
+		return new GZIPInputStream(body);
+	}
+
+	// A timeout reading the response body, which the JDK reports from JDK 26 as an IOException caused by an
+	// HttpTimeoutException, the request's timeout covering the body, reported as HttpURLConnection reports one
+	static IOException timeout(IOException exception) {
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof HttpTimeoutException) {
+				SocketTimeoutException timeout = new SocketTimeoutException(cause.getMessage());
+				timeout.initCause(exception);
+
+				return timeout;
+			}
+		}
+
+		return exception;
+	}
+
+	// The response body as received, a timeout reading it reported as one
+	private static final class ResponseBody extends FilterInputStream {
+
+		private ResponseBody(InputStream body) {
+			super(body);
+		}
+
+		@Override
+		public int read() throws IOException {
+			try {
+				return super.read();
+			}
+			catch (IOException exception) {
+				throw timeout(exception);
+			}
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			try {
+				return super.read(bytes, offset, length);
+			}
+			catch (IOException exception) {
+				throw timeout(exception);
+			}
+		}
+
+		@Override
+		public long skip(long count) throws IOException {
+			try {
+				return super.skip(count);
+			}
+			catch (IOException exception) {
+				throw timeout(exception);
+			}
 		}
 	}
 

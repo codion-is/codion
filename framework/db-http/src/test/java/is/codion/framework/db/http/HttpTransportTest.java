@@ -33,6 +33,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPOutputStream;
@@ -40,6 +42,7 @@ import java.util.zip.GZIPOutputStream;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public final class HttpTransportTest {
 
@@ -110,7 +113,7 @@ public final class HttpTransportTest {
 							.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null);
 			assertEquals("gzip", acceptEncoding.get());
 			assertEquals(200, response.statusCode());
-			assertArrayEquals(body, response.body());
+			assertArrayEquals(body, response.body().readAllBytes());
 		}
 		finally {
 			server.stop(0);
@@ -125,11 +128,56 @@ public final class HttpTransportTest {
 		try {
 			HttpTransport.Response response = new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT)
 							.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null);
-			assertArrayEquals(body, response.body());
+			assertArrayEquals(body, response.body().readAllBytes());
 		}
 		finally {
 			server.stop(0);
 		}
+	}
+
+	@Test
+	void timeoutReading_jdk() throws Exception {
+		// from JDK 26 the request's timeout covers the response body, which the JDK reports reading it as an IOException
+		// caused by an HttpTimeoutException, reported as HttpURLConnection reports a timeout; up to JDK 25 the read waits
+		assumeTrue(Runtime.version().feature() >= 26);
+		CountDownLatch stalled = new CountDownLatch(1);
+		HttpServer server = server(exchange -> {
+			exchange.getRequestBody().readAllBytes();
+			exchange.sendResponseHeaders(200, 0);
+			OutputStream output = exchange.getResponseBody();
+			output.write(new byte[1_000]);
+			output.flush();
+			try {
+				stalled.await();
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			exchange.close();
+		});
+		try {
+			JdkHttpTransport transport = new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT);
+			assertThrows(SocketTimeoutException.class, () -> {
+				try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+					response.body().readAllBytes();
+				}
+			});
+		}
+		finally {
+			stalled.countDown();
+			server.stop(0);
+		}
+	}
+
+	@Test
+	void timeoutMapped_jdk() {
+		// a timeout while the body is read, as the JDK reports it from JDK 26, testable on any JDK
+		IOException closed = new IOException("closed", new HttpTimeoutException("request timed out"));
+		IOException mapped = JdkHttpTransport.timeout(closed);
+		assertInstanceOf(SocketTimeoutException.class, mapped);
+		assertSame(closed, mapped.getCause());
+		IOException other = new IOException("closed");
+		assertSame(other, JdkHttpTransport.timeout(other));
 	}
 
 	// A server never answering, the connection accepted by the system's backlog alone, each transport reporting it alike

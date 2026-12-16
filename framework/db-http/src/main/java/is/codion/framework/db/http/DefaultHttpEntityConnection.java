@@ -25,11 +25,12 @@ import is.codion.framework.domain.entity.condition.Condition;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import static is.codion.common.utilities.Serializer.deserialize;
 import static is.codion.common.utilities.Serializer.serialize;
 import static java.util.Objects.requireNonNull;
 
@@ -49,9 +50,11 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 	 * {@code codion.server.http.serialization}. The json channel carries a typed error envelope instead.
 	 */
 	@Override
-	protected Exception decodeError(HttpTransport.Response response) {
+	protected Exception decodeError(HttpTransport.Response response) throws IOException {
+		// read whole first, an error response being small, a failure reading it told from one deserializing it
+		byte[] body = bytes(response.body());
 		try {
-			return deserialize(response.body());
+			return deserialize(new ByteArrayInputStream(body));
 		}
 		catch (Exception exception) {
 			return exception;

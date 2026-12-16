@@ -38,8 +38,12 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.ObjectInputStream;
+import java.io.PushbackInputStream;
 import java.io.Serial;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
@@ -54,7 +58,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import static is.codion.common.utilities.Serializer.deserialize;
 import static is.codion.common.utilities.Serializer.serialize;
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.util.Arrays.asList;
@@ -398,16 +401,57 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		return new Request(baseurl + path, data);
 	}
 
+	// The response's value, deserialized as it is read, the response closed
 	protected final <T> T handleResponse(HttpTransport.Response response) throws Exception {
-		throwIfError(response);
+		try (HttpTransport.Response closed = response) {
+			requireOk(closed);
 
-		return deserialize(response.body());
+			return deserialize(closed.body());
+		}
 	}
 
+	// The response closed, throwing the exception it describes, should it describe one
 	protected final void throwIfError(HttpTransport.Response response) throws Exception {
+		try (HttpTransport.Response closed = response) {
+			requireOk(closed);
+		}
+	}
+
+	// Throws the exception the response describes, should it describe one, leaving it open, for the caller to read
+	protected final void requireOk(HttpTransport.Response response) throws Exception {
 		if (response.statusCode() != HTTP_STATUS_OK) {
 			throw new ServerFailure(decodeError(response));
 		}
+	}
+
+	/**
+	 * @param input the serialized value, empty for null, see {@link is.codion.common.utilities.Serializer#serialize(Object)}
+	 * @return the value, deserialized as it is read
+	 */
+	protected static <T> @Nullable T deserialize(InputStream input) throws IOException, ClassNotFoundException {
+		PushbackInputStream stream = new PushbackInputStream(input);
+		int first = stream.read();
+		if (first == -1) {
+			return null;
+		}
+		stream.unread(first);
+
+		return (T) new ObjectInputStream(stream).readObject();
+	}
+
+	/**
+	 * @param input the input, an error's body, small
+	 * @return all its bytes, read by hand, InputStream.readAllBytes() being API 33+ on Android
+	 */
+	protected static byte[] bytes(InputStream input) throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		byte[] buffer = new byte[8192];
+		int read;
+		while ((read = input.read(buffer)) != -1) {
+			bytes.write(buffer, 0, read);
+		}
+
+		return bytes.toByteArray();
 	}
 
 	/**
@@ -417,8 +461,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	 * the subclass is initialized.
 	 * @param response the error response, its status being something other than 200
 	 * @return the exception to throw
+	 * @throws IOException in case the response can not be read, a timeout or an interrupt say, not the server's failure
 	 */
-	protected abstract Exception decodeError(HttpTransport.Response response);
+	protected abstract Exception decodeError(HttpTransport.Response response) throws IOException;
 
 	// The exception the server answered a request with, decoded, see throwIfError(), which handleException() unwraps,
 	// without a stack trace of its own
@@ -475,16 +520,30 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	}
 
 	// The server not reachable, or not answering in time: refused, not routing, an unknown host, a timeout, connecting
-	// or waiting for the response
+	// or waiting for the response, its causes searched as well, a parser wrapping a timeout reading the response
 	static boolean unanswered(Exception exception) {
-		return exception instanceof ConnectException || exception instanceof NoRouteToHostException ||
-						exception instanceof UnknownHostException || exception instanceof SocketTimeoutException;
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof ConnectException || cause instanceof NoRouteToHostException ||
+							cause instanceof UnknownHostException || cause instanceof SocketTimeoutException) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
-	// An interrupt, which a transport reports as an InterruptedIOException, a SocketTimeoutException extending it being a failure
+	// An interrupt, which a transport reports as an InterruptedIOException, a SocketTimeoutException extending it being a
+	// failure, or, reading the response, the JDK's as an IOException caused by the InterruptedException, which a parser
+	// wraps in turn, so the causes are searched as well
 	static boolean interrupted(Exception exception) {
-		return exception instanceof InterruptedException ||
-						(exception instanceof InterruptedIOException && !(exception instanceof SocketTimeoutException));
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof InterruptedException ||
+							(cause instanceof InterruptedIOException && !(cause instanceof SocketTimeoutException))) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static String createBaseUrl(DefaultBuilder builder, String path) {

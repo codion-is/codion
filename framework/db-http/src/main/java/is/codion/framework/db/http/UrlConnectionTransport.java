@@ -20,7 +20,7 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -83,22 +83,10 @@ final class UrlConnectionTransport implements HttpTransport {
 		}
 	}
 
-	// Non-2xx/3xx bodies come from the error stream; getInputStream() would throw. Read manually rather than via
-	// InputStream.readAllBytes(), which is API 33+ on Android (this transport's main home).
-	private static byte[] responseBody(HttpURLConnection connection, int statusCode) throws IOException {
-		try (InputStream inputStream = statusCode < HttpURLConnection.HTTP_BAD_REQUEST
-						? connection.getInputStream() : connection.getErrorStream()) {
-			if (inputStream == null) {
-				return new byte[0];
-			}
-			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-			byte[] buffer = new byte[8192];
-			int read;
-			while ((read = inputStream.read(buffer)) != -1) {
-				bytes.write(buffer, 0, read);
-			}
+	// Non-2xx/3xx bodies come from the error stream, getInputStream() throwing, which may be null, the body empty
+	private static InputStream responseBody(HttpURLConnection connection, int statusCode) throws IOException {
+		InputStream body = statusCode < HttpURLConnection.HTTP_BAD_REQUEST ? connection.getInputStream() : connection.getErrorStream();
 
-			return bytes.toByteArray();
-		}
+		return body == null ? new ByteArrayInputStream(new byte[0]) : body;
 	}
 }

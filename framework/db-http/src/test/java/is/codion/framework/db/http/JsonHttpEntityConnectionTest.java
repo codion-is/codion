@@ -29,6 +29,11 @@ import is.codion.framework.domain.report.ReportException;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.SocketTimeoutException;
 import java.util.UUID;
 
 import static is.codion.framework.domain.entity.condition.Condition.key;
@@ -151,7 +156,22 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 		assertTrue(exception.getMessage().contains("502"), exception.getMessage());
 	}
 
+	@Test
+	void errorBodyNotRead() {
+		//reading the error response failing, a timeout here, is not the server's failure, thrown for the caller to tell
+		assertThrows(SocketTimeoutException.class, () -> decodeError(500, new TimingOut()));
+	}
+
 	private static Exception decodeError(int status, String body) {
+		try {
+			return decodeError(status, new ByteArrayInputStream(body.getBytes(UTF_8)));
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private static Exception decodeError(int status, InputStream body) throws IOException {
 		//a raw connection, HttpEntityConnection.builder() building a self-managing one,
 		//which is not a JsonHttpEntityConnection but delegates to one
 		return ((JsonHttpEntityConnection) new AbstractHttpEntityConnection.DefaultBuilder()
@@ -161,7 +181,15 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 						.clientType("JsonHttpEntityConnectionTest")
 						.connectionId(UUID.randomUUID())
 						.build())
-						.decodeError(new HttpTransport.Response(status, body.getBytes(UTF_8)));
+						.decodeError(new HttpTransport.Response(status, body));
+	}
+
+	static final class TimingOut extends InputStream {
+
+		@Override
+		public int read() throws IOException {
+			throw new SocketTimeoutException("timeout");
+		}
 	}
 
 	private static EntityConnection createConnection() {

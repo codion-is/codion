@@ -166,12 +166,71 @@ public class HttpEntityConnectionTest {
 	}
 
 	@Test
+	void interruptedReadingTheResponse() throws Exception {
+		//the response read as it arrives, an interrupt reaching the client while it waits for the rest, which the JDK
+		//reports as an IOException caused by the InterruptedException, a parser wrapping it in turn: still an interrupt,
+		//the thread's interrupt status kept
+		CountDownLatch sent = new CountDownLatch(1);
+		CountDownLatch released = new CountDownLatch(1);
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			if (operation(exchange).equals("select")) {
+				exchange.getRequestBody().readAllBytes();
+				exchange.sendResponseHeaders(200, 0);
+				OutputStream output = exchange.getResponseBody();
+				output.write("[{\"entityType\":\"employees.department\",\"values\":{".getBytes(UTF_8));
+				output.flush();
+				sent.countDown();
+				try {
+					released.await(10, TimeUnit.SECONDS);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				output.close();
+			}
+			else {
+				respond(exchange, "false");
+			}
+		});
+		try (EntityConnection connection = builder(server).build()) {
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			Thread selecting = new Thread(() -> {
+				try {
+					connection.select(Condition.all(TestDomain.Department.TYPE));
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			selecting.start();
+			assertTrue(sent.await(10, TimeUnit.SECONDS));
+			Thread.sleep(200);
+			selecting.interrupt();
+			selecting.join(10_000);
+			assertFalse(selecting.isAlive());
+			assertTrue(AbstractHttpEntityConnection.interrupted(thrown.get()), thrown.get().toString());
+			assertTrue(interrupted.get());
+		}
+		finally {
+			released.countDown();
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
 	void interruptedNotFailed() {
 		//an interrupt goes unlogged, a timeout, an InterruptedIOException as well, being a failure
 		assertTrue(AbstractHttpEntityConnection.interrupted(new InterruptedException()));
 		assertTrue(AbstractHttpEntityConnection.interrupted(new InterruptedIOException()));
 		assertFalse(AbstractHttpEntityConnection.interrupted(new SocketTimeoutException()));
 		assertFalse(AbstractHttpEntityConnection.interrupted(new IOException()));
+		//reading the response, the JDK's, wrapped by a parser
+		assertTrue(AbstractHttpEntityConnection.interrupted(new IOException("parsing", new IOException(new InterruptedException()))));
+		assertFalse(AbstractHttpEntityConnection.interrupted(new IOException("parsing", new SocketTimeoutException())));
 	}
 
 	@Test
@@ -184,6 +243,8 @@ public class HttpEntityConnectionTest {
 		//a connection reset, the request possibly having reached the server, is a failure
 		assertFalse(AbstractHttpEntityConnection.unanswered(new SocketException("Connection reset")));
 		assertFalse(AbstractHttpEntityConnection.unanswered(new IOException()));
+		//a timeout reading the response, wrapped by a parser
+		assertTrue(AbstractHttpEntityConnection.unanswered(new IOException("parsing", new SocketTimeoutException())));
 	}
 
 	private static HttpEntityConnection.Builder builder(HttpServer server) {

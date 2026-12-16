@@ -24,6 +24,8 @@ import is.codion.framework.db.EntityConnection;
 import org.junit.jupiter.api.Test;
 
 import java.io.NotSerializableException;
+import java.net.SocketTimeoutException;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -53,5 +55,20 @@ public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityCon
 			RuntimeException exception = assertThrows(RuntimeException.class, () -> connection.execute(TestDomain.UNSERIALIZABLE_FUNCTION, 0));
 			assertInstanceOf(NotSerializableException.class, exception.getCause());
 		}
+	}
+
+	@Test
+	void errorBodyNotRead() {
+		//reading the error response failing, a timeout here, is not the server's failure, thrown for the caller to tell
+		//a raw connection, HttpEntityConnection.builder() building a self-managing one
+		DefaultHttpEntityConnection connection = (DefaultHttpEntityConnection) new AbstractHttpEntityConnection.DefaultBuilder()
+						.json(false)
+						.domain(TestDomain.DOMAIN)
+						.user(UNIT_TEST_USER)
+						.clientType("DefaultHttpEntityConnectionTest")
+						.connectionId(UUID.randomUUID())
+						.build();
+		assertThrows(SocketTimeoutException.class, () ->
+						connection.decodeError(new HttpTransport.Response(500, new JsonHttpEntityConnectionTest.TimingOut())));
 	}
 }
