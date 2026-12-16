@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -53,6 +54,10 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 	protected Exception decodeError(HttpTransport.Response response) throws IOException {
 		// read whole first, an error response being small, a failure reading it told from one deserializing it
 		byte[] body = bytes(response.body());
+		if (body.length == 0) {
+			// not the server's answer, a proxy's, a 502 say, which deserializes as null
+			return new DatabaseException("HTTP " + response.statusCode());
+		}
 		try {
 			return deserialize(new ByteArrayInputStream(body));
 		}

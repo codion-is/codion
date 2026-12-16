@@ -18,17 +18,19 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.NotSerializableException;
 import java.net.SocketTimeoutException;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityConnectionTest {
 
@@ -60,15 +62,27 @@ public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityCon
 	@Test
 	void errorBodyNotRead() {
 		//reading the error response failing, a timeout here, is not the server's failure, thrown for the caller to tell
+		DefaultHttpEntityConnection connection = rawConnection();
+		assertThrows(SocketTimeoutException.class, () ->
+						connection.decodeError(new HttpTransport.Response(500, new JsonHttpEntityConnectionTest.TimingOut())));
+	}
+
+	@Test
+	void errorBodyEmpty() throws IOException {
+		//a proxy's answer, a 502 say, without a body, failing with the status, as the json mode does
+		Exception exception = rawConnection().decodeError(new HttpTransport.Response(502, new ByteArrayInputStream(new byte[0])));
+		assertInstanceOf(DatabaseException.class, exception);
+		assertTrue(exception.getMessage().contains("502"), exception.getMessage());
+	}
+
+	private static DefaultHttpEntityConnection rawConnection() {
 		//a raw connection, HttpEntityConnection.builder() building a self-managing one
-		DefaultHttpEntityConnection connection = (DefaultHttpEntityConnection) new AbstractHttpEntityConnection.DefaultBuilder()
+		return (DefaultHttpEntityConnection) new AbstractHttpEntityConnection.DefaultBuilder()
 						.json(false)
 						.domain(TestDomain.DOMAIN)
 						.user(UNIT_TEST_USER)
 						.clientType("DefaultHttpEntityConnectionTest")
 						.connectionId(UUID.randomUUID())
 						.build();
-		assertThrows(SocketTimeoutException.class, () ->
-						connection.decodeError(new HttpTransport.Response(500, new JsonHttpEntityConnectionTest.TimingOut())));
 	}
 }
