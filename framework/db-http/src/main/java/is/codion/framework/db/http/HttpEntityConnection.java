@@ -95,10 +95,9 @@ public interface HttpEntityConnection extends EntityConnection {
 	/**
 	 * <p>The socket timeout in milliseconds, that is, how long an operation may wait for the server's response.
 	 * <p>It bounds the wait for the response, not the request or the response as a whole: either taking longer than the
-	 * timeout is sent or read whole, a large upload or download for example. Where the connection runs on
-	 * {@code java.net.http}, a desktop JVM's, it bounds each pause in sending the request as well, and where it runs on
-	 * {@link java.net.HttpURLConnection}, Android for one, each pause in reading the response, a pause any longer
-	 * failing.
+	 * timeout is sent or read whole, a large upload or download for example. It bounds each pause in reading the response
+	 * as well, and where the connection runs on {@code java.net.http}, a desktop JVM's, each pause in sending the request,
+	 * a pause any longer failing.
 	 * <p>Zero (the default) means no timeout, matching the RMI transport, which does not impose one either. A
 	 * finite value caps every operation, so it must exceed the slowest one the application performs - a report,
 	 * a bulk update or a domain function may run far longer than a select.

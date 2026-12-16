@@ -195,6 +195,26 @@ public final class HttpTransportTest {
 	}
 
 	@Test
+	void stalledDownload_jdk() throws Exception {
+		stalledDownload(new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void stalledDownload_urlConnection() throws Exception {
+		stalledDownload(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void slowReader_jdk() throws Exception {
+		slowReader(new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	@Test
+	void slowReader_urlConnection() throws Exception {
+		slowReader(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
+	}
+
+	@Test
 	void slowUpload_jdk() throws Exception {
 		slowUpload(new JdkHttpTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
 	}
@@ -241,6 +261,48 @@ public final class HttpTransportTest {
 		});
 		try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
 			assertEquals(parts * 1_000, response.body().readAllBytes().length);
+		}
+		finally {
+			server.stop(0);
+		}
+	}
+
+	// A response stalled midway, a read waiting for longer than the socket timeout failing as a timeout, promptly
+	private static void stalledDownload(HttpTransport transport) throws Exception {
+		CountDownLatch released = new CountDownLatch(1);
+		HttpServer server = server(exchange -> {
+			exchange.getRequestBody().readAllBytes();
+			exchange.sendResponseHeaders(200, 0);
+			OutputStream output = exchange.getResponseBody();
+			output.write(new byte[1_000]);
+			output.flush();
+			try {
+				released.await(SERVER_TIMEOUT, MILLISECONDS);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			exchange.close();
+		});
+		try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+			response.body().readNBytes(1_000);
+			long start = System.nanoTime();
+			assertThrows(SocketTimeoutException.class, () -> response.body().read());
+			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 2));
+		}
+		finally {
+			released.countDown();
+			server.stop(0);
+		}
+	}
+
+	// The time between reads not a pause: the caller reading slower than the timeout, the response there to read, read whole
+	private static void slowReader(HttpTransport transport) throws Exception {
+		HttpServer server = server(exchange -> respond(exchange, new byte[10_000]));
+		try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+			response.body().readNBytes(1_000);
+			Thread.sleep(TIMEOUT * 3);
+			assertEquals(9_000, response.body().readAllBytes().length);
 		}
 		finally {
 			server.stop(0);

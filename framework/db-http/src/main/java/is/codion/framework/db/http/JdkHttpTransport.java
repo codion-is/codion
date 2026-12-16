@@ -20,6 +20,7 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -53,10 +54,10 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
  * <p>{@link java.net.http.HttpClient} neither asks for a compressed response nor decompresses one, so this transport
  * does both: it asks for gzip, which the EntityService compresses a response with when asked, entities in JSON
  * shrinking to about a tenth, and decompresses a gzip response, as it is read.
- * <p>The socket timeout bounds each pause in sending the request and the wait for the response, not the request or the
- * response as a whole, so it is applied here rather than as the request's timeout, which {@link java.net.http.HttpClient}
- * applies from the start of the request, until the response body has been read from JDK 26, a large upload or download
- * outlasting it failing every time.
+ * <p>The socket timeout bounds each pause in sending the request or reading the response, and the wait for the response,
+ * not the request or the response as a whole, so it is applied here rather than as the request's timeout, which
+ * {@link java.net.http.HttpClient} applies from the start of the request, until the response body has been read from
+ * JDK 26, a large upload or download outlasting it failing every time.
  */
 final class JdkHttpTransport implements HttpTransport {
 
@@ -148,7 +149,7 @@ final class JdkHttpTransport implements HttpTransport {
 			catch (TimeoutException e) {
 				long sentSince = sending.bytes.get();
 				if (sentSince == sent) {
-					throw timeout(response, "Nothing of the request sent within " + socketTimeout + " ms: " + url, e);
+					throw timeout(response, "Nothing more of the request sent within " + socketTimeout + " ms: " + url, e);
 				}
 				sent = sentSince;
 			}
@@ -186,22 +187,121 @@ final class JdkHttpTransport implements HttpTransport {
 		return new IOException(cause);
 	}
 
-	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction
-	private static InputStream body(HttpResponse<InputStream> response) throws IOException {
+	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction; a read
+	// blocking for longer than the socket timeout ending the exchange
+	private InputStream body(HttpResponse<InputStream> response) throws IOException {
+		InputStream received = socketTimeout > 0 ? new ResponseBody(response.body(), socketTimeout) : response.body();
 		boolean gzip = response.headers().firstValue(CONTENT_ENCODING)
 						.map(GZIP::equalsIgnoreCase)
 						.orElse(false);
 		if (!gzip) {
-			return response.body();
+			return received;
 		}
-		PushbackInputStream body = new PushbackInputStream(response.body());
-		int first = body.read();
-		if (first == -1) {
-			return body;
-		}
-		body.unread(first);
+		try {
+			PushbackInputStream body = new PushbackInputStream(received);
+			int first = body.read();
+			if (first == -1) {
+				return body;
+			}
+			body.unread(first);
 
-		return new GZIPInputStream(body);
+			return new GZIPInputStream(body);
+		}
+		catch (IOException | RuntimeException e) {
+			received.close();
+			throw e;
+		}
+	}
+
+	// The response body as received, a read blocking for longer than the socket timeout closing it, which fails the read,
+	// reported as a timeout, as HttpURLConnection reports one
+	private static final class ResponseBody extends FilterInputStream {
+
+		private final int socketTimeout;
+		private final Watchdog watchdog;
+
+		private ResponseBody(InputStream body, int socketTimeout) {
+			super(body);
+			this.socketTimeout = socketTimeout;
+			this.watchdog = new Watchdog(socketTimeout, this::abort);
+		}
+
+		@Override
+		public int read() throws IOException {
+			watchdog.blocking();
+			try {
+				return ended(super.read());
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			watchdog.blocking();
+			try {
+				return ended(super.read(bytes, offset, length));
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public long skip(long count) throws IOException {
+			watchdog.blocking();
+			try {
+				return super.skip(count);
+			}
+			catch (IOException e) {
+				throw stalled(e);
+			}
+			finally {
+				watchdog.unblocked();
+			}
+		}
+
+		@Override
+		public void close() throws IOException {
+			watchdog.close();
+			super.close();
+		}
+
+		// the end of the body, nothing more to watch
+		private int ended(int read) {
+			if (read == -1) {
+				watchdog.close();
+			}
+
+			return read;
+		}
+
+		private IOException stalled(IOException exception) {
+			if (!watchdog.stalled()) {
+				return exception;
+			}
+			SocketTimeoutException timeout = new SocketTimeoutException("Nothing more of the response received within " +
+							socketTimeout + " ms");
+			timeout.initCause(exception);
+
+			return timeout;
+		}
+
+		private void abort() {
+			try {
+				in.close();
+			}
+			catch (IOException e) {
+				// closed regardless, the read failing
+			}
+		}
 	}
 
 	// The request body as it is handed on to be sent, counted, which the client does as it writes it, and when all of it
