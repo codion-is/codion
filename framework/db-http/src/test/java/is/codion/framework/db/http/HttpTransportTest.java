@@ -43,6 +43,7 @@ import java.util.zip.GZIPOutputStream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -75,29 +76,24 @@ public final class HttpTransportTest {
 
 	@Test
 	void interrupt_jdk() throws Exception {
-		// the exchange cancelled, reported as an interrupt rather than a timeout, the thread's interrupt status kept
-		try (ServerSocket silent = new ServerSocket(0)) {
-			silent.setSoTimeout(SERVER_TIMEOUT);
-			AtomicReference<Exception> thrown = new AtomicReference<>();
-			AtomicBoolean interrupted = new AtomicBoolean();
-			Thread posting = new Thread(() -> {
-				try {
-					new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT).post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null);
-				}
-				catch (Exception e) {
-					thrown.set(e);
-					interrupted.set(Thread.currentThread().isInterrupted());
-				}
-			});
-			posting.start();
-			try (Socket accepted = silent.accept()) {
-				posting.interrupt();
-				posting.join(SERVER_TIMEOUT);
-			}
-			assertInstanceOf(InterruptedIOException.class, thrown.get());
-			assertFalse(thrown.get() instanceof SocketTimeoutException);
-			assertTrue(interrupted.get());
-		}
+		interrupt(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interrupt_urlConnection() throws Exception {
+		interrupt(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interruptReading_jdk() throws Exception {
+		interruptReading(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interruptReading_urlConnection() throws Exception {
+		// a desktop JVM's HttpURLConnection disconnecting only once the read ends, its stream locked while it reads, the
+		// read ending here at the socket timeout, reported as the interrupt; Android's, OkHttp, disconnecting under the read
+		interruptReading(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
 	}
 
 	@Test
@@ -108,6 +104,28 @@ public final class HttpTransportTest {
 	@Test
 	void interruptedNotSent_urlConnection() throws IOException {
 		interruptedNotSent(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interruptedBetweenReads_urlConnection() throws IOException {
+		// an interrupt reaching the thread between two reads, the rest of the response received already, the next read
+		// failing at once, whatever the platform's disconnect does, a desktop JVM's waiting for the stream's lock
+		HttpServer server = server(exchange -> respond(exchange, new byte[10_000]));
+		try (HttpTransport.Response response = new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT)
+						.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+			response.body().readNBytes(1_000);
+			Thread.currentThread().interrupt();
+			try {
+				assertThrows(InterruptedIOException.class, () -> response.body().read());
+				assertTrue(Thread.currentThread().isInterrupted());
+			}
+			finally {
+				Thread.interrupted();
+			}
+		}
+		finally {
+			server.stop(0);
+		}
 	}
 
 	@Test
@@ -197,6 +215,87 @@ public final class HttpTransportTest {
 		try (ServerSocket silent = new ServerSocket(0)) {
 			assertThrows(SocketTimeoutException.class, () ->
 							transport.post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null));
+		}
+	}
+
+	// The exchange cancelled while waiting for an answer, reported as an interrupt rather than a timeout, the thread's
+	// interrupt status kept; HttpURLConnection noticing no interrupt there, on a desktop JVM nor on Android
+	private static void interrupt(HttpTransport transport) throws Exception {
+		try (ServerSocket silent = new ServerSocket(0)) {
+			silent.setSoTimeout(SERVER_TIMEOUT);
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			Thread posting = new Thread(() -> {
+				try {
+					transport.post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null);
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			posting.start();
+			try (Socket accepted = silent.accept()) {
+				// the request arriving, the client waiting for an answer
+				accepted.getInputStream().read();
+				posting.interrupt();
+				posting.join(SERVER_TIMEOUT / 2);
+			}
+			assertFalse(posting.isAlive());
+			assertInstanceOf(InterruptedIOException.class, thrown.get());
+			assertFalse(thrown.get() instanceof SocketTimeoutException);
+			assertTrue(interrupted.get());
+		}
+	}
+
+	// The exchange cancelled while reading an answer, stalled midway, reported as an interrupt rather than a timeout, the
+	// thread's interrupt status kept through closing the answer, which Android's HttpURLConnection, OkHttp, would clear,
+	// reading off the rest
+	private static void interruptReading(HttpTransport transport) throws Exception {
+		int part = 1_000;
+		CountDownLatch stalled = new CountDownLatch(1);
+		HttpServer server = server(exchange -> {
+			exchange.getRequestBody().readAllBytes();
+			exchange.sendResponseHeaders(200, 0);
+			OutputStream output = exchange.getResponseBody();
+			output.write(new byte[part]);
+			output.flush();
+			try {
+				stalled.await(SERVER_TIMEOUT, MILLISECONDS);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			exchange.close();
+		});
+		try {
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			CountDownLatch partRead = new CountDownLatch(1);
+			Thread reading = new Thread(() -> {
+				try (HttpTransport.Response response = transport.post("http://localhost:" + server.getAddress().getPort() + "/", HEADERS, null)) {
+					response.body().readNBytes(part);
+					partRead.countDown();
+					response.body().read();
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			reading.start();
+			assertTrue(partRead.await(SERVER_TIMEOUT, MILLISECONDS));
+			// the reading thread blocked, waiting for the rest
+			Thread.sleep(100);
+			reading.interrupt();
+			reading.join(SERVER_TIMEOUT / 2);
+			assertFalse(reading.isAlive());
+			assertTrue(AbstractHttpEntityConnection.interrupted(thrown.get()));
+			assertTrue(interrupted.get());
+		}
+		finally {
+			stalled.countDown();
+			server.stop(0);
 		}
 	}
 

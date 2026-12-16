@@ -21,13 +21,17 @@ package is.codion.framework.db.http;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.net.CookieManager;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.nio.channels.AsynchronousCloseException;
+import java.nio.channels.spi.AbstractInterruptibleChannel;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -70,17 +74,27 @@ final class UrlConnectionTransport implements HttpTransport {
 			connection.addRequestProperty(headers[i], headers[i + 1]);
 		}
 		addCookies(connection, uri);
-		if (body != null) {
-			connection.setDoOutput(true);
-			connection.setFixedLengthStreamingMode(body.length);
-			try (OutputStream outputStream = connection.getOutputStream()) {
-				outputStream.write(body);
+		Interruption interruption = new Interruption(connection, url);
+		interruption.enter();
+		try {
+			if (body != null) {
+				connection.setDoOutput(true);
+				connection.setFixedLengthStreamingMode(body.length);
+				try (OutputStream outputStream = connection.getOutputStream()) {
+					outputStream.write(body);
+				}
 			}
-		}
-		int statusCode = connection.getResponseCode();
-		cookieManager.put(uri, connection.getHeaderFields());
+			int statusCode = connection.getResponseCode();
+			cookieManager.put(uri, connection.getHeaderFields());
 
-		return new Response(statusCode, responseBody(connection, statusCode));
+			return new Response(statusCode, new ResponseBody(responseBody(connection, statusCode), interruption));
+		}
+		catch (IOException exception) {
+			throw interruption.failed(exception);
+		}
+		finally {
+			interruption.exit();
+		}
 	}
 
 	private void addCookies(HttpURLConnection connection, URI uri) throws IOException {
@@ -96,5 +110,140 @@ final class UrlConnectionTransport implements HttpTransport {
 		InputStream body = statusCode < HttpURLConnection.HTTP_BAD_REQUEST ? connection.getInputStream() : connection.getErrorStream();
 
 		return body == null ? new ByteArrayInputStream(new byte[0]) : body;
+	}
+
+	// Lets an interrupt abort an exchange, which HttpURLConnection does not: a desktop JVM's ignores one, and Android's,
+	// OkHttp, notices one only as it reads, not while it waits for data. The JDK's hook for interruptible I/O, a channel
+	// the thread blocks on between begin() and end(), an interrupt closing it, which here disconnects the connection,
+	// failing what waits on it. The disconnect runs on a thread of its own: the interrupting thread may be a UI thread,
+	// where closing a TLS socket is network I/O, and a desktop JVM's disconnect waits for a read of the response body to
+	// end, the stream locked while it reads
+	static final class Interruption extends AbstractInterruptibleChannel {
+
+		private final HttpURLConnection connection;
+		private final String url;
+
+		Interruption(HttpURLConnection connection, String url) {
+			this.connection = connection;
+			this.url = url;
+		}
+
+		// Nothing closes it but an interrupt, a cancel, so where closed the exchange fails at once, whatever the platform's
+		// disconnect does, an interrupt reaching the thread since it last read caught here as well
+		void enter() throws InterruptedIOException {
+			begin();
+			if (!isOpen()) {
+				exit();
+				Thread.currentThread().interrupt();
+
+				throw new InterruptedIOException("Interrupted: " + url);
+			}
+		}
+
+		void exit() {
+			try {
+				end(true);
+			}
+			catch (AsynchronousCloseException e) {
+				// closed by an interrupt, which failed() reports
+			}
+		}
+
+		// A failure on an interrupted thread, or of an exchange an interrupt closed, is the interrupt's, reported as one, the
+		// thread's interrupt status set again, OkHttp clearing it where it notices one, closing the request's stream after
+		// a write the interrupt failed for one
+		IOException failed(IOException exception) {
+			boolean noticed = exception instanceof InterruptedIOException && !(exception instanceof SocketTimeoutException);
+			if (noticed || Thread.currentThread().isInterrupted() || !isOpen()) {
+				Thread.currentThread().interrupt();
+				InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
+				interrupted.initCause(exception);
+
+				return interrupted;
+			}
+
+			return exception;
+		}
+
+		private void disconnect() {
+			connection.disconnect();
+		}
+
+		@Override
+		protected void implCloseChannel() {
+			Thread disconnect = new Thread(connection::disconnect, "Disconnect " + url);
+			disconnect.setDaemon(true);
+			disconnect.start();
+		}
+	}
+
+	// The response body, an interrupt aborting a read, and closing it on an interrupted thread, a cancel, dropping the
+	// connection rather than reading off the rest of the response, as OkHttp does, clearing the interrupt status, which is
+	// set again
+	private static final class ResponseBody extends FilterInputStream {
+
+		private final Interruption interruption;
+
+		private ResponseBody(InputStream body, Interruption interruption) {
+			super(body);
+			this.interruption = interruption;
+		}
+
+		@Override
+		public int read() throws IOException {
+			interruption.enter();
+			try {
+				return super.read();
+			}
+			catch (IOException exception) {
+				throw interruption.failed(exception);
+			}
+			finally {
+				interruption.exit();
+			}
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			interruption.enter();
+			try {
+				return super.read(bytes, offset, length);
+			}
+			catch (IOException exception) {
+				throw interruption.failed(exception);
+			}
+			finally {
+				interruption.exit();
+			}
+		}
+
+		@Override
+		public long skip(long count) throws IOException {
+			interruption.enter();
+			try {
+				return super.skip(count);
+			}
+			catch (IOException exception) {
+				throw interruption.failed(exception);
+			}
+			finally {
+				interruption.exit();
+			}
+		}
+
+		@Override
+		public void close() throws IOException {
+			if (!Thread.currentThread().isInterrupted()) {
+				super.close();
+				return;
+			}
+			interruption.disconnect();
+			try {
+				super.close();
+			}
+			finally {
+				Thread.currentThread().interrupt();
+			}
+		}
 	}
 }

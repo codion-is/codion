@@ -40,8 +40,9 @@ interface HttpTransport {
 	 * @return the response, its body read as it arrives, which the caller closes
 	 * @throws java.net.SocketTimeoutException in case of a timeout, connecting or waiting for the response
 	 * @throws java.io.InterruptedIOException in case the thread is interrupted, the request then not sent, or interrupted
-	 * while waiting, where the transport notices it, the interrupt status kept: the {@link java.net.HttpURLConnection} based
-	 * transport notices it only reading on Android, and not at all on a desktop JVM
+	 * while waiting for the response or reading it, the interrupt status kept; on a desktop JVM the
+	 * {@link java.net.HttpURLConnection} based transport notices one connecting, or while a read of the response waits for
+	 * data, only once the connect or the read ends
 	 * @throws IOException in case of another I/O error
 	 */
 	Response post(String url, String[] headers, byte @Nullable [] body) throws IOException;
