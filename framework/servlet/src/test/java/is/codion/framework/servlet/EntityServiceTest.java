@@ -252,7 +252,29 @@ public class EntityServiceTest {
 		//the return value is json, not a serialized object
 		assertTrue(response.headers().firstValue("Content-Type").orElseThrow().startsWith("application/json"));
 		List<Integer> result = OBJECT_MAPPER.readValue(new String(response.body(), UTF_8), new TypeReference<List<Integer>>() {});
-		assertEquals(asList(1, 2, 3), result);
+		assertEquals(asList(3, 3), result);
+	}
+
+	@Test
+	void functionParameterFirst() throws Exception {
+		// the parameter before the function's name, read as a tree first, another field skipped
+		String request = "{\"parameter\":[\"three\",\"four\"],\"other\":{\"skipped\":[1,2]},\"functionType\":\""
+						+ TestDomain.FUNCTION.name() + "\"}";
+		HttpResponse<byte[]> response = HTTP_CLIENT.send(createJsonRequest("function",
+						BodyPublishers.ofString(request)), BodyHandlers.ofByteArray());
+		assertEquals(OK, response.statusCode());
+		List<Integer> result = OBJECT_MAPPER.readValue(new String(response.body(), UTF_8), new TypeReference<List<Integer>>() {});
+		assertEquals(asList(5, 4), result);
+	}
+
+	@Test
+	void operationNotNamed() throws Exception {
+		HttpResponse<byte[]> response = HTTP_CLIENT.send(createJsonRequest("function",
+						BodyPublishers.ofString("{\"parameter\":[\"one\"]}")), BodyHandlers.ofByteArray());
+		assertEquals(BAD_REQUEST, response.statusCode());
+		response = HTTP_CLIENT.send(createJsonRequest("procedure",
+						BodyPublishers.ofString("[\"" + TestDomain.PROCEDURE.name() + "\"]")), BodyHandlers.ofByteArray());
+		assertEquals(BAD_REQUEST, response.statusCode());
 	}
 
 	@Test
@@ -269,6 +291,13 @@ public class EntityServiceTest {
 		response = HTTP_CLIENT.send(createJsonRequest("report",
 						BodyPublishers.ofString(request.toString())), BodyHandlers.ofByteArray());
 		assertEquals(OK, response.statusCode());
+		assertEquals("parameter", OBJECT_MAPPER.readValue(new String(response.body(), UTF_8), String.class));
+
+		// the parameter before the report's name
+		response = HTTP_CLIENT.send(createJsonRequest("report", BodyPublishers.ofString("{\"parameter\":\"first\",\"reportType\":\""
+						+ TestDomain.REPORT.name() + "\"}")), BodyHandlers.ofByteArray());
+		assertEquals(OK, response.statusCode());
+		assertEquals("first", OBJECT_MAPPER.readValue(new String(response.body(), UTF_8), String.class));
 	}
 
 	@Test

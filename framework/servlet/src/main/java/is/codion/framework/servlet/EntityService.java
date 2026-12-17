@@ -60,7 +60,9 @@ import is.codion.framework.json.db.ErrorKind;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -101,13 +103,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static is.codion.common.utilities.Configuration.*;
 import static is.codion.common.utilities.Serializer.serialize;
 import static is.codion.common.utilities.Text.nullOrEmpty;
-import static is.codion.framework.domain.operation.FunctionType.functionType;
-import static is.codion.framework.domain.operation.ProcedureType.procedureType;
-import static is.codion.framework.domain.report.ReportType.reportType;
 import static is.codion.framework.json.db.ErrorEnvelope.*;
 import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
 import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
@@ -477,6 +477,55 @@ public final class EntityService implements AuxiliaryServer {
 		}
 	}
 
+	/**
+	 * An operation's json request, {@code {"<typeName>": name, "parameter": value}}, read as it arrives. The parameter
+	 * is deserialized from the stream once the operation's type is known, as the client writes it, without a copy of it
+	 * in between; where it comes before the type's name it is read as a tree first, converted once the name is known.
+	 * Other fields are skipped.
+	 */
+	private static <T> Operation<T> operation(Context context, EntityObjectMapper objectMapper, String typeName,
+																						Function<String, T> type, Function<T, JavaType> parameterType) throws IOException {
+		try (JsonParser parser = objectMapper.createParser(context.req().getInputStream())) {
+			if (parser.nextToken() != JsonToken.START_OBJECT) {
+				throw new IllegalArgumentException("The request is not a json object");
+			}
+			T operationType = null;
+			Object parameter = null;
+			JsonNode parameterFirst = null;
+			while (parser.nextToken() == JsonToken.FIELD_NAME) {
+				String field = parser.currentName();
+				JsonToken value = parser.nextToken();
+				if (typeName.equals(field)) {
+					if (value != JsonToken.VALUE_STRING) {
+						throw new IllegalArgumentException("The request's " + typeName + " is not a string");
+					}
+					operationType = type.apply(parser.getText());
+				}
+				else if (PARAMETER.equals(field)) {
+					if (operationType == null) {
+						parameterFirst = objectMapper.readTree(parser);
+					}
+					else {
+						parameter = objectMapper.readValue(parser, parameterType.apply(operationType));
+					}
+				}
+				else {
+					parser.skipChildren();
+				}
+			}
+			if (operationType == null) {
+				throw new IllegalArgumentException("The request has no " + typeName);
+			}
+			if (parameterFirst != null) {
+				parameter = objectMapper.treeToValue(parameterFirst, parameterType.apply(operationType));
+			}
+
+			return new Operation<>(operationType, parameter);
+		}
+	}
+
+	private record Operation<T>(T type, @Nullable Object parameter) {}
+
 	private final class ProcedureHandler {
 
 		private void serial(Context context) {
@@ -496,17 +545,10 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				EntityObjectMapper objectMapper = objectMapper(connection.entities());
+				Operation<ProcedureType<EntityConnection, @Nullable Object>> procedure =
+								operation(context, objectMapper, "procedureType", ProcedureType::procedureType, objectMapper::parameter);
 
-				JsonNode requestNode = objectMapper.readTree(context.req().getInputStream());
-				ProcedureType<EntityConnection, @Nullable Object> procedureType = procedureType(requestNode.get("procedureType").asText());
-				Object parameter = null;
-				JsonNode parameterNode = requestNode.get(PARAMETER);
-				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.parameter(procedureType);
-					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
-				}
-
-				connection.execute(procedureType, parameter);
+				connection.execute(procedure.type(), procedure.parameter());
 
 				context.status(HttpStatus.OK_200);
 			}
@@ -538,23 +580,15 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				EntityObjectMapper objectMapper = objectMapper(connection.entities());
-
-				JsonNode requestNode = objectMapper.readTree(context.req().getInputStream());
-				FunctionType<EntityConnection, @Nullable Object, @Nullable Object> functionType =
-								functionType(requestNode.get("functionType").asText());
-				Object parameter = null;
-				JsonNode parameterNode = requestNode.get(PARAMETER);
-				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.parameter(functionType);
-					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
-				}
+				Operation<FunctionType<EntityConnection, @Nullable Object, @Nullable Object>> function =
+								operation(context, objectMapper, "functionType", FunctionType::functionType, objectMapper::parameter);
 				//resolved before the function runs, an unregistered return type must not
 				//fail after the fact, the function having already had its effect
-				JavaType returnType = objectMapper.returnType(functionType);
+				JavaType returnType = objectMapper.returnType(function.type());
 
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_JSON);
-				writeJson(context, objectMapper.writerFor(returnType), connection.execute(functionType, parameter));
+				writeJson(context, objectMapper.writerFor(returnType), connection.execute(function.type(), function.parameter()));
 			}
 			catch (Exception e) {
 				handleException(context, e);
@@ -582,22 +616,15 @@ public final class EntityService implements AuxiliaryServer {
 			try {
 				ServerEntityConnection connection = authenticate(context);
 				EntityObjectMapper objectMapper = objectMapper(connection.entities());
-
-				JsonNode requestNode = objectMapper.readTree(context.req().getInputStream());
-				ReportType<@Nullable Object, Object> reportType = reportType(requestNode.get("reportType").asText());
-				Object parameter = null;
-				JsonNode parameterNode = requestNode.get(PARAMETER);
-				if (parameterNode != null) {
-					JavaType parameterType = objectMapper.parameter(reportType);
-					parameter = objectMapper.readValue(parameterNode.toString(), parameterType);
-				}
+				Operation<ReportType<@Nullable Object, Object>> report =
+								operation(context, objectMapper, "reportType", ReportType::reportType, objectMapper::parameter);
 				//resolved before the report is filled, an unregistered return type must not
 				//fail after the fact, the report having already been filled
-				JavaType returnType = objectMapper.returnType(reportType);
+				JavaType returnType = objectMapper.returnType(report.type());
 
 				context.status(HttpStatus.OK_200)
 								.contentType(ContentType.APPLICATION_JSON);
-				writeJson(context, objectMapper.writerFor(returnType), connection.report(reportType, parameter));
+				writeJson(context, objectMapper.writerFor(returnType), connection.report(report.type(), report.parameter()));
 			}
 			catch (Exception e) {
 				handleException(context, e);

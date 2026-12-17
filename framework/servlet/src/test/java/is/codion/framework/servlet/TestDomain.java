@@ -166,7 +166,8 @@ public final class TestDomain extends DomainModel {
 
 	void operations() {
 		add(PROCEDURE, (connection, objects) -> {});
-		add(FUNCTION, (connection, objects) -> asList(1, 2, 3));
+		// the lengths of its strings, showing what arrived
+		add(FUNCTION, (connection, strings) -> strings.stream().map(String::length).toList());
 	}
 
 	public static final ReportType<String, String> REPORT = ReportType.reportType("test");
