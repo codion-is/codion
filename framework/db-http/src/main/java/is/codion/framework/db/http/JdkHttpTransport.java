@@ -294,7 +294,7 @@ final class JdkHttpTransport implements HttpTransport {
 			response.cancel(true);
 			// Reported as an IOException reports an interrupt, the thread's interrupt status kept
 			Thread.currentThread().interrupt();
-			InterruptedIOException interrupted = new InterruptedIOException(e.getMessage());
+			InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
 			interrupted.initCause(e);
 
 			throw interrupted;

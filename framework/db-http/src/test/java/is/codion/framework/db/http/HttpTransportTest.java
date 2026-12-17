@@ -716,9 +716,10 @@ public final class HttpTransportTest {
 			silent.setSoTimeout(SERVER_TIMEOUT);
 			AtomicReference<Exception> thrown = new AtomicReference<>();
 			AtomicBoolean interrupted = new AtomicBoolean();
+			String url = "http://localhost:" + silent.getLocalPort() + "/";
 			Thread posting = new Thread(() -> {
 				try {
-					transport.post("http://localhost:" + silent.getLocalPort() + "/", HEADERS, null);
+					transport.post(url, HEADERS, null);
 				}
 				catch (Exception e) {
 					thrown.set(e);
@@ -735,6 +736,7 @@ public final class HttpTransportTest {
 			assertFalse(posting.isAlive());
 			assertInstanceOf(InterruptedIOException.class, thrown.get());
 			assertFalse(thrown.get() instanceof SocketTimeoutException);
+			assertEquals("Interrupted: " + url, thrown.get().getMessage());
 			assertTrue(interrupted.get());
 		}
 	}
