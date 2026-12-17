@@ -53,6 +53,7 @@ public class HttpEntityConnectionTest {
 	private static final int TIMEOUT = 200;
 	private static final String IS_TRANSACTION_OPEN = "isTransactionOpen";
 	private static final String CLOSE = "close";
+	private static final String SELECT = "select";
 
 	@Test
 	void connectionTypeHttp_resolvesHttpBuilder() {
@@ -145,6 +146,51 @@ public class HttpEntityConnectionTest {
 			assertEquals(List.of(IS_TRANSACTION_OPEN), requests);
 		}
 		finally {
+			server.stop(0);
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void closeAfterNoAnswer() throws IOException {
+		//closed after a request the server left unanswered, a timeout here, without a request, which would wait as long,
+		//the session left to the server's idle timeout; a request answered since, the close ending the session again
+		List<String> requests = new CopyOnWriteArrayList<>();
+		AtomicBoolean answering = new AtomicBoolean();
+		CountDownLatch released = new CountDownLatch(1);
+		ExecutorService executor = Executors.newCachedThreadPool();
+		HttpServer server = server(executor, exchange -> {
+			String operation = operation(exchange);
+			requests.add(operation);
+			if (operation.equals(SELECT) && !answering.get()) {
+				try {
+					released.await(10, TimeUnit.SECONDS);
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			respond(exchange, operation.equals(SELECT) ? "[]" : "false");
+		});
+		try {
+			EntityConnection connection = builder(server).socketTimeout(TIMEOUT).build();
+			assertThrows(RuntimeException.class, () -> connection.select(Condition.all(TestDomain.Department.TYPE)));
+			long closing = System.nanoTime();
+			assertDoesNotThrow(connection::close);
+			assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - closing) < TIMEOUT);
+			assertFalse(connection.connected());
+			assertEquals(List.of(IS_TRANSACTION_OPEN, SELECT), requests);
+
+			requests.clear();
+			EntityConnection answered = builder(server).socketTimeout(TIMEOUT).build();
+			assertThrows(RuntimeException.class, () -> answered.select(Condition.all(TestDomain.Department.TYPE)));
+			answering.set(true);
+			assertTrue(answered.select(Condition.all(TestDomain.Department.TYPE)).isEmpty());
+			answered.close();
+			assertEquals(List.of(IS_TRANSACTION_OPEN, SELECT, SELECT, CLOSE), requests);
+		}
+		finally {
+			released.countDown();
 			server.stop(0);
 			executor.shutdownNow();
 		}

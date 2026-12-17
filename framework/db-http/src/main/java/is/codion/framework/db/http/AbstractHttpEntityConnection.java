@@ -99,6 +99,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	//whether the server has answered a request of this connection, which only then holds a session there, as far as it
 	//knows, guarded by the transport lock
 	private boolean answered;
+	//whether the server left the last request unanswered, out of reach or not answering in time, a close then sending
+	//none, which would wait as long, guarded by the transport lock
+	private boolean outOfReach;
 	//whether this connection has a transaction open, as far as it knows, sent with each request, the server
 	//creating the session a request does not find, and handing back one it holds, guarded by the transport lock
 	private boolean transactionOpen;
@@ -154,10 +157,10 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	public final void close() {
 		synchronized (transport) {
 			try {
-				//a connection the server has never answered has no session there to end, and with the server out of reach
-				//the close would wait as long as the request which failed; on an interrupted thread, a cancel, no request is
-				//sent, the session left to the server's idle timeout rather than the cancel waiting on the server
-				if (answered && !Thread.currentThread().isInterrupted()) {
+				//a connection the server has never answered has no session there to end; after a request it left unanswered
+				//the close would wait as long, and on an interrupted thread, a cancel, it would wait on the server: no request
+				//is sent then, the session left to the server's idle timeout
+				if (answered && !outOfReach && !Thread.currentThread().isInterrupted()) {
 					throwIfError(execute(createRequest("close")));
 				}
 				closed = true;
@@ -393,6 +396,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		requestHeaders[headers.length + 1] = String.valueOf(transactionOpen);
 		HttpTransport.Response response = transport.post(request.url, requestHeaders, request.body);
 		answered = true;
+		outOfReach = false;
 
 		return response;
 	}
@@ -543,6 +547,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 			// an outcome rather than a fault, a device out of coverage for example, the local connection logging a timeout
 			// at WARN as well; the exception named, the JDK's ConnectException having no message
 			LOG.warn("No answer from {}: {}", baseurl, exception.toString());
+			outOfReach = true;
 		}
 		else {
 			LOG.error(exception.getMessage(), exception);

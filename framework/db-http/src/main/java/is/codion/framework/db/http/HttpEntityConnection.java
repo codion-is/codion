@@ -32,7 +32,10 @@ import static is.codion.common.utilities.Configuration.*;
  * <b>Sessions:</b> a request is served by the session the server holds for the connection's {@link #id()}, the server
  * creating one for a request it finds none for. A session lost, to the server's idle timeout or a restart, is thereby
  * replaced by the next request without the client taking part, and {@link #connected()} reports whether this
- * connection has been closed, not whether the server can be reached.
+ * connection has been closed, not whether the server can be reached. Closing ends the session with a request of its own,
+ * which is not sent on an interrupted thread, a cancel, nor after a request the server left unanswered, out of reach or
+ * not answering in time, either of which would leave the close waiting; the session then ends with the server's idle
+ * timeout, a transaction open in it rolled back.
  * <p>
  * A transaction does not outlive its session. Each request states whether the connection has a transaction open, and
  * one in a transaction the server no longer has is refused with a {@link is.codion.common.db.exception.DatabaseException},
