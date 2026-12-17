@@ -33,9 +33,12 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.channels.AsynchronousCloseException;
 import java.nio.channels.spi.AbstractInterruptibleChannel;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * A {@link HttpTransport} based on {@link HttpURLConnection}, the universally available (JVM and Android) HTTP
@@ -46,62 +49,42 @@ import java.util.Map;
 final class UrlConnectionTransport implements HttpTransport {
 
 	private static final Map<String, List<String>> NO_REQUEST_HEADERS = Collections.emptyMap();
-	// the request body written this much at a time, each write watched for a pause
+	// the request body written this much at a time, each write watched for a pause; and the first part of it, a body
+	// ending within which is sent with its length, as nearly every one does, a longer one in chunks as it is written
 	private static final int PART = 64 * 1024;
+	private static final int NO_BODY = -2;
+	private static final int CHUNKED = -1;
 
 	private final CookieManager cookieManager = new CookieManager();
 	private final int connectTimeout;
 	private final int socketTimeout;
+	private final int firstPart;
 
 	UrlConnectionTransport(int connectTimeout, int socketTimeout) {
+		this(connectTimeout, socketTimeout, PART);
+	}
+
+	/**
+	 * @param firstPart the most of a body sent with its length, a longer one sent in chunks, zero chunking every body
+	 */
+	UrlConnectionTransport(int connectTimeout, int socketTimeout, int firstPart) {
 		this.connectTimeout = Math.max(connectTimeout, 0);
 		this.socketTimeout = Math.max(socketTimeout, 0);
+		this.firstPart = Math.max(firstPart, 0);
 	}
 
 	@Override
 	public Response post(String url, String[] headers, @Nullable Body body) throws IOException {
-		// written whole first, nothing sent where it fails to, an interrupt meanwhile noticed below
-		Buffer buffer = body == null ? null : new Buffer(body);
-		// The thread interrupted, the request is not sent, as JdkHttpTransport does not send it, the interrupt status kept.
-		// Android's HttpURLConnection, OkHttp, notices an interrupt reading, not waiting for an answer, and one reaching the
-		// thread while it waited would be lost here, cleared by its check of the pooled connection's health, the request
-		// sent after all; a desktop JVM's does not notice one at all
-		if (Thread.currentThread().isInterrupted()) {
-			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
-		}
-		URI uri = URI.create(url);
-		HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
-		connection.setRequestMethod("POST");
-		connection.setConnectTimeout(connectTimeout);
-		connection.setReadTimeout(socketTimeout);
-		// headers arrive as a flat [name, value, name, value...] array
-		for (int i = 0; i < headers.length - 1; i += 2) {
-			connection.addRequestProperty(headers[i], headers[i + 1]);
-		}
-		addCookies(connection, uri);
-		Interruption interruption = new Interruption(connection, url);
-		interruption.enter();
+		Exchange exchange = new Exchange(url, headers);
 		try {
-			if (buffer != null) {
-				connection.setDoOutput(true);
-				connection.setFixedLengthStreamingMode(buffer.length());
-				try (OutputStream outputStream = requestBody(connection, url)) {
-					byte[] bytes = buffer.bytes();
-					for (int offset = 0; offset < buffer.length(); offset += PART) {
-						outputStream.write(bytes, offset, Math.min(PART, buffer.length() - offset));
-					}
-				}
+			if (body != null) {
+				exchange.write(body);
 			}
-			int statusCode = connection.getResponseCode();
-			cookieManager.put(uri, connection.getHeaderFields());
 
-			return new Response(statusCode, new ResponseBody(responseBody(connection, statusCode), interruption));
-		}
-		catch (IOException exception) {
-			throw interruption.failed(exception);
+			return exchange.response(body != null);
 		}
 		finally {
-			interruption.exit();
+			exchange.exit();
 		}
 	}
 
@@ -113,19 +96,220 @@ final class UrlConnectionTransport implements HttpTransport {
 		}
 	}
 
-	// HttpURLConnection bounding no pause in sending, a write blocking for longer than the socket timeout ending the
-	// exchange, as an interrupt does
-	private OutputStream requestBody(HttpURLConnection connection, String url) throws IOException {
-		OutputStream body = connection.getOutputStream();
-
-		return socketTimeout > 0 ? new RequestBody(body, new Watchdog(socketTimeout, connection::disconnect), socketTimeout, url) : body;
-	}
-
 	// Non-2xx/3xx bodies come from the error stream, getInputStream() throwing, which may be null, the body empty
 	private static InputStream responseBody(HttpURLConnection connection, int statusCode) throws IOException {
 		InputStream body = statusCode < HttpURLConnection.HTTP_BAD_REQUEST ? connection.getInputStream() : connection.getErrorStream();
 
 		return body == null ? new ByteArrayInputStream(new byte[0]) : body;
+	}
+
+	// One request and its response. The body is written into the first part, one ending within it then sent with its
+	// length; one outgrowing it starts the exchange from within the writer's write, in chunks, the first part sent, the
+	// rest as it is written. A failure of the exchange is recorded as it is thrown, so it is reported whatever the writer
+	// makes of it; a failure of the writer's own breaks the exchange off rather than ending the chunked body, which the
+	// server would then take for the whole of it
+	private final class Exchange extends OutputStream {
+
+		private final String url;
+		private final String[] headers;
+		private final URI uri;
+
+		private byte[] first;
+		private int count;
+		private @Nullable HttpURLConnection connection;
+		private @Nullable Interruption interruption;
+		private @Nullable Watchdog watchdog;
+		private @Nullable OutputStream sending;
+		private @Nullable IOException failure;
+
+		private Exchange(String url, String[] headers) {
+			this.url = url;
+			this.headers = headers;
+			this.uri = URI.create(url);
+			this.first = new byte[Math.min(firstPart, 1024)];
+		}
+
+		private void write(Body body) throws IOException {
+			boolean written = false;
+			try {
+				body.writeTo(this);
+				written = true;
+			}
+			catch (IOException | RuntimeException exception) {
+				if (failure != null) {
+					throw failure;
+				}
+				throw exception;
+			}
+			finally {
+				if (!written && failure == null && connection != null) {
+					// the writer's own failure, the server seeing the body end midway
+					connection.disconnect();
+				}
+			}
+		}
+
+		@Override
+		public void write(int value) throws IOException {
+			write(new byte[] {(byte) value}, 0, 1);
+		}
+
+		@Override
+		public void write(byte[] bytes, int offset, int length) throws IOException {
+			if (failure != null) {
+				throw failure;
+			}
+			if (sending == null) {
+				if (length <= firstPart - count) {
+					buffer(bytes, offset, length);
+					return;
+				}
+				start(CHUNKED);
+				send(first, 0, count);
+			}
+			send(bytes, offset, length);
+		}
+
+		@Override
+		public void close() {
+			// the transport's, the body ending once the writer returns
+		}
+
+		private Response response(boolean body) throws IOException {
+			if (failure != null) {
+				throw failure;
+			}
+			try {
+				if (connection == null) {
+					start(body ? count : NO_BODY);
+					if (body) {
+						send(first, 0, count);
+					}
+				}
+				if (sending != null) {
+					sending.close();
+				}
+				HttpURLConnection opened = requireNonNull(connection);
+				int statusCode = opened.getResponseCode();
+				cookieManager.put(uri, opened.getHeaderFields());
+
+				return new Response(statusCode, new ResponseBody(responseBody(opened, statusCode), requireNonNull(interruption)));
+			}
+			catch (IOException | RuntimeException exception) {
+				throw failed(exception);
+			}
+		}
+
+		private void exit() {
+			if (watchdog != null) {
+				watchdog.close();
+			}
+			if (interruption != null) {
+				interruption.exit();
+			}
+		}
+
+		private void buffer(byte[] bytes, int offset, int length) {
+			if (length > first.length - count) {
+				first = Arrays.copyOf(first, Math.min(firstPart, Math.max(count + length, first.length * 2)));
+			}
+			System.arraycopy(bytes, offset, first, count, length);
+			count += length;
+		}
+
+		// The connection opened, the body's length set, or chunked; the thread interrupted, the request is not sent, as
+		// JdkHttpTransport does not send it, the interrupt status kept. Android's HttpURLConnection, OkHttp, notices an
+		// interrupt reading, not waiting for an answer, and one reaching the thread while it waited would be lost here,
+		// cleared by its check of the pooled connection's health, the request sent after all; a desktop JVM's does not
+		// notice one at all
+		private void start(int length) throws IOException {
+			if (Thread.currentThread().isInterrupted()) {
+				throw failure = new InterruptedIOException("Interrupted, the request not sent: " + url);
+			}
+			try {
+				HttpURLConnection opened = (HttpURLConnection) uri.toURL().openConnection();
+				opened.setRequestMethod("POST");
+				opened.setConnectTimeout(connectTimeout);
+				opened.setReadTimeout(socketTimeout);
+				// headers arrive as a flat [name, value, name, value...] array
+				for (int i = 0; i < headers.length - 1; i += 2) {
+					opened.addRequestProperty(headers[i], headers[i + 1]);
+				}
+				addCookies(opened, uri);
+				connection = opened;
+				Interruption entered = new Interruption(opened, url);
+				entered.enter();
+				interruption = entered;
+				if (length != NO_BODY) {
+					opened.setDoOutput(true);
+					if (length == CHUNKED) {
+						opened.setChunkedStreamingMode(PART);
+					}
+					else {
+						opened.setFixedLengthStreamingMode(length);
+					}
+					sending = requestBody(opened);
+				}
+			}
+			catch (IOException | RuntimeException exception) {
+				throw failed(exception);
+			}
+		}
+
+		// HttpURLConnection bounding no pause in sending, a write blocking for longer than the socket timeout ending the
+		// exchange, as an interrupt does
+		private OutputStream requestBody(HttpURLConnection opened) throws IOException {
+			OutputStream body = opened.getOutputStream();
+			if (socketTimeout == 0) {
+				return body;
+			}
+			watchdog = new Watchdog(socketTimeout, opened::disconnect);
+
+			return new RequestBody(body, watchdog);
+		}
+
+		// in parts, each write watched for a pause
+		private void send(byte[] bytes, int offset, int length) throws IOException {
+			OutputStream output = requireNonNull(sending);
+			try {
+				for (int sent = 0; sent < length; sent += PART) {
+					output.write(bytes, offset + sent, Math.min(PART, length - sent));
+				}
+			}
+			catch (IOException | RuntimeException exception) {
+				throw failed(exception);
+			}
+		}
+
+		// The exchange's failure, the first recorded, an interrupt's reported as one, and one after the watchdog ended a
+		// stalled write as the timeout. Disconnected from another thread, by an interrupt or the watchdog, HttpURLConnection
+		// may fail with a RuntimeException, a desktop JVM's racing its own thread, a NullPointerException reading the
+		// answer; one neither the interrupt's nor the timeout's is rethrown as it is
+		private IOException failed(Exception exception) {
+			if (failure == null) {
+				failure = failure(exception);
+			}
+
+			return failure;
+		}
+
+		private IOException failure(Exception exception) {
+			if (interruption != null && interruption.interrupted(exception)) {
+				return interruption.interrupt(exception);
+			}
+			if (watchdog != null && watchdog.stalled()) {
+				SocketTimeoutException timeout = new SocketTimeoutException("Nothing more of the request sent within " +
+								socketTimeout + " ms: " + url);
+				timeout.initCause(exception);
+
+				return timeout;
+			}
+			if (exception instanceof RuntimeException) {
+				throw (RuntimeException) exception;
+			}
+
+			return (IOException) exception;
+		}
 	}
 
 	// Lets an interrupt abort an exchange, which HttpURLConnection does not: a desktop JVM's ignores one, and Android's,
@@ -165,20 +349,25 @@ final class UrlConnectionTransport implements HttpTransport {
 			}
 		}
 
-		// A failure on an interrupted thread, or of an exchange an interrupt closed, is the interrupt's, reported as one, the
-		// thread's interrupt status set again, OkHttp clearing it where it notices one, closing the request's stream after
-		// a write the interrupt failed for one
+		// A failure on an interrupted thread, or of an exchange an interrupt closed, is the interrupt's, reported as one
 		IOException failed(IOException exception) {
+			return interrupted(exception) ? interrupt(exception) : exception;
+		}
+
+		boolean interrupted(Exception exception) {
 			boolean noticed = exception instanceof InterruptedIOException && !(exception instanceof SocketTimeoutException);
-			if (noticed || Thread.currentThread().isInterrupted() || !isOpen()) {
-				Thread.currentThread().interrupt();
-				InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
-				interrupted.initCause(exception);
 
-				return interrupted;
-			}
+			return noticed || Thread.currentThread().isInterrupted() || !isOpen();
+		}
 
-			return exception;
+		// The interrupt, the thread's interrupt status set again, OkHttp clearing it where it notices one, closing the
+		// request's stream after a write the interrupt failed for one
+		InterruptedIOException interrupt(Exception cause) {
+			Thread.currentThread().interrupt();
+			InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
+			interrupted.initCause(cause);
+
+			return interrupted;
 		}
 
 		private void disconnect() {
@@ -193,19 +382,15 @@ final class UrlConnectionTransport implements HttpTransport {
 		}
 	}
 
-	// The request body, a write, flush or close blocking for longer than the socket timeout disconnecting, which fails it,
-	// reported as a timeout
+	// The request body, each write, flush and close watched, the watchdog disconnecting where one blocks for longer than
+	// the socket timeout, which fails it, the exchange reporting the timeout
 	private static final class RequestBody extends FilterOutputStream {
 
 		private final Watchdog watchdog;
-		private final int socketTimeout;
-		private final String url;
 
-		private RequestBody(OutputStream body, Watchdog watchdog, int socketTimeout, String url) {
+		private RequestBody(OutputStream body, Watchdog watchdog) {
 			super(body);
 			this.watchdog = watchdog;
-			this.socketTimeout = socketTimeout;
-			this.url = url;
 		}
 
 		@Override
@@ -213,9 +398,6 @@ final class UrlConnectionTransport implements HttpTransport {
 			watchdog.blocking();
 			try {
 				out.write(value);
-			}
-			catch (IOException e) {
-				throw stalled(e);
 			}
 			finally {
 				watchdog.unblocked();
@@ -228,9 +410,6 @@ final class UrlConnectionTransport implements HttpTransport {
 			try {
 				out.write(bytes, offset, length);
 			}
-			catch (IOException e) {
-				throw stalled(e);
-			}
 			finally {
 				watchdog.unblocked();
 			}
@@ -241,9 +420,6 @@ final class UrlConnectionTransport implements HttpTransport {
 			watchdog.blocking();
 			try {
 				out.flush();
-			}
-			catch (IOException e) {
-				throw stalled(e);
 			}
 			finally {
 				watchdog.unblocked();
@@ -256,24 +432,10 @@ final class UrlConnectionTransport implements HttpTransport {
 			try {
 				out.close();
 			}
-			catch (IOException e) {
-				throw stalled(e);
-			}
 			finally {
 				watchdog.unblocked();
 				watchdog.close();
 			}
-		}
-
-		private IOException stalled(IOException exception) {
-			if (!watchdog.stalled()) {
-				return exception;
-			}
-			SocketTimeoutException timeout = new SocketTimeoutException("Nothing more of the request sent within " +
-							socketTimeout + " ms: " + url);
-			timeout.initCause(exception);
-
-			return timeout;
 		}
 	}
 

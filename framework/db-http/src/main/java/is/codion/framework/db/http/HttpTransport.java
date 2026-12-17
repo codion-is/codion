@@ -45,8 +45,10 @@ interface HttpTransport {
 	 * @throws java.io.InterruptedIOException in case the thread is interrupted, the request then not sent, or interrupted
 	 * while waiting for the response or reading it, the interrupt status kept; on a desktop JVM the
 	 * {@link java.net.HttpURLConnection} based transport notices one connecting, or while a read of the response waits for
-	 * data, only once the connect or the read ends
-	 * @throws IOException in case of another I/O error, or the body failing to write itself, the request then not sent
+	 * data, only once the connect or the read ends, and over TLS ends sending a request stalled neither on an interrupt nor
+	 * at the socket timeout, closing the socket waiting for the write it would end
+	 * @throws IOException in case of another I/O error, or the body failing to write itself, the request then not sent,
+	 * or broken off where part of it has been, the server never taking it for whole
 	 */
 	Response post(String url, String[] headers, @Nullable Body body) throws IOException;
 

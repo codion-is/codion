@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -36,6 +37,7 @@ import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -56,6 +58,8 @@ public final class HttpTransportTest {
 	private static final int UPLOAD_RATE = 16_000_000;
 	private static final int UPLOAD_TIMEOUT = 500;
 	private static final int SERVER_TIMEOUT = 10_000;
+	// the most of a body sent with its length, a longer one sent in chunks
+	private static final int FIRST_PART = 64 * 1024;
 	private static final String[] HEADERS = {"Content-Type", "text/plain"};
 
 	@Test
@@ -234,6 +238,138 @@ public final class HttpTransportTest {
 		stalledUpload(new UrlConnectionTransport(SERVER_TIMEOUT, UPLOAD_TIMEOUT));
 	}
 
+	@Test
+	void firstPart_urlConnection() throws Exception {
+		firstPart(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void writerFailing_urlConnection() throws Exception {
+		writerFailing(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void interruptSending_urlConnection() throws Exception {
+		interruptSending(new UrlConnectionTransport(SERVER_TIMEOUT, 0));
+	}
+
+	// An interrupt, a cancel, while sending a request the server has stopped reading, no socket timeout to end it,
+	// failing it promptly as an interrupt, the interrupt status kept
+	private static void interruptSending(HttpTransport transport) throws Exception {
+		CountDownLatch released = new CountDownLatch(1);
+		try (ServerSocket server = slowServer(100_000, released)) {
+			AtomicReference<Exception> thrown = new AtomicReference<>();
+			AtomicBoolean interrupted = new AtomicBoolean();
+			Thread posting = new Thread(() -> {
+				try {
+					transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, writing(new byte[UPLOAD])).close();
+				}
+				catch (Exception e) {
+					thrown.set(e);
+					interrupted.set(Thread.currentThread().isInterrupted());
+				}
+			});
+			posting.start();
+			// the server's and the system's buffers filled, the client blocked writing
+			Thread.sleep(1000);
+			long start = System.nanoTime();
+			posting.interrupt();
+			posting.join(SERVER_TIMEOUT / 2);
+			assertFalse(posting.isAlive());
+			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 4));
+			assertInstanceOf(InterruptedIOException.class, thrown.get());
+			assertFalse(thrown.get() instanceof SocketTimeoutException);
+			assertTrue(interrupted.get());
+		}
+		finally {
+			released.countDown();
+		}
+	}
+
+	// A body within the first part sent with its length, a longer one in chunks, either arriving whole, written a
+	// thousand bytes and a byte at a time
+	private static void firstPart(HttpTransport transport) throws Exception {
+		AtomicReference<String> framing = new AtomicReference<>();
+		AtomicReference<byte[]> received = new AtomicReference<>();
+		HttpServer server = server(exchange -> {
+			received.set(exchange.getRequestBody().readAllBytes());
+			String length = exchange.getRequestHeaders().getFirst("Content-Length");
+			framing.set(length == null ? exchange.getRequestHeaders().getFirst("Transfer-Encoding") : length);
+			exchange.sendResponseHeaders(200, -1);
+			exchange.close();
+		});
+		try {
+			String url = "http://localhost:" + server.getAddress().getPort() + "/";
+			Random random = new Random(1);
+			for (int size : new int[] {0, 1, FIRST_PART - 1, FIRST_PART, FIRST_PART + 1, 3 * FIRST_PART + 5}) {
+				byte[] bytes = new byte[size];
+				random.nextBytes(bytes);
+				for (int piece : new int[] {1000, 1}) {
+					try (HttpTransport.Response response = transport.post(url, HEADERS, output -> write(output, bytes, piece))) {
+						assertEquals(200, response.statusCode());
+					}
+					assertArrayEquals(bytes, received.get(), size + " bytes, " + piece + " at a time");
+					assertEquals(size <= FIRST_PART ? String.valueOf(size) : "chunked", framing.get(), size + " bytes");
+				}
+			}
+		}
+		finally {
+			server.stop(0);
+		}
+	}
+
+	private static void write(OutputStream output, byte[] bytes, int piece) throws IOException {
+		for (int offset = 0; offset < bytes.length; offset += piece) {
+			if (piece == 1) {
+				output.write(bytes[offset]);
+			}
+			else {
+				output.write(bytes, offset, Math.min(piece, bytes.length - offset));
+			}
+		}
+	}
+
+	// A writer failing within the first part, nothing sent; past it, the exchange broken off, the server seeing the body
+	// end midway rather than whole; the writer's own exception thrown, and the transport usable afterwards
+	private static void writerFailing(HttpTransport transport) throws Exception {
+		List<String> outcomes = new CopyOnWriteArrayList<>();
+		HttpServer server = server(exchange -> {
+			try {
+				outcomes.add("complete, " + exchange.getRequestBody().readAllBytes().length + " bytes");
+				exchange.sendResponseHeaders(200, -1);
+			}
+			catch (IOException e) {
+				outcomes.add("broken off");
+			}
+			exchange.close();
+		});
+		try {
+			String url = "http://localhost:" + server.getAddress().getPort() + "/";
+			IOException failure = new IOException("The writer failed");
+			assertSame(failure, assertThrows(IOException.class, () -> transport.post(url, HEADERS, output -> {
+				output.write(new byte[100]);
+				throw failure;
+			})));
+			assertSame(failure, assertThrows(IOException.class, () -> transport.post(url, HEADERS, output -> {
+				output.write(new byte[1_000_000]);
+				throw failure;
+			})));
+			IllegalStateException unchecked = new IllegalStateException("The writer failed");
+			assertSame(unchecked, assertThrows(IllegalStateException.class, () -> transport.post(url, HEADERS, output -> {
+				output.write(new byte[1_000_000]);
+				throw unchecked;
+			})));
+			try (HttpTransport.Response response = transport.post(url, HEADERS, writing(new byte[10]))) {
+				assertEquals(200, response.statusCode());
+			}
+			assertFalse(Thread.currentThread().isInterrupted());
+			assertEquals(List.of("broken off", "broken off", "complete, 10 bytes"), outcomes);
+		}
+		finally {
+			server.stop(0);
+		}
+	}
+
 	// The socket timeout bounds the wait for the response, not the response as a whole: one arriving for longer than the
 	// timeout, never pausing as long, read whole, as a download outlasting it is; JDK 26's HttpClient applying its request
 	// timeout until the body is read
@@ -307,7 +443,7 @@ public final class HttpTransportTest {
 	// large push over a slow link is, sent whole
 	private static void slowUpload(HttpTransport transport) throws Exception {
 		CountDownLatch released = new CountDownLatch(1);
-		try (ServerSocket server = slowServer(UPLOAD, released);
+		try (ServerSocket server = slowServer(Integer.MAX_VALUE, released);
 				 HttpTransport.Response response = transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, writing(new byte[UPLOAD]))) {
 			assertEquals(200, response.statusCode());
 			assertEquals(String.valueOf(UPLOAD), new String(response.body().readAllBytes(), UTF_8));
@@ -340,23 +476,20 @@ public final class HttpTransportTest {
 		server.bind(new InetSocketAddress("localhost", 0));
 		Thread serving = new Thread(() -> {
 			try (Socket socket = server.accept()) {
-				InputStream input = new BufferedInputStream(socket.getInputStream());
-				long length = contentLength(input);
+				InputStream body = body(new BufferedInputStream(socket.getInputStream()));
 				long read = 0;
 				long start = System.nanoTime();
 				byte[] buffer = new byte[16 * 1024];
-				while (read < length && read < limit) {
-					int count = input.read(buffer, 0, (int) Math.min(buffer.length, length - read));
-					if (count == -1) {
-						return;
-					}
+				int count;
+				while ((count = body.read(buffer, 0, (int) Math.min(buffer.length, limit - read))) > 0) {
 					read += count;
 					long wait = start + read * 1_000_000_000L / UPLOAD_RATE - System.nanoTime();
 					if (wait > 0) {
 						Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
 					}
 				}
-				if (read < length) {
+				if (count == 0) {
+					// the limit reached
 					released.await(SERVER_TIMEOUT, MILLISECONDS);
 					return;
 				}
@@ -379,28 +512,119 @@ public final class HttpTransportTest {
 		return server;
 	}
 
-	// The request's headers read, its content length returned
-	private static long contentLength(InputStream input) throws IOException {
+	// The request's headers read, its body returned, of its content length or chunked, ending where the body ends, an
+	// EOFException where the client is gone first
+	private static InputStream body(InputStream input) throws IOException {
 		long length = 0;
-		StringBuilder line = new StringBuilder();
-		int character;
-		while ((character = input.read()) != -1) {
-			if (character == '\n') {
-				String header = line.toString().trim();
-				if (header.isEmpty()) {
-					return length;
-				}
-				if (header.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
-					length = Long.parseLong(header.substring("content-length:".length()).trim());
-				}
-				line.setLength(0);
+		boolean chunked = false;
+		for (String header = line(input); !header.isEmpty(); header = line(input)) {
+			String lowerCase = header.toLowerCase(Locale.ROOT);
+			if (lowerCase.startsWith("content-length:")) {
+				length = Long.parseLong(header.substring("content-length:".length()).trim());
 			}
-			else {
-				line.append((char) character);
-			}
+			chunked |= lowerCase.startsWith("transfer-encoding:") && lowerCase.contains("chunked");
 		}
 
-		return length;
+		return chunked ? new Chunked(input) : new Bounded(input, length);
+	}
+
+	private static String line(InputStream input) throws IOException {
+		StringBuilder line = new StringBuilder();
+		int character;
+		while ((character = input.read()) != '\n') {
+			if (character == -1) {
+				throw new EOFException();
+			}
+			line.append((char) character);
+		}
+
+		return line.toString().trim();
+	}
+
+	private static final class Bounded extends InputStream {
+
+		private final InputStream input;
+
+		private long left;
+
+		private Bounded(InputStream input, long length) {
+			this.input = input;
+			this.left = length;
+		}
+
+		@Override
+		public int read() throws IOException {
+			byte[] one = new byte[1];
+
+			return read(one, 0, 1) == -1 ? -1 : one[0] & 0xff;
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			if (left == 0) {
+				return -1;
+			}
+			if (length == 0) {
+				return 0;
+			}
+			int count = input.read(bytes, offset, (int) Math.min(length, left));
+			if (count == -1) {
+				throw new EOFException();
+			}
+			left -= count;
+
+			return count;
+		}
+	}
+
+	private static final class Chunked extends InputStream {
+
+		private final InputStream input;
+
+		private long left;
+		private boolean ended;
+
+		private Chunked(InputStream input) {
+			this.input = input;
+		}
+
+		@Override
+		public int read() throws IOException {
+			byte[] one = new byte[1];
+
+			return read(one, 0, 1) == -1 ? -1 : one[0] & 0xff;
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			if (ended) {
+				return -1;
+			}
+			if (length == 0) {
+				return 0;
+			}
+			if (left == 0) {
+				left = Long.parseLong(line(input).split(";")[0].trim(), 16);
+				if (left == 0) {
+					while (!line(input).isEmpty()) {
+						// trailers
+					}
+					ended = true;
+
+					return -1;
+				}
+			}
+			int count = input.read(bytes, offset, (int) Math.min(length, left));
+			if (count == -1) {
+				throw new EOFException();
+			}
+			left -= count;
+			if (left == 0) {
+				line(input);
+			}
+
+			return count;
+		}
 	}
 
 	// A server never answering, the connection accepted by the system's backlog alone, each transport reporting it alike
