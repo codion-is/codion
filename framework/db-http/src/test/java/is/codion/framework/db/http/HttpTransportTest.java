@@ -239,13 +239,87 @@ public final class HttpTransportTest {
 	}
 
 	@Test
+	void firstPart_jdk() throws Exception {
+		firstPart(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
 	void firstPart_urlConnection() throws Exception {
 		firstPart(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
 	}
 
 	@Test
+	void writerFailing_jdk() throws Exception {
+		writerFailing(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
 	void writerFailing_urlConnection() throws Exception {
 		writerFailing(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void refusedWhileWriting_jdk() throws Exception {
+		refusedWhileWriting(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void refusedWhileWriting_urlConnection() throws Exception {
+		refusedWhileWriting(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void answeredWhileWriting_jdk() throws Exception {
+		answeredWhileWriting(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	@Test
+	void answeredWhileWriting_urlConnection() throws Exception {
+		answeredWhileWriting(new UrlConnectionTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+	}
+
+	// The server answering after reading part of a streamed request, refusing it as too large, then reading the rest and discarding
+	// it before closing, as Jetty does, so the client's request is never reset: the answer reported
+	private static void answeredWhileWriting(HttpTransport transport) throws Exception {
+		try (ServerSocket server = new ServerSocket(0)) {
+			Thread serving = new Thread(() -> {
+				try (Socket socket = server.accept()) {
+					InputStream body = body(new BufferedInputStream(socket.getInputStream()));
+					body.readNBytes(1_000_000);
+					OutputStream output = socket.getOutputStream();
+					output.write("HTTP/1.1 413 Content Too Large\r\nContent-Length: 5\r\nConnection: close\r\n\r\nearly".getBytes(UTF_8));
+					output.flush();
+					body.transferTo(OutputStream.nullOutputStream());
+				}
+				catch (IOException e) {
+					// the client gone
+				}
+			});
+			serving.setDaemon(true);
+			serving.start();
+			try (HttpTransport.Response response = transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, writing(new byte[UPLOAD]))) {
+				assertEquals(413, response.statusCode());
+				assertEquals("early", new String(response.body().readAllBytes(), UTF_8));
+			}
+		}
+	}
+
+	@Test
+	void interruptSending_jdk() throws Exception {
+		interruptSending(new JdkHttpTransport(SERVER_TIMEOUT, 0));
+	}
+
+	// Nothing listening, the connection refused while the writer writes past the first part, failing promptly as
+	// refused, the writer stopped
+	private static void refusedWhileWriting(HttpTransport transport) throws Exception {
+		int port;
+		try (ServerSocket closed = new ServerSocket(0)) {
+			port = closed.getLocalPort();
+		}
+		long start = System.nanoTime();
+		assertInstanceOf(java.net.ConnectException.class, assertThrows(IOException.class, () ->
+						transport.post("http://localhost:" + port + "/", HEADERS, writing(new byte[UPLOAD])).close()));
+		assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 4));
 	}
 
 	@Test

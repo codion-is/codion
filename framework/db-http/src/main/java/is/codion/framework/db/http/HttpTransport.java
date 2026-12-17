@@ -20,7 +20,6 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -67,24 +66,6 @@ interface HttpTransport {
 	}
 
 	/**
-	 * A body written whole into memory, for a transport posting it with its length, its bytes not copied out.
-	 */
-	final class Buffer extends ByteArrayOutputStream {
-
-		Buffer(Body body) throws IOException {
-			body.writeTo(this);
-		}
-
-		byte[] bytes() {
-			return buf;
-		}
-
-		int length() {
-			return count;
-		}
-	}
-
-	/**
 	 * An HTTP response, its body read as it arrives rather than held whole, a large one costing several times its size
 	 * otherwise. Closing it releases the connection it arrived on.
 	 * @param statusCode the HTTP status code
@@ -108,8 +89,8 @@ interface HttpTransport {
 	 * @return a new {@link HttpTransport} instance
 	 */
 	static HttpTransport instance(int connectTimeout, int socketTimeout) {
-		// JdkHttpTransport is the sole java.net.http reference, constructed only in the present-branch, so it stays
-		// unloaded — and the module unresolved — where java.net.http is unavailable.
+		// JdkHttpTransport, with Streaming, which only it uses, the sole java.net.http reference, constructed only in the
+		// present-branch, so they stay unloaded — and the module unresolved — where java.net.http is unavailable.
 		if (httpClientAvailable()) {
 			return new JdkHttpTransport(connectTimeout, socketTimeout);
 		}

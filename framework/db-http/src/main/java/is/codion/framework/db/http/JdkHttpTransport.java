@@ -24,6 +24,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.io.PushbackInputStream;
 import java.net.CookieManager;
 import java.net.SocketTimeoutException;
@@ -37,6 +38,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
@@ -45,12 +47,15 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.GZIPInputStream;
 
+import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 /**
  * The default {@link HttpTransport} implementation, based on {@link java.net.http.HttpClient}.
- * This is the only place {@code java.net.http} is referenced, isolating it from platforms where
- * the module is unavailable.
+ * This, and {@link Streaming}, which only this uses, are the only places {@code java.net.http} is referenced,
+ * isolating it from platforms where the module is unavailable.
+ * <p>A request body within its first 64 KB, as nearly every one is, is sent with its length; a longer one is streamed
+ * as it is written, the writer waiting while the client catches up, see {@link Streaming}.
  * <p>{@link java.net.http.HttpClient} neither asks for a compressed response nor decompresses one, so this transport
  * does both: it asks for gzip, which the EntityService compresses a response with when asked, entities in JSON
  * shrinking to about a tenth, and decompresses a gzip response, as it is read.
@@ -65,10 +70,21 @@ final class JdkHttpTransport implements HttpTransport {
 	private static final String CONTENT_ENCODING = "Content-Encoding";
 	private static final String GZIP = "gzip";
 
+	// the most of a body sent with its length, as nearly every one is, a longer one streamed as it is written
+	private static final int FIRST_PART = 64 * 1024;
+
 	private final HttpClient httpClient;
 	private final int socketTimeout;
+	private final int firstPart;
 
 	JdkHttpTransport(int connectTimeout, int socketTimeout) {
+		this(connectTimeout, socketTimeout, FIRST_PART);
+	}
+
+	/**
+	 * @param firstPart the most of a body sent with its length, a longer one streamed, zero streaming every body
+	 */
+	JdkHttpTransport(int connectTimeout, int socketTimeout, int firstPart) {
 		HttpClient.Builder builder = HttpClient.newBuilder()
 						.executor(new SynchronousExecutor())
 						.cookieHandler(new CookieManager());
@@ -79,31 +95,183 @@ final class JdkHttpTransport implements HttpTransport {
 		}
 		this.httpClient = builder.build();
 		this.socketTimeout = Math.max(socketTimeout, 0);
+		this.firstPart = Math.max(firstPart, 0);
 	}
 
 	@Override
 	public Response post(String url, String[] headers, @Nullable Body body) throws IOException {
-		// written whole first, nothing sent where it fails to, an interrupt meanwhile noticed below
-		Buffer buffer = body == null ? null : new Buffer(body);
-		// The thread interrupted, the request is not sent, sendAsync() writing it to a pooled connection at once, before
-		// the wait for the response notices the interrupt, the interrupt status kept
-		if (Thread.currentThread().isInterrupted()) {
-			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
+		Exchange exchange = new Exchange(url, headers);
+		if (body != null) {
+			exchange.write(body);
 		}
-		Sending sending = new Sending(buffer == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(buffer.bytes(), 0, buffer.length()));
-		HttpRequest request = HttpRequest.newBuilder()
+
+		return exchange.response(body != null);
+	}
+
+	private HttpRequest request(String url, String[] headers, Sending sending) {
+		return HttpRequest.newBuilder()
 						.uri(URI.create(url))
 						.POST(sending)
 						.headers(headers)
 						.header(ACCEPT_ENCODING, GZIP)
 						.build();
-		HttpResponse<InputStream> response = response(httpClient.sendAsync(request, BodyHandlers.ofInputStream()), sending, url);
-		try {
-			return new Response(response.statusCode(), body(response));
+	}
+
+	// One request and its response. The body is written into the first part, one ending within it then sent with its
+	// length; one outgrowing it starts the exchange from within the writer's write, streamed, the first part sent, the
+	// rest as it is written. A failure of the exchange is recorded as it is thrown, so it is reported whatever the writer
+	// makes of it, as is the exchange ending first, answered or failed; a failure of the writer's own breaks the exchange
+	// off rather than ending the body, which the server would then take for the whole of it
+	private final class Exchange extends OutputStream {
+
+		private final String url;
+		private final String[] headers;
+
+		private byte[] first;
+		private int count;
+		private @Nullable Streaming streaming;
+		private @Nullable Sending sending;
+		private @Nullable CompletableFuture<HttpResponse<InputStream>> response;
+		private @Nullable IOException failure;
+		private boolean ended;
+
+		private Exchange(String url, String[] headers) {
+			this.url = url;
+			this.headers = headers;
+			this.first = new byte[Math.min(firstPart, 1024)];
 		}
-		catch (IOException | RuntimeException e) {
-			response.body().close();
-			throw e;
+
+		private void write(Body body) throws IOException {
+			boolean written = false;
+			try {
+				body.writeTo(this);
+				written = true;
+			}
+			catch (IOException | RuntimeException exception) {
+				if (failure != null) {
+					throw failure;
+				}
+				if (ended) {
+					// answered or failed, which response() reports
+					return;
+				}
+				throw exception;
+			}
+			finally {
+				if (!written && failure == null && !ended && streaming != null) {
+					// the writer's own failure, the server seeing the body end midway
+					streaming.fail(new IOException("The request's body failed to write itself: " + url));
+					requireNonNull(response).cancel(true);
+				}
+			}
+		}
+
+		@Override
+		public void write(int value) throws IOException {
+			write(new byte[] {(byte) value}, 0, 1);
+		}
+
+		@Override
+		public void write(byte[] bytes, int offset, int length) throws IOException {
+			if (failure != null) {
+				throw failure;
+			}
+			if (streaming == null) {
+				if (length <= firstPart - count) {
+					buffer(bytes, offset, length);
+					return;
+				}
+				start();
+				send(first, 0, count);
+			}
+			send(bytes, offset, length);
+		}
+
+		@Override
+		public void close() {
+			// the transport's, the body ending once the writer returns
+		}
+
+		private Response response(boolean body) throws IOException {
+			if (failure != null) {
+				throw failure;
+			}
+			if (response == null) {
+				notInterrupted();
+				sending = new Sending(body ? BodyPublishers.ofByteArray(first, 0, count) : BodyPublishers.noBody());
+				response = httpClient.sendAsync(request(url, headers, sending), BodyHandlers.ofInputStream());
+			}
+			else if (!ended) {
+				try {
+					requireNonNull(streaming).complete();
+				}
+				catch (Streaming.Ended e) {
+					// answered or failed, reported below
+				}
+				catch (IOException e) {
+					throw failed(e);
+				}
+			}
+			HttpResponse<InputStream> answered = JdkHttpTransport.this.response(response, requireNonNull(sending), url);
+			try {
+				return new Response(answered.statusCode(), body(answered));
+			}
+			catch (IOException | RuntimeException e) {
+				answered.body().close();
+				throw e;
+			}
+		}
+
+		private void buffer(byte[] bytes, int offset, int length) {
+			if (length > first.length - count) {
+				first = Arrays.copyOf(first, Math.min(firstPart, Math.max(count + length, first.length * 2)));
+			}
+			System.arraycopy(bytes, offset, first, count, length);
+			count += length;
+		}
+
+		private void start() throws IOException {
+			notInterrupted();
+			Streaming started = new Streaming(url, socketTimeout);
+			sending = new Sending(started);
+			response = httpClient.sendAsync(request(url, headers, sending), BodyHandlers.ofInputStream());
+			response.whenComplete((answered, failed) -> started.end());
+			streaming = started;
+		}
+
+		// The thread interrupted, the request is not sent, sendAsync() writing it to a pooled connection at once, before
+		// the wait for the response notices the interrupt, the interrupt status kept
+		private void notInterrupted() throws InterruptedIOException {
+			if (Thread.currentThread().isInterrupted()) {
+				InterruptedIOException interrupted = new InterruptedIOException("Interrupted, the request not sent: " + url);
+				failure = interrupted;
+
+				throw interrupted;
+			}
+		}
+
+		private void send(byte[] bytes, int offset, int length) throws IOException {
+			try {
+				requireNonNull(streaming).write(bytes, offset, length);
+			}
+			catch (Streaming.Ended e) {
+				ended = true;
+				throw e;
+			}
+			catch (IOException e) {
+				throw failed(e);
+			}
+		}
+
+		// The exchange's failure, a timeout or an interrupt, the first recorded, the exchange cancelled, closing its
+		// connection
+		private IOException failed(IOException exception) {
+			if (failure == null) {
+				failure = exception;
+				requireNonNull(response).cancel(true);
+			}
+
+			return failure;
 		}
 	}
 
