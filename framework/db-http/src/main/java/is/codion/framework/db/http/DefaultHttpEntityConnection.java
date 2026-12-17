@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
@@ -27,10 +28,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.ObjectStreamConstants;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -55,6 +58,10 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		if (body.length == 0) {
 			// which deserializes as null
 			return bodiless(response.statusCode());
+		}
+		if (!serializationStream(body)) {
+			// not the server's answer, a proxy's error page, a 413 or 502 say
+			return new DatabaseException("HTTP " + response.statusCode() + ": " + new String(body, UTF_8));
 		}
 		try {
 			return deserialize(new ByteArrayInputStream(body));
@@ -272,5 +279,10 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 				throw handleException(exception);
 			}
 		}
+	}
+
+	// A Java serialization stream, which starts with its magic number
+	private static boolean serializationStream(byte[] body) {
+		return body.length > 1 && (short) ((body[0] << 8) | (body[1] & 0xff)) == ObjectStreamConstants.STREAM_MAGIC;
 	}
 }

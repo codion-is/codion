@@ -31,6 +31,7 @@ import java.io.NotSerializableException;
 import java.net.SocketTimeoutException;
 import java.util.UUID;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityConnectionTest {
@@ -91,6 +92,17 @@ public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityCon
 			assertEquals(401, response.statusCode());
 			assertEquals(AuthenticationException.class, rawConnection().decodeError(response).getClass());
 		}
+	}
+
+	@Test
+	void errorBodyIsNotSerialized() throws IOException {
+		//a proxy's error page, nginx refusing a request over its client_max_body_size, failing with the status and the
+		//page, as the json mode does, rather than deserialized
+		String page = "<html>\r\n<head><title>413 Request Entity Too Large</title></head>\r\n<body>\r\n"
+						+ "<center><h1>413 Request Entity Too Large</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n";
+		Exception exception = rawConnection().decodeError(new HttpTransport.Response(413, new ByteArrayInputStream(page.getBytes(UTF_8))));
+		assertEquals(DatabaseException.class, exception.getClass());
+		assertEquals("HTTP 413: " + page, exception.getMessage());
 	}
 
 	private static DefaultHttpEntityConnection rawConnection() {
