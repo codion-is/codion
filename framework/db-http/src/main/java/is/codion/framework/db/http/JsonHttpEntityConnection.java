@@ -46,11 +46,11 @@ import is.codion.framework.json.db.ErrorEnvelope;
 import is.codion.framework.json.db.ErrorKind;
 import is.codion.framework.json.domain.EntityObjectMapper;
 
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -112,7 +112,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(savepoint);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createJsonRequest("rollbackSavepoint", objectMapper.writeValueAsString(savepoint))));
+				throwIfError(execute(createJsonRequest("rollbackSavepoint", savepoint)));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -125,7 +125,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(savepoint);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createJsonRequest("releaseSavepoint", objectMapper.writeValueAsString(savepoint))));
+				throwIfError(execute(createJsonRequest("releaseSavepoint", savepoint)));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -138,8 +138,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("insert",
-								objectMapper.writeValueAsString(entities))), objectMapper, KEY_LIST_REFERENCE);
+				return handleJsonResponse(execute(createJsonRequest("insert", entities)), objectMapper, KEY_LIST_REFERENCE);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -152,8 +151,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("insertSelect",
-								objectMapper.writeValueAsString(entities))), objectMapper, ENTITY_LIST_REFERENCE);
+				return handleJsonResponse(execute(createJsonRequest("insertSelect", entities)), objectMapper, ENTITY_LIST_REFERENCE);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -166,8 +164,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createJsonRequest("update",
-								objectMapper.writeValueAsString(entities))));
+				throwIfError(execute(createJsonRequest("update", entities)));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -180,8 +177,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("updateSelect",
-								objectMapper.writeValueAsString(entities))), objectMapper, ENTITY_LIST_REFERENCE);
+				return handleJsonResponse(execute(createJsonRequest("updateSelect", entities)), objectMapper, ENTITY_LIST_REFERENCE);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -194,8 +190,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(update);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("updateByCondition",
-								objectMapper.writeValueAsString(update))), objectMapper, Integer.class);
+				return handleJsonResponse(execute(createJsonRequest("updateByCondition", update)), objectMapper, Integer.class);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -208,8 +203,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(keys);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createJsonRequest("deleteByKey",
-								objectMapper.writeValueAsString(keys))));
+				throwIfError(execute(createJsonRequest("deleteByKey", keys)));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -222,8 +216,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(condition);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("delete",
-								objectMapper.writeValueAsString(condition))), objectMapper, Integer.class);
+				return handleJsonResponse(execute(createJsonRequest("delete", condition)), objectMapper, Integer.class);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -236,7 +229,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(values);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("values", objectMapper.writeValueAsString(values))),
+				return handleJsonResponse(execute(createJsonRequest("values", values)),
 								objectMapper, objectMapper.getTypeFactory().constructCollectionType(List.class, values.column().type().get()));
 			}
 			catch (Exception exception) {
@@ -250,8 +243,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(keys);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("selectByKey",
-								objectMapper.writeValueAsString(keys))), objectMapper, ENTITY_LIST_REFERENCE);
+				return handleJsonResponse(execute(createJsonRequest("selectByKey", keys)), objectMapper, ENTITY_LIST_REFERENCE);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -268,8 +260,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 				return cached;
 			}
 			try {
-				return cacheResult(select, handleJsonResponse(execute(createJsonRequest("select",
-								objectMapper.writeValueAsString(select))), objectMapper, ENTITY_LIST_REFERENCE));
+				return cacheResult(select, handleJsonResponse(execute(createJsonRequest("select", select)), objectMapper, ENTITY_LIST_REFERENCE));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -284,8 +275,8 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 			try {
 				Map<EntityType, Collection<Entity>> dependencies = new HashMap<>();
 				DomainType domainType = entities().domainType();
-				Map<String, Collection<Entity>> dependencyMap = handleJsonResponse(execute(createJsonRequest("dependencies",
-								objectMapper.writeValueAsString(entities))), objectMapper, new TypeReference<Map<String, Collection<Entity>>>() {});
+				Map<String, Collection<Entity>> dependencyMap = handleJsonResponse(execute(createJsonRequest("dependencies", entities)),
+								objectMapper, new TypeReference<Map<String, Collection<Entity>>>() {});
 				dependencyMap.forEach((entityTypeName, deps) ->
 								dependencies.put(domainType.entityType(entityTypeName), deps));
 
@@ -302,8 +293,7 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(count);
 		synchronized (transport) {
 			try {
-				return handleJsonResponse(execute(createJsonRequest("count",
-								objectMapper.writeValueAsString(count))), objectMapper, Integer.class);
+				return handleJsonResponse(execute(createJsonRequest("count", count)), objectMapper, Integer.class);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -316,16 +306,11 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(functionType);
 		synchronized (transport) {
 			try {
-				ObjectNode request = objectMapper.createObjectNode();
-				request.put("functionType", functionType.name());
-				if (parameter != null) {
-					request.set(PARAMETER, objectMapper.valueToTree(parameter));
-				}
 				//both ends resolve the return type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
 				JavaType returnType = objectMapper.returnType(functionType);
 
-				return handleJsonResponse(execute(createJsonRequest("function", request.toString())), objectMapper, returnType);
+				return handleJsonResponse(execute(createJsonRequest("function", "functionType", functionType.name(), parameter)), objectMapper, returnType);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -338,13 +323,8 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(procedureType);
 		synchronized (transport) {
 			try {
-				ObjectNode request = objectMapper.createObjectNode();
-				request.put("procedureType", procedureType.name());
-				if (parameter != null) {
-					request.set(PARAMETER, objectMapper.valueToTree(parameter));
-				}
 
-				throwIfError(execute(createJsonRequest("procedure", request.toString())));
+				throwIfError(execute(createJsonRequest("procedure", "procedureType", procedureType.name(), parameter)));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -357,16 +337,11 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(reportType);
 		synchronized (transport) {
 			try {
-				ObjectNode request = objectMapper.createObjectNode();
-				request.put("reportType", reportType.name());
-				if (parameter != null) {
-					request.set(PARAMETER, objectMapper.valueToTree(parameter));
-				}
 				//both ends resolve the result type from the domain's object mapper,
 				//so there is one source of truth and no type name on the wire
 				JavaType returnType = objectMapper.returnType(reportType);
 
-				return handleJsonResponse(execute(createJsonRequest("report", request.toString())), objectMapper, returnType);
+				return handleJsonResponse(execute(createJsonRequest("report", "reportType", reportType.name(), parameter)), objectMapper, returnType);
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -510,8 +485,23 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		return createRequest(path);
 	}
 
-	private Request createJsonRequest(String path, String data) {
-		return createRequest(path, data.getBytes(UTF_8));
+	private Request createJsonRequest(String path, Object value) {
+		return createRequest(path, output -> objectMapper.writeValue(output, value));
+	}
+
+	// An operation's request, the operation named first, the server then deserializing the parameter as it arrives
+	private Request createJsonRequest(String path, String typeName, String name, @Nullable Object parameter) {
+		return createRequest(path, output -> {
+			try (JsonGenerator generator = objectMapper.createGenerator(output)) {
+				generator.writeStartObject();
+				generator.writeStringField(typeName, name);
+				if (parameter != null) {
+					generator.writeFieldName(PARAMETER);
+					objectMapper.writeValue(generator, parameter);
+				}
+				generator.writeEndObject();
+			}
+		});
 	}
 
 	// The response's value, parsed as it is read, the response closed

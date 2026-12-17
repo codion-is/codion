@@ -20,8 +20,10 @@ package is.codion.framework.db.http;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 
 /**
  * Performs the actual HTTP communication for {@link HttpEntityConnection} — an internal detail of the connection.
@@ -36,7 +38,7 @@ interface HttpTransport {
 	 * Sends a POST request to the given url and returns the response.
 	 * @param url the full request url
 	 * @param headers the request headers, as a flat array of name, value, name, value...
-	 * @param body the request body or null in case of no body
+	 * @param body writes the request body, null for none
 	 * @return the response, its body read as it arrives, which the caller closes
 	 * @throws java.net.SocketTimeoutException in case of a timeout, connecting, waiting for the response, or sending the
 	 * request or reading the response pausing for longer
@@ -44,9 +46,41 @@ interface HttpTransport {
 	 * while waiting for the response or reading it, the interrupt status kept; on a desktop JVM the
 	 * {@link java.net.HttpURLConnection} based transport notices one connecting, or while a read of the response waits for
 	 * data, only once the connect or the read ends
-	 * @throws IOException in case of another I/O error
+	 * @throws IOException in case of another I/O error, or the body failing to write itself, the request then not sent
 	 */
-	Response post(String url, String[] headers, byte @Nullable [] body) throws IOException;
+	Response post(String url, String[] headers, @Nullable Body body) throws IOException;
+
+	/**
+	 * A request body, which writes itself as the request is sent, on the thread sending it.
+	 */
+	interface Body {
+
+		/**
+		 * Writes the body, flushing whatever it wraps around the stream. The stream is the transport's: closing it does
+		 * nothing, the transport ending the body once this returns.
+		 * @param output the stream to write to
+		 * @throws IOException in case writing fails
+		 */
+		void writeTo(OutputStream output) throws IOException;
+	}
+
+	/**
+	 * A body written whole into memory, for a transport posting it with its length, its bytes not copied out.
+	 */
+	final class Buffer extends ByteArrayOutputStream {
+
+		Buffer(Body body) throws IOException {
+			body.writeTo(this);
+		}
+
+		byte[] bytes() {
+			return buf;
+		}
+
+		int length() {
+			return count;
+		}
+	}
 
 	/**
 	 * An HTTP response, its body read as it arrives rather than held whole, a large one costing several times its size

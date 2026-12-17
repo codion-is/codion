@@ -82,13 +82,15 @@ final class JdkHttpTransport implements HttpTransport {
 	}
 
 	@Override
-	public Response post(String url, String[] headers, byte @Nullable [] body) throws IOException {
+	public Response post(String url, String[] headers, @Nullable Body body) throws IOException {
+		// written whole first, nothing sent where it fails to, an interrupt meanwhile noticed below
+		Buffer buffer = body == null ? null : new Buffer(body);
 		// The thread interrupted, the request is not sent, sendAsync() writing it to a pooled connection at once, before
 		// the wait for the response notices the interrupt, the interrupt status kept
 		if (Thread.currentThread().isInterrupted()) {
 			throw new InterruptedIOException("Interrupted, the request not sent: " + url);
 		}
-		Sending sending = new Sending(body == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(body));
+		Sending sending = new Sending(buffer == null ? BodyPublishers.noBody() : BodyPublishers.ofByteArray(buffer.bytes(), 0, buffer.length()));
 		HttpRequest request = HttpRequest.newBuilder()
 						.uri(URI.create(url))
 						.POST(sending)

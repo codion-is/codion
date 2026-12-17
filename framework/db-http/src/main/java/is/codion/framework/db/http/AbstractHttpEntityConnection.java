@@ -43,6 +43,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.PushbackInputStream;
 import java.io.Serial;
 import java.net.ConnectException;
@@ -58,7 +59,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import static is.codion.common.utilities.Serializer.serialize;
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.util.Arrays.asList;
 import static java.util.Arrays.copyOf;
@@ -318,7 +318,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		requireNonNull(functionType);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("function", serialize(asList(functionType, parameter)))));
+				return handleResponse(execute(createRequest("function", serialized(asList(functionType, parameter)))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -336,7 +336,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		requireNonNull(procedureType);
 		synchronized (transport) {
 			try {
-				handleResponse(execute(createRequest("procedure", serialize(asList(procedureType, parameter)))));
+				handleResponse(execute(createRequest("procedure", serialized(asList(procedureType, parameter)))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -349,7 +349,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		requireNonNull(reportType);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("report", serialize(asList(reportType, parameter)))));
+				return handleResponse(execute(createRequest("report", serialized(asList(reportType, parameter)))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -398,8 +398,22 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		return new Request(baseurl + path, null);
 	}
 
-	protected final Request createRequest(String path, byte[] data) {
-		return new Request(baseurl + path, data);
+	protected final Request createRequest(String path, HttpTransport.Body body) {
+		return new Request(baseurl + path, body);
+	}
+
+	/**
+	 * @param value the value
+	 * @return a body writing the value serialized, as {@link is.codion.common.utilities.Serializer#serialize(Object)} does
+	 */
+	protected static HttpTransport.Body serialized(Object value) {
+		requireNonNull(value);
+
+		return output -> {
+			ObjectOutputStream stream = new ObjectOutputStream(output);
+			stream.writeObject(value);
+			stream.flush();
+		};
 	}
 
 	// The response's value, deserialized as it is read, the response closed
@@ -487,9 +501,9 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	protected static final class Request {
 
 		private final String url;
-		private final byte @Nullable [] body;
+		private final HttpTransport.@Nullable Body body;
 
-		private Request(String url, byte @Nullable [] body) {
+		private Request(String url, HttpTransport.@Nullable Body body) {
 			this.url = url;
 			this.body = body;
 		}

@@ -32,7 +32,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import static is.codion.common.utilities.Serializer.serialize;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -95,7 +94,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(savepoint);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createRequest("rollbackSavepoint", serialize(savepoint))));
+				throwIfError(execute(createRequest("rollbackSavepoint", serialized(savepoint))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -108,7 +107,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(savepoint);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createRequest("releaseSavepoint", serialize(savepoint))));
+				throwIfError(execute(createRequest("releaseSavepoint", serialized(savepoint))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -121,7 +120,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("insert", serialize(entities))));
+				return handleResponse(execute(createRequest("insert", serialized(entities))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -134,7 +133,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("insertSelect", serialize(entities))));
+				return handleResponse(execute(createRequest("insertSelect", serialized(entities))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -147,7 +146,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				handleResponse(execute(createRequest("update", serialize(entities))));
+				handleResponse(execute(createRequest("update", serialized(entities))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -160,7 +159,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("updateSelect", serialize(entities))));
+				return handleResponse(execute(createRequest("updateSelect", serialized(entities))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -173,7 +172,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(update);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("updateByCondition", serialize(update))));
+				return handleResponse(execute(createRequest("updateByCondition", serialized(update))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -186,7 +185,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(keys);
 		synchronized (transport) {
 			try {
-				throwIfError(execute(createRequest("deleteByKey", serialize(keys))));
+				throwIfError(execute(createRequest("deleteByKey", serialized(keys))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -199,7 +198,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(condition);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("delete", serialize(condition))));
+				return handleResponse(execute(createRequest("delete", serialized(condition))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -212,7 +211,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(values);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("values", serialize(values))));
+				return handleResponse(execute(createRequest("values", serialized(values))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -225,7 +224,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(keys);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("selectByKey", serialize(keys))));
+				return handleResponse(execute(createRequest("selectByKey", serialized(keys))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -242,7 +241,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 				return cached;
 			}
 			try {
-				return cacheResult(select, handleResponse(execute(createRequest("select", serialize(select)))));
+				return cacheResult(select, handleResponse(execute(createRequest("select", serialized(select)))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -255,7 +254,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("dependencies", serialize(entities))));
+				return handleResponse(execute(createRequest("dependencies", serialized(entities))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -268,7 +267,7 @@ final class DefaultHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(count);
 		synchronized (transport) {
 			try {
-				return handleResponse(execute(createRequest("count", serialize(count))));
+				return handleResponse(execute(createRequest("count", serialized(count))));
 			}
 			catch (Exception exception) {
 				throw handleException(exception);

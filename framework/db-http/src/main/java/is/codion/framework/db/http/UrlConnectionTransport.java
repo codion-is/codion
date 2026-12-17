@@ -59,7 +59,9 @@ final class UrlConnectionTransport implements HttpTransport {
 	}
 
 	@Override
-	public Response post(String url, String[] headers, byte @Nullable [] body) throws IOException {
+	public Response post(String url, String[] headers, @Nullable Body body) throws IOException {
+		// written whole first, nothing sent where it fails to, an interrupt meanwhile noticed below
+		Buffer buffer = body == null ? null : new Buffer(body);
 		// The thread interrupted, the request is not sent, as JdkHttpTransport does not send it, the interrupt status kept.
 		// Android's HttpURLConnection, OkHttp, notices an interrupt reading, not waiting for an answer, and one reaching the
 		// thread while it waited would be lost here, cleared by its check of the pooled connection's health, the request
@@ -80,12 +82,13 @@ final class UrlConnectionTransport implements HttpTransport {
 		Interruption interruption = new Interruption(connection, url);
 		interruption.enter();
 		try {
-			if (body != null) {
+			if (buffer != null) {
 				connection.setDoOutput(true);
-				connection.setFixedLengthStreamingMode(body.length);
+				connection.setFixedLengthStreamingMode(buffer.length());
 				try (OutputStream outputStream = requestBody(connection, url)) {
-					for (int offset = 0; offset < body.length; offset += PART) {
-						outputStream.write(body, offset, Math.min(PART, body.length - offset));
+					byte[] bytes = buffer.bytes();
+					for (int offset = 0; offset < buffer.length(); offset += PART) {
+						outputStream.write(bytes, offset, Math.min(PART, buffer.length() - offset));
 					}
 				}
 			}

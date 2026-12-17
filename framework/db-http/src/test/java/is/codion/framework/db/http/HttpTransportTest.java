@@ -87,7 +87,7 @@ public final class HttpTransportTest {
 		try (ServerSocket silent = new ServerSocket(0)) {
 			String url = "http://localhost:" + silent.getLocalPort() + "/";
 			for (byte[] body : new byte[][] {null, new byte[0], new byte[100]}) {
-				SocketTimeoutException timeout = assertThrows(SocketTimeoutException.class, () -> transport.post(url, HEADERS, body));
+				SocketTimeoutException timeout = assertThrows(SocketTimeoutException.class, () -> transport.post(url, HEADERS, writing(body)));
 				assertTrue(timeout.getMessage().startsWith("No response within"), timeout.getMessage());
 			}
 		}
@@ -308,7 +308,7 @@ public final class HttpTransportTest {
 	private static void slowUpload(HttpTransport transport) throws Exception {
 		CountDownLatch released = new CountDownLatch(1);
 		try (ServerSocket server = slowServer(UPLOAD, released);
-				 HttpTransport.Response response = transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD])) {
+				 HttpTransport.Response response = transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, writing(new byte[UPLOAD]))) {
 			assertEquals(200, response.statusCode());
 			assertEquals(String.valueOf(UPLOAD), new String(response.body().readAllBytes(), UTF_8));
 		}
@@ -323,7 +323,7 @@ public final class HttpTransportTest {
 		try (ServerSocket server = slowServer(100_000, released)) {
 			long start = System.nanoTime();
 			assertThrows(SocketTimeoutException.class, () ->
-							transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, new byte[UPLOAD]).close());
+							transport.post("http://localhost:" + server.getLocalPort() + "/", HEADERS, writing(new byte[UPLOAD])).close());
 			assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 2));
 		}
 		finally {
@@ -540,6 +540,11 @@ public final class HttpTransportTest {
 		try (OutputStream output = exchange.getResponseBody()) {
 			output.write(body);
 		}
+	}
+
+	// a body writing the given bytes, null for none
+	private static HttpTransport.Body writing(byte[] bytes) {
+		return bytes == null ? null : output -> output.write(bytes);
 	}
 
 	private static byte[] body() {
