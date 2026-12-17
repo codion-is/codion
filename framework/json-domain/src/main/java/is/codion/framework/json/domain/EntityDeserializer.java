@@ -24,9 +24,11 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Attribute;
 
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Serial;
@@ -41,6 +43,11 @@ final class EntityDeserializer extends StdDeserializer<Entity> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
+	private static final String ENTITY_TYPE = "entityType";
+	private static final String VALUES = "values";
+	private static final String ORIGINAL = "original";
+	private static final String IMMUTABLE = "immutable";
+
 	private final Entities entities;
 	private final boolean strictDeserialization;
 	private final Map<String, EntityDefinition> definitions = new ConcurrentHashMap<>();
@@ -53,31 +60,91 @@ final class EntityDeserializer extends StdDeserializer<Entity> {
 
 	@Override
 	public Entity deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		JsonNode entityNode = ctxt.readTree(parser);
-		EntityDefinition definition = definitions.computeIfAbsent(entityNode.get("entityType").asText(), entities::definition);
-
-		Entity entity = definition.entity(valueMap(entityNode, definition, ctxt), originalValueMap(entityNode, definition, ctxt));
-		JsonNode immutable = entityNode.get("immutable");
-		if (immutable != null && immutable.booleanValue()) {
-			entity = entity.immutable();
+		// Read as it arrives, each value deserialized from the stream, a byte array decoded from its base64 rather than
+		// read into a tree and a String first; values arriving before the entity type, which the serializer writes first,
+		// are read into a tree until it is known
+		EntityDefinition definition = null;
+		Map<Attribute<?>, Object> values = emptyMap();
+		Map<Attribute<?>, Object> originalValues = emptyMap();
+		JsonNode valuesNode = null;
+		JsonNode originalNode = null;
+		boolean immutable = false;
+		for (String field = firstField(parser, ctxt); field != null; field = parser.nextFieldName()) {
+			parser.nextToken();
+			switch (field) {
+				case ENTITY_TYPE:
+					definition = definitions.computeIfAbsent(parser.getText(), entities::definition);
+					break;
+				case VALUES:
+					if (definition == null) {
+						valuesNode = ctxt.readTree(parser);
+					}
+					else {
+						values = attributeValueMap(definition, parser, ctxt);
+					}
+					break;
+				case ORIGINAL:
+					if (definition == null) {
+						originalNode = ctxt.readTree(parser);
+					}
+					else {
+						originalValues = attributeValueMap(definition, parser, ctxt);
+					}
+					break;
+				case IMMUTABLE:
+					immutable = parser.hasToken(JsonToken.VALUE_TRUE);
+					break;
+				default:
+					parser.skipChildren();
+			}
 		}
+		if (definition == null) {
+			return ctxt.reportInputMismatch(this, "An entity without its entityType");
+		}
+		if (valuesNode != null) {
+			values = attributeValueMap(definition, valuesNode, ctxt);
+		}
+		if (originalNode != null) {
+			originalValues = attributeValueMap(definition, originalNode, ctxt);
+		}
+		Entity entity = definition.entity(values, originalValues);
 
-		return entity;
+		return immutable ? entity.immutable() : entity;
 	}
 
-	private Map<Attribute<?>, Object> valueMap(JsonNode node, EntityDefinition definition,
-																						 DeserializationContext context) throws IOException {
-		return attributeValueMap(definition, node.get("values"), context);
-	}
-
-	private Map<Attribute<?>, Object> originalValueMap(JsonNode node, EntityDefinition definition,
-																										 DeserializationContext context) throws IOException {
-		JsonNode originalValues = node.get("original");
-		if (originalValues != null) {
-			return attributeValueMap(definition, originalValues, context);
+	// The first field's name, the parser at the start of the object, or past it, the start consumed, as a tree reads either
+	private @Nullable String firstField(JsonParser parser, DeserializationContext ctxt) throws IOException {
+		if (parser.isExpectedStartObjectToken()) {
+			return parser.nextFieldName();
+		}
+		if (parser.hasToken(JsonToken.FIELD_NAME)) {
+			return parser.currentName();
 		}
 
-		return emptyMap();
+		throw ctxt.wrongTokenException(parser, Entity.class, JsonToken.START_OBJECT, "An entity is an object");
+	}
+
+	private Map<Attribute<?>, Object> attributeValueMap(EntityDefinition definition, JsonParser parser,
+																											DeserializationContext context) throws IOException {
+		Map<Attribute<?>, Object> valueMap = new HashMap<>();
+		if (parser.hasToken(JsonToken.VALUE_NULL)) {
+			return valueMap;
+		}
+		if (!parser.isExpectedStartObjectToken()) {
+			throw context.wrongTokenException(parser, Entity.class, JsonToken.START_OBJECT, "An entity's values are an object");
+		}
+		for (String field = parser.nextFieldName(); field != null; field = parser.nextFieldName()) {
+			parser.nextToken();
+			Attribute<?> attribute = attribute(definition, field);
+			if (attribute == null) {
+				parser.skipChildren();
+			}
+			else {
+				valueMap.put(attribute, context.readValue(parser, attribute.type().get()));
+			}
+		}
+
+		return valueMap;
 	}
 
 	private Map<Attribute<?>, Object> attributeValueMap(EntityDefinition definition, JsonNode values,

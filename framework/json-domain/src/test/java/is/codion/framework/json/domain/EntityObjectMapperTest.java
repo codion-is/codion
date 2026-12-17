@@ -35,6 +35,7 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import org.junit.jupiter.api.Test;
@@ -139,6 +140,36 @@ public final class EntityObjectMapperTest {
 		assertEquals(instant, mapper.readValue(jsonString, Entity.class).get(TestEntity.INSTANT));
 		Condition condition = TestEntity.INSTANT.between(instant, instant.plusSeconds(1));
 		assertEquals(condition.values(), mapper.readValue(mapper.writeValueAsString(condition), Condition.class).values());
+	}
+
+	@Test
+	void entityTypeLast() throws IOException {
+		// written first, read from the stream; arriving after the values, which are then read into a tree until it is known
+		byte[] logo = new byte[100];
+		new Random().nextBytes(logo);
+		Entity dept = entities.entity(Department.TYPE)
+						.with(Department.DEPTNO, 1)
+						.with(Department.NAME, "Name")
+						.with(Department.LOGO, logo)
+						.build();
+		dept.set(Department.NAME, "New name");
+		dept = dept.immutable();
+		ObjectNode written = (ObjectNode) mapper.readTree(mapper.writeValueAsString(dept));
+		ObjectNode reordered = mapper.createObjectNode();
+		reordered.set("values", written.get("values"));
+		reordered.set("original", written.get("original"));
+		reordered.set("immutable", written.get("immutable"));
+		reordered.set("entityType", written.get("entityType"));
+		Entity read = mapper.readValue(mapper.writeValueAsString(reordered), Entity.class);
+		assertTrue(dept.valuesEqual(read));
+		assertArrayEquals(logo, read.get(Department.LOGO));
+		assertEquals("Name", read.original(Department.NAME));
+		assertFalse(read.mutable());
+	}
+
+	@Test
+	void entityTypeMissing() {
+		assertThrows(MismatchedInputException.class, () -> mapper.readValue("{\"values\":{\"deptno\":1}}", Entity.class));
 	}
 
 	@Test
