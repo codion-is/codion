@@ -142,6 +142,18 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
+	void byteArrayOver15MB() throws IOException {
+		// past Jackson's default limit of 20,000,000 characters to a string, a byte array read as one in base64
+		byte[] logo = new byte[15_000_003];
+		new Random().nextBytes(logo);
+		Entity dept = entities.entity(Department.TYPE)
+						.with(Department.DEPTNO, 1)
+						.with(Department.LOGO, logo)
+						.build();
+		assertArrayEquals(logo, mapper.readValue(mapper.writeValueAsBytes(dept), Entity.class).get(Department.LOGO));
+	}
+
+	@Test
 	void decimalsExact() throws JsonProcessingException {
 		// more digits than a double holds
 		BigDecimal decimal = new BigDecimal("12345678901234567890.1234567891");

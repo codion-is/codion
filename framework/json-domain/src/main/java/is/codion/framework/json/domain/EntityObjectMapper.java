@@ -28,7 +28,9 @@ import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.ReportType;
 
+import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
@@ -92,6 +94,13 @@ public final class EntityObjectMapper extends ObjectMapper {
 	private final Map<ReportType<?, ?>, JavaType> reportReturnTypes;
 
 	private EntityObjectMapper(DefaultBuilder builder) {
+		// A string as long as the value it holds, a byte array read as one in base64: the default limit of 20,000,000
+		// characters refuses a byte array over 15 MB, which the serialized format carries.
+		super(JsonFactory.builder()
+						.streamReadConstraints(StreamReadConstraints.builder()
+										.maxStringLength(Integer.MAX_VALUE)
+										.build())
+						.build());
 		this.entities = builder.entities;
 		this.procedureParameters = new HashMap<>(builder.procedureParameters);
 		this.functionParameters = new HashMap<>(builder.functionParameters);
