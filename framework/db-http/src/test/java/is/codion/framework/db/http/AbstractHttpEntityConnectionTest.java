@@ -57,6 +57,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -790,6 +791,21 @@ abstract class AbstractHttpEntityConnectionTest {
 						.auxiliaryServerFactories(singletonList(EntityServiceFactory.class.getName()))
 						.objectInputFilterFactoryRequired(false)
 						.build();
+	}
+
+	/**
+	 * A wrong password, to a request with a body, through HttpURLConnection, which drops the body of a 401 for a request
+	 * it streams, as it does any request with a body
+	 * @param path the mode's path, serial or json
+	 * @return the response
+	 */
+	static HttpTransport.Response unauthorizedWithABody(String path) throws IOException {
+		String[] headers = {"domainType", TestDomain.DOMAIN.name(), "clientType", "unauthorizedWithABody",
+						"connectionId", java.util.UUID.randomUUID().toString(),
+						"Authorization", "Basic " + java.util.Base64.getEncoder().encodeToString("scott:wrong".getBytes(java.nio.charset.StandardCharsets.UTF_8))};
+
+		return new UrlConnectionTransport(10_000, 10_000).post("https://localhost:" + HttpEntityConnection.SECURE_PORT.getOrThrow()
+						+ "/entities/" + path + "/count", headers, output -> output.write(new byte[100]));
 	}
 
 	private void insertDepartment(long deptno) {

@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
@@ -71,8 +72,25 @@ public final class DefaultHttpEntityConnectionTest extends AbstractHttpEntityCon
 	void errorBodyEmpty() throws IOException {
 		//a proxy's answer, a 502 say, without a body, failing with the status, as the json mode does
 		Exception exception = rawConnection().decodeError(new HttpTransport.Response(502, new ByteArrayInputStream(new byte[0])));
-		assertInstanceOf(DatabaseException.class, exception);
+		assertEquals(DatabaseException.class, exception.getClass());
 		assertTrue(exception.getMessage().contains("502"), exception.getMessage());
+	}
+
+	@Test
+	void unauthorizedBodyEmpty() throws IOException {
+		//the server's 401, an authentication failure, its body dropped by HttpURLConnection, which does so for a request
+		//it streams
+		Exception exception = rawConnection().decodeError(new HttpTransport.Response(401, new ByteArrayInputStream(new byte[0])));
+		assertEquals(AuthenticationException.class, exception.getClass());
+		assertTrue(exception.getMessage().contains("401"), exception.getMessage());
+	}
+
+	@Test
+	void unauthorizedWithABody() throws Exception {
+		try (HttpTransport.Response response = AbstractHttpEntityConnectionTest.unauthorizedWithABody("serial")) {
+			assertEquals(401, response.statusCode());
+			assertEquals(AuthenticationException.class, rawConnection().decodeError(response).getClass());
+		}
 	}
 
 	private static DefaultHttpEntityConnection rawConnection() {

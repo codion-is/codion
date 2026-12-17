@@ -18,6 +18,7 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.exception.ReferentialIntegrityException;
 import is.codion.common.utilities.user.User;
@@ -157,9 +158,30 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 	}
 
 	@Test
+	void errorBodyEmpty() {
+		//a proxy's answer without a body, failing with the status
+		Exception exception = decodeError(502, "");
+		assertEquals(DatabaseException.class, exception.getClass());
+		assertEquals("HTTP 502", exception.getMessage());
+		//the server's 401, an authentication failure, its body dropped by HttpURLConnection, which does so for a request
+		//it streams
+		exception = decodeError(401, "");
+		assertEquals(AuthenticationException.class, exception.getClass());
+		assertEquals("HTTP 401", exception.getMessage());
+	}
+
+	@Test
 	void errorBodyNotRead() {
 		//reading the error response failing, a timeout here, is not the server's failure, thrown for the caller to tell
 		assertThrows(SocketTimeoutException.class, () -> decodeError(500, new TimingOut()));
+	}
+
+	@Test
+	void unauthorizedWithABody() throws Exception {
+		try (HttpTransport.Response response = AbstractHttpEntityConnectionTest.unauthorizedWithABody("json")) {
+			assertEquals(401, response.statusCode());
+			assertEquals(AuthenticationException.class, decodeError(response.statusCode(), response.body()).getClass());
+		}
 	}
 
 	private static Exception decodeError(int status, String body) {

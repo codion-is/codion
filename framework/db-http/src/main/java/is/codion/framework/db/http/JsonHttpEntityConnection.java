@@ -360,6 +360,9 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 	@Override
 	protected Exception decodeError(HttpTransport.Response response) throws IOException {
 		byte[] body = bytes(response.body());
+		if (body.length == 0) {
+			return bodiless(response.statusCode());
+		}
 		ErrorEnvelope envelope;
 		try {
 			envelope = ErrorEnvelope.fromJson(body);

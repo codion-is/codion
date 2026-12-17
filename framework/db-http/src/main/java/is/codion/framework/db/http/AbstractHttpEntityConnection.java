@@ -18,6 +18,8 @@
  */
 package is.codion.framework.db.http;
 
+import is.codion.common.db.exception.AuthenticationException;
+import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.utilities.exceptions.Exceptions;
 import is.codion.common.utilities.user.User;
 import is.codion.common.utilities.version.Version;
@@ -83,6 +85,7 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 	private static final String HTTP = "http://";
 	private static final String HTTPS = "https://";
 	private static final int HTTP_STATUS_OK = 200;
+	private static final int HTTP_STATUS_UNAUTHORIZED = 401;
 
 	private final User user;
 	private final UUID id;
@@ -467,6 +470,20 @@ abstract class AbstractHttpEntityConnection implements HttpEntityConnection {
 		}
 
 		return bytes.toByteArray();
+	}
+
+	/**
+	 * @param statusCode the status of an error response without a body
+	 * @return the exception it describes: a 401 an authentication failure, the only failure the server answers with one,
+	 * its body dropped by {@link java.net.HttpURLConnection}, which does so for a request it streams; any other status
+	 * not the server's answer, a proxy's, a 502 say
+	 */
+	protected static Exception bodiless(int statusCode) {
+		if (statusCode == HTTP_STATUS_UNAUTHORIZED) {
+			return new AuthenticationException("HTTP " + statusCode);
+		}
+
+		return new DatabaseException("HTTP " + statusCode);
 	}
 
 	/**
