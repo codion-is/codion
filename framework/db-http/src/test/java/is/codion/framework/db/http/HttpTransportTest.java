@@ -260,7 +260,20 @@ public final class HttpTransportTest {
 
 	@Test
 	void refusedWhileWriting_jdk() throws Exception {
-		refusedWhileWriting(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT));
+		assertNamesTheServer(refusedWhileWriting(new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT)));
+	}
+
+	@Test
+	void refused_jdk() throws Exception {
+		String url = "http://localhost:" + closedPort() + "/";
+		assertNamesTheServer(assertThrows(java.net.ConnectException.class, () ->
+						new JdkHttpTransport(SERVER_TIMEOUT, SERVER_TIMEOUT).post(url, HEADERS, null).close()));
+	}
+
+	// The JDK's ConnectException having no message before JDK 26, the server named, the JDK's kept as the cause
+	private static void assertNamesTheServer(IOException refused) {
+		assertTrue(String.valueOf(refused.getMessage()).matches(".+: http://localhost:\\d+"), refused.getMessage());
+		assertInstanceOf(java.net.ConnectException.class, refused.getCause());
 	}
 
 	@Test
@@ -311,15 +324,22 @@ public final class HttpTransportTest {
 
 	// Nothing listening, the connection refused while the writer writes past the first part, failing promptly as
 	// refused, the writer stopped
-	private static void refusedWhileWriting(HttpTransport transport) throws Exception {
-		int port;
-		try (ServerSocket closed = new ServerSocket(0)) {
-			port = closed.getLocalPort();
-		}
+	private static IOException refusedWhileWriting(HttpTransport transport) throws Exception {
+		int port = closedPort();
 		long start = System.nanoTime();
-		assertInstanceOf(java.net.ConnectException.class, assertThrows(IOException.class, () ->
-						transport.post("http://localhost:" + port + "/", HEADERS, writing(new byte[UPLOAD])).close()));
+		IOException refused = assertThrows(IOException.class, () ->
+						transport.post("http://localhost:" + port + "/", HEADERS, writing(new byte[UPLOAD])).close());
+		assertInstanceOf(java.net.ConnectException.class, refused);
 		assertTrue(System.nanoTime() - start < MILLISECONDS.toNanos(SERVER_TIMEOUT / 4));
+
+		return refused;
+	}
+
+	// A port nothing listens on
+	private static int closedPort() throws IOException {
+		try (ServerSocket closed = new ServerSocket(0)) {
+			return closed.getLocalPort();
+		}
 	}
 
 	@Test

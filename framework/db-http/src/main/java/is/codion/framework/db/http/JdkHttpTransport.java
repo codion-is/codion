@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.io.PushbackInputStream;
+import java.net.ConnectException;
 import java.net.CookieManager;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -300,7 +301,7 @@ final class JdkHttpTransport implements HttpTransport {
 			throw interrupted;
 		}
 		catch (ExecutionException e) {
-			throw failure(e.getCause());
+			throw failure(e.getCause(), url);
 		}
 	}
 
@@ -336,13 +337,21 @@ final class JdkHttpTransport implements HttpTransport {
 		return timeout;
 	}
 
-	// What the exchange failed with, a timeout connecting reported as HttpURLConnection reports one
-	private static IOException failure(Throwable cause) {
+	// What the exchange failed with, a timeout connecting reported as HttpURLConnection reports one; a failure to connect
+	// naming the server, the JDK's ConnectException having no message before JDK 26, a refusal shown as nothing but its type
+	private static IOException failure(Throwable cause, String url) {
 		if (cause instanceof HttpTimeoutException) {
-			SocketTimeoutException timeout = new SocketTimeoutException(cause.getMessage());
+			SocketTimeoutException timeout = new SocketTimeoutException(cause.getMessage() + ": " + server(url));
 			timeout.initCause(cause);
 
 			return timeout;
+		}
+		if (cause instanceof ConnectException) {
+			String message = cause.getMessage();
+			ConnectException connect = new ConnectException((message == null || message.isBlank() ? "Unable to connect" : message) + ": " + server(url));
+			connect.initCause(cause);
+
+			return connect;
 		}
 		if (cause instanceof IOException) {
 			return (IOException) cause;
@@ -355,6 +364,13 @@ final class JdkHttpTransport implements HttpTransport {
 		}
 
 		return new IOException(cause);
+	}
+
+	// The server of the given url, its scheme, host and port, http://localhost:8080 say
+	private static String server(String url) {
+		URI uri = URI.create(url);
+
+		return uri.getScheme() + "://" + uri.getRawAuthority();
 	}
 
 	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction; a read

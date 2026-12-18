@@ -33,6 +33,7 @@ import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.NoRouteToHostException;
+import java.net.ServerSocket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
@@ -322,10 +323,29 @@ public class HttpEntityConnectionTest {
 		assertTrue(AbstractHttpEntityConnection.unanswered(new IOException("parsing", new SocketTimeoutException())));
 	}
 
+	@Test
+	void refusedNamesTheServer() throws IOException {
+		//nothing listening, the failure a user sees naming the server, the JDK's ConnectException having no message before JDK 26
+		int port;
+		try (ServerSocket closed = new ServerSocket(0)) {
+			port = closed.getLocalPort();
+		}
+		RuntimeException refused = assertThrows(RuntimeException.class, () -> {
+			try (EntityConnection connection = builder(port).build()) {
+				connection.select(Condition.all(TestDomain.Department.TYPE));
+			}
+		});
+		assertTrue(String.valueOf(refused.getMessage()).endsWith(": http://localhost:" + port), refused.getMessage());
+	}
+
 	private static HttpEntityConnection.Builder builder(HttpServer server) {
+		return builder(server.getAddress().getPort());
+	}
+
+	private static HttpEntityConnection.Builder builder(int port) {
 		return HttpEntityConnection.builder()
 						.hostname("localhost")
-						.port(server.getAddress().getPort())
+						.port(port)
 						.https(false)
 						.json(true)
 						.domain(new TestDomain())
