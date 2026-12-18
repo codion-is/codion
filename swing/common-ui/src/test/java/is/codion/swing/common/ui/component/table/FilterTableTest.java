@@ -1388,6 +1388,20 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void scrollToColumnSideways() {
+		FilterTable<Integer, Integer> table = createWideTable(false);
+		JViewport viewport = table.viewport().get();
+		// the row at the top cut
+		int y = 100 * table.getRowHeight() + table.getRowHeight() / 2;
+		viewport.setViewPosition(new Point(0, y));
+		table.scrollTo().column(20);
+		Rectangle view = viewport.getViewRect();
+		Rectangle column = table.getCellRect(0, 20, true);
+		assertTrue(column.x >= view.x && column.x + column.width <= view.x + view.width);
+		assertEquals(y, view.y);
+	}
+
+	@Test
 	void moveColumnKeyStrokesSharingKeyCode() {
 		// directions told apart by their modifiers
 		KeyStroke left = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK);

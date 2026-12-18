@@ -1470,9 +1470,9 @@ public final class FilterTable<R, C> extends JTable {
 		 */
 		public void column(C identifier) {
 			requireNonNull(identifier);
-			viewport().ifPresent(viewport ->
-							scrollToRowColumn(viewport, rowAtPoint(viewport.getViewPosition()),
-											columns().indexOf(identifier), CenterOnScroll.NEITHER));
+			if (viewport().isPresent()) {
+				scrollToColumn(columns().indexOf(identifier));
+			}
 		}
 
 		/**
@@ -2461,6 +2461,12 @@ public final class FilterTable<R, C> extends JTable {
 		}
 	}
 
+	// sideways only, as when a header is dragged
+	private void scrollToColumn(int columnIndex) {
+		Rectangle cell = getCellRect(0, columnIndex, true);
+		scrollRectToVisible(new Rectangle(cell.x, getVisibleRect().y, cell.width, 1));
+	}
+
 	/**
 	 * The JDK reads the row pressed before it ends the edit, which may move the rows, so the edit is ended first, and
 	 * the press moved to where the row pressed went, or dropped where it is gone.
@@ -2586,9 +2592,7 @@ public final class FilterTable<R, C> extends JTable {
 					}
 				}
 				moveColumn(selectedColumnIndex, newIndex);
-				//sideways only, as when its header is dragged
-				Rectangle cell = getCellRect(0, newIndex, true);
-				scrollRectToVisible(new Rectangle(cell.x, getVisibleRect().y, cell.width, 1));
+				scrollToColumn(newIndex);
 			}
 		}
 
