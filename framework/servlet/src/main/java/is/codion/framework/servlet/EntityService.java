@@ -80,6 +80,7 @@ import io.javalin.http.Context;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.eclipse.jetty.http.HttpStatus;
+import org.eclipse.jetty.io.EofException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1306,9 +1307,25 @@ public final class EntityService implements AuxiliaryServer {
 		if (exception instanceof ResponseFailed) {
 			responseFailed(context, (ResponseFailed) exception);
 		}
+		else if (requestBrokenOff(exception)) {
+			// the client gone while sending the request, broken off or cancelled, nobody to answer
+			LOG.debug("Request not received in full, the client gone", exception);
+			context.status(HttpStatus.BAD_REQUEST_400);
+		}
 		else {
 			respond(context, errorKind(exception), exception);
 		}
+	}
+
+	// A request the client stopped sending fails to be read with Jetty's EofException, which a parser may wrap
+	private static boolean requestBrokenOff(Throwable exception) {
+		for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+			if (cause instanceof EofException) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	// A response failing to be written is the server's fault whatever the exception, a value json has no serializer for
