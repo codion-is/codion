@@ -1409,8 +1409,8 @@ public final class FilterTable<R, C> extends JTable {
 		private ScrollTo() {}
 
 		/**
-		 * @return the {@link State} controlling whether the table scrolls to the rows added to the selection, in case
-		 * none of them is visible, as when a sort moves the selected rows, not when rows are removed from the selection
+		 * @return the {@link State} controlling whether the table scrolls vertically to the rows added to the selection,
+		 * in case none of them is visible, as when a sort moves the selected rows, not when rows are removed from the selection
 		 * @see is.codion.common.model.selection.MultiSelection.Indexes#added()
 		 */
 		public State selected() {
@@ -1459,7 +1459,10 @@ public final class FilterTable<R, C> extends JTable {
 		}
 
 		private void scrollToRowColumn(JViewport viewport, int row, int column, CenterOnScroll centerOnScroll) {
-			Rectangle cellRectangle = getCellRect(row, column, true);
+			scrollToRectangle(viewport, getCellRect(row, column, true), centerOnScroll);
+		}
+
+		private void scrollToRectangle(JViewport viewport, Rectangle cellRectangle, CenterOnScroll centerOnScroll) {
 			Rectangle viewRectangle = viewport.getViewRect();
 			cellRectangle.setLocation(cellRectangle.x - viewRectangle.x, cellRectangle.y - viewRectangle.y);
 			int x = 0;
@@ -1485,9 +1488,8 @@ public final class FilterTable<R, C> extends JTable {
 		private void onSelectionAdded(List<Integer> indexes) {
 			if (scrollToSelected.is()) {
 				viewport().ifPresent(viewport -> {
-					int column = columnModel.getSelectionModel().getLeadSelectionIndex();
-					if (noCellVisible(viewport, indexes, column)) {
-						rowColumn(indexes.get(0), column, centerOnScroll.getOrThrow());
+					if (noRowVisible(viewport, indexes)) {
+						scrollToRow(viewport, indexes.get(0));
 					}
 				});
 			}
@@ -1508,8 +1510,22 @@ public final class FilterTable<R, C> extends JTable {
 			}
 		}
 
-		private boolean noCellVisible(JViewport viewport, List<Integer> rows, int column) {
-			return rows.stream().noneMatch(row -> cellVisible(viewport, row, column));
+		private boolean noRowVisible(JViewport viewport, List<Integer> rows) {
+			Rectangle viewRectangle = viewport.getViewRect();
+
+			return rows.stream()
+							.map(row -> getCellRect(row, 0, true))
+							.noneMatch(rowRectangle -> rowRectangle.y >= viewRectangle.y &&
+											rowRectangle.y + rowRectangle.height <= viewRectangle.y + viewRectangle.height);
+		}
+
+		// spanning the view horizontally, so that only the vertical position changes
+		private void scrollToRow(JViewport viewport, int row) {
+			Rectangle rowRectangle = getCellRect(row, 0, true);
+			Rectangle viewRectangle = viewport.getViewRect();
+			rowRectangle.x = viewRectangle.x;
+			rowRectangle.width = viewRectangle.width;
+			scrollToRectangle(viewport, rowRectangle, centerOnScroll.getOrThrow());
 		}
 
 		private void scrollToAddedRow(JViewport viewport, int row) {
@@ -1546,9 +1562,6 @@ public final class FilterTable<R, C> extends JTable {
 			if (index >= 0) {
 				C identifier = columns.columnAt(index).identifier();
 				if (!tableModel.sort().order(identifier).locked().is()) {
-					if (!getSelectionModel().isSelectionEmpty()) {
-						setColumnSelectionInterval(index, index);//otherwise, the focus jumps to the selected column after sorting
-					}
 					toggleColumnSort(identifier, e.isShiftDown(), e.isAltDown());
 				}
 			}

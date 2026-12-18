@@ -930,6 +930,65 @@ public class FilterTableTest {
 
 	@Test
 	void scrollToRowColumn() {
+		FilterTable<Integer, Integer> table = createWideTable(false);
+		JViewport viewport = table.viewport().get();
+		Rectangle cell = table.getCellRect(100, 15, true);
+		for (CenterOnScroll centerOn : CenterOnScroll.values()) {
+			viewport.setViewPosition(new Point(0, 0));
+			table.scrollTo().rowColumn(100, 15, centerOn);
+			Rectangle view = viewport.getViewRect();
+			assertTrue(view.contains(cell), centerOn.name());
+			if (centerOn == CenterOnScroll.COLUMN || centerOn == CenterOnScroll.BOTH) {
+				assertTrue(Math.abs(view.getCenterX() - cell.getCenterX()) <= 1, centerOn.name());
+			}
+			if (centerOn == CenterOnScroll.ROW || centerOn == CenterOnScroll.BOTH) {
+				assertTrue(Math.abs(view.getCenterY() - cell.getCenterY()) <= 1, centerOn.name());
+			}
+		}
+	}
+
+	@Test
+	void scrollToSelectedLeavesTheHorizontalPosition() {
+		FilterTable<Integer, Integer> table = createWideTable(true);
+		SwingFilterTableModel<Integer, Integer> model = table.model();
+		JViewport viewport = table.viewport().get();
+		// no lead column, a visible row and then one out of view
+		viewport.setViewPosition(new Point(900, 0));
+		model.selection().index().set(2);
+		assertEquals(new Point(900, 0), viewport.getViewPosition());
+		model.selection().index().set(100);
+		assertEquals(900, viewport.getViewPosition().x);
+		assertTrue(rowInView(table, viewport, 100));
+		// the lead column out of view
+		table.setColumnSelectionInterval(1, 2);
+		viewport.setViewPosition(new Point(900, 0));
+		model.selection().index().set(2);
+		assertEquals(new Point(900, 0), viewport.getViewPosition());
+		model.selection().index().set(150);
+		assertEquals(900, viewport.getViewPosition().x);
+		assertTrue(rowInView(table, viewport, 150));
+		// a sort by a header click, moving the selected row, keeps the selected columns
+		viewport.setViewPosition(new Point(900, 0));
+		Rectangle header = table.getTableHeader().getHeaderRect(14);
+		MouseEvent click = new MouseEvent(table.getTableHeader(), MouseEvent.MOUSE_CLICKED, 0, 0,
+						header.x + 10, header.y + 5, 1, false, MouseEvent.BUTTON1);
+		table.getTableHeader().dispatchEvent(click);
+		table.getTableHeader().dispatchEvent(click);
+		assertEquals(SortOrder.DESCENDING, model.sort().columns().get(14).sortOrder());
+		assertEquals(49, model.selection().index().get());
+		assertEquals(asList(1, 2), table.columns().selection().indexes().get());
+		assertEquals(900, viewport.getViewPosition().x);
+		assertTrue(rowInView(table, viewport, 49));
+	}
+
+	private static boolean rowInView(FilterTable<?, ?> table, JViewport viewport, int row) {
+		Rectangle view = viewport.getViewRect();
+		Rectangle cell = table.getCellRect(row, 0, true);
+
+		return cell.y >= view.y && cell.y + cell.height <= view.y + view.height;
+	}
+
+	private static FilterTable<Integer, Integer> createWideTable(boolean cellSelection) {
 		List<Integer> columns = IntStream.range(0, 30).boxed().collect(toList());
 		SwingFilterTableModel<Integer, Integer> model = SwingFilterTableModel.builder()
 						.columns(new TableColumns<Integer, Integer>() {
@@ -952,24 +1011,13 @@ public class FilterTableTest {
 		model.items().set(IntStream.range(0, 200).boxed().collect(toList()));
 		FilterTable<Integer, Integer> table = FilterTable.builder()
 						.model(model)
+						.cellSelection(cellSelection)
 						.build();
 		JScrollPane scrollPane = new JScrollPane(table);
 		scrollPane.setSize(400, 300);
 		scrollPane.doLayout();
-		JViewport viewport = table.viewport().get();
-		Rectangle cell = table.getCellRect(100, 15, true);
-		for (CenterOnScroll centerOn : CenterOnScroll.values()) {
-			viewport.setViewPosition(new Point(0, 0));
-			table.scrollTo().rowColumn(100, 15, centerOn);
-			Rectangle view = viewport.getViewRect();
-			assertTrue(view.contains(cell), centerOn.name());
-			if (centerOn == CenterOnScroll.COLUMN || centerOn == CenterOnScroll.BOTH) {
-				assertTrue(Math.abs(view.getCenterX() - cell.getCenterX()) <= 1, centerOn.name());
-			}
-			if (centerOn == CenterOnScroll.ROW || centerOn == CenterOnScroll.BOTH) {
-				assertTrue(Math.abs(view.getCenterY() - cell.getCenterY()) <= 1, centerOn.name());
-			}
-		}
+
+		return table;
 	}
 
 	/**

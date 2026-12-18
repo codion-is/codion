@@ -53,6 +53,7 @@ Codion Change Log
 - FilterTableCellRenderer bug fixed, a tool tip function now applies to a wrapped renderer or component, where it was set on the renderer's own label, unused, and the cell had no tool tip.
 - FilterTableCellEditor bug fixed, a key typed with Shift now begins an edit by default, where it did not, 'Anna' typed into a cell giving 'nna' and 'ANNA' nothing.
 - FilterTableSearchModel.Results.contains() now looks the cell up in a set, where it scanned all the results for each cell painted, a search notifying its results once, where it notified once per result, DefaultRowColumn.hashCode() no longer the sum of the row and column.
+- FilterTable.ScrollTo bug fixed, scrolling to the rows added to the selection now tests and moves by the rows alone, where a view scrolled sideways was pulled back to the lead column, or the first, when a filter or a sort moved the selected row, even one in view; a header click no longer selects its column, which worked around it.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model
