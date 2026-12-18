@@ -1191,8 +1191,10 @@ public final class FilterTable<R, C> extends JTable {
 	private void configureColumns(DefaultBuilder<R, C> builder) {
 		columns().all().stream()
 						.filter(column -> column.getCellRenderer() == null)
-						.forEach(column -> column.setCellRenderer(builder.cellRenderers.getOrDefault(column.identifier(),
-										builder.cellRendererFactory.create(column.identifier(), this))));
+						.forEach(column -> {
+							FilterTableCellRenderer<R, C, ?> cellRenderer = builder.cellRenderers.get(column.identifier());
+							column.setCellRenderer(cellRenderer == null ? builder.cellRendererFactory.create(column.identifier(), this) : cellRenderer);
+						});
 		columns().all().stream()
 						.filter(column -> column.getHeaderRenderer() == null)
 						.forEach(column -> column.setHeaderRenderer(builder.headerRendererFactory.create(column.identifier(), this)));

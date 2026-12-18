@@ -70,6 +70,7 @@ Codion Change Log
 - FilterTableHeaderRenderer bug fixed, the header of a column whose cell renderer is neither a label nor a button is now centered, where it took the alignment of the header rendered before it.
 - FilterTable bug fixed, createToggleAutoResizeModeControls() no longer adds a listener to the table each time it is called, its controls sharing states created on first use, where each call's controls were held by the table for its lifetime.
 - FilterTable bug fixed, the selection mode now applies to the columns as well, set via setSelectionMode() or the single selection state, as in a JTable, where single selection with cell selection let Shift select several columns.
+- FilterTable.Builder, the cell renderer factory is no longer asked for a column given a renderer of its own, as with the cell editors, where it was asked for every column and its renderers discarded.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

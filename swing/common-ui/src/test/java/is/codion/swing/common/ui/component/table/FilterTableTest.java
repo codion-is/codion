@@ -1438,6 +1438,22 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void rendererFactoryNotAskedForAColumnWithItsOwn() {
+		AtomicInteger created = new AtomicInteger();
+		FilterTable<TestRow, Integer> table = FilterTable.builder()
+						.model(createTestModel(null))
+						.cellRenderers((identifier, filterTable) -> {
+							created.incrementAndGet();
+
+							return FilterTableCellRenderer.<TestRow, Integer>factory().create(identifier, filterTable);
+						})
+						.cellRenderer(0, String.class, renderer -> {})
+						.build();
+		assertEquals(0, created.get());
+		assertNotNull(table.columns().get(0).getCellRenderer());
+	}
+
+	@Test
 	void moveColumnKeyStrokesSharingKeyCode() {
 		// directions told apart by their modifiers
 		KeyStroke left = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK);
