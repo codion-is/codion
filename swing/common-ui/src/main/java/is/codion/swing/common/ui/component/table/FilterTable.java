@@ -1716,10 +1716,9 @@ public final class FilterTable<R, C> extends JTable {
 		 * Sets the cell editor for the given column, overriding {@link #cellEditors(FilterTableCellEditor.Factory)}.
 		 * @param identifier the column identifier
 		 * @param cellEditor the cell editor to use for the given column
-		 * @param <T> the column type
 		 * @return this builder instance
 		 */
-		<T> Builder<R, C> cellEditor(C identifier, FilterTableCellEditor<?, T> cellEditor);
+		Builder<R, C> cellEditor(C identifier, FilterTableCellEditor<?, ?> cellEditor);
 
 		/**
 		 * Note that this factory is only used to create cell editors for columns which do not already have a cell editor
@@ -2160,7 +2159,7 @@ public final class FilterTable<R, C> extends JTable {
 		}
 
 		@Override
-		public <T> Builder<R, C> cellEditor(C identifier, FilterTableCellEditor<?, T> cellEditor) {
+		public Builder<R, C> cellEditor(C identifier, FilterTableCellEditor<?, ?> cellEditor) {
 			this.cellEditors.put(requireNonNull(identifier), requireNonNull(cellEditor));
 			return this;
 		}
