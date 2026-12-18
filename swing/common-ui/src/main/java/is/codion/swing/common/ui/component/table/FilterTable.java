@@ -690,7 +690,8 @@ public final class FilterTable<R, C> extends JTable {
 		int preferredWidth = preferred.width;
 		int preferredHeight = preferred.height;
 		if (visibleRows > 0) {
-			preferredHeight = (getRowHeight() + getRowMargin()) * visibleRows;
+			//the row height including the row margin
+			preferredHeight = getRowHeight() * visibleRows;
 		}
 		if (fitColumnHeaders) {
 			preferredWidth = super.getPreferredSize().width;

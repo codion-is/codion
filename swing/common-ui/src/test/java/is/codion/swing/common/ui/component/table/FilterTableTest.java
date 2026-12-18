@@ -954,6 +954,36 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void visibleRows() {
+		SwingFilterTableModel<Integer, Integer> model = SwingFilterTableModel.builder()
+						.columns(new TableColumns<Integer, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return singletonList(0);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return Integer.class;
+							}
+
+							@Override
+							public Object value(Integer row, Integer identifier) {
+								return row;
+							}
+						})
+						.build();
+		model.items().set(IntStream.range(0, 20).boxed().collect(toList()));
+		FilterTable<Integer, Integer> table = FilterTable.builder()
+						.model(model)
+						.visibleRows(10)
+						.build();
+		assertTrue(table.getRowMargin() > 0, "a row margin for this to mean anything");
+		// where the eleventh row begins
+		assertEquals(table.getCellRect(10, 0, true).y, table.getPreferredScrollableViewportSize().height);
+	}
+
+	@Test
 	void scrollToRowColumn() {
 		FilterTable<Integer, Integer> table = createWideTable(false);
 		JViewport viewport = table.viewport().get();
