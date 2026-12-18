@@ -377,6 +377,8 @@ public final class FilterTable<R, C> extends JTable {
 	}
 
 	private static final String SELECT = "select";
+	//the JTable action bound to Escape
+	private static final String CANCEL = "cancel";
 	private static final String SELECT_COLUMNS = "select_columns";
 	private static final String RESET = "reset";
 	private static final String RESET_COLUMNS_DESCRIPTION = "reset_columns_description";
@@ -423,6 +425,8 @@ public final class FilterTable<R, C> extends JTable {
 	//the row being edited, JTable keeping an edit by its index, see cancelMovedEdit()
 	private @Nullable R edited;
 	private boolean stoppingEdit = false;
+	//a press ending an edit moved by as much as the rows the edit moved, with the rest of its clicks, see stopEditBeforePress()
+	private int pressTranslation = 0;
 	private @Nullable JPanel columnHeader;
 
 	private FilterTable(DefaultBuilder<R, C> builder) {
@@ -608,6 +612,35 @@ public final class FilterTable<R, C> extends JTable {
 	public void removeEditor() {
 		edited = null;
 		super.removeEditor();
+	}
+
+	@Override
+	protected void processMouseEvent(MouseEvent event) {
+		if (event.getID() == MouseEvent.MOUSE_PRESSED) {
+			if (event.getClickCount() == 1) {
+				pressTranslation = 0;
+			}
+			if (isEditing() && SwingUtilities.isLeftMouseButton(event)) {
+				stopEditBeforePress(event);
+			}
+		}
+		if (pressTranslation != 0 && event.getID() != MouseEvent.MOUSE_ENTERED && event.getID() != MouseEvent.MOUSE_EXITED) {
+			event.translatePoint(0, pressTranslation);
+		}
+		super.processMouseEvent(event);
+	}
+
+	@Override
+	protected boolean processKeyBinding(KeyStroke keyStroke, KeyEvent event, int condition, boolean pressed) {
+		//the JDK actions read the lead cell before they end the edit, which may move the rows, so the edit is ended first
+		if (pressed && condition == WHEN_ANCESTOR_OF_FOCUSED_COMPONENT && isEditing()) {
+			Object action = getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(keyStroke);
+			if (action != null && !CANCEL.equals(action) && !getCellEditor().stopCellEditing()) {
+				return true;
+			}
+		}
+
+		return super.processKeyBinding(keyStroke, event, condition, pressed);
 	}
 
 	@Override
@@ -2419,6 +2452,30 @@ public final class FilterTable<R, C> extends JTable {
 
 			return selection.present().is() &&
 							selection.count() != tableModel.items().included().size();
+		}
+	}
+
+	/**
+	 * The JDK reads the row pressed before it ends the edit, which may move the rows, so the edit is ended first, and
+	 * the press moved to where the row pressed went, or dropped where it is gone.
+	 */
+	private void stopEditBeforePress(MouseEvent event) {
+		int row = rowAtPoint(event.getPoint());
+		R pressed = row == -1 ? null : tableModel.items().included().get(row);
+		R editedRow = edited;
+		if (!getCellEditor().stopCellEditing()) {
+			//refused, the editor keeping the focus
+			event.consume();
+		}
+		else if (pressed != null) {
+			int index = tableModel.items().included().indexOf(pressed);
+			if (index == -1 && !pressed.equals(editedRow)) {
+				event.consume();
+			}
+			else if (index != -1 && index != row) {
+				Rectangle cell = getCellRect(index, 0, true);
+				pressTranslation = cell.y + cell.height / 2 - event.getY();
+			}
 		}
 	}
 

@@ -25,6 +25,7 @@ import is.codion.common.model.filter.SortOrder;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.swing.common.model.component.list.FilterListSelection;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
+import is.codion.swing.common.model.component.table.SwingFilterTableModel.RowEditor;
 import is.codion.swing.common.ui.component.table.ColumnConditionPanel.ConditionComponents;
 import is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView;
 import is.codion.swing.common.ui.component.table.DefaultFilterTableSearchModel.DefaultRowColumn;
@@ -34,6 +35,7 @@ import is.codion.swing.common.ui.component.table.FilterTableSearchModel.RowColum
 import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.common.ui.key.KeyEvents;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
@@ -42,6 +44,7 @@ import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -66,6 +69,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static is.codion.swing.common.ui.component.table.FilterTable.ControlKeys.*;
 import static is.codion.swing.common.ui.control.Control.command;
@@ -979,6 +983,99 @@ public class FilterTableTest {
 		assertEquals(asList(1, 2), table.columns().selection().indexes().get());
 		assertEquals(900, viewport.getViewPosition().x);
 		assertTrue(rowInView(table, viewport, 49));
+	}
+
+	@Test
+	void gestureEndingAnEditWhichMovesItsRow() {
+		FilterTable<String[], Integer> table = createEditedTable();
+		// a press on the row of 'c', the edit moving 'b' to the end
+		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, 1));
+		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, 1));
+		assertEquals(asList("a", "c", "d", "e", "z"), names(table));
+		assertEquals("c", table.model().selection().item().getOrThrow()[1]);
+		// a double click, two presses
+		table = createEditedTable();
+		for (int clickCount = 1; clickCount <= 2; clickCount++) {
+			table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, clickCount));
+			table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, clickCount));
+		}
+		assertTrue(table.isEditing());
+		assertEquals("c", table.model().items().included().get(table.getEditingRow())[1]);
+		table.getCellEditor().cancelCellEditing();
+		// a filter on the column edited, 'b' leaving
+		table = createEditedTable();
+		table.model().items().included().predicate().set(row -> !row[1].startsWith("z"));
+		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, 1));
+		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, 1));
+		assertEquals(asList("a", "c", "d", "e"), names(table));
+		assertEquals("c", table.model().selection().item().getOrThrow()[1]);
+		// Tab in the editor, to the next column of the edited row
+		table = createEditedTable();
+		assertTrue(SwingUtilities.processKeyBindings(new KeyEvent(table.getEditorComponent(), KEY_PRESSED, 0, 0, KeyEvent.VK_TAB, '\t')));
+		assertFalse(table.isEditing());
+		assertEquals(4, table.getSelectionModel().getLeadSelectionIndex());
+		assertEquals(2, table.getColumnModel().getSelectionModel().getLeadSelectionIndex());
+	}
+
+	// 'b' being edited to 'z', the table sorted by the column edited
+	private static FilterTable<String[], Integer> createEditedTable() {
+		SwingFilterTableModel<String[], Integer> model = SwingFilterTableModel.<String[], Integer>builder()
+						.columns(new TableColumns<String[], Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return asList(0, 1, 2);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return String.class;
+							}
+
+							@Override
+							public Object value(String[] row, Integer identifier) {
+								return row[identifier];
+							}
+						})
+						.rowEditor(tableModel -> new RowEditor<String[], Integer>() {
+							@Override
+							public boolean editable(String[] row, Integer identifier) {
+								return true;
+							}
+
+							@Override
+							public void set(@Nullable Object value, int rowIndex, String[] row, Integer identifier) {
+								String[] replacement = row.clone();
+								replacement[identifier] = (String) value;
+								tableModel.items().included().set(rowIndex, replacement);
+							}
+						})
+						.build();
+		model.items().set(Stream.of("a", "b", "c", "d", "e")
+						.map(name -> new String[] {"id " + name, name, "note of " + name})
+						.collect(toList()));
+		model.sort().ascending(1);
+		FilterTable<String[], Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		table.setSize(300, 200);
+		table.changeSelection(1, 1, false, false);
+		table.editCellAt(1, 1);
+		((JTextField) table.getEditorComponent()).setText("z");
+
+		return table;
+	}
+
+	private static List<String> names(FilterTable<String[], Integer> table) {
+		return table.model().items().included().get().stream()
+						.map(row -> row[1])
+						.collect(toList());
+	}
+
+	private static MouseEvent mouseEvent(FilterTable<?, ?> table, int id, int row, int clickCount) {
+		Rectangle cell = table.getCellRect(row, 1, false);
+
+		return new MouseEvent(table, id, System.currentTimeMillis(), id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON1_DOWN_MASK : 0,
+						cell.x + cell.width / 2, cell.y + cell.height / 2, clickCount, false, MouseEvent.BUTTON1);
 	}
 
 	private static boolean rowInView(FilterTable<?, ?> table, JViewport viewport, int row) {

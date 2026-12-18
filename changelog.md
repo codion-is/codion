@@ -58,6 +58,7 @@ Codion Change Log
 - FilterTableCellEditor bug fixed, an edit no longer stops while its text component holds text and no value, a date half typed or a number's sign alone, where it stopped with null, written to the database in an entity table where the column is nullable; a press outside the table cancels such an edit.
 - FilterTableCellRenderer bug fixed, a cell now shows the value as the table model formats it by default, TableColumns.formatted(), where the temporal types were formatted by the locale patterns while the search, the copy, the export and a String filter read the model's toString(), a search for what a date cell showed finding nothing.
 - FilterTableColumnModel bug fixed, a hidden column now keeps its place, one order kept of all the columns, where it was shown before the first column still visible of those right of it when hidden, columns hidden and shown in the same order coming back swapped, and a column moved meanwhile misplacing it.
+- FilterTable bug fixed, a press or a key ending an edit which moves or filters out its row, the column sorted or filtered, now ends it before the row pressed or the focused cell is read, where a click selected, and a double click edited, the row moved into the place of the one clicked, and Tab went to the first column, a key typed then written there.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model
