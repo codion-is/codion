@@ -40,7 +40,6 @@ import javax.swing.SwingConstants;
 import javax.swing.table.TableCellRenderer;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
-import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -330,7 +329,10 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 
 	private static final class DefaultCellEditable implements Function<EventObject, Boolean> {
 
-		private static final int MODIFIERS = CTRL_DOWN_MASK | SHIFT_DOWN_MASK | ALT_DOWN_MASK | META_DOWN_MASK;
+		// Shift or Ctrl with a click extends or toggles the selection
+		private static final int MOUSE_MODIFIERS = CTRL_DOWN_MASK | SHIFT_DOWN_MASK | ALT_DOWN_MASK | META_DOWN_MASK;
+		// Shift with a key types a capital
+		private static final int KEY_MODIFIERS = CTRL_DOWN_MASK | ALT_DOWN_MASK | META_DOWN_MASK;
 
 		private final int clickCountToStart;
 
@@ -340,14 +342,13 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 
 		@Override
 		public Boolean apply(EventObject event) {
-			if (event instanceof InputEvent) {
-				InputEvent inputEvent = (InputEvent) event;
-				if ((inputEvent.getModifiersEx() & MODIFIERS) != 0) {
-					return false;
-				}
+			if (event instanceof KeyEvent) {
+				return (((KeyEvent) event).getModifiersEx() & KEY_MODIFIERS) == 0;
 			}
 			if (event instanceof MouseEvent) {
-				return ((MouseEvent) event).getClickCount() >= clickCountToStart;
+				MouseEvent mouseEvent = (MouseEvent) event;
+
+				return (mouseEvent.getModifiersEx() & MOUSE_MODIFIERS) == 0 && mouseEvent.getClickCount() >= clickCountToStart;
 			}
 
 			return true;
