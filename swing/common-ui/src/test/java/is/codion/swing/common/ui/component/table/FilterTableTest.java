@@ -482,6 +482,21 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void searchTypedScrollsToTheFirstResult() {
+		FilterTable<Integer, Integer> table = createWideTable(false);
+		JViewport viewport = table.viewport().get();
+		JTextField searchField = table.searchField();
+		// the first result current and scrolled to
+		searchField.setText("150");
+		assertEquals(150, table.search().results().current().getOrThrow().row());
+		assertEquals(0, table.search().results().current().getOrThrow().column());
+		assertTrue(rowInView(table, viewport, 150));
+		// Enter, the next one
+		perform(searchField, KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0));
+		assertEquals(1, table.search().results().current().getOrThrow().column());
+	}
+
+	@Test
 	void searchModel() {
 		final class Row implements Comparable<Row> {
 

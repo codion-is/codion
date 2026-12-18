@@ -1129,7 +1129,7 @@ public final class FilterTable<R, C> extends JTable {
 
 	private void onSearchTextChanged(String searchText) {
 		if (!searchText.isEmpty()) {
-			searchModel.results().next();
+			navigateToSearchResult(true);
 		}
 	}
 
