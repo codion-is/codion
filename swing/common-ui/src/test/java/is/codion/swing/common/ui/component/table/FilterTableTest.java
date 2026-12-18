@@ -1036,6 +1036,18 @@ public class FilterTableTest {
 		assertEquals(2, table.getColumnModel().getSelectionModel().getLeadSelectionIndex());
 	}
 
+	@Test
+	void rowHeightsAfterAnEditCancelledByARowInsertedAbove() {
+		FilterTable<String[], Integer> table = createEditedTable();
+		assertTrue(table.getRowHeight(1) > table.getRowHeight());
+		// sorted first, the edit cancelled, the taller row moved down by one
+		table.model().items().included().add(0, new String[] {"id 0", "0", "note of 0"});
+		assertFalse(table.isEditing());
+		for (int row = 0; row < table.getRowCount(); row++) {
+			assertEquals(table.getRowHeight(), table.getRowHeight(row));
+		}
+	}
+
 	// 'b' being edited to 'z', the table sorted by the column edited
 	private static FilterTable<String[], Integer> createEditedTable() {
 		SwingFilterTableModel<String[], Integer> model = SwingFilterTableModel.<String[], Integer>builder()

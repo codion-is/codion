@@ -218,6 +218,7 @@ public final class FilterTable<R, C> extends JTable {
 
 	/**
 	 * Specifies whether the table resizes the row being edited to fit the editor component. Only applicable to {@link FilterTableCellEditor}.
+	 * <p>Note that once such an edit ends every row is set to the table row height, any row height set otherwise included.
 	 * <ul>
 	 * <li>Value type: Boolean
 	 * <li>Default value: true
@@ -1903,6 +1904,7 @@ public final class FilterTable<R, C> extends JTable {
 
 		/**
 		 * Only applicable to {@link FilterTableCellEditor}
+		 * <p>Note that once such an edit ends every row is set to the table row height, any row height set otherwise included.
 		 * @param resizeRowToFitEditor true if the row should be resized to fit the editor
 		 * @return this builder instance
 		 */
@@ -2536,7 +2538,7 @@ public final class FilterTable<R, C> extends JTable {
 
 		private final boolean resizeRowToFitEditor;
 
-		private int editedRow = -1;
+		private boolean resized = false;
 
 		private ResizeRowToFitEditor(boolean resizeRowToFitEditor) {
 			this.resizeRowToFitEditor = resizeRowToFitEditor;
@@ -2548,13 +2550,14 @@ public final class FilterTable<R, C> extends JTable {
 			if (editor instanceof DefaultFilterTableCellEditor<?, ?>) {
 				DefaultFilterTableCellEditor<?, ?> filterTableCellEditor = (DefaultFilterTableCellEditor<?, ?>) editor;
 				if (filterTableCellEditor.resizeRow(resizeRowToFitEditor)) {
-					editedRow = filterTableCellEditor.editedRow;
-					setRowHeight(editedRow, filterTableCellEditor.componentValue().component().getPreferredSize().height);
+					resized = true;
+					setRowHeight(filterTableCellEditor.editedRow, filterTableCellEditor.componentValue().component().getPreferredSize().height);
 				}
 			}
-			else if (editor == null && editedRow != -1) {
-				setRowHeight(editedRow, getRowHeight());
-				editedRow = -1;
+			else if (editor == null && resized) {
+				//every row, the rows inserted or removed above the one edited having moved it
+				resized = false;
+				setRowHeight(getRowHeight());
 			}
 		}
 	}
