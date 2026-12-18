@@ -20,7 +20,6 @@ package is.codion.framework.json.domain;
 
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
-import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import com.fasterxml.jackson.core.JsonParser;
@@ -54,10 +53,9 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 	@Override
 	public Condition deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
 		JsonNode node = ctxt.readTree(parser);
-		EntityType entityType = entities.domainType().entityType(node.get("entityType").asText());
 		JsonNode conditionNode = node.get("condition");
 
-		return deserialize(entities.definition(entityType), conditionNode, ctxt);
+		return deserialize(entities.definition(node.get("entityType").asText()), conditionNode, ctxt);
 	}
 
 	Condition deserialize(EntityDefinition definition, JsonNode conditionNode, DeserializationContext context) throws IOException {

@@ -21,6 +21,7 @@ package is.codion.framework.json.domain;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
+import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.CustomCondition;
 import is.codion.framework.domain.operation.FunctionType;
@@ -616,6 +617,15 @@ public final class EntityObjectMapperTest {
 		assertEquals(condition.entityType(), readCondition.entityType());
 		assertEquals(condition.columns(), readCondition.columns());
 		assertEquals(condition.values(), readCondition.values());
+	}
+
+	@Test
+	void unknownEntityTypeCondition() {
+		//an entity type the domain lacks, looked up, not defined in the domain type, which keeps
+		//every name defined, a server then keeping one for each such condition it receives
+		assertThrows(IllegalArgumentException.class, () ->
+						mapper.readValue("{\"entityType\":\"scott.unknown\",\"condition\":{\"type\":\"all\"}}", Condition.class));
+		assertFalse(TestDomain.DOMAIN.contains(EntityType.entityType("scott.unknown", TestDomain.DOMAIN)));
 	}
 
 	@Test
