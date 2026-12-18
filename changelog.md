@@ -68,6 +68,7 @@ Codion Change Log
 - FilterTable.ScrollTo bug fixed, column() now scrolls sideways only, where it also scrolled the row cut at the top of the view into it, each time a filter field gained the focus.
 - FilterTableCellRenderer bug fixed, with SET_BORDER disabled, a check box or wrapped component given a search result border now gets its own border back for the cells after it, where the search result border stayed on every cell rendered after a result.
 - FilterTableHeaderRenderer bug fixed, the header of a column whose cell renderer is neither a label nor a button is now centered, where it took the alignment of the header rendered before it.
+- FilterTable bug fixed, createToggleAutoResizeModeControls() no longer adds a listener to the table each time it is called, its controls sharing states created on first use, where each call's controls were held by the table for its lifetime.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

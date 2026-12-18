@@ -428,6 +428,8 @@ public final class FilterTable<R, C> extends JTable {
 	private boolean stoppingEdit = false;
 	//a press ending an edit moved by as much as the rows the edit moved, with the rest of its clicks, see stopEditBeforePress()
 	private int pressTranslation = 0;
+	//the states of the auto resize mode toggle controls, shared by them, created on first use
+	private @Nullable List<State> autoResizeModeStates;
 	private @Nullable JPanel columnHeader;
 
 	private FilterTable(DefaultBuilder<R, C> builder) {
@@ -1222,26 +1224,39 @@ public final class FilterTable<R, C> extends JTable {
 	}
 
 	private List<ToggleControl> createAutoResizeModeControls() {
-		List<ToggleControl> controls = new ArrayList<>();
-		State.Group group = State.group();
-		for (Item<Integer> resizeMode : AUTO_RESIZE_MODES) {
-			State state = State.builder()
-							.value(resizeMode.getOrThrow().equals(getAutoResizeMode()))
-							.when(true, () -> setAutoResizeMode(resizeMode.getOrThrow()))
-							.group(group)
-							.build();
+		List<State> states = autoResizeModeStates();
+		List<ToggleControl> controls = new ArrayList<>(states.size());
+		for (int i = 0; i < AUTO_RESIZE_MODES.size(); i++) {
 			controls.add(Control.builder()
-							.toggle(state)
-							.caption(resizeMode.caption())
+							.toggle(states.get(i))
+							.caption(AUTO_RESIZE_MODES.get(i).caption())
 							.build());
-			if (resizeMode.getOrThrow().equals(AUTO_RESIZE_OFF)) {
-				group.fallback(state);
-			}
 		}
-		addPropertyChangeListener("autoResizeMode", changeEvent ->
-						controls.get((Integer) changeEvent.getNewValue()).value().set(true));
 
 		return controls;
+	}
+
+	private List<State> autoResizeModeStates() {
+		if (autoResizeModeStates == null) {
+			List<State> states = new ArrayList<>(AUTO_RESIZE_MODES.size());
+			State.Group group = State.group();
+			for (Item<Integer> resizeMode : AUTO_RESIZE_MODES) {
+				State state = State.builder()
+								.value(resizeMode.getOrThrow().equals(getAutoResizeMode()))
+								.when(true, () -> setAutoResizeMode(resizeMode.getOrThrow()))
+								.group(group)
+								.build();
+				states.add(state);
+				if (resizeMode.getOrThrow().equals(AUTO_RESIZE_OFF)) {
+					group.fallback(state);
+				}
+			}
+			addPropertyChangeListener("autoResizeMode", changeEvent ->
+							states.get((Integer) changeEvent.getNewValue()).set(true));
+			autoResizeModeStates = states;
+		}
+
+		return autoResizeModeStates;
 	}
 
 	private void bindEvents(DefaultBuilder<R, C> builder) {

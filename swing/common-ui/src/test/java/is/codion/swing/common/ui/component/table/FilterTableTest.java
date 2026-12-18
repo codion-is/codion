@@ -33,6 +33,8 @@ import is.codion.swing.common.ui.component.table.FilterTable.CenterOnScroll;
 import is.codion.swing.common.ui.component.table.FilterTable.Filters;
 import is.codion.swing.common.ui.component.table.FilterTableSearchModel.RowColumn;
 import is.codion.swing.common.ui.component.text.NumberField;
+import is.codion.swing.common.ui.control.Controls;
+import is.codion.swing.common.ui.control.ToggleControl;
 import is.codion.swing.common.ui.key.KeyEvents;
 
 import org.jspecify.annotations.Nullable;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
@@ -1399,6 +1402,23 @@ public class FilterTableTest {
 		Rectangle column = table.getCellRect(0, 20, true);
 		assertTrue(column.x >= view.x && column.x + column.width <= view.x + view.width);
 		assertEquals(y, view.y);
+	}
+
+	@Test
+	void toggleAutoResizeModeControls() {
+		FilterTable<TestRow, Integer> table = createTestTable();
+		int listeners = table.getPropertyChangeListeners("autoResizeMode").length;
+		Controls first = table.createToggleAutoResizeModeControls();
+		Controls second = table.createToggleAutoResizeModeControls();
+		table.createToggleAutoResizeModeControls();
+		assertTrue(table.getPropertyChangeListeners("autoResizeMode").length <= listeners + 1);
+		// the controls of each in step with the table
+		((ToggleControl) first.actions().get(JTable.AUTO_RESIZE_ALL_COLUMNS)).value().set(true);
+		assertEquals(JTable.AUTO_RESIZE_ALL_COLUMNS, table.getAutoResizeMode());
+		assertEquals(true, ((ToggleControl) second.actions().get(JTable.AUTO_RESIZE_ALL_COLUMNS)).value().get());
+		table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+		assertEquals(true, ((ToggleControl) first.actions().get(JTable.AUTO_RESIZE_LAST_COLUMN)).value().get());
+		assertEquals(false, ((ToggleControl) second.actions().get(JTable.AUTO_RESIZE_ALL_COLUMNS)).value().get());
 	}
 
 	@Test
