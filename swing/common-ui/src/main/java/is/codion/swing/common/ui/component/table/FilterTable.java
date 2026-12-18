@@ -1398,14 +1398,13 @@ public final class FilterTable<R, C> extends JTable {
 		private Copy() {}
 
 		/**
-		 * Copies the contents of the selected cell to the clipboard.
+		 * Copies the contents of the focused cell, the lead row and column, to the clipboard, in case a row is selected.
 		 */
 		public void cell() {
-			int selectedRow = getSelectedRow();
-			int selectedColumn = columnModel.getSelectionModel().getLeadSelectionIndex();
-			if (selectedRow >= 0 && selectedColumn >= 0) {
-				FilterTableColumn<C> column = columns().columnAt(selectedColumn);
-				Utilities.setClipboard(model().values().formatted(selectedRow, column.identifier()));
+			int row = selectionModel.getLeadSelectionIndex();
+			int column = columnModel.getSelectionModel().getLeadSelectionIndex();
+			if (!selectionModel.isSelectionEmpty() && row >= 0 && row < getRowCount() && column >= 0) {
+				Utilities.setClipboard(model().values().formatted(row, columns().columnAt(column).identifier()));
 			}
 		}
 
