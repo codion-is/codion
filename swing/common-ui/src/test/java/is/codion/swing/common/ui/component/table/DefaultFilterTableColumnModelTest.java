@@ -256,6 +256,27 @@ public class DefaultFilterTableColumnModelTest {
 	}
 
 	@Test
+	void selectedIdentifiersAfterHide() {
+		FilterTableColumnModel<String> columnModel = new DefaultFilterTableColumnModel<>(asList(
+						new DefaultFilterTableColumnBuilder<>("0", 0).build(),
+						new DefaultFilterTableColumnBuilder<>("1", 1).build(),
+						new DefaultFilterTableColumnBuilder<>("2", 2).build(),
+						new DefaultFilterTableColumnBuilder<>("3", 3).build()));
+		ColumnSelection<String> selection = columnModel.selection();
+		selection.setSelectionInterval(2, 3);
+		columnModel.visible("0").set(false);
+		assertEquals(asList(1, 2), selection.indexes().get());
+		assertEquals(asList("2", "3"), selection.identifiers().get());
+		columnModel.visible("0").set(true);
+		assertEquals(asList(2, 3), selection.indexes().get());
+		assertEquals(asList("2", "3"), selection.identifiers().get());
+		// the selected column itself hidden
+		columnModel.visible("2").set(false);
+		assertEquals(asList(2), selection.indexes().get());
+		assertEquals(asList("3"), selection.identifiers().get());
+	}
+
+	@Test
 	void indexesAreVisiblePositions() {
 		FilterTableColumnModel<String> columnModel = new DefaultFilterTableColumnModel<>(asList(
 						new DefaultFilterTableColumnBuilder<>("0", 0).build(),

@@ -309,6 +309,7 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 			FilterTableColumn<C> column = get(identifier);
 			hiddenColumnMap.put(identifier, new HiddenColumn(column));
 			tableColumnModel.removeColumn(column);
+			columnSelection.columnRemoved();
 			columnHidden.accept(identifier);
 		}
 	}
@@ -477,14 +478,24 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 			lead.set(getLeadSelectionIndex());
 			anchor.set(getAnchorSelectionIndex());
 			if (!isAdjusting) {
-				List<Integer> selectedIndexes = IntStream.of(getSelectedIndices())
+				indexes.set(IntStream.of(getSelectedIndices())
 								.boxed()
-								.collect(toList());
-				indexes.set(selectedIndexes);
-				identifiers.set(selectedIndexes.stream()
-								.map(index -> columnAt(index).identifier())
 								.collect(toList()));
+				updateIdentifiers();
 			}
+		}
+
+		// The JDK shifts the selection before it removes the column, the identifiers then read with it still there
+		private void columnRemoved() {
+			if (!getValueIsAdjusting()) {
+				updateIdentifiers();
+			}
+		}
+
+		private void updateIdentifiers() {
+			identifiers.set(indexes.get().stream()
+							.map(index -> columnAt(index).identifier())
+							.collect(toList()));
 		}
 	}
 
