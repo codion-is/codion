@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.Color;
@@ -276,6 +277,52 @@ public final class DefaultFilterTableCellRendererTest {
 		DefaultTableCellRenderer ownToolTip = new DefaultTableCellRenderer();
 		ownToolTip.setToolTipText("own");
 		assertEquals("own", toolTip(createTable(renderer -> renderer.renderer(ownToolTip))));
+	}
+
+	@Test
+	void searchBorderWithoutSetBorder() {
+		SwingFilterTableModel<Object[], Integer> model = SwingFilterTableModel.<Object[], Integer>builder()
+						.columns(new TableColumns<Object[], Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return asList(0, 1);
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return identifier == 0 ? String.class : Boolean.class;
+							}
+
+							@Override
+							public Object value(Object[] row, Integer identifier) {
+								return row[identifier];
+							}
+						})
+						.build();
+		model.items().set(asList(new Object[] {"x", true}, new Object[] {"y", false}));
+		SET_BORDER.set(false);
+		try {
+			FilterTable<Object[], Integer> table = FilterTable.builder()
+							.model(model)
+							.cellRenderer(0, String.class, renderer -> renderer
+											.component(Components.stringField().buildValue()))
+							.build();
+			for (int column = 0; column < 2; column++) {
+				Border own = border(table, 1, column);
+				table.search().searchString().set(column == 0 ? "x" : "true");
+				assertNotSame(own, border(table, 0, column));
+				// the cell after the result, its own border back
+				assertSame(own, border(table, 1, column));
+				table.search().searchString().clear();
+			}
+		}
+		finally {
+			SET_BORDER.set(true);
+		}
+	}
+
+	private static Border border(FilterTable<?, ?> table, int row, int column) {
+		return ((JComponent) table.prepareRenderer(table.getCellRenderer(row, column), row, column)).getBorder();
 	}
 
 	private static String toolTip(FilterTable<?, ?> table) {

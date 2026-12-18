@@ -66,6 +66,7 @@ Codion Change Log
 - FilterTable bug fixed, typing in the search field now scrolls to the first result as it makes it the current one, where the view stayed put, Enter then going to the second result unseen.
 - FilterTable bug fixed, a column moved from the keyboard now scrolls the view sideways only, as when its header is dragged, where the view also jumped to the first selected row, or to the top with none selected.
 - FilterTable.ScrollTo bug fixed, column() now scrolls sideways only, where it also scrolled the row cut at the top of the view into it, each time a filter field gained the focus.
+- FilterTableCellRenderer bug fixed, with SET_BORDER disabled, a check box or wrapped component given a search result border now gets its own border back for the cells after it, where the search result border stayed on every cell rendered after a result.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

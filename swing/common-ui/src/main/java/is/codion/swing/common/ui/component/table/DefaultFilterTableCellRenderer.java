@@ -244,6 +244,8 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private final @Nullable Function<? super T, String> formatter;
 
 		private UISettings<C> uiSettings;
+		//the component's own border, replaced by a search result border, borders not set
+		private @Nullable Border componentBorder;
 
 		private Settings(SettingsBuilder<R, C, T> builder) {
 			this.rowColors = new RowColors("Table", builder.alternateRowColoring, builder.inactiveSelection);
@@ -326,13 +328,18 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		}
 
 		private void setComponentBorder(JComponent component, boolean hasFocus, boolean searchResult, boolean currentSearchResult) {
-			if (currentSearchResult) {
-				component.setBorder(uiSettings.currentSearchResultBorder());
+			if (currentSearchResult || searchResult) {
+				if (!setBorder && !searchResultBorder(component.getBorder())) {
+					componentBorder = component.getBorder();
+				}
+				component.setBorder(currentSearchResult ? uiSettings.currentSearchResultBorder() : uiSettings.searchResultBorder());
 			}
-			else if (searchResult) {
-				component.setBorder(uiSettings.searchResultBorder());
+			else if (!setBorder) {
+				if (searchResultBorder(component.getBorder())) {
+					component.setBorder(componentBorder);
+				}
 			}
-			else if (setBorder) {
+			else {
 				if ((focusedCellIndicator && hasFocus)) {
 					component.setBorder(uiSettings.focusedCellBorder());
 				}
@@ -340,6 +347,10 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 					component.setBorder(uiSettings.cellBorder());
 				}
 			}
+		}
+
+		private boolean searchResultBorder(@Nullable Border border) {
+			return border == uiSettings.searchResultBorder() || border == uiSettings.currentSearchResultBorder();
 		}
 	}
 
