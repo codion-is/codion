@@ -1619,10 +1619,10 @@ public final class FilterTable<R, C> extends JTable {
 				return;
 			}
 
-			FilterTableColumnModel<C> columns = columns();
-			int index = columns.getColumnIndexAtX(e.getX());
+			//the header's, right to left mirrored
+			int index = getTableHeader().columnAtPoint(e.getPoint());
 			if (index >= 0) {
-				C identifier = columns.columnAt(index).identifier();
+				C identifier = columns().columnAt(index).identifier();
 				if (!tableModel.sort().order(identifier).locked().is()) {
 					toggleColumnSort(identifier, e.isShiftDown(), e.isAltDown());
 				}

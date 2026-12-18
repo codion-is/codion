@@ -74,6 +74,7 @@ Codion Change Log
 - FilterTable bug fixed, a row resized to fit its editor is now set back once the edit ends wherever the row has moved, every row set to the table row height, where the row at its former index was, a row inserted above it leaving it tall.
 - FilterTable bug fixed, the rows painted to fill the viewport now start below the last row, where they were placed by the table row height, painted over the last row while a taller one was being edited.
 - FilterTable bug fixed, the preferred viewport height for Builder.visibleRows() is now the height of that many rows, where it added a row margin to each row, the row height including it already, under Metal one pixel a row.
+- FilterTable bug fixed, a header click now sorts the column clicked in a right to left table, where it sorted the column at the mirrored position, the first column's header sorting the last.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

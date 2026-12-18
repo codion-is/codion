@@ -50,8 +50,10 @@ import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.table.JTableHeader;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Point;
@@ -1531,6 +1533,19 @@ public class FilterTableTest {
 						.build();
 		assertEquals(0, created.get());
 		assertNotNull(table.columns().get(0).getCellRenderer());
+	}
+
+	@Test
+	void sortByHeaderClickRightToLeft() {
+		FilterTable<Integer, Integer> table = createWideTable(false);
+		table.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+		JTableHeader header = table.getTableHeader();
+		header.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+		header.setSize(table.getWidth(), 20);
+		Rectangle column = header.getHeaderRect(0);
+		header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_CLICKED, 0, 0,
+						column.x + column.width / 2, column.y + 5, 1, false, MouseEvent.BUTTON1));
+		assertEquals(SortOrder.ASCENDING, table.model().sort().columns().get(0).sortOrder());
 	}
 
 	@Test
