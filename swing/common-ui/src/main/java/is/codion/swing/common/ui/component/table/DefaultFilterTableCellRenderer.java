@@ -20,7 +20,6 @@ package is.codion.swing.common.ui.component.table;
 
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.reactive.state.ObservableState;
-import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.swing.common.ui.component.button.NullableCheckBox;
 import is.codion.swing.common.ui.component.renderer.RowColors;
@@ -40,23 +39,14 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Rectangle;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 
-import static is.codion.common.utilities.format.LocaleDateTimePattern.dateTimeFormatter;
 import static is.codion.swing.common.ui.color.Colors.darker;
 import static is.codion.swing.common.ui.color.Colors.shade;
-import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static javax.swing.BorderFactory.*;
@@ -130,7 +120,7 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 
 	@Override
 	protected void setValue(Object value) {
-		setText(settings.formatter.apply((T) value));
+		// the text is set by component(), knowing the row and the column
 	}
 
 	private JComponent component(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
@@ -143,7 +133,10 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 			return (JComponent) renderer.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 		}
 
-		return (JComponent) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+		JComponent component = (JComponent) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+		setText(settings.text((FilterTable<R, C>) table, (T) value, row, column));
+
+		return component;
 	}
 
 	private void paintBackground(FilterTable<R, C> filterTable, int rowIndex, R row, int columnIndex, Graphics graphics) {
@@ -248,7 +241,7 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private final List<Customizer<R, C>> customizers;
 		private final int horizontalAlignment;
 		private final @Nullable Function<? super T, String> toolTip;
-		private final Function<? super T, String> formatter;
+		private final @Nullable Function<? super T, String> formatter;
 
 		private UISettings<C> uiSettings;
 
@@ -274,6 +267,16 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private void update() {
 			rowColors.update();
 			uiSettings = uiSettings.update(rowColors.foreground());
+		}
+
+		private String text(FilterTable<R, C> filterTable, @Nullable T value, int rowIndex, int columnIndex) {
+			if (formatter != null) {
+				return formatter.apply(value);
+			}
+
+			// the model's, which the search, the copy and the export read, none for rows painted beyond the table's
+			return rowIndex < filterTable.getRowCount() ?
+							filterTable.model().values().formatted(rowIndex, filterTable.columns().columnAt(columnIndex).identifier()) : "";
 		}
 
 		private void configure(FilterTable<R, C> filterTable, JComponent component, T value,
@@ -369,13 +372,6 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 
 		private static final CellColor<?, ?, ?> NULL_CELL_COLOR = (table, row, identifier, value) -> null;
 
-		private static final LocalTimeFormatter TIME_FORMATTER = new LocalTimeFormatter();
-		private static final LocalDateFormatter DATE_FORMATTER = new LocalDateFormatter();
-		private static final LocalDateTimeFormatter DATE_TIME_FORMATTER = new LocalDateTimeFormatter();
-		private static final OffsetDateTimeFormatter OFFSET_DATE_TIME_FORMATTER = new OffsetDateTimeFormatter();
-		private static final InstantFormatter INSTANT_FORMATTER = new InstantFormatter();
-		private static final DefaultFormatter<Object> FORMATTER = new DefaultFormatter<>();
-
 		private final Collection<Customizer<R, C>> customizers = new ArrayList<>();
 
 		private int leftPadding = CELL_LEFT_PADDING.getOrThrow();
@@ -388,12 +384,11 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 		private CellColor<R, C, T> backgroundColor = (CellColor<R, C, T>) NULL_CELL_COLOR;
 		private CellColor<R, C, T> foregroundColor = (CellColor<R, C, T>) NULL_CELL_COLOR;
 		private @Nullable Function<? super T, String> toolTip;
-		private Function<? super T, String> formatter;
+		private @Nullable Function<? super T, String> formatter;
 		private int horizontalAlignment;
 
 		private SettingsBuilder(Class<T> type) {
 			this.horizontalAlignment = defaultHorizontalAlignment(type);
-			this.formatter = defaultFormatter(type);
 		}
 
 		SettingsBuilder<R, C, T> leftPadding(int leftPadding) {
@@ -472,103 +467,6 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 			}
 
 			return HORIZONTAL_ALIGNMENT.getOrThrow();
-		}
-
-		private Function<T, String> defaultFormatter(Class<T> type) {
-			if (type.equals(LocalTime.class)) {
-				return (Function<T, String>) TIME_FORMATTER;
-			}
-			else if (type.equals(LocalDate.class)) {
-				return (Function<T, String>) DATE_FORMATTER;
-			}
-			else if (type.equals(LocalDateTime.class)) {
-				return (Function<T, String>) DATE_TIME_FORMATTER;
-			}
-			else if (type.equals(OffsetDateTime.class)) {
-				return (Function<T, String>) OFFSET_DATE_TIME_FORMATTER;
-			}
-			else if (type.equals(Instant.class)) {
-				return (Function<T, String>) INSTANT_FORMATTER;
-			}
-
-			return (Function<T, String>) FORMATTER;
-		}
-	}
-
-	private static final class LocalTimeFormatter implements Function<LocalTime, String> {
-
-		private final DateTimeFormatter formatter;
-
-		private LocalTimeFormatter() {
-			this.formatter = ofPattern(LocaleDateTimePattern.TIME_PATTERN.getOrThrow());
-		}
-
-		@Override
-		public String apply(LocalTime localDate) {
-			return localDate == null ? "" : formatter.format(localDate);
-		}
-	}
-
-	private static final class LocalDateFormatter implements Function<LocalDate, String> {
-
-		private final DateTimeFormatter formatter;
-
-		private LocalDateFormatter() {
-			this.formatter = ofPattern(LocaleDateTimePattern.DATE_PATTERN.getOrThrow());
-		}
-
-		@Override
-		public String apply(LocalDate localDate) {
-			return localDate == null ? "" : formatter.format(localDate);
-		}
-	}
-
-	private static final class LocalDateTimeFormatter implements Function<LocalDateTime, String> {
-
-		private final DateTimeFormatter formatter;
-
-		private LocalDateTimeFormatter() {
-			this.formatter = ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow());
-		}
-
-		@Override
-		public String apply(LocalDateTime localDate) {
-			return localDate == null ? "" : formatter.format(localDate);
-		}
-	}
-
-	private static final class OffsetDateTimeFormatter implements Function<OffsetDateTime, String> {
-
-		private final DateTimeFormatter formatter;
-
-		private OffsetDateTimeFormatter() {
-			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), OffsetDateTime.class);
-		}
-
-		@Override
-		public String apply(OffsetDateTime offsetDateTime) {
-			return offsetDateTime == null ? "" : formatter.format(offsetDateTime);
-		}
-	}
-
-	private static final class InstantFormatter implements Function<Instant, String> {
-
-		private final DateTimeFormatter formatter;
-
-		private InstantFormatter() {
-			this.formatter = dateTimeFormatter(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), Instant.class);
-		}
-
-		@Override
-		public String apply(Instant instant) {
-			return instant == null ? "" : formatter.format(instant);
-		}
-	}
-
-	private static final class DefaultFormatter<T> implements Function<T, String> {
-		@Override
-		public String apply(T value) {
-			return value == null ? "" : value.toString();
 		}
 	}
 

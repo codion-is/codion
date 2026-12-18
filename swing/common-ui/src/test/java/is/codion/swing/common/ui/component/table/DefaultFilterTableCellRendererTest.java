@@ -206,6 +206,63 @@ public final class DefaultFilterTableCellRendererTest {
 	}
 
 	@Test
+	void textFromTheModel() {
+		LocalDate date = LocalDate.of(2026, 12, 18);
+		// the default, the search finding what is shown
+		FilterTable<LocalDate, Integer> table = createDateTable(new DateColumns(), renderer -> {});
+		String text = cellText(table);
+		assertEquals(table.model().values().formatted(0, 0), text);
+		assertNotEquals(date.toString(), text);
+		table.search().searchString().set(text);
+		assertEquals(1, table.search().results().get().size());
+		// formatted by the model
+		assertEquals("day " + date, cellText(createDateTable(new DateColumns() {
+			@Override
+			public String formatted(LocalDate row, Integer identifier) {
+				return "day " + row;
+			}
+		}, renderer -> {})));
+		// a formatter given
+		assertEquals("formatted " + date, cellText(createDateTable(new DateColumns(),
+						renderer -> renderer.formatter(value -> "formatted " + value))));
+	}
+
+	private static String cellText(FilterTable<?, ?> table) {
+		return ((JLabel) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0)).getText();
+	}
+
+	private static FilterTable<LocalDate, Integer> createDateTable(DateColumns columns,
+																																	Consumer<FilterTableCellRenderer.Builder<LocalDate, Integer, LocalDate>> renderer) {
+		SwingFilterTableModel<LocalDate, Integer> model = SwingFilterTableModel.<LocalDate, Integer>builder()
+						.columns(columns)
+						.build();
+		model.items().set(singletonList(LocalDate.of(2026, 12, 18)));
+
+		return FilterTable.builder()
+						.model(model)
+						.cellRenderer(0, LocalDate.class, renderer::accept)
+						.build();
+	}
+
+	private static class DateColumns implements TableColumns<LocalDate, Integer> {
+
+		@Override
+		public List<Integer> identifiers() {
+			return singletonList(0);
+		}
+
+		@Override
+		public Class<?> type(Integer identifier) {
+			return LocalDate.class;
+		}
+
+		@Override
+		public Object value(LocalDate row, Integer identifier) {
+			return row;
+		}
+	}
+
+	@Test
 	void toolTip() {
 		assertEquals("tip a", toolTip(createTable(renderer -> renderer
 						.toolTip(value -> "tip " + value))));

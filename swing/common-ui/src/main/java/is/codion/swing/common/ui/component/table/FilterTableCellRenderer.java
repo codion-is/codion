@@ -289,7 +289,9 @@ public interface FilterTableCellRenderer<R, C, T> extends TableCellRenderer {
 		Builder<R, C, T> rightPadding(int rightPadding);
 
 		/**
-		 * The default formatter returns {@code value.toString()} and an empty string in case of null.
+		 * By default a cell shows the value as formatted by the table model,
+		 * {@link is.codion.common.model.component.table.FilterTableModel.TableColumns#formatted(Object, Object)},
+		 * which the search, the copy and the export read as well.
 		 * Note that this setting does not apply when using {@link #renderer(TableCellRenderer)} or {@link #component(ComponentValue)}.
 		 * @param formatter provides a String to display for a given cell value, formatted or otherwise
 		 * @return this builder instance

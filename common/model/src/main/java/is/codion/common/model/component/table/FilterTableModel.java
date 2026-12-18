@@ -23,6 +23,7 @@ import is.codion.common.model.condition.TableConditions;
 import is.codion.common.model.filter.FilterModel;
 import is.codion.common.model.selection.MultiSelection;
 import is.codion.common.utilities.Text;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 
 import org.jspecify.annotations.Nullable;
 
@@ -306,14 +307,18 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 		/**
 		 * Returns a String representation of the value for the given row and column,
 		 * an empty String in case of null.
+		 * <p>The default implementation formats a {@link java.time.LocalTime}, {@link java.time.LocalDate} and
+		 * {@link java.time.LocalDateTime} by the {@link LocaleDateTimePattern} patterns, an {@link java.time.OffsetDateTime}
+		 * and an {@link java.time.Instant} by the date time pattern in the JVM's zone, and any other value by {@link Object#toString()}.
 		 * @param row the row
 		 * @param identifier the column identifier
 		 * @return a String representation of the value for the given row and column, an empty String in case of null
+		 * @see LocaleDateTimePattern#TIME_PATTERN
+		 * @see LocaleDateTimePattern#DATE_PATTERN
+		 * @see LocaleDateTimePattern#DATE_TIME_PATTERN
 		 */
 		default String formatted(R row, C identifier) {
-			Object columnValue = value(row, identifier);
-
-			return columnValue == null ? "" : columnValue.toString();
+			return DefaultFilterTableModel.formatted(value(row, identifier));
 		}
 
 		/**

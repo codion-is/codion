@@ -24,12 +24,22 @@ import is.codion.common.utilities.Operator;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
+import static is.codion.common.utilities.format.LocaleDateTimePattern.*;
+import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Arrays.asList;
 import static java.util.Collections.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -222,6 +232,43 @@ public final class DefaultFilterTableModelTest {
 		assertEquals(asList(john, mary), model.items().get());
 		assertSame(mary, model.selection().item().get());
 		assertEquals(1, model.selection().index().get());
+	}
+
+	@Test
+	void formatted() {
+		TableColumns<Object, Integer> columns = new TableColumns<Object, Integer>() {
+			@Override
+			public List<Integer> identifiers() {
+				return singletonList(0);
+			}
+
+			@Override
+			public Class<?> type(Integer identifier) {
+				return Object.class;
+			}
+
+			@Override
+			public Object value(Object row, Integer identifier) {
+				return row;
+			}
+		};
+		// the temporal types by the locale patterns, an offset date time and an instant in the JVM's zone
+		LocalTime time = LocalTime.of(10, 15, 42);
+		assertEquals(ofPattern(TIME_PATTERN.getOrThrow()).format(time), columns.formatted(time, 0));
+		LocalDate date = LocalDate.of(2026, 12, 18);
+		assertEquals(ofPattern(DATE_PATTERN.getOrThrow()).format(date), columns.formatted(date, 0));
+		LocalDateTime dateTime = LocalDateTime.of(2026, 12, 18, 10, 15, 42);
+		assertEquals(ofPattern(DATE_TIME_PATTERN.getOrThrow()).format(dateTime), columns.formatted(dateTime, 0));
+		OffsetDateTime offsetDateTime = OffsetDateTime.of(dateTime, ZoneOffset.ofHours(5));
+		assertEquals(ofPattern(DATE_TIME_PATTERN.getOrThrow()).format(offsetDateTime.atZoneSameInstant(ZoneId.systemDefault())),
+						columns.formatted(offsetDateTime, 0));
+		Instant instant = offsetDateTime.toInstant();
+		assertEquals(ofPattern(DATE_TIME_PATTERN.getOrThrow()).format(instant.atZone(ZoneId.systemDefault())),
+						columns.formatted(instant, 0));
+		// any other value by toString()
+		ZonedDateTime zonedDateTime = dateTime.atZone(ZoneId.systemDefault());
+		assertEquals(zonedDateTime.toString(), columns.formatted(zonedDateTime, 0));
+		assertEquals("42", columns.formatted(42, 0));
 	}
 
 	@Test

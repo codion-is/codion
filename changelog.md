@@ -6,6 +6,7 @@ Codion Change Log
 - ProgressReporter.maximum() and message() added, a task setting its maximum as it goes, 0 rendering its progress indeterminate, so it may move through stages, each with its message, where the maximum was the task's own, fixed before it ran, and a message was published as an intermediate result; ProgressWorker.Progress added, the onProgress() handlers now getting the progress, its maximum and its message as a whole, where they got the progress alone; ProgressTask.maximum() and ProgressResultTask.maximum() removed.
 - ProgressReporter.cancelled() added, for a task to notice a cancel between its steps without being interrupted, which a task using a database connection must not be.
 - ProgressReporter.cancellable() added, a task declaring whether it may be cancelled now, false for a stage it must finish once begun, Progress.cancellable() carrying it.
+- FilterTableModel.TableColumns.formatted() now formats LocalTime, LocalDate, LocalDateTime, OffsetDateTime and Instant by the LocaleDateTimePattern patterns by default, the offset ones in the JVM's zone, where it used toString().
 ### is.codion.common.rmi
 - Server.Locator no longer asks a server for its information, a round trip, where no port is required, connectionsAvailable() proving the server reachable.
 ### is.codion.framework.db
@@ -55,6 +56,7 @@ Codion Change Log
 - FilterTableSearchModel.Results.contains() now looks the cell up in a set, where it scanned all the results for each cell painted, a search notifying its results once, where it notified once per result, DefaultRowColumn.hashCode() no longer the sum of the row and column.
 - FilterTable.ScrollTo bug fixed, scrolling to the rows added to the selection now tests and moves by the rows alone, where a view scrolled sideways was pulled back to the lead column, or the first, when a filter or a sort moved the selected row, even one in view; a header click no longer selects its column, which worked around it.
 - FilterTableCellEditor bug fixed, an edit no longer stops while its text component holds text and no value, a date half typed or a number's sign alone, where it stopped with null, written to the database in an entity table where the column is nullable; a press outside the table cancels such an edit.
+- FilterTableCellRenderer bug fixed, a cell now shows the value as the table model formats it by default, TableColumns.formatted(), where the temporal types were formatted by the locale patterns while the search, the copy, the export and a String filter read the model's toString(), a search for what a date cell showed finding nothing.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

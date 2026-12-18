@@ -24,9 +24,17 @@ import is.codion.common.model.filter.FilterModel.IncludedItems.ItemsListener;
 import is.codion.common.model.selection.MultiSelection;
 import is.codion.common.reactive.value.AbstractValue;
 import is.codion.common.utilities.Text;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,7 +51,9 @@ import java.util.stream.Stream;
 
 import static is.codion.common.model.condition.TableConditions.tableConditions;
 import static is.codion.common.reactive.value.Value.Notify.SET;
+import static is.codion.common.utilities.format.LocaleDateTimePattern.*;
 import static java.lang.String.join;
+import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Arrays.asList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
@@ -66,6 +76,34 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 	 * A Comparator for comparing Objects according to their toString() value.
 	 */
 	static final Comparator<?> STRING_COMPARATOR = Comparator.comparing(Object::toString);
+
+	/**
+	 * @param value the value
+	 * @return the value formatted, the temporal types by the {@link LocaleDateTimePattern} patterns
+	 * @see TableColumns#formatted(Object, Object)
+	 */
+	static String formatted(@Nullable Object value) {
+		if (value == null) {
+			return "";
+		}
+		if (value instanceof LocalTime) {
+			return TemporalFormatters.TIME.format((LocalTime) value);
+		}
+		if (value instanceof LocalDate) {
+			return TemporalFormatters.DATE.format((LocalDate) value);
+		}
+		if (value instanceof LocalDateTime) {
+			return TemporalFormatters.DATE_TIME.format((LocalDateTime) value);
+		}
+		if (value instanceof OffsetDateTime) {
+			return TemporalFormatters.OFFSET_DATE_TIME.format((OffsetDateTime) value);
+		}
+		if (value instanceof Instant) {
+			return TemporalFormatters.INSTANT.format((Instant) value);
+		}
+
+		return value.toString();
+	}
 
 	private final Items<R> items;
 	private final TableColumns<R, C> columns;
@@ -397,5 +435,17 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 
 			return string;
 		}
+	}
+
+	// created on first use, the patterns configured by then
+	private static final class TemporalFormatters {
+
+		private static final DateTimeFormatter TIME = ofPattern(TIME_PATTERN.getOrThrow());
+		private static final DateTimeFormatter DATE = ofPattern(DATE_PATTERN.getOrThrow());
+		private static final DateTimeFormatter DATE_TIME = ofPattern(DATE_TIME_PATTERN.getOrThrow());
+		private static final DateTimeFormatter OFFSET_DATE_TIME =
+						dateTimeFormatter(DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), OffsetDateTime.class);
+		private static final DateTimeFormatter INSTANT =
+						dateTimeFormatter(DATE_TIME_PATTERN.getOrThrow(), ZoneId.systemDefault(), Instant.class);
 	}
 }
