@@ -47,6 +47,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -912,6 +913,50 @@ public class FilterTableTest {
 
 	private static boolean visible(FilterTable<?, ?> table, JViewport viewport, int row) {
 		return viewport.getViewRect().intersects(table.getCellRect(row, 0, true));
+	}
+
+	@Test
+	void scrollToRowColumn() {
+		List<Integer> columns = IntStream.range(0, 30).boxed().collect(toList());
+		SwingFilterTableModel<Integer, Integer> model = SwingFilterTableModel.builder()
+						.columns(new TableColumns<Integer, Integer>() {
+							@Override
+							public List<Integer> identifiers() {
+								return columns;
+							}
+
+							@Override
+							public Class<?> type(Integer identifier) {
+								return Integer.class;
+							}
+
+							@Override
+							public Object value(Integer row, Integer identifier) {
+								return row;
+							}
+						})
+						.build();
+		model.items().set(IntStream.range(0, 200).boxed().collect(toList()));
+		FilterTable<Integer, Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		JScrollPane scrollPane = new JScrollPane(table);
+		scrollPane.setSize(400, 300);
+		scrollPane.doLayout();
+		JViewport viewport = table.viewport().get();
+		Rectangle cell = table.getCellRect(100, 15, true);
+		for (CenterOnScroll centerOn : CenterOnScroll.values()) {
+			viewport.setViewPosition(new Point(0, 0));
+			table.scrollTo().rowColumn(100, 15, centerOn);
+			Rectangle view = viewport.getViewRect();
+			assertTrue(view.contains(cell), centerOn.name());
+			if (centerOn == CenterOnScroll.COLUMN || centerOn == CenterOnScroll.BOTH) {
+				assertTrue(Math.abs(view.getCenterX() - cell.getCenterX()) <= 1, centerOn.name());
+			}
+			if (centerOn == CenterOnScroll.ROW || centerOn == CenterOnScroll.BOTH) {
+				assertTrue(Math.abs(view.getCenterY() - cell.getCenterY()) <= 1, centerOn.name());
+			}
+		}
 	}
 
 	/**

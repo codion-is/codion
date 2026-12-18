@@ -1462,8 +1462,8 @@ public final class FilterTable<R, C> extends JTable {
 			Rectangle cellRectangle = getCellRect(row, column, true);
 			Rectangle viewRectangle = viewport.getViewRect();
 			cellRectangle.setLocation(cellRectangle.x - viewRectangle.x, cellRectangle.y - viewRectangle.y);
-			int x = cellRectangle.x;
-			int y = cellRectangle.y;
+			int x = 0;
+			int y = 0;
 			if (centerOnScroll != CenterOnScroll.NEITHER) {
 				if (centerOnScroll == CenterOnScroll.COLUMN || centerOnScroll == CenterOnScroll.BOTH) {
 					x = (viewRectangle.width - cellRectangle.width) / 2;
