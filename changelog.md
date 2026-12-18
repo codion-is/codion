@@ -64,6 +64,7 @@ Codion Change Log
 - FilterTable bug fixed, Escape no longer begins an edit when nothing is being edited, where the JTable, its cancel action disabled, took it as a key not bound, a second Escape after a cancel opening an editor.
 - FilterTable.Copy bug fixed, cell() now copies the focused cell, where it copied the cell of the first row selected in the focused column.
 - FilterTable bug fixed, typing in the search field now scrolls to the first result as it makes it the current one, where the view stayed put, Enter then going to the second result unseen.
+- FilterTable bug fixed, a column moved from the keyboard now scrolls the view sideways only, as when its header is dragged, where the view also jumped to the first selected row, or to the top with none selected.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

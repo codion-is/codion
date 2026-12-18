@@ -2586,7 +2586,9 @@ public final class FilterTable<R, C> extends JTable {
 					}
 				}
 				moveColumn(selectedColumnIndex, newIndex);
-				scrollRectToVisible(getCellRect(getSelectedRow(), newIndex, true));
+				//sideways only, as when its header is dragged
+				Rectangle cell = getCellRect(0, newIndex, true);
+				scrollRectToVisible(new Rectangle(cell.x, getVisibleRect().y, cell.width, 1));
 			}
 		}
 

@@ -1128,6 +1128,7 @@ public class FilterTableTest {
 		JScrollPane scrollPane = new JScrollPane(table);
 		scrollPane.setSize(400, 300);
 		scrollPane.doLayout();
+		scrollPane.getViewport().doLayout();
 
 		return table;
 	}
@@ -1364,6 +1365,26 @@ public class FilterTableTest {
 		width = headerless.columns().columnAt(1).getPreferredWidth();
 		assertTrue(press(headerless, DECREASE_COLUMN_SIZE.defaultKeystroke().getOrThrow()));
 		assertTrue(headerless.columns().columnAt(1).getPreferredWidth() < width);
+	}
+
+	@Test
+	void moveColumnFromTheKeyboardScrollsSideways() {
+		FilterTable<Integer, Integer> table = createWideTable(false);
+		JViewport viewport = table.viewport().get();
+		table.model().selection().index().set(3);
+		viewport.setViewPosition(new Point(0, 1600));
+		table.getColumnModel().getSelectionModel().setSelectionInterval(1, 1);
+		assertTrue(press(table, MOVE_COLUMN_RIGHT.defaultKeystroke().getOrThrow()));
+		assertEquals(1, table.columns().columnAt(2).identifier());
+		assertEquals(new Point(0, 1600), viewport.getViewPosition());
+		// the first column moved left, to the end, the view following it
+		table.getColumnModel().getSelectionModel().setSelectionInterval(0, 0);
+		assertTrue(press(table, MOVE_COLUMN_LEFT.defaultKeystroke().getOrThrow()));
+		assertEquals(0, table.columns().columnAt(29).identifier());
+		Rectangle view = viewport.getViewRect();
+		Rectangle column = table.getCellRect(0, 29, true);
+		assertTrue(column.x >= view.x && column.x + column.width <= view.x + view.width);
+		assertEquals(1600, view.y);
 	}
 
 	@Test
