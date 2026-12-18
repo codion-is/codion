@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -86,6 +88,28 @@ public final class DefaultFilterTableHeaderRendererTest {
 		int[] secondary = paintedRows(sortArrow(table, 1));
 		assertTrue(secondary[1] - secondary[0] < primary[1] - primary[0]);
 		assertEquals(primary[1], secondary[1]);
+	}
+
+	@Test
+	void alignmentOfAColumnRendererNotALabel() {
+		FilterTable<String, Integer> table = FilterTable.builder()
+						.model(createModel())
+						.columns(column -> {
+							if (column.identifier() == 1) {
+								column.cellRenderer((jTable, value, isSelected, hasFocus, row, columnIndex) -> new JPanel());
+							}
+						})
+						.cellRenderer(0, String.class, renderer -> renderer.horizontalAlignment(SwingConstants.TRAILING))
+						.build();
+		assertEquals(SwingConstants.TRAILING, header(table, 0).getHorizontalAlignment());
+		// not the alignment of the header rendered before
+		assertEquals(SwingConstants.CENTER, header(table, 1).getHorizontalAlignment());
+	}
+
+	private static JLabel header(FilterTable<?, ?> table, int column) {
+		TableColumn tableColumn = table.getColumnModel().getColumn(column);
+
+		return (JLabel) tableColumn.getHeaderRenderer().getTableCellRendererComponent(table, tableColumn.getHeaderValue(), false, false, -1, column);
 	}
 
 	/**
@@ -161,6 +185,12 @@ public final class DefaultFilterTableHeaderRendererTest {
 	}
 
 	private static FilterTable<String, Integer> createTable() {
+		return FilterTable.builder()
+						.model(createModel())
+						.build();
+	}
+
+	private static SwingFilterTableModel<String, Integer> createModel() {
 		SwingFilterTableModel<String, Integer> model = SwingFilterTableModel.<String, Integer>builder()
 						.columns(new TableColumns<String, Integer>() {
 							@Override
@@ -182,8 +212,6 @@ public final class DefaultFilterTableHeaderRendererTest {
 						.build();
 		model.items().refresh();
 
-		return FilterTable.builder()
-						.model(model)
-						.build();
+		return model;
 	}
 }

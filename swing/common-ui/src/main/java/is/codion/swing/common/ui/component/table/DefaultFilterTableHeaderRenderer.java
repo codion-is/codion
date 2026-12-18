@@ -32,6 +32,7 @@ import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.border.Border;
 import javax.swing.table.TableCellRenderer;
 import java.awt.Color;
@@ -90,6 +91,10 @@ final class DefaultFilterTableHeaderRenderer<R, C> implements FilterTableHeaderR
 			}
 			else if (columnCellRenderer instanceof AbstractButton) {
 				label.setHorizontalAlignment(((AbstractButton) columnCellRenderer).getHorizontalAlignment());
+			}
+			else {
+				//the label shared by the headers, as the header renderer is created
+				label.setHorizontalAlignment(SwingConstants.CENTER);
 			}
 			if (columnCellRenderer instanceof DefaultFilterTableCellRenderer) {
 				Border tableCellBorder = ((DefaultFilterTableCellRenderer<?, ?, ?>) columnCellRenderer).cellBorder();
