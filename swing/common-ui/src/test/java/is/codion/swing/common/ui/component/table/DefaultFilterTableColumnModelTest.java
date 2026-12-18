@@ -304,6 +304,23 @@ public class DefaultFilterTableColumnModelTest {
 	}
 
 	@Test
+	void noLeadWithAllColumnsHidden() {
+		FilterTableColumnModel<Integer> columnModel = createColumnModel(3);
+		ColumnSelection<Integer> selection = columnModel.selection();
+		selection.setSelectionInterval(1, 1);
+		columnModel.visible(0).set(false);
+		columnModel.visible(1).set(false);
+		assertEquals(0, selection.lead().get());
+		columnModel.visible(2).set(false);
+		assertEquals(-1, selection.getLeadSelectionIndex());
+		assertEquals(-1, selection.getAnchorSelectionIndex());
+		assertFalse(selection.lead().present().is());
+		assertFalse(selection.anchor().present().is());
+		columnModel.visible(2).set(true);
+		assertFalse(selection.lead().present().is());
+	}
+
+	@Test
 	void selectedIdentifiersAfterHide() {
 		FilterTableColumnModel<String> columnModel = new DefaultFilterTableColumnModel<>(asList(
 						new DefaultFilterTableColumnBuilder<>("0", 0).build(),

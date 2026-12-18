@@ -481,6 +481,11 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 
 		// The JDK shifts the selection before it removes the column, the identifiers then read with it still there
 		private void columnRemoved() {
+			if (getColumnCount() == 0) {
+				// the JDK leaves the anchor and the lead at 0 with no column left, a lead of -1 only allowed with no anchor
+				setAnchorSelectionIndex(-1);
+				setLeadSelectionIndex(-1);
+			}
 			if (!getValueIsAdjusting()) {
 				updateIdentifiers();
 			}
