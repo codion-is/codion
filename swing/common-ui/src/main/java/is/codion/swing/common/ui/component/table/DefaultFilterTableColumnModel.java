@@ -366,6 +366,9 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 				//before anything is moved
 				checkIfLocked();
 			}
+			//the JDK moving the anchor and the lead to each column moved, put back on their columns afterwards
+			C anchor = identifierAt(columnSelection.getAnchorSelectionIndex());
+			C lead = identifierAt(columnSelection.getLeadSelectionIndex());
 			int columnIndex = 0;
 			for (C identifier : identifiers) {
 				//a state set unchanged rejected while locked
@@ -379,9 +382,16 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 					visibleStates.get(column.identifier()).set(false);
 				}
 			}
-			if (!identifiers.isEmpty()) {
-				tableColumnModel.getSelectionModel().setSelectionInterval(0, 0);
-			}
+			columnSelection.setAnchorSelectionIndex(visibleIndex(anchor));
+			columnSelection.moveLeadSelectionIndex(visibleIndex(lead));
+		}
+
+		private @Nullable C identifierAt(int index) {
+			return index >= 0 && index < getColumnCount() ? columnAt(index).identifier() : null;
+		}
+
+		private int visibleIndex(@Nullable C identifier) {
+			return identifier == null || hiddenColumnMap.containsKey(identifier) ? -1 : indexOf(identifier);
 		}
 
 		@Override

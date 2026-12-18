@@ -77,6 +77,7 @@ Codion Change Log
 - FilterTable bug fixed, a header click now sorts the column clicked in a right to left table, where it sorted the column at the mirrored position, the first column's header sorting the last.
 - FilterTable.Builder.cellEditor() type parameter removed, unused, the identifier not typed.
 - FilterTableColumnModel bug fixed, a locked model's visible().set() and reset() now reorder the columns, as locked() allows, where they threw for a change of order alone, a change of visibility refused before anything is moved.
+- FilterTableColumnModel.VisibleColumns.set() and reset() now leave the column selection as it was, the anchor and the lead kept on their columns, where the first column was selected, replacing the selection.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model

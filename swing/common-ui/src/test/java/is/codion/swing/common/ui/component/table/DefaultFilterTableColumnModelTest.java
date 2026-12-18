@@ -90,7 +90,7 @@ public class DefaultFilterTableColumnModelTest {
 						new DefaultFilterTableColumnModel<>(asList(column0, column1, column2, column3));
 
 		columnModel.visible().set(1, 3);
-		assertEquals(0, columnModel.getSelectionModel().getLeadSelectionIndex());
+		assertEquals(-1, columnModel.getSelectionModel().getLeadSelectionIndex());
 		assertTrue(columnModel.visible(1).is());
 		assertTrue(columnModel.visible(3).is());
 		assertFalse(columnModel.visible(0).is());
@@ -98,7 +98,7 @@ public class DefaultFilterTableColumnModelTest {
 		assertEquals(0, columnModel.indexOf(1));
 		assertEquals(1, columnModel.indexOf(3));
 		columnModel.visible().set(0, 1);
-		assertEquals(0, columnModel.getSelectionModel().getLeadSelectionIndex());
+		assertEquals(-1, columnModel.getSelectionModel().getLeadSelectionIndex());
 		assertTrue(columnModel.visible(0).is());
 		assertTrue(columnModel.visible(0).is());
 		assertTrue(columnModel.visible(1).is());
@@ -108,7 +108,7 @@ public class DefaultFilterTableColumnModelTest {
 		assertEquals(0, columnModel.indexOf(0));
 		assertEquals(1, columnModel.indexOf(1));
 		columnModel.visible().set(3);
-		assertEquals(0, columnModel.getSelectionModel().getLeadSelectionIndex());
+		assertEquals(-1, columnModel.getSelectionModel().getLeadSelectionIndex());
 		assertTrue(columnModel.visible(3).is());
 		assertFalse(columnModel.visible(2).is());
 		assertFalse(columnModel.visible(1).is());
@@ -120,7 +120,7 @@ public class DefaultFilterTableColumnModelTest {
 		assertFalse(columnModel.visible(1).is());
 		assertFalse(columnModel.visible(0).is());
 		columnModel.visible().set(3, 2, 1, 0);
-		assertEquals(0, columnModel.getSelectionModel().getLeadSelectionIndex());
+		assertEquals(-1, columnModel.getSelectionModel().getLeadSelectionIndex());
 		assertTrue(columnModel.visible(3).is());
 		assertTrue(columnModel.visible(2).is());
 		assertTrue(columnModel.visible(1).is());
@@ -301,6 +301,23 @@ public class DefaultFilterTableColumnModelTest {
 		return new DefaultFilterTableColumnModel<>(IntStream.range(0, columnCount)
 						.mapToObj(identifier -> new DefaultFilterTableColumnBuilder<>(identifier, identifier).build())
 						.collect(toList()));
+	}
+
+	@Test
+	void setKeepsTheColumnSelection() {
+		FilterTableColumnModel<Integer> columnModel = createColumnModel(5);
+		ColumnSelection<Integer> selection = columnModel.selection();
+		selection.setSelectionInterval(1, 2);
+		columnModel.visible().set(4, 3, 2, 1, 0);
+		assertEquals(asList(2, 1), selection.identifiers().get());
+		assertEquals(2, columnModel.columnAt(selection.lead().getOrThrow()).identifier());
+		assertEquals(1, columnModel.columnAt(selection.anchor().getOrThrow()).identifier());
+		columnModel.visible().set(0, 2, 4);
+		assertEquals(singletonList(2), selection.identifiers().get());
+		assertEquals(2, columnModel.columnAt(selection.lead().getOrThrow()).identifier());
+		columnModel.reset();
+		assertEquals(singletonList(2), selection.identifiers().get());
+		assertEquals(2, columnModel.columnAt(selection.lead().getOrThrow()).identifier());
 	}
 
 	@Test
