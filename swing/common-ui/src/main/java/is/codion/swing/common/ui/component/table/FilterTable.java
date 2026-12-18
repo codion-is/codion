@@ -633,11 +633,17 @@ public final class FilterTable<R, C> extends JTable {
 
 	@Override
 	protected boolean processKeyBinding(KeyStroke keyStroke, KeyEvent event, int condition, boolean pressed) {
-		//the JDK actions read the lead cell before they end the edit, which may move the rows, so the edit is ended first
-		if (pressed && condition == WHEN_ANCESTOR_OF_FOCUSED_COMPONENT && isEditing()) {
+		if (pressed && condition == WHEN_ANCESTOR_OF_FOCUSED_COMPONENT) {
 			Object action = getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(keyStroke);
-			if (action != null && !CANCEL.equals(action) && !getCellEditor().stopCellEditing()) {
-				return true;
+			if (isEditing()) {
+				//the JDK actions read the lead cell before they end the edit, which may move the rows, so the edit is ended first
+				if (action != null && !CANCEL.equals(action) && !getCellEditor().stopCellEditing()) {
+					return true;
+				}
+			}
+			else if (CANCEL.equals(action)) {
+				//nothing to cancel, the action disabled, which the JTable takes as a key not bound and begins an edit with
+				return false;
 			}
 		}
 
