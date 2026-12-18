@@ -630,6 +630,19 @@ public class FilterTableTest {
 		assertEquals(asList(1, 4), testModel.selection().indexes().get());
 
 		assertEquals(2, testModel.selection().count());
+
+		// one notification per search
+		AtomicInteger notifications = new AtomicInteger();
+		searchModel.results().addListener(notifications::incrementAndGet);
+		searchModel.predicate().set(item -> item.equals("b") || item.equals("e"));
+		assertEquals(1, notifications.get());
+		assertTrue(searchModel.results().contains(1, 0));
+		assertTrue(searchModel.results().contains(4, 0));
+		assertFalse(searchModel.results().contains(1, 1));
+		assertFalse(searchModel.results().contains(0, 0));
+		searchModel.searchString().set("x");
+		assertEquals(2, notifications.get());
+		assertFalse(searchModel.results().contains(1, 0));
 	}
 
 	@Test

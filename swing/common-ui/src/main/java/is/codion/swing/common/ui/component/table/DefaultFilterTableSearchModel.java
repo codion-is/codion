@@ -31,8 +31,10 @@ import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.TableColumnModelEvent;
 import javax.swing.event.TableColumnModelListener;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -95,20 +97,26 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 	}
 
 	private void performSearch() {
-		results.clear();
+		results.set(search());
+	}
+
+	private List<RowColumn> search() {
 		if (predicate.isNull() || tableModel.items().included().size() == 0 || tableModel.getColumnCount() == 0) {
-			return;
+			return emptyList();
 		}
 		Predicate<String> searchPredicate = predicate.getOrThrow();
 		List<FilterTableColumn<C>> visibleColumns = columnModel.visible().columns();
+		List<RowColumn> found = new ArrayList<>();
 		for (int row = 0; row < tableModel.items().included().size(); row++) {
 			for (int columnIndex = 0; columnIndex < visibleColumns.size(); columnIndex++) {
 				FilterTableColumn<C> column = visibleColumns.get(columnIndex);
 				if (searchPredicate.test(tableModel.values().formatted(row, column.identifier()))) {
-					results.add(new DefaultRowColumn(row, columnIndex));
+					found.add(new DefaultRowColumn(row, columnIndex));
 				}
 			}
 		}
+
+		return found;
 	}
 
 	private void bindEvents() {
@@ -135,6 +143,8 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 	private final class DefaultResults implements Results {
 
 		private final List<RowColumn> searchResults = new ArrayList<>();
+		// for contains(), asked for each cell painted
+		private final Set<RowColumn> searchResultSet = new HashSet<>();
 		private final Signal<List<RowColumn>> resultsChanged = Signal.signal();
 		private final DefaultCurrentResult current = new DefaultCurrentResult();
 		private final DefaultSelectResult select = new DefaultSelectResult();
@@ -187,8 +197,7 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 
 		@Override
 		public boolean contains(int row, int column) {
-			return results.searchResults.stream()
-							.anyMatch(rowColumn -> rowColumn.is(row, column));
+			return searchResultSet.contains(new DefaultRowColumn(row, column));
 		}
 
 		private int incrementSearchResultIndex() {
@@ -199,15 +208,13 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 			return searchResultIndex == -1 || searchResultIndex == 0 ? searchResults.size() - 1 : searchResultIndex - 1;
 		}
 
-		private void clear() {
+		private void set(List<RowColumn> results) {
 			searchResults.clear();
+			searchResults.addAll(results);
+			searchResultSet.clear();
+			searchResultSet.addAll(results);
 			searchResultIndex = -1;
 			current.result.clear();
-			resultsChanged.accept(emptyList());
-		}
-
-		private void add(DefaultRowColumn rowColumn) {
-			searchResults.add(rowColumn);
 			resultsChanged.accept(get());
 		}
 
@@ -349,7 +356,7 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 
 		@Override
 		public int hashCode() {
-			return row + column;
+			return 31 * row + column;
 		}
 
 		@Override

@@ -37,7 +37,8 @@ public final class DefaultRowColumnTest {
 		assertTrue(rowColumn2.is(3, 4));
 		assertFalse(rowColumn2.is(1, 2));
 
-		assertEquals(3, rowColumn1.hashCode());
+		assertEquals(new DefaultFilterTableSearchModel.DefaultRowColumn(1, 2).hashCode(), rowColumn1.hashCode());
+		assertNotEquals(new DefaultFilterTableSearchModel.DefaultRowColumn(2, 1).hashCode(), rowColumn1.hashCode());
 
 		assertNotEquals(rowColumn1, rowColumn2);
 		assertEquals(rowColumn1, rowColumn1);
