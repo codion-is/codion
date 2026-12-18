@@ -113,7 +113,7 @@ final class EntityDeserializer extends StdDeserializer<Entity> {
 	}
 
 	// The first field's name, the parser at the start of the object, or past it, the start consumed, as a tree reads either
-	private @Nullable String firstField(JsonParser parser, DeserializationContext ctxt) throws IOException {
+	private static @Nullable String firstField(JsonParser parser, DeserializationContext ctxt) throws IOException {
 		if (parser.isExpectedStartObjectToken()) {
 			return parser.nextFieldName();
 		}

@@ -75,23 +75,16 @@ final class UrlConnectionTransport implements HttpTransport {
 
 	@Override
 	public Response post(String url, String[] headers, @Nullable Body body) throws IOException {
-		Exchange exchange = new Exchange(url, headers);
-		try {
-			if (body != null) {
-				exchange.write(body);
+		try (Exchange exchange = new Exchange(url, headers)) {
+			try {
+				if (body != null) {
+					exchange.write(body);
+				}
+
+				return exchange.response(body != null);
 			}
-
-			return exchange.response(body != null);
-		}
-		finally {
-			exchange.exit();
-		}
-	}
-
-	private void addCookies(HttpURLConnection connection, URI uri) throws IOException {
-		for (Map.Entry<String, List<String>> cookie : cookieManager.get(uri, NO_REQUEST_HEADERS).entrySet()) {
-			for (String value : cookie.getValue()) {
-				connection.addRequestProperty(cookie.getKey(), value);
+			finally {
+				exchange.exit();
 			}
 		}
 	}
@@ -224,7 +217,10 @@ final class UrlConnectionTransport implements HttpTransport {
 		// notice one at all
 		private void start(int length) throws IOException {
 			if (Thread.currentThread().isInterrupted()) {
-				throw failure = new InterruptedIOException("Interrupted, the request not sent: " + url);
+				InterruptedIOException interrupted = new InterruptedIOException("Interrupted, the request not sent: " + url);
+				failure = interrupted;
+
+				throw interrupted;
 			}
 			try {
 				HttpURLConnection opened = (HttpURLConnection) uri.toURL().openConnection();
@@ -253,6 +249,14 @@ final class UrlConnectionTransport implements HttpTransport {
 			}
 			catch (IOException | RuntimeException exception) {
 				throw failed(exception);
+			}
+		}
+
+		private void addCookies(HttpURLConnection connection, URI uri) throws IOException {
+			for (Map.Entry<String, List<String>> cookie : cookieManager.get(uri, NO_REQUEST_HEADERS).entrySet()) {
+				for (String value : cookie.getValue()) {
+					connection.addRequestProperty(cookie.getKey(), value);
+				}
 			}
 		}
 

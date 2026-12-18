@@ -271,7 +271,7 @@ public abstract class AbstractEntityConnection implements EntityConnection {
 
 	@Override
 	public final QueryCache cacheQueries() {
-		return call(connection -> connection.cacheQueries());
+		return call(EntityConnection::cacheQueries);
 	}
 
 	@Override

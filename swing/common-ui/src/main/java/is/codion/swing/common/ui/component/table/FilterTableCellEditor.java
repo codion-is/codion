@@ -137,7 +137,7 @@ public interface FilterTableCellEditor<C extends JComponent, T> extends TableCel
 
 		/**
 		 * Default specified by {@link #CLICK_COUNT_TO_START}.
-		 * <p>Mote that when using {@link javax.swing.JCheckBox} based editors setting this to 1 is usually preferred.
+		 * <p>Note that when using {@link javax.swing.JCheckBox} based editors setting this to 1 is usually preferred.
 		 * @param clickCountToStart specifies the number of clicks needed to start editing
 		 * @return this builder
 		 * @see #CLICK_COUNT_TO_START
@@ -145,7 +145,7 @@ public interface FilterTableCellEditor<C extends JComponent, T> extends TableCel
 		Builder<C, T> clickCountToStart(int clickCountToStart);
 
 		/**
-		 * <p>Configures whether this editor should request the row to be resized to accommodate the editor compoent size.
+		 * <p>Configures whether this editor should request the row to be resized to accommodate the editor component size.
 		 * <p>Note that this setting is for overriding the default one, set via the global
 		 * {@link FilterTable#RESIZE_ROW_TO_FIT_EDITOR} configuration setting or
 		 * {@link FilterTable.Builder#resizeRowToFitEditor(boolean)} for a specific table instance.

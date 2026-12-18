@@ -77,34 +77,6 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 	 */
 	static final Comparator<?> STRING_COMPARATOR = Comparator.comparing(Object::toString);
 
-	/**
-	 * @param value the value
-	 * @return the value formatted, the temporal types by the {@link LocaleDateTimePattern} patterns
-	 * @see TableColumns#formatted(Object, Object)
-	 */
-	static String formatted(@Nullable Object value) {
-		if (value == null) {
-			return "";
-		}
-		if (value instanceof LocalTime) {
-			return TemporalFormatters.TIME.format((LocalTime) value);
-		}
-		if (value instanceof LocalDate) {
-			return TemporalFormatters.DATE.format((LocalDate) value);
-		}
-		if (value instanceof LocalDateTime) {
-			return TemporalFormatters.DATE_TIME.format((LocalDateTime) value);
-		}
-		if (value instanceof OffsetDateTime) {
-			return TemporalFormatters.OFFSET_DATE_TIME.format((OffsetDateTime) value);
-		}
-		if (value instanceof Instant) {
-			return TemporalFormatters.INSTANT.format((Instant) value);
-		}
-
-		return value.toString();
-	}
-
 	private final Items<R> items;
 	private final TableColumns<R, C> columns;
 	private final TableConditions<C> filters;
@@ -210,6 +182,34 @@ final class DefaultFilterTableModel<R, C> implements FilterTableModel<R, C> {
 
 			return identifier;
 		}
+	}
+
+	/**
+	 * @param value the value
+	 * @return the value formatted, the temporal types by the {@link LocaleDateTimePattern} patterns
+	 * @see TableColumns#formatted(Object, Object)
+	 */
+	static String formatted(@Nullable Object value) {
+		if (value == null) {
+			return "";
+		}
+		if (value instanceof LocalTime) {
+			return TemporalFormatters.TIME.format((LocalTime) value);
+		}
+		if (value instanceof LocalDate) {
+			return TemporalFormatters.DATE.format((LocalDate) value);
+		}
+		if (value instanceof LocalDateTime) {
+			return TemporalFormatters.DATE_TIME.format((LocalDateTime) value);
+		}
+		if (value instanceof OffsetDateTime) {
+			return TemporalFormatters.OFFSET_DATE_TIME.format((OffsetDateTime) value);
+		}
+		if (value instanceof Instant) {
+			return TemporalFormatters.INSTANT.format((Instant) value);
+		}
+
+		return value.toString();
 	}
 
 	private static <C> TableConditions<C> createFilters(TableColumns<?, C> columns,

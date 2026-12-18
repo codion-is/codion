@@ -109,15 +109,6 @@ final class JdkHttpTransport implements HttpTransport {
 		return exchange.response(body != null);
 	}
 
-	private HttpRequest request(String url, String[] headers, Sending sending) {
-		return HttpRequest.newBuilder()
-						.uri(URI.create(url))
-						.POST(sending)
-						.headers(headers)
-						.header(ACCEPT_ENCODING, GZIP)
-						.build();
-	}
-
 	// One request and its response. The body is written into the first part, one ending within it then sent with its
 	// length; one outgrowing it starts the exchange from within the writer's write, streamed, the first part sent, the
 	// rest as it is written. A failure of the exchange is recorded as it is thrown, so it is reported whatever the writer
@@ -213,7 +204,7 @@ final class JdkHttpTransport implements HttpTransport {
 					throw failed(e);
 				}
 			}
-			HttpResponse<InputStream> answered = JdkHttpTransport.this.response(response, requireNonNull(sending), url);
+			HttpResponse<InputStream> answered = response(response, requireNonNull(sending), url);
 			try {
 				return new Response(answered.statusCode(), body(answered));
 			}
@@ -274,55 +265,90 @@ final class JdkHttpTransport implements HttpTransport {
 
 			return failure;
 		}
-	}
 
-	// The response, the request sent first, then waited for no longer than the socket timeout; the exchange cancelled,
-	// closing its connection, where it times out or the thread is interrupted, as HttpClient.send() cancels it
-	private HttpResponse<InputStream> response(CompletableFuture<HttpResponse<InputStream>> response, Sending sending,
-																						 String url) throws IOException {
-		try {
-			if (socketTimeout == 0) {
-				return response.get();
-			}
-			send(response, sending, url);
+		private HttpRequest request(String url, String[] headers, Sending sending) {
+			return HttpRequest.newBuilder()
+							.uri(URI.create(url))
+							.POST(sending)
+							.headers(headers)
+							.header(ACCEPT_ENCODING, GZIP)
+							.build();
+		}
 
-			return response.get(socketTimeout, MILLISECONDS);
-		}
-		catch (TimeoutException e) {
-			throw timeout(response, "No response within " + socketTimeout + " ms: " + url, e);
-		}
-		catch (InterruptedException e) {
-			response.cancel(true);
-			// Reported as an IOException reports an interrupt, the thread's interrupt status kept
-			Thread.currentThread().interrupt();
-			InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
-			interrupted.initCause(e);
-
-			throw interrupted;
-		}
-		catch (ExecutionException e) {
-			throw failure(e.getCause(), url);
-		}
-	}
-
-	// Waits for the request to be sent, or answered before it is, for as long as sending it goes on, failing where nothing
-	// more of it is sent within the socket timeout, its length and the link's speed not bounded
-	private void send(CompletableFuture<HttpResponse<InputStream>> response, Sending sending, String url)
-					throws InterruptedException, ExecutionException, SocketTimeoutException {
-		CompletableFuture<Object> sentOrAnswered = CompletableFuture.anyOf(sending.sent, response);
-		long sent = sending.bytes.get();
-		while (true) {
+		// The response, the request sent first, then waited for no longer than the socket timeout; the exchange cancelled,
+		// closing its connection, where it times out or the thread is interrupted, as HttpClient.send() cancels it
+		private HttpResponse<InputStream> response(CompletableFuture<HttpResponse<InputStream>> response, Sending sending,
+																							 String url) throws IOException {
 			try {
-				sentOrAnswered.get(socketTimeout, MILLISECONDS);
+				if (socketTimeout == 0) {
+					return response.get();
+				}
+				send(response, sending, url);
 
-				return;
+				return response.get(socketTimeout, MILLISECONDS);
 			}
 			catch (TimeoutException e) {
-				long sentSince = sending.bytes.get();
-				if (sentSince == sent) {
-					throw timeout(response, "Nothing more of the request sent within " + socketTimeout + " ms: " + url, e);
+				throw timeout(response, "No response within " + socketTimeout + " ms: " + url, e);
+			}
+			catch (InterruptedException e) {
+				response.cancel(true);
+				// Reported as an IOException reports an interrupt, the thread's interrupt status kept
+				Thread.currentThread().interrupt();
+				InterruptedIOException interrupted = new InterruptedIOException("Interrupted: " + url);
+				interrupted.initCause(e);
+
+				throw interrupted;
+			}
+			catch (ExecutionException e) {
+				throw failure(e.getCause(), url);
+			}
+		}
+
+		// Waits for the request to be sent, or answered before it is, for as long as sending it goes on, failing where nothing
+		// more of it is sent within the socket timeout, its length and the link's speed not bounded
+		private void send(CompletableFuture<HttpResponse<InputStream>> response, Sending sending, String url)
+						throws InterruptedException, ExecutionException, SocketTimeoutException {
+			CompletableFuture<Object> sentOrAnswered = CompletableFuture.anyOf(sending.sent, response);
+			long sent = sending.bytes.get();
+			while (true) {
+				try {
+					sentOrAnswered.get(socketTimeout, MILLISECONDS);
+
+					return;
 				}
-				sent = sentSince;
+				catch (TimeoutException e) {
+					long sentSince = sending.bytes.get();
+					if (sentSince == sent) {
+						throw timeout(response, "Nothing more of the request sent within " + socketTimeout + " ms: " + url, e);
+					}
+					sent = sentSince;
+				}
+			}
+		}
+
+		// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction; a read
+		// blocking for longer than the socket timeout ending the exchange
+		private InputStream body(HttpResponse<InputStream> response) throws IOException {
+			InputStream received = socketTimeout > 0 ? new ResponseBody(response.body(), socketTimeout) : response.body();
+			boolean gzip = response.headers().firstValue(CONTENT_ENCODING)
+							.map(GZIP::equalsIgnoreCase)
+							.orElse(false);
+			if (!gzip) {
+				return received;
+			}
+			try {
+				PushbackInputStream body = new PushbackInputStream(received);
+				int first = body.read();
+				if (first == -1) {
+					return body;
+				}
+				body.unread(first);
+
+				return new GZIPInputStream(body);
+			}
+			catch (IOException | RuntimeException e) {
+				received.close();
+				throw e;
 			}
 		}
 	}
@@ -371,32 +397,6 @@ final class JdkHttpTransport implements HttpTransport {
 		URI uri = URI.create(url);
 
 		return uri.getScheme() + "://" + uri.getRawAuthority();
-	}
-
-	// Decompressed as it is read, an empty body left as it is, GZIPInputStream reading a header on construction; a read
-	// blocking for longer than the socket timeout ending the exchange
-	private InputStream body(HttpResponse<InputStream> response) throws IOException {
-		InputStream received = socketTimeout > 0 ? new ResponseBody(response.body(), socketTimeout) : response.body();
-		boolean gzip = response.headers().firstValue(CONTENT_ENCODING)
-						.map(GZIP::equalsIgnoreCase)
-						.orElse(false);
-		if (!gzip) {
-			return received;
-		}
-		try {
-			PushbackInputStream body = new PushbackInputStream(received);
-			int first = body.read();
-			if (first == -1) {
-				return body;
-			}
-			body.unread(first);
-
-			return new GZIPInputStream(body);
-		}
-		catch (IOException | RuntimeException e) {
-			received.close();
-			throw e;
-		}
 	}
 
 	// The response body as received, a read blocking for longer than the socket timeout closing it, which fails the read,
