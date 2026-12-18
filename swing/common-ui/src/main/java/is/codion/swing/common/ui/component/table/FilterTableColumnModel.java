@@ -97,7 +97,9 @@ public interface FilterTableColumnModel<C> extends TableColumnModel {
 	FilterTableColumn<C> getColumn(int columnIndex);
 
 	/**
-	 * Returns the {@link State} for controlling the column visibility
+	 * Returns the {@link State} for controlling the column visibility.
+	 * <p>A hidden column keeps its place among the others, shown again where it was, after the columns
+	 * which were before it, a column moved passing only the visible columns it is moved over.
 	 * @param identifier the column identifier
 	 * @return a {@link State} for controlling the column visibility
 	 * @throws IllegalArgumentException in case the column is not found

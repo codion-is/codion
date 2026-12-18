@@ -41,8 +41,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static java.text.MessageFormat.format;
@@ -58,7 +56,9 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 	private final Signal<C> columnShown = Signal.signal();
 	private final Map<C, FilterTableColumn<C>> columns;
 	private final Map<Integer, C> columnIdentifiers = new HashMap<>();
-	private final Map<C, HiddenColumn> hiddenColumnMap = new LinkedHashMap<>();
+	private final Map<C, FilterTableColumn<C>> hiddenColumnMap = new LinkedHashMap<>();
+	// all the columns, hidden ones included, each keeping its place among the visible ones
+	private final List<FilterTableColumn<C>> order;
 	private final Map<C, State> visibleStates = new HashMap<>();
 	private final State locked = State.state();
 	private final DefaultVisibleColumns visibleColumns = new DefaultVisibleColumns();
@@ -70,6 +70,7 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 			throw new IllegalArgumentException("One or more columns must be specified");
 		}
 		this.columns = initializeColumns(tableColumns);
+		this.order = new ArrayList<>(columns.values());
 		this.tableColumnModel.setSelectionModel(columnSelection);
 	}
 
@@ -154,6 +155,17 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 	@Override
 	public void moveColumn(int fromIndex, int toIndex) {
 		tableColumnModel.moveColumn(fromIndex, toIndex);
+		if (fromIndex != toIndex) {
+			// passing only the visible columns it was moved over, not the hidden ones beside them
+			FilterTableColumn<C> column = getColumn(toIndex);
+			order.remove(column);
+			if (toIndex < fromIndex) {
+				order.add(order.indexOf(getColumn(toIndex + 1)), column);
+			}
+			else {
+				order.add(order.indexOf(getColumn(toIndex - 1)) + 1, column);
+			}
+		}
 	}
 
 	@Override
@@ -296,18 +308,29 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 	}
 
 	private void showColumn(C identifier) {
-		HiddenColumn hiddenColumn = hiddenColumnMap.remove(identifier);
-		if (hiddenColumn != null) {
-			tableColumnModel.addColumn(hiddenColumn.column);
-			tableColumnModel.moveColumn(getColumnCount() - 1, hiddenColumn.indexWhenShown());
+		FilterTableColumn<C> column = hiddenColumnMap.remove(identifier);
+		if (column != null) {
+			tableColumnModel.addColumn(column);
+			tableColumnModel.moveColumn(getColumnCount() - 1, visibleBefore(column));
 			columnShown.accept(identifier);
 		}
+	}
+
+	private int visibleBefore(FilterTableColumn<C> column) {
+		int visible = 0;
+		for (FilterTableColumn<C> tableColumn : order.subList(0, order.indexOf(column))) {
+			if (!hiddenColumnMap.containsKey(tableColumn.identifier())) {
+				visible++;
+			}
+		}
+
+		return visible;
 	}
 
 	private void hideColumn(C identifier) {
 		if (!hiddenColumnMap.containsKey(identifier)) {
 			FilterTableColumn<C> column = get(identifier);
-			hiddenColumnMap.put(identifier, new HiddenColumn(column));
+			hiddenColumnMap.put(identifier, column);
 			tableColumnModel.removeColumn(column);
 			columnSelection.columnRemoved();
 			columnHidden.accept(identifier);
@@ -317,33 +340,6 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 	private void checkIfLocked() {
 		if (locked.is()) {
 			throw new IllegalArgumentException("Column model is locked");
-		}
-	}
-
-	private final class HiddenColumn {
-
-		private final FilterTableColumn<C> column;
-		private final Set<FilterTableColumn<C>> columnsToTheRight;
-
-		private HiddenColumn(FilterTableColumn<C> column) {
-			this.column = column;
-			this.columnsToTheRight = columnsToTheRightOf(column);
-		}
-
-		private Set<FilterTableColumn<C>> columnsToTheRightOf(FilterTableColumn<C> column) {
-			return IntStream.range(tableColumnModel.getColumnIndex(column.identifier()) + 1, tableColumnModel.getColumnCount())
-							.mapToObj(columnIndex -> (FilterTableColumn<C>) tableColumnModel.getColumn(columnIndex))
-							.collect(Collectors.toSet());
-		}
-
-		private int indexWhenShown() {
-			for (int i = 0; i < tableColumnModel.getColumnCount(); i++) {
-				if (columnsToTheRight.contains(tableColumnModel.getColumn(i))) {
-					return i;
-				}
-			}
-
-			return tableColumnModel.getColumnCount() - 1;
 		}
 	}
 
@@ -429,9 +425,7 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 
 		@Override
 		public Collection<FilterTableColumn<C>> columns() {
-			return unmodifiableList(hiddenColumnMap.values().stream()
-							.map(hiddenColumn -> hiddenColumn.column)
-							.collect(toList()));
+			return unmodifiableList(new ArrayList<>(hiddenColumnMap.values()));
 		}
 
 		private void notifyChanged() {

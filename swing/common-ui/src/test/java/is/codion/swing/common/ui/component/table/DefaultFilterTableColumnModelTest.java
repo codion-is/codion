@@ -28,9 +28,11 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultFilterTableColumnModelTest {
@@ -253,6 +255,52 @@ public class DefaultFilterTableColumnModelTest {
 		assertEquals(asList("0"), selection.identifiers().get());
 		selection.setSelectionInterval(0, 2);
 		assertEquals(asList("3", "2", "0"), selection.identifiers().get());
+	}
+
+	@Test
+	void hiddenColumnKeepsItsPlace() {
+		FilterTableColumnModel<Integer> columnModel = createColumnModel(5);
+		// hidden and shown in the same order
+		columnModel.visible(4).set(false);
+		columnModel.visible(3).set(false);
+		columnModel.visible(4).set(true);
+		columnModel.visible(3).set(true);
+		assertEquals(asList(0, 1, 2, 3, 4), columnModel.visible().get());
+		// a column moved first while another is hidden
+		columnModel.visible(1).set(false);
+		columnModel.moveColumn(3, 0);
+		assertEquals(asList(4, 0, 2, 3), columnModel.visible().get());
+		columnModel.visible(1).set(true);
+		assertEquals(asList(4, 0, 1, 2, 3), columnModel.visible().get());
+		// moved over a visible column only, not the hidden one beside it
+		columnModel = createColumnModel(4);
+		columnModel.visible(1).set(false);
+		columnModel.moveColumn(2, 1);
+		assertEquals(asList(0, 3, 2), columnModel.visible().get());
+		columnModel.visible(1).set(true);
+		assertEquals(asList(0, 1, 3, 2), columnModel.visible().get());
+		// dragged across a hidden column, a move at a time, and back
+		columnModel = createColumnModel(4);
+		columnModel.visible(1).set(false);
+		columnModel.moveColumn(2, 1);
+		columnModel.moveColumn(1, 1);
+		columnModel.moveColumn(1, 0);
+		assertEquals(asList(3, 0, 2), columnModel.visible().get());
+		columnModel.visible(1).set(true);
+		assertEquals(asList(3, 0, 1, 2), columnModel.visible().get());
+		columnModel.visible(1).set(false);
+		columnModel.moveColumn(0, 1);
+		columnModel.moveColumn(1, 2);
+		columnModel.moveColumn(2, 2);
+		assertEquals(asList(0, 2, 3), columnModel.visible().get());
+		columnModel.visible(1).set(true);
+		assertEquals(asList(0, 1, 2, 3), columnModel.visible().get());
+	}
+
+	private static FilterTableColumnModel<Integer> createColumnModel(int columnCount) {
+		return new DefaultFilterTableColumnModel<>(IntStream.range(0, columnCount)
+						.mapToObj(identifier -> new DefaultFilterTableColumnBuilder<>(identifier, identifier).build())
+						.collect(toList()));
 	}
 
 	@Test
