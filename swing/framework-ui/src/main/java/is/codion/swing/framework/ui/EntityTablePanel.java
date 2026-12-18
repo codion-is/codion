@@ -2826,6 +2826,7 @@ public class EntityTablePanel extends JPanel {
 		private Collection<Attribute<?>> editableAttributes() {
 			List<Column<?>> updatableColumns = entityDefinition.columns().definitions().stream()
 							.filter(ColumnDefinition::updatable)
+							.filter(ColumnDefinition::selected)// Required for modified() and optimistic locking
 							.filter(column -> (!column.primaryKey() || !column.generated()))
 							.map(ColumnDefinition::attribute)
 							.collect(toList());

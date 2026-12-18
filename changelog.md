@@ -47,6 +47,8 @@ Codion Change Log
 ### is.codion.swing.common.ui
 - ProgressWorkerDialogBuilder, the progress bar now follows the task's progress, its maximum and its message, and no longer shows what the task publishes as its message, indeterminate() and maximum() removed; ProgressDialog.setMaximum() added, 0 rendering the progress bar indeterminate, as ProgressDialog.Builder.maximum(0) now does, where it rendered it determinate.
 - ProgressWorkerDialogBuilder.cancellable() and interruptible() added, a cancel button enabled while the task's progress is cancellable, interrupting the task's thread where interruptible.
+### is.codion.swing.framework.ui
+- EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model
 - ConnectionPoolMonitor, pool snapshot graph caption fixed.
 
