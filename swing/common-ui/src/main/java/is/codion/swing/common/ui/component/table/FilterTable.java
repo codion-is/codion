@@ -76,6 +76,7 @@ import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
+import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
@@ -1684,7 +1685,7 @@ public final class FilterTable<R, C> extends JTable {
 		Builder<R, C> headerRenderers(FilterTableHeaderRenderer.Factory<R, C> headerRenderers);
 
 		/**
-		 * the cell renderer for the given column, overrides {@link #cellEditors(FilterTableCellEditor.Factory)}.
+		 * Sets the cell editor for the given column, overriding {@link #cellEditors(FilterTableCellEditor.Factory)}.
 		 * @param identifier the column identifier
 		 * @param cellEditor the cell editor to use for the given column
 		 * @param <T> the column type
@@ -1736,7 +1737,7 @@ public final class FilterTable<R, C> extends JTable {
 		Builder<R, C> stopEditOnFocusLost(boolean stopEditOnFocusLost);
 
 		/**
-		 * @param centerOnScroll the center on scroll behavious
+		 * @param centerOnScroll the center on scroll behaviour
 		 * @return this builder instance
 		 */
 		Builder<R, C> centerOnScroll(CenterOnScroll centerOnScroll);
@@ -1823,7 +1824,7 @@ public final class FilterTable<R, C> extends JTable {
 		Builder<R, C> headerless(boolean headerless);
 
 		/**
-		 * @param sortable true if sorting via clicking the header should be enbled
+		 * @param sortable true if sorting via clicking the header should be enabled
 		 * @return this builder instance
 		 */
 		Builder<R, C> sortable(boolean sortable);
@@ -2588,8 +2589,19 @@ public final class FilterTable<R, C> extends JTable {
 			int selectedColumnIndex = columnModel.getSelectionModel().getLeadSelectionIndex();
 			if (selectedColumnIndex != -1) {
 				TableColumn column = columns().columnAt(selectedColumnIndex);
-				tableHeader.setResizingColumn(column);
-				column.setWidth(column.getWidth() + (enlarge ? COLUMN_RESIZE_AMOUNT : -COLUMN_RESIZE_AMOUNT));
+				int width = column.getWidth() + (enlarge ? COLUMN_RESIZE_AMOUNT : -COLUMN_RESIZE_AMOUNT);
+				JTableHeader header = getTableHeader();
+				if (header == null) {
+					//no resizing column without a header, the table lays out by the preferred widths
+					column.setPreferredWidth(width);
+				}
+				else {
+					//as when its header edge is dragged, the table laid out with it as the resizing column, then cleared
+					header.setResizingColumn(column);
+					column.setWidth(width);
+					RepaintManager.currentManager(FilterTable.this).validateInvalidComponents();
+					header.setResizingColumn(null);
+				}
 			}
 		}
 	}

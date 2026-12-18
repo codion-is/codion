@@ -1331,6 +1331,27 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void resizeColumnFromTheKeyboard() {
+		FilterTable<List<Object>, Integer> table = FilterTable.builder()
+						.model(createFilterPanelsModel())
+						.build();
+		table.getColumnModel().getSelectionModel().setSelectionInterval(1, 1);
+		int width = table.columns().columnAt(1).getWidth();
+		assertTrue(press(table, INCREASE_COLUMN_SIZE.defaultKeystroke().getOrThrow()));
+		assertTrue(table.columns().columnAt(1).getWidth() > width);
+		// no longer the header's resizing column, the table's next layout spreading a change of its width over them all
+		assertNull(table.getTableHeader().getResizingColumn());
+		FilterTable<List<Object>, Integer> headerless = FilterTable.builder()
+						.model(createFilterPanelsModel())
+						.headerless(true)
+						.build();
+		headerless.getColumnModel().getSelectionModel().setSelectionInterval(1, 1);
+		width = headerless.columns().columnAt(1).getPreferredWidth();
+		assertTrue(press(headerless, DECREASE_COLUMN_SIZE.defaultKeystroke().getOrThrow()));
+		assertTrue(headerless.columns().columnAt(1).getPreferredWidth() < width);
+	}
+
+	@Test
 	void moveColumnKeyStrokesSharingKeyCode() {
 		// directions told apart by their modifiers
 		KeyStroke left = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, InputEvent.ALT_DOWN_MASK);
