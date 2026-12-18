@@ -304,6 +304,26 @@ public class DefaultFilterTableColumnModelTest {
 	}
 
 	@Test
+	void lockedReorders() {
+		FilterTableColumnModel<Integer> columnModel = createColumnModel(4);
+		columnModel.visible(3).set(false);
+		columnModel.locked().set(true);
+		// the same columns in another order
+		columnModel.visible().set(2, 1, 0);
+		assertEquals(asList(2, 1, 0), columnModel.visible().get());
+		// a column shown or hidden refused, nothing changed
+		assertThrows(IllegalArgumentException.class, () -> columnModel.visible().set(0, 1, 2, 3));
+		assertThrows(IllegalArgumentException.class, () -> columnModel.visible().set(0, 1));
+		assertEquals(asList(2, 1, 0), columnModel.visible().get());
+		columnModel.locked().set(false);
+		columnModel.visible(3).set(true);
+		columnModel.locked().set(true);
+		// reset() with nothing hidden, the order alone
+		columnModel.reset();
+		assertEquals(asList(0, 1, 2, 3), columnModel.visible().get());
+	}
+
+	@Test
 	void noLeadWithAllColumnsHidden() {
 		FilterTableColumnModel<Integer> columnModel = createColumnModel(3);
 		ColumnSelection<Integer> selection = columnModel.selection();

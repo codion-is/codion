@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -361,9 +362,16 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 		public void set(List<? extends C> identifiers) {
 			requireNonNull(identifiers);
 			identifiers.forEach(DefaultFilterTableColumnModel.this::validateColumn);
+			if (!new HashSet<>(identifiers).equals(new HashSet<>(get()))) {
+				//before anything is moved
+				checkIfLocked();
+			}
 			int columnIndex = 0;
 			for (C identifier : identifiers) {
-				visibleStates.get(identifier).set(true);
+				//a state set unchanged rejected while locked
+				if (hiddenColumnMap.containsKey(identifier)) {
+					visibleStates.get(identifier).set(true);
+				}
 				moveColumn(indexOf(identifier), columnIndex++);
 			}
 			for (FilterTableColumn<C> column : columns()) {
