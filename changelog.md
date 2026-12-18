@@ -80,6 +80,7 @@ Codion Change Log
 - FilterTableColumnModel.VisibleColumns.set() and reset() now leave the column selection as it was, the anchor and the lead kept on their columns, where the first column was selected, replacing the selection.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
+- EntityTablePanel bug fixed, the reset columns control now returns to the arrangement the panel came with, before any preferences were applied, where it showed every column in the domain's order, those hidden in code included; a column new since the preferences were stored stays hidden where the panel came with it hidden, where it was shown first regardless.
 ### is.codion.tools.monitor.model
 - ConnectionPoolMonitor, pool snapshot graph caption fixed.
 

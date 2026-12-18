@@ -122,7 +122,7 @@ public interface FilterTableColumnModel<C> extends TableColumnModel {
 	boolean contains(C identifier);
 
 	/**
-	 * Resets the columns to their original location and visibility
+	 * Shows all the columns, in the order the model was created with.
 	 */
 	void reset();
 

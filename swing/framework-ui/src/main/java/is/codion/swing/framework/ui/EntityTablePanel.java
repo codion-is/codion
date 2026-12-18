@@ -335,7 +335,8 @@ public class EntityTablePanel extends JPanel {
 		 */
 		public static final ControlKey<Controls> TOGGLE_COLUMN_CONTROLS = Controls.key("toggleColumnControls");
 		/**
-		 * A {@link Control} for resetting the columns to their original visibility and location.
+		 * A {@link Control} for resetting the columns to the arrangement the panel came with, the columns visible and
+		 * their order as they were at the first of {@link EntityTablePanel#restore(Preferences)} and {@link EntityTablePanel#initialize()}.
 		 */
 		public static final ControlKey<CommandControl> RESET_COLUMNS = CommandControl.key("resetColumns");
 		/**
@@ -501,6 +502,8 @@ public class EntityTablePanel extends JPanel {
 
 	private boolean initialized = false;
 	private boolean initializing = false;
+	//see columnArrangement()
+	private @Nullable List<Attribute<?>> columnArrangement;
 
 	/**
 	 * Instantiates a new EntityTablePanel instance
@@ -737,6 +740,8 @@ public class EntityTablePanel extends JPanel {
 	 * @param preferences the preferences instance containing the preferences to restore
 	 */
 	public void restore(Preferences preferences) {
+		//as arranged before any preferences are applied
+		columnArrangement();
 		EntityTablePanelPreferences.restore(preferences, this);
 	}
 
@@ -761,6 +766,7 @@ public class EntityTablePanel extends JPanel {
 		if (!initialized && !initializing) {
 			initializing = true;
 			LOG.debug("{} - initializing", this);
+			columnArrangement();
 			try {
 				setupComponents();
 				setupControls();
@@ -987,6 +993,22 @@ public class EntityTablePanel extends JPanel {
 
 	final AtomicReference<Dimension> exportDialogSize() {
 		return exportDialogSize;
+	}
+
+	/**
+	 * @return the columns visible, in order, as arranged before any preferences were applied, remembered at the first of
+	 * {@link #restore(Preferences)} and {@link #initialize()}
+	 */
+	List<Attribute<?>> columnArrangement() {
+		if (columnArrangement == null) {
+			columnArrangement = table.columns().visible().get();
+		}
+
+		return columnArrangement;
+	}
+
+	private void resetColumns() {
+		table.columns().visible().set(columnArrangement());
 	}
 
 	/**
@@ -1536,7 +1558,7 @@ public class EntityTablePanel extends JPanel {
 		else {
 			controlMap.control(TOGGLE_COLUMN_CONTROLS).set(table.createToggleColumnsControls());
 		}
-		controlMap.control(RESET_COLUMNS).set(table.createResetColumnsControl());
+		controlMap.control(RESET_COLUMNS).set(table.createResetColumnsControl().copy(this::resetColumns).build());
 		if (configuration.autoResizeModeSelection == SelectionView.DIALOG) {
 			controlMap.control(SELECT_AUTO_RESIZE_MODE).set(table.createSelectAutoResizeModeControl());
 		}

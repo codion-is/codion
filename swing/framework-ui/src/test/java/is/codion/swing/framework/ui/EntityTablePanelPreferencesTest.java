@@ -26,8 +26,10 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.swing.common.ui.component.table.FilterTableColumnModel;
 import is.codion.swing.framework.model.SwingEntityTableModel;
+import is.codion.swing.framework.ui.EntityTablePanel.ControlKeys;
 import is.codion.swing.framework.ui.TestDomain.Detail;
 
+import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -86,6 +88,57 @@ public class EntityTablePanelPreferencesTest {
 		columns = tablePanel.table().columns();
 		assertFalse(columns.visible(Detail.STRING).is());
 		assertEquals(0, columns.indexOf(Detail.DOUBLE));
+	}
+
+	@Test
+	void newColumn() {
+		SwingEntityTableModel tableModel = SwingEntityTableModel.of(testEntities, CONNECTION);
+		EntityTablePanel tablePanel = new EntityTablePanel(tableModel);
+		FilterTableColumnModel<Attribute<?>> columns = tablePanel.table().columns();
+		columns.visible(Detail.STRING).set(false);
+		columns.moveColumn(columns.indexOf(Detail.DOUBLE), 0);
+		tablePanel.store(preferences);
+		// INT new since the preferences were stored
+		JSONObject stored = new JSONObject(preferences.get("columns", "{}"));
+		stored.remove(Detail.INT.name());
+		preferences.put("columns", stored.toString());
+
+		// shown first, so that it is noticed
+		tablePanel = new EntityTablePanel(tableModel);
+		columns = tablePanel.table().columns();
+		columns.visible(Detail.STRING).set(false);
+		tablePanel.restore(preferences);
+		assertEquals(0, columns.indexOf(Detail.INT));
+		assertEquals(1, columns.indexOf(Detail.DOUBLE));
+		assertFalse(columns.visible(Detail.STRING).is());
+
+		// unless hidden as arranged in code
+		tablePanel = new EntityTablePanel(tableModel);
+		columns = tablePanel.table().columns();
+		columns.visible(Detail.STRING).set(false);
+		columns.visible(Detail.INT).set(false);
+		tablePanel.restore(preferences);
+		assertFalse(columns.visible(Detail.INT).is());
+		assertFalse(columns.visible(Detail.STRING).is());
+		assertEquals(0, columns.indexOf(Detail.DOUBLE));
+	}
+
+	@Test
+	void resetColumns() {
+		SwingEntityTableModel tableModel = SwingEntityTableModel.of(testEntities, CONNECTION);
+		EntityTablePanel tablePanel = new EntityTablePanel(tableModel);
+		FilterTableColumnModel<Attribute<?>> columns = tablePanel.table().columns();
+		// arranged in code
+		columns.visible(Detail.STRING).set(false);
+		columns.moveColumn(columns.indexOf(Detail.BOOLEAN), 0);
+		List<Attribute<?>> arranged = columns.visible().get();
+		tablePanel.initialize();
+		// rearranged by the user
+		columns.visible(Detail.STRING).set(true);
+		columns.visible(Detail.INT).set(false);
+		columns.moveColumn(columns.indexOf(Detail.DOUBLE), 0);
+		tablePanel.control(ControlKeys.RESET_COLUMNS).getOrThrow().actionPerformed(null);
+		assertEquals(arranged, columns.visible().get());
 	}
 
 	@Test

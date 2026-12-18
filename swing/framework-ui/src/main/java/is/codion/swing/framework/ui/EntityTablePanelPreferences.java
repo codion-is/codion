@@ -170,6 +170,7 @@ final class EntityTablePanelPreferences {
 
 	private static void restoreColumnPreferences(JSONObject columnPreferences, EntityTablePanel tablePanel) {
 		FilterTableColumnModel<Attribute<?>> columns = tablePanel.table().columns();
+		List<Attribute<?>> arrangement = tablePanel.columnArrangement();
 		List<Attribute<?>> attributesWithoutPreferences = new ArrayList<>();
 		List<AttributeIndex> attributesWithPreferences = new ArrayList<>();
 		for (Attribute<?> attribute : columns.identifiers()) {
@@ -186,7 +187,8 @@ final class EntityTablePanelPreferences {
 					attributesWithPreferences.add(new AttributeIndex(attribute, index));
 				}
 			}
-			else {
+			else if (arrangement.contains(attribute)) {
+				//new since the preferences were stored, shown first so that the user notices it, unless arranged hidden
 				attributesWithoutPreferences.add(attribute);
 			}
 		}
