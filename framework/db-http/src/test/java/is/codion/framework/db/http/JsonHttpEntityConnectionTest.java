@@ -26,6 +26,7 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.exception.UpdateEntityException;
 import is.codion.framework.db.http.TestDomain.Department;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.report.ReportException;
 
 import org.junit.jupiter.api.Test;
@@ -35,11 +36,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.SocketTimeoutException;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 import static is.codion.framework.domain.entity.condition.Condition.key;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.stream;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnectionTest {
@@ -137,6 +141,31 @@ public final class JsonHttpEntityConnectionTest extends AbstractHttpEntityConnec
 		Exception exception = decodeError(409, envelope);
 		assertEquals(UpdateEntityException.class, exception.getClass());
 		assertEquals("changed", exception.getMessage());
+	}
+
+	@Test
+	void unknownModifiedColumnEntityType() {
+		//an entity type named by a newer server's domain, looked up, not defined in the domain type,
+		//where a class defining it, initialized later, would fail, the entity type already defined
+		String envelope = "{\"kind\":\"CONFLICT_MODIFIED\",\"message\":\"changed\",\"correlationId\":\"abc\","
+						+ "\"detail\":{\"entity\":{\"entityType\":\"employees.department\",\"values\":{\"deptno\":10}},"
+						+ "\"modified\":null,\"columns\":[\"employees.typeFromTheFuture.column\"]}}";
+		Exception exception = decodeError(409, envelope);
+		assertEquals(UpdateEntityException.class, exception.getClass());
+		assertFalse(TestDomain.DOMAIN.contains(EntityType.entityType("employees.typeFromTheFuture", TestDomain.DOMAIN)));
+	}
+
+	@Test
+	void dependencyTypesLookedUp() {
+		//the entity types are the connection's own, looked up among its definitions, not via the domain type, which
+		//defines the ones not yet defined, a class defining one, initialized later, then failing, already defined
+		try (EntityConnection connection = createConnection()) {
+			Entity department = connection.selectSingle(Department.NAME.equalTo("SALES"));
+			Map<EntityType, Collection<Entity>> dependencies = connection.dependencies(singletonList(department));
+			assertFalse(dependencies.isEmpty());
+			dependencies.keySet().forEach(entityType ->
+							assertSame(connection.entities().definition(entityType).type(), entityType));
+		}
 	}
 
 	@Test

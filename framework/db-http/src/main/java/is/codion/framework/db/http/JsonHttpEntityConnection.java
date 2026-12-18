@@ -32,7 +32,6 @@ import is.codion.framework.db.exception.EntityNotFoundException;
 import is.codion.framework.db.exception.InsertEntityException;
 import is.codion.framework.db.exception.MultipleEntitiesFoundException;
 import is.codion.framework.db.exception.UpdateEntityException;
-import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
@@ -56,7 +55,6 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -273,14 +271,9 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 		requireNonNull(entities);
 		synchronized (transport) {
 			try {
-				Map<EntityType, Collection<Entity>> dependencies = new HashMap<>();
-				DomainType domainType = entities().domainType();
-				Map<String, Collection<Entity>> dependencyMap = handleJsonResponse(execute(createJsonRequest("dependencies", entities)),
-								objectMapper, new TypeReference<Map<String, Collection<Entity>>>() {});
-				dependencyMap.forEach((entityTypeName, deps) ->
-								dependencies.put(domainType.entityType(entityTypeName), deps));
-
-				return dependencies;
+				//the entity types looked up among the definitions, the domain type defining the ones not yet defined
+				return handleJsonResponse(execute(createJsonRequest("dependencies", entities)),
+								objectMapper, new TypeReference<Map<EntityType, Collection<Entity>>>() {});
 			}
 			catch (Exception exception) {
 				throw handleException(exception);
@@ -473,12 +466,11 @@ final class JsonHttpEntityConnection extends AbstractHttpEntityConnection {
 
 	private Collection<Column<?>> columns(JsonNode columns) {
 		Collection<Column<?>> modified = new ArrayList<>();
-		DomainType domainType = entities().domainType();
 		for (JsonNode column : columns) {
 			String qualified = column.asText();
 			int separator = qualified.lastIndexOf('.');
-			EntityType entityType = domainType.entityType(qualified.substring(0, separator));
-			modified.add((Column<?>) entities().definition(entityType).attributes().getOrThrow(qualified.substring(separator + 1)));
+			modified.add((Column<?>) entities().definition(qualified.substring(0, separator))
+							.attributes().getOrThrow(qualified.substring(separator + 1)));
 		}
 
 		return modified;
