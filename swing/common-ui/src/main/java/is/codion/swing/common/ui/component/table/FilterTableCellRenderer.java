@@ -290,6 +290,7 @@ public interface FilterTableCellRenderer<R, C, T> extends TableCellRenderer {
 
 		/**
 		 * The default formatter returns {@code value.toString()} and an empty string in case of null.
+		 * Note that this setting does not apply when using {@link #renderer(TableCellRenderer)} or {@link #component(ComponentValue)}.
 		 * @param formatter provides a String to display for a given cell value, formatted or otherwise
 		 * @return this builder instance
 		 */

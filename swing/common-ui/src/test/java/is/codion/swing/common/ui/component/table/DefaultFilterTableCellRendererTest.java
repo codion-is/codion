@@ -21,12 +21,15 @@ package is.codion.swing.common.ui.component.table;
 import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
+import is.codion.swing.common.ui.component.Components;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.table.DefaultTableCellRenderer;
 import java.awt.Color;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -200,6 +203,26 @@ public final class DefaultFilterTableCellRendererTest {
 		JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0);
 		assertEquals(instant.atZone(ZoneId.systemDefault())
 						.format(DateTimeFormatter.ofPattern(LocaleDateTimePattern.DATE_TIME_PATTERN.getOrThrow())), cell.getText());
+	}
+
+	@Test
+	void toolTip() {
+		assertEquals("tip a", toolTip(createTable(renderer -> renderer
+						.toolTip(value -> "tip " + value))));
+		assertEquals("tip a", toolTip(createTable(renderer -> renderer
+						.toolTip(value -> "tip " + value)
+						.renderer(new DefaultTableCellRenderer()))));
+		assertEquals("tip a", toolTip(createTable(renderer -> renderer
+						.toolTip(value -> "tip " + value)
+						.component(Components.stringField().buildValue()))));
+		// a wrapped renderer's own tool tip is left alone where no tool tip is given
+		DefaultTableCellRenderer ownToolTip = new DefaultTableCellRenderer();
+		ownToolTip.setToolTipText("own");
+		assertEquals("own", toolTip(createTable(renderer -> renderer.renderer(ownToolTip))));
+	}
+
+	private static String toolTip(FilterTable<?, ?> table) {
+		return ((JComponent) table.prepareRenderer(table.getCellRenderer(0, 0), 0, 0)).getToolTipText();
 	}
 
 	private static void assertShaded(Color color, Color shaded, boolean lighter) {

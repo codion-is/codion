@@ -50,6 +50,7 @@ Codion Change Log
 - ProgressWorkerDialogBuilder.cancellable() and interruptible() added, a cancel button enabled while the task's progress is cancellable, interrupting the task's thread where interruptible.
 - FilterTable.ScrollTo bug fixed, centring on the row or the column alone, CenterOnScroll.ROW or COLUMN, now leaves the cell in view, where the axis not centred scrolled as far again past the cell, out of view.
 - FilterTableColumnModel.ColumnSelection bug fixed, identifiers() now names the selected columns after a column is hidden, where those right of it were named by the columns left of them, FilterTable.Copy.rows() copying the wrong columns where columns are selectable.
+- FilterTableCellRenderer bug fixed, a tool tip function now applies to a wrapped renderer or component, where it was set on the renderer's own label, unused, and the cell had no tool tip.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model
