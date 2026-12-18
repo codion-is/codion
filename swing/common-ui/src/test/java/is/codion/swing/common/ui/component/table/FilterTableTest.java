@@ -53,12 +53,14 @@ import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDate;
@@ -1048,8 +1050,52 @@ public class FilterTableTest {
 		}
 	}
 
+	@Test
+	void rowsFillingTheViewportBelowATallerRow() {
+		FilterTable<String[], Integer> table = FilterTable.builder()
+						.model(createEditableModel())
+						.rowsFillViewport(true)
+						.cellRenderer(1, String.class, renderer -> renderer.background((filterTable, row, identifier, value) -> Color.RED))
+						.build();
+		JScrollPane scrollPane = new JScrollPane(table);
+		scrollPane.setSize(300, 300);
+		scrollPane.doLayout();
+		scrollPane.getViewport().doLayout();
+		table.editCellAt(0, 0);
+		assertTrue(table.getRowHeight(0) > table.getRowHeight());
+		table.doLayout();
+		BufferedImage image = new BufferedImage(table.getWidth(), table.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics graphics = image.getGraphics();
+		table.paint(graphics);
+		graphics.dispose();
+		// the last row red, but for its grid line, not painted over by the rows filling the viewport
+		Rectangle last = table.getCellRect(4, 1, true);
+		int red = 0;
+		for (int y = last.y; y < last.y + last.height; y++) {
+			if (image.getRGB(last.x + last.width / 2, y) == Color.RED.getRGB()) {
+				red++;
+			}
+		}
+		assertEquals(last.height - 1, red);
+	}
+
 	// 'b' being edited to 'z', the table sorted by the column edited
 	private static FilterTable<String[], Integer> createEditedTable() {
+		SwingFilterTableModel<String[], Integer> model = createEditableModel();
+		model.sort().ascending(1);
+		FilterTable<String[], Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		table.setSize(300, 200);
+		table.changeSelection(1, 1, false, false);
+		table.editCellAt(1, 1);
+		((JTextField) table.getEditorComponent()).setText("z");
+
+		return table;
+	}
+
+	// the rows a to e, editable
+	private static SwingFilterTableModel<String[], Integer> createEditableModel() {
 		SwingFilterTableModel<String[], Integer> model = SwingFilterTableModel.<String[], Integer>builder()
 						.columns(new TableColumns<String[], Integer>() {
 							@Override
@@ -1084,16 +1130,8 @@ public class FilterTableTest {
 		model.items().set(Stream.of("a", "b", "c", "d", "e")
 						.map(name -> new String[] {"id " + name, name, "note of " + name})
 						.collect(toList()));
-		model.sort().ascending(1);
-		FilterTable<String[], Integer> table = FilterTable.builder()
-						.model(model)
-						.build();
-		table.setSize(300, 200);
-		table.changeSelection(1, 1, false, false);
-		table.editCellAt(1, 1);
-		((JTextField) table.getEditorComponent()).setText("z");
 
-		return table;
+		return model;
 	}
 
 	private static List<String> names(FilterTable<String[], Integer> table) {

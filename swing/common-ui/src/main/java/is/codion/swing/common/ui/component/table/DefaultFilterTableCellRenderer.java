@@ -160,10 +160,13 @@ final class DefaultFilterTableCellRenderer<R, C, T> extends DefaultTableCellRend
 
 	static void paintBackground(FilterTable<?, ?> filterTable, int row, int column, Graphics graphics, Color color) {
 		Rectangle cellRect = filterTable.getCellRect(row, column, false);
-		// cellRect for non-existing rows doesnt have height
-		Rectangle rectToPaint = new Rectangle(cellRect.x, row * filterTable.getRowHeight(), cellRect.width, filterTable.getRowHeight());
+		// cellRect for non-existing rows doesnt have height, these rows below the last one, which may be taller, being edited
+		int rowHeight = filterTable.getRowHeight();
+		int rowCount = filterTable.getRowCount();
+		Rectangle lastRow = filterTable.getCellRect(rowCount - 1, column, true);
+		int y = (rowCount == 0 ? 0 : lastRow.y + lastRow.height) + (row - rowCount) * rowHeight;
 		graphics.setColor(color);
-		graphics.fillRect(rectToPaint.x, rectToPaint.y, rectToPaint.width, rectToPaint.height);
+		graphics.fillRect(cellRect.x, y, cellRect.width, rowHeight);
 	}
 
 	/**

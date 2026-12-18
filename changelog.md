@@ -72,6 +72,7 @@ Codion Change Log
 - FilterTable bug fixed, the selection mode now applies to the columns as well, set via setSelectionMode() or the single selection state, as in a JTable, where single selection with cell selection let Shift select several columns.
 - FilterTable.Builder, the cell renderer factory is no longer asked for a column given a renderer of its own, as with the cell editors, where it was asked for every column and its renderers discarded.
 - FilterTable bug fixed, a row resized to fit its editor is now set back once the edit ends wherever the row has moved, every row set to the table row height, where the row at its former index was, a row inserted above it leaving it tall.
+- FilterTable bug fixed, the rows painted to fill the viewport now start below the last row, where they were placed by the table row height, painted over the last row while a taller one was being edited.
 ### is.codion.swing.framework.ui
 - EntityTablePanel no longer allows editing of non-selected columns by default, the current value required for both modified() and optimistic locking.
 ### is.codion.tools.monitor.model
