@@ -33,11 +33,16 @@ import javax.swing.CellEditor;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
+import javax.swing.JFormattedTextField.AbstractFormatter;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
 import javax.swing.table.TableCellRenderer;
+import javax.swing.text.JTextComponent;
+import javax.swing.text.MaskFormatter;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyAdapter;
@@ -45,6 +50,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.text.ParseException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -145,14 +151,19 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 
 	@Override
 	public boolean stopCellEditing() {
-		if (stopCellEditing == null || componentValue == null) {
-			return super.stopCellEditing();
-		}
-		if (stopCellEditing.apply(componentValue.get())) {
-			return super.stopCellEditing();
+		if (componentValue != null) {
+			T value = componentValue.get();
+			if (value == null && incomplete(componentValue.component())) {
+				UIManager.getLookAndFeel().provideErrorFeedback(componentValue.component());
+
+				return false;
+			}
+			if (stopCellEditing != null && !stopCellEditing.apply(value)) {
+				return false;
+			}
 		}
 
-		return false;
+		return super.stopCellEditing();
 	}
 
 	void updateUI() {
@@ -163,6 +174,40 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 
 	boolean resizeRow(boolean resizeRowToFitEditor) {
 		return resizeRow == null ? resizeRowToFitEditor : resizeRow;
+	}
+
+	// text which is no value, a date half typed or a number's sign alone
+	private static boolean incomplete(JComponent component) {
+		JTextComponent textComponent = textComponent(component);
+		if (textComponent == null) {
+			return false;
+		}
+		String text = textComponent.getText();
+		if (textComponent instanceof JFormattedTextField) {
+			AbstractFormatter formatter = ((JFormattedTextField) textComponent).getFormatter();
+			if (formatter instanceof MaskFormatter) {
+				try {
+					// a mask shows its placeholders when empty
+					return !text.equals(formatter.valueToString(null));
+				}
+				catch (ParseException e) {
+					return false;
+				}
+			}
+		}
+
+		return !text.isEmpty();
+	}
+
+	private static @Nullable JTextComponent textComponent(JComponent component) {
+		if (component instanceof TemporalInput<?>) {
+			return ((TemporalInput<?>) component).temporalField();
+		}
+		if (component instanceof JTextComponent) {
+			return (JTextComponent) component;
+		}
+
+		return null;
 	}
 
 	private final class DefaultShouldSelectCell implements Function<EventObject, Boolean> {
