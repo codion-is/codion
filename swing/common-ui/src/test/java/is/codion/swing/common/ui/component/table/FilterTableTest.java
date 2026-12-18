@@ -46,6 +46,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -1419,6 +1420,21 @@ public class FilterTableTest {
 		table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
 		assertEquals(true, ((ToggleControl) first.actions().get(JTable.AUTO_RESIZE_LAST_COLUMN)).value().get());
 		assertEquals(false, ((ToggleControl) second.actions().get(JTable.AUTO_RESIZE_ALL_COLUMNS)).value().get());
+	}
+
+	@Test
+	void singleSelectionReachesTheColumns() {
+		FilterTable<Integer, Integer> table = createWideTable(true);
+		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		table.changeSelection(1, 1, false, false);
+		table.changeSelection(3, 3, false, true);
+		assertEquals(singletonList(3), table.model().selection().indexes().get());
+		assertEquals(singletonList(3), table.columns().selection().indexes().get());
+		// toggled via the selection model
+		table.model().selection().singleSelection().set(false);
+		assertEquals(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION, table.getColumnModel().getSelectionModel().getSelectionMode());
+		table.model().selection().singleSelection().set(true);
+		assertEquals(ListSelectionModel.SINGLE_SELECTION, table.getColumnModel().getSelectionModel().getSelectionMode());
 	}
 
 	@Test

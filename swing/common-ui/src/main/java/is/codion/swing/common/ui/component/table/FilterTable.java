@@ -795,6 +795,7 @@ public final class FilterTable<R, C> extends JTable {
 	@Override
 	public void setSelectionMode(int selectionMode) {
 		tableModel.selection().setSelectionMode(selectionMode);
+		columnModel.getSelectionModel().setSelectionMode(selectionMode);
 	}
 
 	/**
@@ -1261,6 +1262,9 @@ public final class FilterTable<R, C> extends JTable {
 
 	private void bindEvents(DefaultBuilder<R, C> builder) {
 		columns().columnHidden().addConsumer(this::onColumnHidden);
+		//as when set via setSelectionMode()
+		tableModel.selection().singleSelection().addListener(() ->
+						columnModel.getSelectionModel().setSelectionMode(tableModel.selection().getSelectionMode()));
 		if (getTableHeader() != null) {
 			Runnable repaintHeader = getTableHeader()::repaint;
 			columns().selection().lead().addListener(repaintHeader);
