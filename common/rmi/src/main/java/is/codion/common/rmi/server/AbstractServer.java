@@ -87,6 +87,7 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 	private final Event shutdownEvent = Event.event();
 	private final AtomicBoolean started = new AtomicBoolean();
 	private final AtomicBoolean shuttingDown = new AtomicBoolean();
+	private final Lock creating = new Lock() {};
 	private volatile int connectionLimit = -1;
 	private volatile long lastMaintenance;
 
@@ -207,27 +208,35 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 		requireNonNull(connectionRequest.user(), "user must be specified");
 		requireNonNull(connectionRequest.connectionId(), "connectionId must be specified");
 		requireNonNull(connectionRequest.clientType(), "clientType must be specified");
-		synchronized (connections) {
+		SessionConnection<T> sessionConnection = existingConnection(connectionRequest);
+		if (sessionConnection != null) {
+			return sessionConnection.connection();
+		}
+		//created outside the connections' monitor, which an http client takes with every request, a client in a
+		//transaction otherwise waiting for a connection being created, which waits for the pooled database connection
+		//that client holds, until the pool's check out timeout
+		synchronized (creating) {
 			//re-check within the monitor, shutdown() snapshots the connections while holding it,
 			//so a connection created here can not escape the disconnect sweep
 			if (shuttingDown.get()) {
 				throw new ConnectionNotAvailableException();
 			}
-			SessionConnection<T> sessionConnection = connections.get(connectionRequest.connectionId());
+			//one created meanwhile, for a request with the same connection id
+			sessionConnection = existingConnection(connectionRequest);
 			if (sessionConnection != null) {
-				validateUserCredentials(connectionRequest.user(), sessionConnection.session().request().user());
-				LOG.trace("Active connection exists {}", connectionRequest);
-
 				return sessionConnection.connection();
 			}
-
 			if (maximumNumberOfConnectionsReached()) {
 				LOG.warn("Maximum number of connections reached {}", connectionLimit);
 				throw new ConnectionNotAvailableException();
 			}
 			LOG.trace("No active connection found for client {}, establishing a new connection", connectionRequest);
+			sessionConnection = createConnection(connectionRequest);
+			synchronized (connections) {
+				connections.put(sessionConnection.session().id(), sessionConnection);
+			}
 
-			return createConnection(connectionRequest).connection();
+			return sessionConnection.connection();
 		}
 	}
 
@@ -307,7 +316,7 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 		List<UUID> connectionIds;
 		//snapshot within the monitor, a connect() in flight either completed before this
 		//and is included, or observes shuttingDown and is rejected
-		synchronized (connections) {
+		synchronized (creating) {
 			connectionIds = new ArrayList<>(connections.keySet());
 		}
 		connectionIds.forEach(this::disconnect);
@@ -484,10 +493,19 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 			throw new LoginException("Authenticator returned a session for a different connection: " + session.id() +
 							", expected: " + connectionRequest.connectionId());
 		}
-		SessionConnection<T> sessionConnection = new SessionConnection<>(session, connect(session));
-		connections.put(session.id(), sessionConnection);
+		return new SessionConnection<>(session, connect(session));
+	}
 
-		return sessionConnection;
+	private @Nullable SessionConnection<T> existingConnection(ConnectionRequest connectionRequest) throws ServerAuthenticationException {
+		synchronized (connections) {
+			SessionConnection<T> sessionConnection = connections.get(connectionRequest.connectionId());
+			if (sessionConnection != null) {
+				validateUserCredentials(connectionRequest.user(), sessionConnection.session().request().user());
+				LOG.trace("Active connection exists {}", connectionRequest);
+			}
+
+			return sessionConnection;
+		}
 	}
 
 	// A server with authenticators requires a connection to pass one, unless its client type is exempt
@@ -732,4 +750,6 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 			return thread;
 		}
 	}
+
+	private interface Lock {}
 }

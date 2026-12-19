@@ -37,14 +37,20 @@ import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.server.UnicastRemoteObject;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.util.Collections.singletonList;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class AbstractServerTest {
@@ -381,6 +387,37 @@ public class AbstractServerTest {
 	}
 
 	@Test
+	void connectWhileCreating() throws Exception {
+		//a connection being created, waiting for a pooled database connection held by a client in a transaction for
+		//example, must not keep that client from reaching its connection, which an http client does with every request
+		ConnectionRequest existing = connectionRequest(CLIENT_TYPE);
+		ServerTest connection = server.connect(existing);
+		ConnectionRequest blocked = ConnectionRequest.builder()
+						.user(UNIT_TEST_USER)
+						.clientType(CLIENT_TYPE)
+						.parameter(TestServer.BLOCK, true)
+						.build();
+		TestServer.creating = new CountDownLatch(1);
+		TestServer.created = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<ServerTest> created = executor.submit(() -> server.connect(blocked));
+			assertTrue(TestServer.creating.await(10, SECONDS));
+			//the same connection id, waiting for the connection being created rather than creating another
+			Future<ServerTest> createdToo = executor.submit(() -> server.connect(blocked));
+			assertSame(connection, assertTimeoutPreemptively(Duration.ofSeconds(10), () -> server.connect(existing)));
+			TestServer.created.countDown();
+			assertSame(created.get(10, SECONDS), createdToo.get(10, SECONDS));
+		}
+		finally {
+			TestServer.created.countDown();
+			executor.shutdownNow();
+			server.disconnect(existing.connectionId());
+			server.disconnect(blocked.connectionId());
+		}
+	}
+
+	@Test
 	void emptyServerName() {
 		assertThrows(IllegalArgumentException.class, () -> ServerConfiguration.builder().port(PORT).serverName((String) null).build());
 		assertThrows(IllegalArgumentException.class, () -> ServerConfiguration.builder().port(PORT).serverName("").build());
@@ -426,6 +463,11 @@ public class AbstractServerTest {
 	private static final class TestServer extends AbstractServer<ServerTest, ServerAdmin> {
 
 		private static final ServerConfiguration CONFIGURATION = configuration();
+		private static final String BLOCK = "block";
+
+		//a connection requested with the BLOCK parameter counts down creating, then waits for created
+		private static volatile CountDownLatch creating = new CountDownLatch(0);
+		private static volatile CountDownLatch created = new CountDownLatch(0);
 
 		private TestServer() throws RemoteException {
 			this(CONFIGURATION);
@@ -438,6 +480,17 @@ public class AbstractServerTest {
 
 		@Override
 		protected ServerTest connect(RemoteSession session) {
+			if (session.request().parameters().containsKey(BLOCK)) {
+				creating.countDown();
+				try {
+					created.await();
+				}
+				catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					throw new RuntimeException(e);
+				}
+			}
+
 			return new ServerTestImpl(session);
 		}
 
