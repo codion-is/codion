@@ -1067,6 +1067,9 @@ public final class EntityService implements AuxiliaryServer {
 		@Override
 		public void accept(JavalinConfig config) {
 			config.concurrency.useVirtualThreads = virtualThreads;
+			// Jetty caches the standard request headers it has parsed, for each connection while it stays open, in a table of
+			// 96 KB, which only spares parsing a few headers a request
+			config.jetty.modifyHttpConfiguration(httpConfiguration -> httpConfiguration.setHeaderCacheSize(0));
 			if (sslEnabled) {
 				config.registerPlugin(new SslPlugin(new SslPLuginConfigurer()));
 			}
