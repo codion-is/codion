@@ -152,10 +152,13 @@ final class LocalConnectionHandler implements InvocationHandler {
 		}
 	}
 
+	/**
+	 * Not recorded as a request, the http service asking with every json request, for its object mapper,
+	 * which would otherwise count three requests for each of its client's operations, where an rmi client counts one.
+	 */
 	private Entities entities() {
 		active.set(true);
 		lastAccessTime = currentTimeMillis();
-		long startNanoseconds = nanoTime();
 		try {
 			logEntry(ENTITIES, null);
 
@@ -163,7 +166,6 @@ final class LocalConnectionHandler implements InvocationHandler {
 		}
 		finally {
 			logExit(ENTITIES, null);
-			ServerMetrics.INSTANCE.record(ENTITIES, nanoTime() - startNanoseconds);
 			active.set(false);
 		}
 	}
@@ -171,11 +173,12 @@ final class LocalConnectionHandler implements InvocationHandler {
 	/**
 	 * Answered from the state of the connection, without a database connection, a pooled one
 	 * otherwise being borrowed, and prepared, in order to read it.
+	 * <p>Not recorded as a request, the http service asking with every request, checking the transaction state
+	 * the client states, see {@link #entities()}.
 	 */
 	private boolean transactionOpen() {
 		active.set(true);
 		lastAccessTime = currentTimeMillis();
-		long startNanoseconds = nanoTime();
 		try {
 			logEntry(TRANSACTION_OPEN, null);
 
@@ -183,7 +186,6 @@ final class LocalConnectionHandler implements InvocationHandler {
 		}
 		finally {
 			logExit(TRANSACTION_OPEN, null);
-			ServerMetrics.INSTANCE.record(TRANSACTION_OPEN, nanoTime() - startNanoseconds);
 			active.set(false);
 		}
 	}

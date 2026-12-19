@@ -91,6 +91,30 @@ public class DefaultServerEntityConnectionTest {
 	}
 
 	@Test
+	void requestCount() throws Exception {
+		//the http service asks for the entities and the transaction state with every request, which the count leaves out,
+		//as it does an rmi client's, so that a client counts the same, one request for each operation, over either
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
+										.user(UNIT_TEST_USER)
+										.clientType("DefaultServerEntityConnectionTestClient")
+										.build())
+						.build();
+		DefaultServerEntityConnection connection = new DefaultServerEntityConnection(DOMAIN, Database.instance(), session, 1241);
+		try {
+			long requestCount = AbstractServerEntityConnection.requestCount();
+			connection.entities();
+			connection.transactionOpen();
+			assertEquals(requestCount, AbstractServerEntityConnection.requestCount());
+			connection.select(all(Employee.TYPE));
+			assertEquals(requestCount + 1, AbstractServerEntityConnection.requestCount());
+		}
+		finally {
+			connection.close();
+		}
+	}
+
+	@Test
 	void test() throws Exception {
 		Registry registry = null;
 		DefaultServerEntityConnection adapter = null;
