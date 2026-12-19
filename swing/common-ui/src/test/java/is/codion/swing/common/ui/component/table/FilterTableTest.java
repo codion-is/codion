@@ -1042,24 +1042,19 @@ public class FilterTableTest {
 	void gestureEndingAnEditWhichMovesItsRow() {
 		FilterTable<String[], Integer> table = createEditedTable();
 		// a press on the row of 'c', the edit moving 'b' to the end
-		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, 1));
-		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, 1));
+		click(table, 2, 1);
 		assertEquals(asList("a", "c", "d", "e", "z"), names(table));
 		assertEquals("c", table.model().selection().item().getOrThrow()[1]);
 		// a double click, two presses
 		table = createEditedTable();
-		for (int clickCount = 1; clickCount <= 2; clickCount++) {
-			table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, clickCount));
-			table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, clickCount));
-		}
+		click(table, 2, 2);
 		assertTrue(table.isEditing());
 		assertEquals("c", table.model().items().included().get(table.getEditingRow())[1]);
 		table.getCellEditor().cancelCellEditing();
 		// a filter on the column edited, 'b' leaving
 		table = createEditedTable();
 		table.model().items().included().predicate().set(row -> !row[1].startsWith("z"));
-		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_PRESSED, 2, 1));
-		table.dispatchEvent(mouseEvent(table, MouseEvent.MOUSE_RELEASED, 2, 1));
+		click(table, 2, 1);
 		assertEquals(asList("a", "c", "d", "e"), names(table));
 		assertEquals("c", table.model().selection().item().getOrThrow()[1]);
 		// Tab in the editor, to the next column of the edited row
@@ -1172,11 +1167,18 @@ public class FilterTableTest {
 						.collect(toList());
 	}
 
-	private static MouseEvent mouseEvent(FilterTable<?, ?> table, int id, int row, int clickCount) {
+	// the presses and releases of a click on the given row, at the one point, as the rows were when the click began, the
+	// row being edited taller while its edit lasts, as tall as the editor
+	private static void click(FilterTable<?, ?> table, int row, int clickCount) {
 		Rectangle cell = table.getCellRect(row, 1, false);
-
-		return new MouseEvent(table, id, System.currentTimeMillis(), id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON1_DOWN_MASK : 0,
-						cell.x + cell.width / 2, cell.y + cell.height / 2, clickCount, false, MouseEvent.BUTTON1);
+		int x = cell.x + cell.width / 2;
+		int y = cell.y + cell.height / 2;
+		for (int count = 1; count <= clickCount; count++) {
+			table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+							InputEvent.BUTTON1_DOWN_MASK, x, y, count, false, MouseEvent.BUTTON1));
+			table.dispatchEvent(new MouseEvent(table, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(),
+							0, x, y, count, false, MouseEvent.BUTTON1));
+		}
 	}
 
 	private static boolean rowInView(FilterTable<?, ?> table, JViewport viewport, int row) {

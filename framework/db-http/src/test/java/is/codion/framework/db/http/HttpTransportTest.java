@@ -52,6 +52,8 @@ import static org.junit.jupiter.api.Assertions.*;
 public final class HttpTransportTest {
 
 	private static final int TIMEOUT = 200;
+	// for a test whose own steps must take place within the timeout, a CI runner pausing for a few hundred ms now and then
+	private static final int LENIENT_TIMEOUT = 1_000;
 	// a request of 40 MB read at 16 MB/s, two and a half seconds against a timeout of half a second, the client's send
 	// buffer, which the system sizes up to 4 MB, emptied within the timeout once the request is written to it
 	private static final int UPLOAD = 40_000_000;
@@ -116,7 +118,7 @@ public final class HttpTransportTest {
 	void interruptReading_urlConnection() throws Exception {
 		// a desktop JVM's HttpURLConnection disconnecting only once the read ends, its stream locked while it reads, the
 		// read ending here at the socket timeout, reported as the interrupt; Android's, OkHttp, disconnecting under the read
-		interruptReading(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
+		interruptReading(new UrlConnectionTransport(SERVER_TIMEOUT, LENIENT_TIMEOUT));
 	}
 
 	@Test
@@ -190,12 +192,12 @@ public final class HttpTransportTest {
 
 	@Test
 	void flowingPastTimeout_jdk() throws IOException {
-		flowingPastTimeout(new JdkHttpTransport(SERVER_TIMEOUT, TIMEOUT));
+		flowingPastTimeout(new JdkHttpTransport(SERVER_TIMEOUT, LENIENT_TIMEOUT));
 	}
 
 	@Test
 	void flowingPastTimeout_urlConnection() throws IOException {
-		flowingPastTimeout(new UrlConnectionTransport(SERVER_TIMEOUT, TIMEOUT));
+		flowingPastTimeout(new UrlConnectionTransport(SERVER_TIMEOUT, LENIENT_TIMEOUT));
 	}
 
 	@Test
@@ -468,7 +470,9 @@ public final class HttpTransportTest {
 	// timeout, never pausing as long, read whole, as a download outlasting it is; JDK 26's HttpClient applying its request
 	// timeout until the body is read
 	private static void flowingPastTimeout(HttpTransport transport) throws IOException {
-		int parts = 20;
+		// a part every 50 ms, for half as long again as the timeout
+		int pause = 50;
+		int parts = LENIENT_TIMEOUT * 3 / 2 / pause;
 		HttpServer server = server(exchange -> {
 			exchange.getRequestBody().readAllBytes();
 			exchange.sendResponseHeaders(200, 0);
@@ -476,7 +480,7 @@ public final class HttpTransportTest {
 				for (int i = 0; i < parts; i++) {
 					output.write(new byte[1_000]);
 					output.flush();
-					Thread.sleep(TIMEOUT / 4);
+					Thread.sleep(pause);
 				}
 			}
 			catch (InterruptedException e) {
