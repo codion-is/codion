@@ -95,6 +95,7 @@ import java.io.UncheckedIOException;
 import java.rmi.RemoteException;
 import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
@@ -113,6 +114,8 @@ import static is.codion.framework.json.db.ErrorEnvelope.*;
 import static is.codion.framework.json.domain.EntityObjectMapper.ENTITY_LIST_REFERENCE;
 import static is.codion.framework.json.domain.EntityObjectMapper.KEY_LIST_REFERENCE;
 import static java.lang.Boolean.parseBoolean;
+import static java.lang.Math.max;
+import static java.lang.Math.min;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -1666,7 +1669,9 @@ public final class EntityService implements AuxiliaryServer {
 		private static final int HELD = 32_768;
 
 		private final Context context;
-		private final byte[] held = new byte[HELD];
+
+		// grown as it fills, most responses being far smaller than what may be held
+		private byte[] held = new byte[0];
 
 		private int count;
 		private @Nullable OutputStream response;
@@ -1685,6 +1690,9 @@ public final class EntityService implements AuxiliaryServer {
 		public void write(byte[] bytes, int offset, int length) throws IOException {
 			if (response == null) {
 				if (count + length <= HELD) {
+					if (count + length > held.length) {
+						held = Arrays.copyOf(held, min(HELD, max(held.length * 2, count + length)));
+					}
 					System.arraycopy(bytes, offset, held, count, length);
 					count += length;
 
