@@ -32,6 +32,7 @@ import is.codion.framework.db.local.tracer.MethodTracer.Traceable;
 import is.codion.framework.domain.Domain;
 import is.codion.framework.domain.entity.Entities;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -72,7 +73,7 @@ final class LocalConnectionHandler implements InvocationHandler {
 	private final ClientInfo clientInfo;
 	private final boolean stampClientInfo;
 	private final SessionContexts sessionContexts;
-	private final ConnectionPoolWrapper connectionPool;
+	private final @Nullable ConnectionPoolWrapper connectionPool;
 	private final String logIdentifier;
 	private final String userDescription;
 	private final String clientDescription;
@@ -113,6 +114,8 @@ final class LocalConnectionHandler implements InvocationHandler {
 		if (closed) {
 			throw new IllegalStateException("Connection closed: " + session);
 		}
+		active.set(true);
+		lastAccessTime = currentTimeMillis();
 		String methodName = method.getName();
 		if (methodName.equals(ENTITIES)) {
 			return entities();
@@ -120,8 +123,6 @@ final class LocalConnectionHandler implements InvocationHandler {
 		if (methodName.equals(TRANSACTION_OPEN)) {
 			return transactionOpen();
 		}
-		active.set(true);
-		lastAccessTime = currentTimeMillis();
 		Exception exception = null;
 		long startNanoseconds = nanoTime();
 		logEntry(methodName, args);
@@ -157,15 +158,10 @@ final class LocalConnectionHandler implements InvocationHandler {
 	 * which would otherwise count three requests for each of its client's operations, where an rmi client counts one.
 	 */
 	private Entities entities() {
-		active.set(true);
-		lastAccessTime = currentTimeMillis();
 		try {
-			logEntry(ENTITIES, null);
-
 			return domain.entities();
 		}
 		finally {
-			logExit(ENTITIES, null);
 			active.set(false);
 		}
 	}
@@ -177,15 +173,10 @@ final class LocalConnectionHandler implements InvocationHandler {
 	 * the client states, see {@link #entities()}.
 	 */
 	private boolean transactionOpen() {
-		active.set(true);
-		lastAccessTime = currentTimeMillis();
 		try {
-			logEntry(TRANSACTION_OPEN, null);
-
 			return entityConnection.transactionOpen();
 		}
 		finally {
-			logExit(TRANSACTION_OPEN, null);
 			active.set(false);
 		}
 	}
@@ -200,7 +191,7 @@ final class LocalConnectionHandler implements InvocationHandler {
 		}
 	}
 
-	private void logExit(String methodName, Exception exception) {
+	private void logExit(String methodName, @Nullable Exception exception) {
 		MethodTrace trace = tracer.exit(methodName, exception);
 		if (tracer != MethodTracer.NO_OP && traceToFile) {
 			StringBuilder messageBuilder = new StringBuilder(session.toString()).append("\n");

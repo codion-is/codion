@@ -1574,6 +1574,7 @@ Codion Change Log
 ### is.codion.framework.server
 - DefaultEntityServerConfiguration, the server name is now built with the database name upper cased under Locale.ROOT. The name is what the server binds under and the client looks up, so a server and client on different locales used to be unable to find each other where the database name contained an i.
 - LocalConnectionHandler, the log identifier is now derived under Locale.ROOT.
+- LocalConnectionHandler no longer times transactionOpen() and entities(), basically simple accessors.
 ### is.codion.framework.model
 - EntityEditor.DetailEditors.remove() now unlinks the detail editor instead of merely dropping it.
 - EntityEditor.EditorValue.persist() is now locked false for the master foreign key of a registered detail editor.
