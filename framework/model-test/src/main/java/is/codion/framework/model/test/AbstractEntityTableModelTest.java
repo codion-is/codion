@@ -505,10 +505,10 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 	public void isConditionEnabled() {
 		T tableModel = createTableModel(Employee.TYPE, connection());
 		EntityQueryModel queryModel = tableModel.query();
-		queryModel.conditionEnabled().set(queryModel.conditions().get(Employee.MGR_FK).enabled());
+		queryModel.conditions().required().predicate().set(conditions -> conditions.get(Employee.MGR_FK).enabled().is());
 		tableModel.items().refresh();
 		assertEquals(16, tableModel.items().included().size());
-		queryModel.conditionRequired().set(true);
+		queryModel.conditions().required().set(true);
 		tableModel.items().refresh();
 		assertEquals(0, tableModel.items().included().size());
 		ConditionModel<Entity> mgrCondition = queryModel.conditions().get(Employee.MGR_FK);

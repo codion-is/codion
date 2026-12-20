@@ -20,8 +20,6 @@ package is.codion.common.model.condition;
 
 import is.codion.common.reactive.event.Event;
 import is.codion.common.reactive.sensor.Sensor;
-import is.codion.common.reactive.state.ObservableState;
-import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.reactive.value.ValueSet;
 
@@ -29,7 +27,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static java.util.Collections.unmodifiableMap;
 import static java.util.Objects.requireNonNull;
@@ -38,7 +35,6 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 
 	private final Map<C, ConditionModel<?>> conditions;
 	private final ValueSet<C> persist;
-	private final ObservableState enabled;
 	private final Event changed = Event.event();
 
 	private boolean clearing = false;
@@ -49,9 +45,6 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 		this.persist = ValueSet.<C>builder()
 						.validator(new PersistValidator())
 						.build();
-		this.enabled = State.or(conditions.values().stream()
-						.map(ConditionModel::enabled)
-						.collect(Collectors.toList()));
 		this.conditions.values().forEach(condition ->
 						condition.changed().addListener(this::conditionChanged));
 	}
@@ -84,11 +77,6 @@ final class DefaultTableConditions<C> implements TableConditions<C> {
 		else {
 			changed.run();
 		}
-	}
-
-	@Override
-	public ObservableState enabled() {
-		return enabled;
 	}
 
 	@Override

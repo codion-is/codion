@@ -19,7 +19,6 @@
 package is.codion.common.model.condition;
 
 import is.codion.common.reactive.sensor.Sensor;
-import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.value.ValueSet;
 
 import java.util.Map;
@@ -55,11 +54,6 @@ public interface TableConditions<C> {
 	 * @see #persist()
 	 */
 	void clear();
-
-	/**
-	 * @return an {@link ObservableState} enabled when any of the underlying condition models are enabled
-	 */
-	ObservableState enabled();
 
 	/**
 	 * Notified each time one of the condition models changes, and once for a {@link #clear()},

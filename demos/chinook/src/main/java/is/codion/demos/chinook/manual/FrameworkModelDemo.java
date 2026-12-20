@@ -184,7 +184,7 @@ public final class FrameworkModelDemo {
 				super(new SwingEntityEditModel(Customer.TYPE, connection));
 				// Prevent loading entire customer base
 				query().limit().set(100);
-				query().conditionRequired().set(true);
+				query().conditions().required().set(true);
 			}
 		}
 		// end::queryOptimization[]
@@ -234,7 +234,7 @@ public final class FrameworkModelDemo {
 
 		// Configure query behavior
 		query.limit().set(200);
-		query.conditionRequired().set(true);
+		query.conditions().required().set(true);
 		query.orderBy().set(OrderBy.ascending(Customer.LASTNAME));
 		// end::entityQueryModel[]
 	}
@@ -336,10 +336,11 @@ public final class FrameworkModelDemo {
 		EntityQueryModel query = customerModel.tableModel().query();
 
 		// Require at least one condition
-		query.conditionRequired().set(true);
+		query.conditions().required().set(true);
 
 		// Specify that a certain condition must be enabled
-		query.conditionEnabled().set(query.conditions().get(Customer.SUPPORTREP_FK).enabled());
+		query.conditions().required().predicate().set(conditions ->
+						conditions.get(Customer.SUPPORTREP_FK).enabled().is());
 		// end::conditionRequired[]
 	}
 
@@ -439,7 +440,7 @@ public final class FrameworkModelDemo {
 		invoiceModel.detail().add(invoiceLineModel);
 
 		// Configure detail model for optimal performance
-		invoiceLineModel.tableModel().query().conditionRequired().set(true); // Don't load all lines
+		invoiceLineModel.tableModel().query().conditions().required().set(true); // Don't load all lines
 		invoiceLineModel.tableModel().query().limit().set(1000); // Reasonable limit
 		// end::simpleMasterDetail[]
 	}
@@ -456,8 +457,8 @@ public final class FrameworkModelDemo {
 		invoiceModel.detail().add(invoiceLineModel);
 
 		// Configure each level
-		invoiceModel.tableModel().query().conditionRequired().set(true);
-		invoiceLineModel.tableModel().query().conditionRequired().set(true);
+		invoiceModel.tableModel().query().conditions().required().set(true);
+		invoiceLineModel.tableModel().query().conditions().required().set(true);
 
 		// Selection cascades down the hierarchy automatically
 		Entity customer = getCustomer(connection);

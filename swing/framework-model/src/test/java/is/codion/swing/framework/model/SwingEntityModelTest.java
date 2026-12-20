@@ -46,7 +46,7 @@ public final class SwingEntityModelTest
 						.foreignKey(Employee.DEPARTMENT_FK)
 						.active(true)
 						.build());
-		employeeModel.tableModel().query().conditionRequired().set(false);
+		employeeModel.tableModel().query().conditions().required().set(false);
 
 		return departmentModel;
 	}

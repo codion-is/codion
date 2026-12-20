@@ -18,7 +18,6 @@
  */
 package is.codion.framework.model;
 
-import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.reactive.value.ValueSet;
@@ -49,8 +48,6 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 
 	private final DefaultEntityConditions conditions;
 	private final EntityDefinition entityDefinition;
-	private final Value<ObservableState> conditionEnabled;
-	private final State conditionRequired = State.state();
 	private final DefaultSelectAttributes attributes = new DefaultSelectAttributes();
 
 	private final Value<OrderBy> orderBy;
@@ -64,7 +61,6 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 		this.conditions = (DefaultEntityConditions) requireNonNull(conditions);
 		this.source = Value.nonNull(new DefaultDataSource(conditions.connection()));
 		this.entityDefinition = conditions.connection().entities().definition(conditions.entityType());
-		this.conditionEnabled = Value.nonNull(conditions.enabled());
 		this.orderBy = entityDefinition.orderBy()
 						.map(Value::nonNull)
 						.orElse(Value.nullable());
@@ -130,16 +126,6 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	}
 
 	@Override
-	public State conditionRequired() {
-		return conditionRequired;
-	}
-
-	@Override
-	public Value<ObservableState> conditionEnabled() {
-		return conditionEnabled;
-	}
-
-	@Override
 	public Value<DataSource> source() {
 		return source;
 	}
@@ -159,9 +145,9 @@ final class DefaultEntityQueryModel implements EntityQueryModel {
 	Query prepare() {
 		Condition where = conditions.where();
 		Condition having = conditions.having();
-		Supplier<List<Entity>> fetch = conditionRequired.is() && !conditionEnabled.getOrThrow().is() ?
-						Collections::emptyList :
-						requireNonNull(source.getOrThrow().prepare(select(where, having)));
+		Supplier<List<Entity>> fetch = conditions.satisfied() ?
+						requireNonNull(source.getOrThrow().prepare(select(where, having))) :
+						Collections::emptyList;
 
 		// Not under way unless prepared, the data source may throw
 		return new Query(conditions.prepared(where, having), fetch);

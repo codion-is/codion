@@ -18,7 +18,6 @@
  */
 package is.codion.framework.model;
 
-import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.reactive.value.ValueSet;
@@ -74,8 +73,8 @@ public interface EntityQueryModel {
 
 	/**
 	 * Prepares a query, fetches and returns the result, on the calling thread.
-	 * Note that if a query condition is required ({@link #conditionRequired()})
-	 * and the condition is not enabled ({@link #conditionEnabled()}) an empty list is returned.
+	 * Note that while a condition is {@link EntityConditions#required() required} and the conditions do not satisfy
+	 * its predicate an empty list is returned.
 	 * @return entities selected from the database according to the query condition.
 	 * @see #select()
 	 */
@@ -90,20 +89,6 @@ public interface EntityQueryModel {
 	 * @return the {@link EntityConditions} instance used by this query model
 	 */
 	EntityConditions conditions();
-
-	/**
-	 * Returns a {@link State} controlling whether this query model should query all underlying entities
-	 * when no query condition has been set. Setting this value to 'true' prevents all rows from
-	 * being fetched by accident, when no condition has been set, which is recommended for queries
-	 * with a large underlying dataset.
-	 * <p>When a condition is required and {@link #conditionEnabled()} is not active there is no query:
-	 * the result is empty and the {@link #source() data source} is not asked, whichever one it is.
-	 * A detail table model relies on this, being configured to require a condition when added to a master model,
-	 * and thereby empty while nothing is selected in the master, see {@link EntityModel.DetailModels}.
-	 * @return a {@link State} controlling whether this query model requires a query condition
-	 * @see #conditionEnabled()
-	 */
-	State conditionRequired();
 
 	/**
 	 * @return the {@link SelectAttributes} instance
@@ -141,18 +126,6 @@ public interface EntityQueryModel {
 	Value<Integer> referenceDepth(ForeignKey foreignKey);
 
 	/**
-	 * It can be necessary to prevent the user from selecting too much data, when working with a large dataset.
-	 * This can be done by enabling the {@link EntityQueryModel#conditionRequired()} {@link State}, which prevents a refresh as long as the
-	 * {@link ObservableState} controlled via this method is disabled. The default {@link ObservableState} is simply {@link EntityConditions#enabled()}.
-	 * Override for a more fine-grained control, such as requiring a specific column condition to be enabled.
-	 * <p>A {@link DataSource} bringing a condition of its own, which no condition model shows, is not asked while this
-	 * state is inactive and a condition is required: a state of its own combined with the default one says when it is.
-	 * @return the {@link Value} controlling the {@link ObservableState} specifying if enough conditions are enabled for a safe refresh
-	 * @see #conditionRequired()
-	 */
-	Value<ObservableState> conditionEnabled();
-
-	/**
 	 * A {@link Value} controlling the data source. Use this to replace the default one.
 	 * @return the {@link Value} controlling the data source
 	 */
@@ -168,9 +141,9 @@ public interface EntityQueryModel {
 	 * {@link EntityConditions#modified()} is compared with. A condition from elsewhere is set as
 	 * {@link EntityConditions#additional() an additional condition} when its source changes, and is then a part of the {@link Select}.
 	 * A condition for this query alone is added to a {@link Select#copy() copy} of the {@link Select}, the conditions unaffected.
-	 * <p>A data source is asked only when there is a query: whether a {@link #conditionRequired() required condition} is
-	 * {@link #conditionEnabled() enabled} is decided by the query model, before the data source and whichever one it is,
-	 * the result being empty when it is not.
+	 * <p>A data source is asked only when there is a query: whether the conditions satisfy a
+	 * {@link EntityConditions#required() required condition} is decided before the data source is asked, whichever one
+	 * it is, the result being empty when they do not.
 	 */
 	interface DataSource {
 

@@ -83,7 +83,7 @@ What the fetch is based on may therefore change as soon as the refresh has been 
 
 * A condition which follows something else, a selection or a value, belongs with the conditions, as an additional condition set when that something changes, so that `conditions().modified()` knows about it.
 * A condition for a single query is added to a copy of the `Select`, `select.copy().where(...)`, the conditions themselves unaffected.
-* The data source is not asked at all when a condition is required and none is enabled, see <<Condition Required>>.
+* The data source is not asked at all when a condition is required and the conditions do not satisfy its predicate, by default any condition enabled, see <<Condition Required>>.
 
 == Condition Required
 

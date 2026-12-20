@@ -1219,7 +1219,7 @@ public class EntityTablePanel extends JPanel {
 						.icon(ICONS.search())
 						.separator()
 						.control(Control.builder()
-										.toggle(model.query().conditionRequired())
+										.toggle(model.query().conditions().required())
 										.caption(MESSAGES.getString("condition_required"))
 										.description(MESSAGES.getString("condition_required_description")))
 						.build();

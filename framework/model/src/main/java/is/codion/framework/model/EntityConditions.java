@@ -21,6 +21,7 @@ package is.codion.framework.model;
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.condition.TableConditions;
 import is.codion.common.reactive.state.ObservableState;
+import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.Conjunction;
 import is.codion.common.utilities.property.PropertyValue;
@@ -32,6 +33,7 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.Condition;
 
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static is.codion.common.utilities.Configuration.booleanValue;
 
@@ -68,6 +70,17 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	 * @return the connection
 	 */
 	EntityConnection connection();
+
+	/**
+	 * Controls whether a query based on these conditions requires a condition, false by default.
+	 * Requiring one keeps a query from fetching all of a large dataset by accident.
+	 * <p>While a condition is required and the conditions do not satisfy the {@link Required#predicate() predicate}
+	 * there is no query: the result is empty and the {@link EntityQueryModel.DataSource data source} is not asked,
+	 * whichever one it is. A detail table model relies on this, being configured to require a condition when added
+	 * to a master model, and thereby empty while nothing is selected in the master, see {@link EntityModel.DetailModels}.
+	 * @return the {@link Required} instance
+	 */
+	Required required();
 
 	/**
 	 * Returns a WHERE condition based on enabled condition models which are based on non-aggregate function columns.
@@ -138,6 +151,23 @@ public interface EntityConditions extends TableConditions<Attribute<?>> {
 	 * @return an {@link ObservableState} active when a refresh is called for
 	 */
 	ObservableState modified();
+
+	/**
+	 * Whether a condition is required, and which.
+	 * @see #required()
+	 */
+	interface Required extends State {
+
+		/**
+		 * Controls the predicate the conditions must satisfy for a query while a condition is required,
+		 * by default whether any condition model is enabled, null restoring the default.
+		 * <p>The predicate is tested as each query is prepared, on the thread preparing it, so it may test something
+		 * besides the conditions: a {@link EntityQueryModel.DataSource} bringing a condition of its own, which no
+		 * condition model shows, is only asked while a condition is required when the predicate includes that condition.
+		 * @return the {@link Value} controlling the predicate
+		 */
+		Value<Predicate<EntityConditions>> predicate();
+	}
 
 	/**
 	 * Manages the additional WHERE and HAVING conditions.

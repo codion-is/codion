@@ -102,7 +102,7 @@ public final class InvoiceModelTest {
 
 			// Adding a detail link sets this, and it is what keeps an unselected invoice from pulling every line
 			// in the database into the detail table.
-			assertTrue(invoiceLineModel.tableModel().query().conditionRequired().is());
+			assertTrue(invoiceLineModel.tableModel().query().conditions().required().is());
 
 			invoiceModel.tableModel().selection().clear();
 			invoiceLineModel.tableModel().items().refresh();

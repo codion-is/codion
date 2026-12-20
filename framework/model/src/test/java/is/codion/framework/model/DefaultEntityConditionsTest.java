@@ -82,9 +82,10 @@ public class DefaultEntityConditionsTest {
 
 		assertFalse(conditionModel.get(Employee.DEPARTMENT_FK).enabled().is());
 
-		assertFalse(conditionModel.enabled().is());
+		// the default required predicate, any condition enabled
+		assertFalse(conditionModel.required().predicate().getOrThrow().test(conditionModel));
 		conditionModel.get(Employee.DEPARTMENT_FK).enabled().set(true);
-		assertTrue(conditionModel.enabled().is());
+		assertTrue(conditionModel.required().predicate().getOrThrow().test(conditionModel));
 	}
 
 	@Test

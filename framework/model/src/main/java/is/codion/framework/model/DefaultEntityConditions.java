@@ -22,11 +22,13 @@ import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.condition.ConditionModel.Operands;
 import is.codion.common.model.condition.TableConditions;
 import is.codion.common.reactive.event.Event;
+import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.sensor.Sensor;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.AbstractValue;
 import is.codion.common.reactive.value.Value;
+import is.codion.common.reactive.value.Value.Validator;
 import is.codion.common.reactive.value.ValueSet;
 import is.codion.common.utilities.Conjunction;
 import is.codion.framework.db.EntityConnection;
@@ -85,6 +87,7 @@ final class DefaultEntityConditions implements EntityConditions {
 					.nonNull(Conjunction.AND)
 					.build();
 	private final Event changed = Event.event();
+	private final DefaultRequired required = new DefaultRequired();
 	private final DefaultAdditional additional;
 	private final Predicate<Attribute<?>> aggregateColumn = new AggregateColumn();
 	private final Predicate<Attribute<?>> notAggregateColumn = aggregateColumn.negate();
@@ -109,6 +112,11 @@ final class DefaultEntityConditions implements EntityConditions {
 	@Override
 	public EntityConnection connection() {
 		return connection;
+	}
+
+	@Override
+	public Required required() {
+		return required;
 	}
 
 	@Override
@@ -163,11 +171,6 @@ final class DefaultEntityConditions implements EntityConditions {
 	}
 
 	@Override
-	public ObservableState enabled() {
-		return conditions.enabled();
-	}
-
-	@Override
 	public Sensor changed() {
 		return changed.sensor();
 	}
@@ -190,6 +193,13 @@ final class DefaultEntityConditions implements EntityConditions {
 	@Override
 	public ObservableState modified() {
 		return modified.state.observable();
+	}
+
+	/**
+	 * @return true unless a condition is required and the conditions do not satisfy its predicate
+	 */
+	boolean satisfied() {
+		return !required.is() || required.predicate.getOrThrow().test(this);
 	}
 
 	/**
@@ -837,6 +847,79 @@ final class DefaultEntityConditions implements EntityConditions {
 		public boolean test(Attribute<?> attribute) {
 			return (attribute instanceof Column) &&
 							entityDefinition.columns().definition((Column<?>) attribute).aggregate();
+		}
+	}
+
+	private static final class DefaultRequired implements Required {
+
+		private final State required = State.state();
+		private final Value<Predicate<EntityConditions>> predicate = Value.nonNull(conditions ->
+						conditions.get().values().stream()
+										.anyMatch(condition -> condition.enabled().is()));
+
+		@Override
+		public Value<Predicate<EntityConditions>> predicate() {
+			return predicate;
+		}
+
+		@Override
+		public boolean is() {
+			return required.is();
+		}
+
+		@Override
+		public void set(boolean value) {
+			required.set(value);
+		}
+
+		@Override
+		public void toggle() {
+			required.toggle();
+		}
+
+		@Override
+		public ObservableState not() {
+			return required.not();
+		}
+
+		@Override
+		public ObservableState observable() {
+			return required.observable();
+		}
+
+		@Override
+		public Observer<Boolean> observer() {
+			return required.observer();
+		}
+
+		@Override
+		public Value<Boolean> value() {
+			return required.value();
+		}
+
+		@Override
+		public void link(State originalState) {
+			required.link(originalState);
+		}
+
+		@Override
+		public void unlink(State originalState) {
+			required.unlink(originalState);
+		}
+
+		@Override
+		public boolean addValidator(Validator<? super Boolean> validator) {
+			return required.addValidator(validator);
+		}
+
+		@Override
+		public boolean removeValidator(Validator<? super Boolean> validator) {
+			return required.removeValidator(validator);
+		}
+
+		@Override
+		public String toString() {
+			return required.toString();
 		}
 	}
 

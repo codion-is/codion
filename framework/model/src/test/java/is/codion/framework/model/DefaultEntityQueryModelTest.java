@@ -282,7 +282,7 @@ public final class DefaultEntityQueryModelTest {
 		// Nothing is prepared when a condition is required and none is enabled
 		steps.clear();
 		conditions.get(Employee.NAME).clear();
-		queryModel.conditionRequired().set(true);
+		queryModel.conditions().required().set(true);
 		assertTrue(queryModel.query().isEmpty());
 		assertTrue(steps.isEmpty());
 		assertFalse(conditions.modified().is());
@@ -526,7 +526,7 @@ public final class DefaultEntityQueryModelTest {
 						.build());
 
 		// Default should be false
-		assertFalse(queryModel.conditionRequired().is());
+		assertFalse(queryModel.conditions().required().is());
 
 		// With no condition and not required, should fetch all
 		queryModel.limit().set(100); // Set high limit to ensure we get results
@@ -535,11 +535,11 @@ public final class DefaultEntityQueryModelTest {
 		int allRowsCount = results.size();
 
 		// Enable condition required
-		queryModel.conditionRequired().set(true);
-		assertTrue(queryModel.conditionRequired().is());
+		queryModel.conditions().required().set(true);
+		assertTrue(queryModel.conditions().required().is());
 
 		// Override conditionEnabled to require the NAME condition specifically
-		queryModel.conditionEnabled().set(queryModel.conditions().get(Employee.NAME).enabled());
+		queryModel.conditions().required().predicate().set(c -> c.get(Employee.NAME).enabled().is());
 
 		// Now with NAME condition not enabled, should return empty
 		results = queryModel.query();
@@ -557,10 +557,8 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(results.isEmpty());
 
 		// Test with custom conditionEnabled logic - require either NAME or DEPARTMENT
-		queryModel.conditionEnabled().set(State.or(
-						queryModel.conditions().get(Employee.NAME).enabled(),
-						queryModel.conditions().get(Employee.DEPARTMENT).enabled()
-		));
+		queryModel.conditions().required().predicate().set(c ->
+						c.get(Employee.NAME).enabled().is() || c.get(Employee.DEPARTMENT).enabled().is());
 
 		// Still empty (neither condition has values)
 		results = queryModel.query();
@@ -573,9 +571,37 @@ public final class DefaultEntityQueryModelTest {
 
 		// Clear conditions and disable conditionRequired
 		queryModel.conditions().get(Employee.DEPARTMENT).clear();
-		queryModel.conditionRequired().set(false);
+		queryModel.conditions().required().set(false);
 		results = queryModel.query();
 		assertEquals(allRowsCount, results.size()); // Back to all rows
+	}
+
+	@Test
+	void requiredPredicate() {
+		EntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		conditions.required().set(true);
+		conditions.get(Employee.NAME).operands().equal().set("SCOTT");
+		assertEquals(1, queryModel.query().size());
+
+		// A predicate set while another condition is enabled applies to the next query
+		conditions.required().predicate().set(c -> c.get(Employee.DEPARTMENT).enabled().is());
+		assertTrue(queryModel.query().isEmpty());
+
+		// null restores the default, any condition enabled
+		conditions.required().predicate().set(null);
+		assertEquals(1, queryModel.query().size());
+
+		// A predicate testing something besides the conditions, tested as the query is prepared
+		conditions.get(Employee.NAME).clear();
+		State own = State.state();
+		conditions.required().predicate().set(c -> own.is());
+		assertTrue(queryModel.query().isEmpty());
+		own.set(true);
+		assertFalse(queryModel.query().isEmpty());
 	}
 
 	@Test

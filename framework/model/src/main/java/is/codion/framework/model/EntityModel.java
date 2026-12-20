@@ -139,7 +139,7 @@ public interface EntityModel<M extends EntityModel<M, E, T, R>, E extends Entity
 		/**
 		 * <p>Adds the given detail models to this model, based on a fitting foreign key.
 		 * <p>Note that if a detail model contains a table model it is configured so that a query condition is required for it to show
-		 * any data, via {@link EntityQueryModel#conditionRequired()}
+		 * any data, via {@link EntityConditions#required()}
 		 * @param detailModels the detail models to add
 		 * @throws IllegalArgumentException in case zero or multiple fitting foreign keys are found
 		 */
@@ -148,7 +148,7 @@ public interface EntityModel<M extends EntityModel<M, E, T, R>, E extends Entity
 		/**
 		 * <p>Adds the given detail model to this model, based on a fitting foreign key.
 		 * <p>Note that if the detail model contains a table model it is configured so that a query condition is required for it to show
-		 * any data, via {@link EntityQueryModel#conditionRequired()}
+		 * any data, via {@link EntityConditions#required()}
 		 * @param detailModel the detail model
 		 * @throws IllegalArgumentException in case zero or multiple fitting foreign keys are found
 		 */
@@ -157,7 +157,7 @@ public interface EntityModel<M extends EntityModel<M, E, T, R>, E extends Entity
 		/**
 		 * Adds the given detail model to this model, based on the given foreign key.
 		 * <p>Note that if the detail model contains a table model it is configured so that a query condition is required for it to show
-		 * any data, via {@link EntityQueryModel#conditionRequired()}
+		 * any data, via {@link EntityConditions#required()}
 		 * @param detailModel the detail model
 		 * @param foreignKey the foreign key to base the detail model link on
 		 */
@@ -166,7 +166,7 @@ public interface EntityModel<M extends EntityModel<M, E, T, R>, E extends Entity
 		/**
 		 * Adds the given detail model to this model.
 		 * <p>Note that if the linked model contains a table model it is configured so that a query condition is required for it to show
-		 * any data, via {@link EntityQueryModel#conditionRequired()}
+		 * any data, via {@link EntityConditions#required()}
 		 * @param modelLink the {@link ModelLink} to add
 		 * @throws IllegalArgumentException in case the model has already been added or the model is this model
 		 * @throws IllegalArgumentException in case of a {@link ForeignKeyModelLink} whose foreign key is not based on

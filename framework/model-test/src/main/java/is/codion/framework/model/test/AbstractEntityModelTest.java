@@ -241,7 +241,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 						.model(employeeModel)
 						.foreignKey(Employee.DEPARTMENT_FK)
 						.build();
-		assertFalse(employeeModel.tableModel().query().conditionRequired().is());
+		assertFalse(employeeModel.tableModel().query().conditions().required().is());
 		assertFalse(employeeModel.tableModel().query().conditions().persist().contains(Employee.DEPARTMENT_FK));
 	}
 
@@ -369,7 +369,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 			assertEquals(departmentEditModelValue.get(), inserted);
 
 			// but not when an existing entity is active
-			employeeModel.tableModel().query().conditionRequired().set(false);
+			employeeModel.tableModel().query().conditions().required().set(false);
 			employeeModel.tableModel().items().refresh();
 			employeeModel.tableModel().selection().index().set(0);// select existing
 

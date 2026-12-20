@@ -59,7 +59,7 @@ final class DefaultModelLink<M extends EntityModel<M, E, T, R>, E extends Entity
 	 */
 	void configure() {
 		if (model.containsTableModel()) {
-			model.tableModel().query().conditionRequired().set(true);
+			model.tableModel().query().conditions().required().set(true);
 		}
 	}
 
