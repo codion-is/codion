@@ -144,6 +144,9 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void add(Collection<? extends R> items) {
+		if (requireNonNull(items).isEmpty()) {
+			return;
+		}
 		validate(items);
 		//appending moves no selected index, but the notifications are delivered once, after the sort
 		preserveSelection(() -> {
@@ -180,7 +183,10 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 
 	@Override
 	public void replace(Map<? extends R, ? extends R> replacements) {
-		Map<R, R> items = unmodifiableMap(requireNonNull(replacements));
+		if (requireNonNull(replacements).isEmpty()) {
+			return;
+		}
+		Map<R, R> items = unmodifiableMap(replacements);
 		// Note: Similar logic exists in DefaultFilterComboBoxModel.
 		// Both implementations handle item replacement with filtering but have different collection types
 		// and threading requirements, making extraction to a common utility non-trivial.

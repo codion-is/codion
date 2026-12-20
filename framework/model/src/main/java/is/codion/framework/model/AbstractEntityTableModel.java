@@ -362,6 +362,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 
 	private void onUpdate(Map<Entity, Entity> updatedEntities) {
 		items().replace(updatedEntities.entrySet().stream()
+						.filter(entry -> entry.getValue().type().equals(entityType()))
 						.collect(toMap(entry -> entry.getKey().copy()
 										.builder()
 										.originalPrimaryKey()

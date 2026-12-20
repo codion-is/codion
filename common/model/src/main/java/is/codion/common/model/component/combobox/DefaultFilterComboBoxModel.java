@@ -268,8 +268,11 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 		@Override
 		public void add(Collection<? extends T> items) {
+			if (requireNonNull(items).isEmpty()) {
+				return;
+			}
 			// All validated before any is added, so a rejected item leaves the model as it was
-			requireNonNull(items).forEach(this::validate);
+			items.forEach(this::validate);
 			synchronized (lock) {
 				Set<T> present = new HashSet<>(natural);
 				Map<T, T> replacements = new HashMap<>();
@@ -321,6 +324,9 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 		@Override
 		public void remove(Collection<? extends T> items) {
 			Set<T> toRemove = new HashSet<>(rejectNulls(items));
+			if (toRemove.isEmpty()) {
+				return;
+			}
 			synchronized (lock) {
 				T selected = selection.selected.item;
 				boolean selectedRemoved = selected != null && toRemove.contains(selected) && included.items.contains(selected);
@@ -405,10 +411,13 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 		@Override
 		public void replace(Map<? extends T, ? extends T> items) {
+			if (requireNonNull(items).isEmpty()) {
+				return;
+			}
 			// Note: Similar logic exists in DefaultFilterModelItems.
 			// Both implementations handle item replacement with filtering but have different collection types
 			// and threading requirements, making extraction to a common utility non-trivial.
-			requireNonNull(items).values().forEach(this::validate);
+			items.values().forEach(this::validate);
 			synchronized (lock) {
 				validateDistinct(items);
 				replaceInternal(items);

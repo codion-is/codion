@@ -7,6 +7,7 @@ Codion Change Log
 - ProgressReporter.cancelled() added, for a task to notice a cancel between its steps without being interrupted, which a task using a database connection must not be.
 - ProgressReporter.cancellable() added, a task declaring whether it may be cancelled now, false for a stage it must finish once begun, Progress.cancellable() carrying it.
 - FilterTableModel.TableColumns.formatted() now formats LocalTime, LocalDate, LocalDateTime, OffsetDateTime and Instant by the LocaleDateTimePattern patterns by default, the offset ones in the JVM's zone, where it used toString().
+- DefaultFilterModelItems, DefaultFilterComboBoxModel, add(), remove() and replace() no longer process empty collections.
 ### is.codion.common.rmi
 - Server.Locator no longer asks a server for its information, a round trip, where no port is required, connectionsAvailable() proving the server reachable.
 - AbstractServer bug fixed, connect() now creates a connection outside the monitor guarding the connections, where a connection being created, waiting for a pooled database connection, kept every http request waiting for it, a client in a transaction holding the last pooled connection included, the server then stalled until the pool's check out timeout, for each connection created.
@@ -45,6 +46,8 @@ Codion Change Log
 - EntityObjectMapper now reads an entity as it arrives, each value deserialized from the stream rather than through a tree, a byte array decoded from its base64 rather than read into a String first, an entity with a 24 MB byte array allocating 48 MB to read where it allocated 176 MB, a phone now pulling a 40 MB image, which ran it out of memory; values arriving before the entity type are read through a tree as before, and an entity without its type now fails as a MismatchedInputException, where it failed with a NullPointerException.
 - EntityObjectMapper bug fixed, a condition naming an entity type the domain lacks no longer defines it, where the domain type kept every such name, a server one for each such condition it received.
 - EntityObjectMapper now recycles Jackson's buffers through a pool shared by the threads, JsonRecyclerPools.sharedBoundedPool(), where Jackson's default kept them for each thread, a server handling each request on a virtual thread allocating them anew for every request, an eighth of what it allocated over json http under load, now nothing.
+### is.codion.framework.model
+- AbstractEntityTableModel.onUpdate() now excludes entities of different types when replacing.
 ### is.codion.framework.server
 - EntityServer, entities() and transactionOpen() are no longer counted as requests, nor their latencies recorded, the http service asking for both with every json request, where a client counted three requests for each operation over json http, two over serialized http, and one over rmi.
 ### is.codion.framework.servlet
