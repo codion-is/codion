@@ -3553,20 +3553,20 @@ public class DefaultLocalEntityConnectionTest {
 							.build()).get(PreservingUUIDTestDefault.ID));
 
 			// a value beside the key comes back with the row selected, a value given not inserted
-			Entity made = connection.insertSelect(ENTITIES.entity(ColumnDefaultValue.TYPE)
-							.with(ColumnDefaultValue.DATA, "made")
+			Entity made = connection.insertSelect(ENTITIES.entity(DefaultingValue.TYPE)
+							.with(DefaultingValue.DATA, "made")
 							.build());
-			assertNotNull(made.get(ColumnDefaultValue.UUID));
-			assertNotEquals(given, connection.insertSelect(ENTITIES.entity(ColumnDefaultValue.TYPE)
-							.with(ColumnDefaultValue.UUID, given)
-							.build()).get(ColumnDefaultValue.UUID));
+			assertNotNull(made.get(DefaultingValue.UUID));
+			assertNotEquals(given, connection.insertSelect(ENTITIES.entity(DefaultingValue.TYPE)
+							.with(DefaultingValue.UUID, given)
+							.build()).get(DefaultingValue.UUID));
 			// preserving, a value given is inserted as it is, made by the default otherwise, null included
-			assertEquals(given, connection.insertSelect(ENTITIES.entity(PreservingColumnDefaultValue.TYPE)
-							.with(PreservingColumnDefaultValue.UUID, given)
-							.build()).get(PreservingColumnDefaultValue.UUID));
-			assertNotNull(connection.insertSelect(ENTITIES.entity(PreservingColumnDefaultValue.TYPE)
-							.with(PreservingColumnDefaultValue.UUID, null)
-							.build()).get(PreservingColumnDefaultValue.UUID));
+			assertEquals(given, connection.insertSelect(ENTITIES.entity(PreservingDefaultingValue.TYPE)
+							.with(PreservingDefaultingValue.UUID, given)
+							.build()).get(PreservingDefaultingValue.UUID));
+			assertNotNull(connection.insertSelect(ENTITIES.entity(PreservingDefaultingValue.TYPE)
+							.with(PreservingDefaultingValue.UUID, null)
+							.build()).get(PreservingDefaultingValue.UUID));
 		}
 		finally {
 			connection.rollbackTransaction();

@@ -12,6 +12,8 @@ Codion Change Log
 ### is.codion.common.rmi
 - Server.Locator no longer asks a server for its information, a round trip, where no port is required, connectionsAvailable() proving the server reachable.
 - AbstractServer bug fixed, connect() now creates a connection outside the monitor guarding the connections, where a connection being created, waiting for a pooled database connection, kept every http request waiting for it, a client in a transaction holding the last pooled connection included, the server then stalled until the pool's check out timeout, for each connection created.
+### is.codion.framework.domain
+- Column.Generator.columnDefault() renamed defaulting().
 ### is.codion.framework.db
 - AbstractEntityConnection.close() no longer checks the underlying connection before closing it, a round trip over RMI, asking only when closing it fails.
 - AbstractEntityConnection.validates() and retryable() added, a transport which tells an operation failing for its connection having gone bad without having run, running it again once on a new connection, outside a transaction, rather than validating the connection before an operation.

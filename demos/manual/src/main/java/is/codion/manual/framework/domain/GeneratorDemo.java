@@ -28,13 +28,13 @@ import static is.codion.framework.domain.entity.condition.Condition.all;
 
 final class GeneratorDemo {
 
-	void columnDefaultKey() {
-		// tag::columnDefault[]
+	void defaultingKey() {
+		// tag::defaulting[]
 		// The key made by the column's default, random_uuid() for example, rather than the application
 		Customer.ID.as()
 						.primaryKey()
-						.generator(columnDefault());
-		// end::columnDefault[]
+						.generator(defaulting());
+		// end::defaulting[]
 	}
 
 	void preservingKey() {

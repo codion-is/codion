@@ -71,8 +71,8 @@ public final class TestDomain extends DomainModel {
 		uuidTestDefaultValue();
 		instantTest();
 		preservingUuidTestDefaultValue();
-		columnDefaultValue();
-		preservingColumnDefaultValue();
+		defaultingValue();
+		preservingDefaultingValue();
 		uuidTestNoDefaultValue();
 		operations();
 		empnoDeptno();
@@ -386,7 +386,7 @@ public final class TestDomain extends DomainModel {
 										UUIDTestDefault.ID.as()
 														.primaryKey()
 														.caption("Id")
-														.generator(columnDefault()),
+														.generator(defaulting()),
 										UUIDTestDefault.DATA.as()
 														.column()
 														.caption("Data"))
@@ -423,56 +423,56 @@ public final class TestDomain extends DomainModel {
 						.attributes(
 										PreservingUUIDTestDefault.ID.as()
 														.primaryKey()
-														.generator(preserving(columnDefault())),
+														.generator(preserving(defaulting())),
 										PreservingUUIDTestDefault.DATA.as()
 														.column())
 						.table("employees.uuid_test_default")
 						.build());
 	}
 
-	public interface ColumnDefaultValue {
-		EntityType TYPE = DOMAIN.entityType("employees.column_default_value");
+	public interface DefaultingValue {
+		EntityType TYPE = DOMAIN.entityType("employees.defaulting_value");
 
 		Column<Integer> ID = TYPE.integerColumn("id");
 		Column<UUID> UUID = TYPE.column("uuid", java.util.UUID.class);
 		Column<String> DATA = TYPE.stringColumn("data");
 	}
 
-	private void columnDefaultValue() {
-		add(ColumnDefaultValue.TYPE.as()
+	private void defaultingValue() {
+		add(DefaultingValue.TYPE.as()
 						.attributes(
-										ColumnDefaultValue.ID.as()
+										DefaultingValue.ID.as()
 														.primaryKey()
 														.generator(identity()),
-										ColumnDefaultValue.UUID.as()
+										DefaultingValue.UUID.as()
 														.column()
-														.generator(columnDefault()),
-										ColumnDefaultValue.DATA.as()
+														.generator(defaulting()),
+										DefaultingValue.DATA.as()
 														.column())
 						.build());
 	}
 
 	// the same table, a value given inserted as it is
-	public interface PreservingColumnDefaultValue {
-		EntityType TYPE = DOMAIN.entityType("employees.preserving_column_default_value");
+	public interface PreservingDefaultingValue {
+		EntityType TYPE = DOMAIN.entityType("employees.preserving_defaulting_value");
 
 		Column<Integer> ID = TYPE.integerColumn("id");
 		Column<UUID> UUID = TYPE.column("uuid", java.util.UUID.class);
 		Column<String> DATA = TYPE.stringColumn("data");
 	}
 
-	private void preservingColumnDefaultValue() {
-		add(PreservingColumnDefaultValue.TYPE.as()
+	private void preservingDefaultingValue() {
+		add(PreservingDefaultingValue.TYPE.as()
 						.attributes(
-										PreservingColumnDefaultValue.ID.as()
+										PreservingDefaultingValue.ID.as()
 														.primaryKey()
 														.generator(identity()),
-										PreservingColumnDefaultValue.UUID.as()
+										PreservingDefaultingValue.UUID.as()
 														.column()
-														.generator(preserving(columnDefault())),
-										PreservingColumnDefaultValue.DATA.as()
+														.generator(preserving(defaulting())),
+										PreservingDefaultingValue.DATA.as()
 														.column())
-						.table("employees.column_default_value")
+						.table("employees.defaulting_value")
 						.build());
 	}
 

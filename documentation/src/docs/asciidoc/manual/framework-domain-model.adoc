@@ -780,7 +780,7 @@ A value the entity holds is not inserted, the default making it all the same.
 
 [source,java,indent=0]
 ----
-include::{dir-source}/is/codion/manual/framework/domain/GeneratorDemo.java[tags=columnDefault]
+include::{dir-source}/is/codion/manual/framework/domain/GeneratorDemo.java[tags=defaulting]
 ----
 
 A value which is not part of the primary key comes back with the row where the insert selects it, as an editor's insert does.

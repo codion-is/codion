@@ -27,9 +27,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-final class ColumnDefaultGenerator<T> implements Generator<T> {
+final class DefaultingGenerator<T> implements Generator<T> {
 
-	ColumnDefaultGenerator() {}
+	DefaultingGenerator() {}
 
 	// never written, the column's default always making the value
 	@Override
@@ -50,7 +50,7 @@ final class ColumnDefaultGenerator<T> implements Generator<T> {
 		if (columnDefinition.primaryKey()) {
 			try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
 				if (!generatedKeys.next()) {
-					throw new SQLException("Column default generator returned no generated keys", DatabaseException.SQL_STATE_NO_DATA);
+					throw new SQLException("Defaulting generator returned no generated keys", DatabaseException.SQL_STATE_NO_DATA);
 				}
 				entity.remove(column);
 				entity.set(column, columnDefinition.get(generatedKeys, database));

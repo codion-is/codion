@@ -237,7 +237,7 @@ public final class DetailDomain extends DomainModel {
 										// made by the database, a value given kept, as the sync's UUID
 										DepartmentNote.UUID.as()
 														.column()
-														.generator(preserving(columnDefault())))
+														.generator(preserving(defaulting())))
 						.build();
 	}
 

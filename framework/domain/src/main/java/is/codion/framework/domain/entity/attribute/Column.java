@@ -275,7 +275,7 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 	 * @see #identity()
 	 * @see #queried(String)
 	 * @see #automatic(String)
-	 * @see #columnDefault()
+	 * @see #defaulting()
 	 * @see #preserving(Generator)
 	 */
 	interface Generator<T> {
@@ -462,7 +462,7 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 		 * Returns a generator leaving the column out of the insert, so that its default makes the value, a UUID made by
 		 * {@code default random_uuid()} or a time by {@code default current_timestamp} for example, rather than the
 		 * application. A value the entity holds is not inserted, the column's default making it all the same, and
-		 * {@link #preserving(Generator) preserving(columnDefault())} inserts a value given, as a row copied from
+		 * {@link #preserving(Generator) preserving(defaulting())} inserts a value given, as a row copied from
 		 * another database keeping its UUID.
 		 * <p>
 		 * A value which is not part of the primary key comes back with the row where the insert selects it, as
@@ -472,8 +472,8 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 		 * @param <T> the generated column type
 		 * @return a generator leaving the value to the column's default
 		 */
-		static <T> Generator<T> columnDefault() {
-			return new ColumnDefaultGenerator<>();
+		static <T> Generator<T> defaulting() {
+			return new DefaultingGenerator<>();
 		}
 
 		/**
