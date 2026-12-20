@@ -173,7 +173,8 @@ final class ProgressWorkerDemo {
 		ProgressWorker.builder()
 						.task(task)
 						.onProgress(progress ->
-										System.out.println(progress.message() + ": " + progress.value()))
+										progress.message().ifPresent(message ->
+														System.out.println(message + ": " + progress.value())))
 						.onPublish(results ->
 										showMessageDialog(applicationFrame, results))
 						.onException(exception ->
@@ -204,7 +205,8 @@ final class ProgressWorkerDemo {
 
 			@Override
 			public void onProgress(Progress progress) {
-				System.out.println(progress.message() + ": " + progress.value() + "/" + progress.maximum());
+				progress.message().ifPresent(message ->
+								System.out.println(message + ": " + progress.value() + "/" + progress.maximum()));
 			}
 
 			@Override
@@ -392,7 +394,7 @@ final class ProgressWorkerDemo {
 		public void onProgress(Progress progress) {
 			progressBar.setMaximum(progress.maximum());
 			progressBar.setValue(progress.value());
-			progressBar.setString(progress.message());
+			progressBar.setString(progress.message().orElse(null));
 		}
 
 		@Override

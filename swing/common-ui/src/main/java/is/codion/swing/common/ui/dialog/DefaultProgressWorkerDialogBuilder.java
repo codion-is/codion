@@ -410,7 +410,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private static void display(Progress progress, ProgressDialog progressDialog) {
 		progressDialog.setMaximum(progress.maximum());
 		progressDialog.setProgress(progress.value());
-		progressDialog.setMessage(progress.message());
+		progressDialog.setMessage(progress.message().orElse(null));
 	}
 
 	private class DisplayExceptionInDialog implements Consumer<Exception> {

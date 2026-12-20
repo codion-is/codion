@@ -725,7 +725,7 @@ public final class ProgressWorkerTest {
 			int value = 0;
 			int message = 0;
 			for (Progress progress : reported) {
-				int reportedMessage = progress.message() == null ? 0 : Integer.parseInt(progress.message());
+				int reportedMessage = progress.message().map(Integer::parseInt).orElse(0);
 				assertTrue(progress.value() >= value && reportedMessage >= message,
 								progress + " delivered after " + value + ", " + message);
 				value = progress.value();
@@ -776,7 +776,7 @@ public final class ProgressWorkerTest {
 	private static void assertProgress(Progress progress, int value, int maximum, String message) {
 		assertEquals(value, progress.value());
 		assertEquals(maximum, progress.maximum());
-		assertEquals(message, progress.message());
+		assertEquals(message, progress.message().orElse(null));
 	}
 
 	@Test

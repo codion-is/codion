@@ -9,6 +9,7 @@ Codion Change Log
 - FilterTableModel.TableColumns.formatted() now formats LocalTime, LocalDate, LocalDateTime, OffsetDateTime and Instant by the LocaleDateTimePattern patterns by default, the offset ones in the JVM's zone, where it used toString().
 - DefaultFilterModelItems, DefaultFilterComboBoxModel, add(), remove() and replace() no longer process empty collections.
 - TableConditions.enabled() removed.
+- ProgressWorker.Progress.message() now returns Optional.
 ### is.codion.common.rmi
 - Server.Locator no longer asks a server for its information, a round trip, where no port is required, connectionsAvailable() proving the server reachable.
 - AbstractServer bug fixed, connect() now creates a connection outside the monitor guarding the connections, where a connection being created, waiting for a pooled database connection, kept every http request waiting for it, a client in a transaction holding the last pooled connection included, the server then stalled until the pool's check out timeout, for each connection created.

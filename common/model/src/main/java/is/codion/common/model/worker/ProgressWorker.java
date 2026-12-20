@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -634,9 +635,9 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		boolean indeterminate();
 
 		/**
-		 * @return the message describing what the task is doing, null for none
+		 * @return the message describing what the task is doing, an empty {@link Optional} for none
 		 */
-		@Nullable String message();
+		Optional<String> message();
 
 		/**
 		 * @return true if the task may be cancelled now, see {@link ProgressReporter#cancellable(boolean)}
@@ -846,8 +847,8 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		}
 
 		@Override
-		public @Nullable String message() {
-			return message;
+		public Optional<String> message() {
+			return Optional.ofNullable(message);
 		}
 
 		@Override
