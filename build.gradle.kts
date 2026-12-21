@@ -30,6 +30,8 @@ configure(frameworkModules()) {
             "https://jspecify.dev/docs/api/"
         )
         docletOptions.encoding = "UTF-8"
+        // The web fonts JDK 25's javadoc bundles by default are 4 MB in each javadoc jar, Maven Central limiting the monthly release size
+        docletOptions.addBooleanOption("-no-fonts", true)
         // Hybrid snippets, javadoc verifying each inline copy against its region in the demos' javadoc packages
         docletOptions.addStringOption("-snippet-path", snippetSourceDirs().joinToString(File.pathSeparator) { it.absolutePath })
         docletOptions.addStringOption("-add-stylesheet", snippetStylesheet().absolutePath)
