@@ -244,8 +244,9 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 	public final void disconnect(UUID connectionId) {
 		requireNonNull(connectionId);
 		SessionConnection<T> sessionConnection;
-		//the removal and the close must be atomic with respect to connect(), which hands out
-		//an existing connection, otherwise a reconnecting client can receive a just-closed one
+		//the removal and the close atomic with respect to connect(), since a connection may disconnect itself by its id
+		//as it closes, as an EntityServer connection does, otherwise disconnecting a connection created meanwhile,
+		//for a client reconnecting with the same id
 		synchronized (connections) {
 			sessionConnection = connections.remove(connectionId);
 			if (sessionConnection == null) {
