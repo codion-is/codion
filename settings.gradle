@@ -216,8 +216,8 @@ dependencyResolutionManagement {
     versionCatalogs {
         libs {
             version("slf4j.api", "2.0.20")
-            version("logback", "1.6.8")
-            version("h2", "2.5.252")
+            version("logback", "1.6.10")
+            version("h2", "2.6.260")
             version("sqlite", "3.55.0.0")
             version("json", "20261213")
 
