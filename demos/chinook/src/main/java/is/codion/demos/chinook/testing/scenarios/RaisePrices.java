@@ -44,8 +44,10 @@ public final class RaisePrices implements Performer<EntityConnection> {
 						.limit(1));
 		if (!albums.isEmpty()) {
 			List<Entity> tracks = connection.select(Track.ALBUM_FK.equalTo(albums.get(0)));
-			Collection<Long> trackIds = Entity.values(Track.ID, tracks);
-			connection.execute(Track.RAISE_PRICE, new RaisePriceParameters(trackIds, PRICE_INCREASE));
+			if (!tracks.isEmpty()) {
+				Collection<Long> trackIds = Entity.values(Track.ID, tracks);
+				connection.execute(Track.RAISE_PRICE, new RaisePriceParameters(trackIds, PRICE_INCREASE));
+			}
 		}
 	}
 }

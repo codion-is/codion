@@ -51,9 +51,11 @@ public final class UpdateTotals implements Performer<EntityConnection> {
 	}
 
 	private static void updateInvoiceLines(Collection<Entity> invoiceLines, EntityConnection connection) {
-		transaction(connection, () -> {
-			connection.update(invoiceLines);
-			connection.execute(Invoice.UPDATE_TOTALS, distinct(InvoiceLine.INVOICE_ID, invoiceLines));
-		});
+		if (!invoiceLines.isEmpty()) {
+			transaction(connection, () -> {
+				connection.update(invoiceLines);
+				connection.execute(Invoice.UPDATE_TOTALS, distinct(InvoiceLine.INVOICE_ID, invoiceLines));
+			});
+		}
 	}
 }
