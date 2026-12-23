@@ -8,6 +8,7 @@ Codion Change Log
 - ForeignKeyConditions.in(Condition) and notIn(Condition) added, along with SubqueryCondition and ForeignKeySubqueryCondition, a condition on the entities referenced, without selecting them first.
 - DefaultConditionCombination bug fixed, a custom condition is now in parentheses when combined, one containing an or returning the wrong rows otherwise.
 - ColumnConditions.in(Column, Condition) and notIn(Column, Condition) added, along with ColumnSubqueryCondition, a condition on the values of another column, without selecting them first.
+- ForeignKeyConditions.notEqualTo() and notIn() bug fixed, for a foreign key based on more than one column, an entity missing one of them, referencing nothing according to isNull(), is no longer included when another differs.
 ### is.codion.framework.db.local
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
 ### is.codion.framework.json.domain

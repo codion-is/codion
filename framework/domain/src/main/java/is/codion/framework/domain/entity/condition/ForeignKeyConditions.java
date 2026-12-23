@@ -95,6 +95,7 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 	/**
 	 * Returns a 'notEqualTo' {@link Condition} or 'isNotNull' in case {@code value} is null.
 	 * <p>For a foreign key based on more than one column, the reference differs when any of its columns does.
+	 * One missing any of them references nothing, and is not included, see {@link #isNull()}.
 	 * @param value the value to use in the condition
 	 * @return a {@link Condition}
 	 */
@@ -112,6 +113,7 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 
 	/**
 	 * Returns a 'notIn' {@link Condition}.
+	 * <p>An entity referencing nothing is not included, see {@link #isNull()}.
 	 * @param values the values to use in the condition
 	 * @return a {@link Condition}
 	 * @throws NullPointerException in case {@code values} is null or an entity provides no value for a
@@ -132,6 +134,7 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 
 	/**
 	 * Returns a 'notIn' condition.
+	 * <p>An entity referencing nothing is not included, see {@link #isNull()}.
 	 * @param values the values to use in the condition
 	 * @return a {@link Condition}
 	 * @throws NullPointerException in case {@code values} is null or an entity provides no value for a

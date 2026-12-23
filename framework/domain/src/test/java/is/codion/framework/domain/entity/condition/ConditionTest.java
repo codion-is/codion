@@ -354,7 +354,7 @@ public final class ConditionTest {
 
 			// Inequality, different in either column
 			condition = Detail2.MASTER_FK.notEqualTo(master1);
-			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(entities));
+			assertEquals("((master_id IS NOT NULL AND master_id_2 IS NOT NULL) AND (master_id <> ? OR master_id_2 <> ?))", condition.string(entities));
 
 			// IN with single value
 			condition = Detail2.MASTER_FK.in(singletonList(master1));
@@ -367,12 +367,12 @@ public final class ConditionTest {
 
 			// NOT IN with multiple values
 			condition = Detail2.MASTER_FK.notIn(asList(master1, master2));
-			assertEquals("((master_id <> ? OR master_id_2 <> ?) AND (master_id <> ? OR master_id_2 <> ?))",
+			assertEquals("((master_id IS NOT NULL AND master_id_2 IS NOT NULL) AND ((master_id <> ? OR master_id_2 <> ?) AND (master_id <> ? OR master_id_2 <> ?)))",
 							condition.string(entities));
 
 			// NOT IN with single value
 			condition = Detail2.MASTER_FK.notIn(singletonList(master1));
-			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(entities));
+			assertEquals("((master_id IS NOT NULL AND master_id_2 IS NOT NULL) AND (master_id <> ? OR master_id_2 <> ?))", condition.string(entities));
 
 			// Null when either column is, not null when neither is
 			condition = Detail2.MASTER_FK.isNull();

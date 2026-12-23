@@ -89,7 +89,7 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.collect(toList());
 
 		// different in any of the columns
-		return new DefaultConditionCombination(OR, conditions);
+		return referencing(new DefaultConditionCombination(OR, conditions));
 	}
 
 	@Override
@@ -109,7 +109,9 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 
 	@Override
 	public Condition notIn(Collection<Entity> values) {
-		return foreignKeyCondition(foreignKey, NOT_EQUAL, createValueMaps(values));
+		Condition notIn = foreignKeyCondition(foreignKey, NOT_EQUAL, createValueMaps(values));
+
+		return foreignKey.references().size() == 1 ? notIn : referencing(notIn);
 	}
 
 	@Override
@@ -159,6 +161,11 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 						.collect(toList());
 
 		return new DefaultConditionCombination(AND, conditions);
+	}
+
+	// A reference missing any of its columns references nothing, where another of its columns may differ
+	private Condition referencing(Condition different) {
+		return new DefaultConditionCombination(AND, asList(isNotNull(), different));
 	}
 
 	private List<Map<Column<?>, ?>> createValueMaps(Collection<Entity> values) {

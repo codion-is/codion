@@ -3352,9 +3352,14 @@ public class DefaultLocalEntityConnectionTest {
 			assertEquals(asList(2, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(2))));
 			assertEquals(asList(3, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(1))));
 			assertEquals(asList(), referenceIds(PartialReference.MASTER_FK.notIn(masters)));
+			// A reference missing a column references nothing, so is not different either, whatever its other column holds
+			assertEquals(asList(1, 2, 4), referenceIds(PartialReference.MASTER_FK.notEqualTo(masters.get(2))));
+			assertEquals(asList(1, 2, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(2))));
+			assertEquals(asList(1, 2), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(2), masters.get(3))));
 			// The masters by a condition of their own
 			assertEquals(asList(1, 2), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.MANUAL_ID.equalTo(7))));
 			assertEquals(asList(3, 4), referenceIds(PartialReference.MASTER_FK.notIn(PartialGeneratedPk.MANUAL_ID.equalTo(7))));
+			assertEquals(asList(1, 2), referenceIds(PartialReference.MASTER_FK.notIn(PartialGeneratedPk.MANUAL_ID.equalTo(8))));
 			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.DATA.equalTo("master"))));
 			assertEquals(asList(), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.MANUAL_ID.equalTo(9))));
 			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.notIn(PartialGeneratedPk.MANUAL_ID.equalTo(9))));
