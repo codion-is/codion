@@ -85,6 +85,9 @@ final class Db2Database extends AbstractDatabase {
 	// condition on keys of more than one column being one branch a key: 10,000 keys of two columns, SQLCODE -973,
 	// the agent's stack exhausted
 	private static final int MAXIMUM_STATEMENT_PARAMETERS = 4_000;
+	// Db2 reads the whole table rather than its index for many such branches, from between fifty and a few hundred,
+	// the smaller the table the fewer
+	private static final int MAXIMUM_COMPOSITE_KEYS = 50;
 
 	Db2Database(String url) {
 		super(url);
@@ -122,6 +125,11 @@ final class Db2Database extends AbstractDatabase {
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;
+	}
+
+	@Override
+	public int maximumCompositeKeys() {
+		return MAXIMUM_COMPOSITE_KEYS;
 	}
 
 	/**

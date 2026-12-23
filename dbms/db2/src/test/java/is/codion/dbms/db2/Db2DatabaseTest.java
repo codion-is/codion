@@ -81,6 +81,11 @@ public class Db2DatabaseTest {
 	}
 
 	@Test
+	void maximumCompositeKeys() {
+		assertEquals(50, new Db2Database(URL).maximumCompositeKeys());
+	}
+
+	@Test
 	void sequenceSQLNullSequence() {
 		assertThrows(NullPointerException.class, () -> new Db2Database(URL).sequenceQuery(null));
 	}
