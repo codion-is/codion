@@ -101,10 +101,10 @@ public final class ConditionTest {
 		}
 
 		@Test
-		@DisplayName("custom condition accepts values without columns")
-		void customCondition_valuesWithoutColumns_accepted() {
-			// Should not throw exception
-			assertDoesNotThrow(() -> Department.NAME_NOT_NULL_CONDITION.get(asList("Test", "Test2")));
+		@DisplayName("custom condition with values without columns throws exception")
+		void customCondition_valuesWithoutColumns_throwsException() {
+			assertThrows(IllegalArgumentException.class,
+							() -> Department.NAME_NOT_NULL_CONDITION.get(emptyList(), asList("Test", "Test2")));
 		}
 	}
 

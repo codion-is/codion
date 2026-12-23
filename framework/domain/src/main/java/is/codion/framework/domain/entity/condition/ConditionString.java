@@ -30,8 +30,8 @@ public interface ConditionString {
 
 	/**
 	 * Returns a query condition string based on the given columns and values
-	 * @param columns the condition columns
-	 * @param values the values
+	 * @param columns the condition columns, one for each value
+	 * @param values the values, each bound to a {@code ?} placeholder in the string, in the order they appear there
 	 * @return a query condition string
 	 */
 	String get(List<Column<?>> columns, List<?> values);

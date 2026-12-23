@@ -60,11 +60,6 @@ final class DefaultConditionType implements ConditionType, Serializable {
 	}
 
 	@Override
-	public CustomCondition get(List<?> values) {
-		return new DefaultCustomCondition(this, emptyList(), values);
-	}
-
-	@Override
 	public <T> CustomCondition get(Column<T> column, @Nullable T value) {
 		return get(singletonList(requireNonNull(column)), singletonList(value));
 	}
