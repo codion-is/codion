@@ -1,6 +1,8 @@
 Codion Change Log
 =================
 
+## 0.18.100
+
 ## 0.18.99
 ### is.codion.common.model
 - ProgressReporter.maximum() and message() added, a task setting its maximum as it goes, 0 rendering its progress indeterminate, so it may move through stages, each with its message, where the maximum was the task's own, fixed before it ran, and a message was published as an intermediate result; ProgressWorker.Progress added, the onProgress() handlers now getting the progress, its maximum and its message as a whole, where they got the progress alone; ProgressTask.maximum() and ProgressResultTask.maximum() removed.
