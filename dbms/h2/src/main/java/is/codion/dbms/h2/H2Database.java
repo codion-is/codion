@@ -54,8 +54,9 @@ final class H2Database extends AbstractDatabase {
 
 	private static final Set<String> INITIALIZED_DATABASES = new HashSet<>();
 
-	// H2 refuses more, and is no faster with fewer
-	private static final int MAXIMUM_STATEMENT_PARAMETERS = 100_000;
+	// H2 accepts 100,000, but uses an index for a single IN list only, reading the whole table for lists joined by OR,
+	// which is what a condition on more than 1,000 values becomes
+	private static final int MAXIMUM_STATEMENT_PARAMETERS = 1_000;
 	private static final String JDBC_URL_PREFIX = "jdbc:h2:";
 	private static final String JDBC_URL_PREFIX_MEM = "jdbc:h2:mem:";
 	private static final String JDBC_URL_PREFIX_TCP = "jdbc:h2:tcp://";

@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.100
+### is.codion.dbms.h2
+- H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

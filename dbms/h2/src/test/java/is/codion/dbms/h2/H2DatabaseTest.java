@@ -92,7 +92,7 @@ public class H2DatabaseTest {
 
 	@Test
 	void maximumParameters() {
-		assertEquals(100_000, DATABASE.maximumParameters());
+		assertEquals(1_000, DATABASE.maximumParameters());
 	}
 
 	@Test
