@@ -384,7 +384,7 @@ public final class SelectQueriesTest {
 						.values(distinct, salary, true, distinct.where(), distinct.having())
 						.build();
 		assertTrue(query.startsWith("SELECT DISTINCT sal\n"));
-		assertTrue(query.endsWith("\nORDER BY sal"));
+		assertTrue(query.endsWith("\nORDER BY 1"));
 
 		Values<Double> notDistinct = Values.of(Employee.SALARY).distinct(false).build();
 		query = queries.builder(employeeDefinition)
@@ -402,7 +402,7 @@ public final class SelectQueriesTest {
 		assertTrue(query.startsWith("SELECT DISTINCT max(sal)\n"));
 		assertTrue(query.contains("\nGROUP BY job\n"));
 		assertTrue(query.contains("\nHAVING (job <> 'PRESIDENT') AND (max(sal) IS NOT NULL)\n"));
-		assertTrue(query.endsWith("\nORDER BY max(sal)"));
+		assertTrue(query.endsWith("\nORDER BY 1"));
 
 		// distinct values ordered ignoring case select the upper case as well, most databases requiring an expression
 		// ordering distinct values to be selected
@@ -416,7 +416,7 @@ public final class SelectQueriesTest {
 						.values(ignoringCase, name, true, ignoringCase.where(), ignoringCase.having())
 						.build();
 		assertTrue(query.startsWith("SELECT DISTINCT ename, UPPER(ename)\n"));
-		assertTrue(query.endsWith("\nORDER BY UPPER(ename) DESC"));
+		assertTrue(query.endsWith("\nORDER BY 2 DESC"));
 		Values<String> notDistinctIgnoringCase = Values.of(Employee.NAME)
 						.distinct(false)
 						.orderBy(OrderBy.builder()

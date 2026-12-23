@@ -193,17 +193,21 @@ final class SelectQueries {
 					columns = DISTINCT + columns;
 					// most databases require an expression ordering distinct values to be selected, the upper case a
 					// function of the value, so the values remain distinct by the value alone
-					if (values.orderBy().map(SelectQueries::ignoresCase).orElse(false)) {
+					boolean ignoreCase = values.orderBy().map(SelectQueries::ignoresCase).orElse(false);
+					if (ignoreCase) {
 						columns += ", " + upper(column.expression());
 					}
+					// ordered by position, most databases not recognizing a subquery repeated in ORDER BY as the one
+					// selected, distinct values being ordered by the column alone
+					String position = ignoreCase ? "2" : "1";
+					orderBy(values.orderBy()
+									.map(orderBy -> orderByClause(position, orderBy.columns().get(0)))
+									.orElse(position));
+				}
+				else {
+					values.orderBy().ifPresent(this::setOrderBy);
 				}
 				columns(columns);
-				if (values.orderBy().isPresent()) {
-					setOrderBy(values.orderBy().get());
-				}
-				else if (distinct) {
-					orderBy(column.expression());
-				}
 			}
 			values.limit().ifPresent(this::limit);
 			values.offset().ifPresent(this::offset);
@@ -496,9 +500,11 @@ final class SelectQueries {
 			// Build ORDER BY clause for a single column (e.g., "UPPER(e.ename) DESC NULLS LAST")
 			String columnExpression = entityDefinition.columns().definition(orderByColumn.column()).expression();
 
-			return (orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression) +
-							(orderByColumn.ascending() ? "" : " DESC") +
-							nullOrderString(orderByColumn.nullOrder());
+			return orderByClause(orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression, orderByColumn);
+		}
+
+		private String orderByClause(String expression, OrderBy.OrderByColumn orderByColumn) {
+			return expression + (orderByColumn.ascending() ? "" : " DESC") + nullOrderString(orderByColumn.nullOrder());
 		}
 
 		private String nullOrderString(OrderBy.NullOrder nullOrder) {

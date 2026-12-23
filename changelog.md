@@ -17,6 +17,7 @@ Codion Change Log
 - MultiValueColumnCondition, a list of values is now divided at 1,000 values, where it was divided at 100, for which H2 read the whole table instead of using an index.
 ### is.codion.framework.db.local
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
+- SelectQueries bug fixed, distinct values are now ordered by the position of the column, where a subquery column was repeated in the order by, EntityConnection.values() failing for one on Db2, Derby, HSQLDB, MySQL, Oracle and SQL Server.
 ### is.codion.framework.json.domain
 - CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
 - ConditionSerializer, ConditionDeserializer, support for ForeignKeySubqueryCondition added.
