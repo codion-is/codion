@@ -49,7 +49,8 @@ import static java.util.stream.Collectors.toMap;
  * capabilities. They can be simple column-based conditions, foreign key relationships,
  * or complex combinations using logical operators.
  * <p>
- * {@link Condition.All} indicates no condition, as in, all entities should be returned.
+ * {@link Condition.All} indicates no condition, as in, all entities should be returned. A combination using OR therefore
+ * specifies all entities if one of its conditions does, while one using AND is left with its other conditions.
  * <p>
  * Conditions are typically created using column factory methods and combined using logical operators:
  * {@snippet class = "is.codion.demos.chinook.javadoc.ConditionSnippets" region = "usage":

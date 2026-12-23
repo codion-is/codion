@@ -21,8 +21,10 @@ package is.codion.framework.model;
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.reactive.state.State;
 import is.codion.common.utilities.Conjunction;
+import is.codion.common.utilities.Operator;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
+import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
@@ -602,6 +604,29 @@ public final class DefaultEntityQueryModelTest {
 		assertTrue(queryModel.query().isEmpty());
 		own.set(true);
 		assertFalse(queryModel.query().isEmpty());
+	}
+
+	@Test
+	void additionalOr() {
+		EntityQueryModel queryModel = new DefaultEntityQueryModel(EntityConditions.builder()
+						.entityType(Employee.TYPE)
+						.connection(CONNECTION)
+						.build());
+		EntityConditions conditions = queryModel.conditions();
+		int all = queryModel.query().size();
+		int clerks = CONNECTION.count(Count.where(Employee.JOB.equalTo("CLERK")));
+		assertTrue(clerks < all);
+		conditions.additional().where().conjunction().set(Conjunction.OR);
+		conditions.additional().where().set(Employee.JOB.equalTo("CLERK"));
+		// No condition enabled, the additional one alone
+		assertEquals(clerks, queryModel.query().size());
+		conditions.get(Employee.NAME).set().equalTo("KING");
+		assertEquals(clerks + 1, queryModel.query().size());
+		// One enabled, missing its operand, matches every row, and so either of the two does
+		conditions.get(Employee.NAME).clear();
+		conditions.get(Employee.SALARY).operator().set(Operator.GREATER_THAN);
+		conditions.get(Employee.SALARY).enabled().set(true);
+		assertEquals(all, queryModel.query().size());
 	}
 
 	@Test

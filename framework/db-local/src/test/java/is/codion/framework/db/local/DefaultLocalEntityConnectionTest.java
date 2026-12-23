@@ -2214,6 +2214,16 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void allConditionOr() {
+		int count = connection.count(Count.all(Employee.TYPE));
+		Condition condition = or(Employee.NAME.equalTo("SCOTT"), all(Employee.TYPE));
+		assertEquals(count, connection.select(condition).size());
+		assertEquals(count, connection.count(Count.where(condition)));
+		// the values bound those of the other condition alone
+		assertEquals("KING", connection.selectSingle(and(condition, Employee.NAME.equalTo("KING"))).get(Employee.NAME));
+	}
+
+	@Test
 	void customConditionOr() {
 		Condition custom = Employee.DEPARTMENT_10_OR_20_CONDITION.get();
 		assertEquals(12, connection.count(Count.where(custom)));

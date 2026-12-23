@@ -9,12 +9,15 @@ Codion Change Log
 - DefaultConditionCombination bug fixed, a custom condition is now in parentheses when combined, one containing an or returning the wrong rows otherwise.
 - ColumnConditions.in(Column, Condition) and notIn(Column, Condition) added, along with ColumnSubqueryCondition, a condition on the values of another column, without selecting them first.
 - ForeignKeyConditions.notEqualTo() and notIn() bug fixed, for a foreign key based on more than one column, an entity missing one of them, referencing nothing according to isNull(), is no longer included when another differs.
+- DefaultConditionCombination bug fixed, a combination using or, one of its conditions being all(), or a custom one with an empty string, now specifies all entities, where that one was left out.
 ### is.codion.framework.db.local
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
 ### is.codion.framework.json.domain
 - CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
 - ConditionSerializer, ConditionDeserializer, support for ForeignKeySubqueryCondition added.
 - ConditionSerializer, ConditionDeserializer, support for ColumnSubqueryCondition added.
+### is.codion.framework.model
+- DefaultEntityConditions, an additional condition is no longer combined with all() while no condition model is enabled, being the only one, whatever its conjunction.
 
 ## 0.18.99
 ### is.codion.common.model

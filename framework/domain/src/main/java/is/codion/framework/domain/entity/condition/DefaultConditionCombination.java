@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
+import static java.util.Collections.emptyList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
@@ -45,7 +46,7 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 	private final Conjunction conjunction;
 
 	DefaultConditionCombination(Conjunction conjunction, Collection<Condition> conditions) {
-		super(entityType(conditions), columns(conditions), values(conditions));
+		super(entityType(conditions), columns(conjunction, conditions), values(conjunction, conditions));
 		this.conjunction = requireNonNull(conjunction);
 		this.conditions = unmodifiableList(new ArrayList<>(conditions));
 	}
@@ -63,6 +64,9 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 	@Override
 	public String string(Entities entities) {
 		requireNonNull(entities);
+		if (all(this)) {
+			return "";
+		}
 		List<String> strings = conditions.stream()
 						.map(condition -> string(condition, entities))
 						.filter(string -> !string.isEmpty())
@@ -105,11 +109,15 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 						", conjunction=" + conjunction + "}";
 	}
 
-	private static String string(Condition condition, Entities entities) {
+	private String string(Condition condition, Entities entities) {
 		String string = condition.string(entities);
+		if (string.isEmpty()) {
+			// A custom condition specifying all entities, in an OR the others are kept, their values being bound
+			return conjunction == Conjunction.OR ? "1 = 1" : "";
+		}
 
 		// The only one which may contain an OR not in parentheses
-		return condition instanceof CustomCondition && !string.isEmpty() ? "(" + string + ")" : string;
+		return condition instanceof CustomCondition ? "(" + string + ")" : string;
 	}
 
 	private static String toString(Conjunction conjunction) {
@@ -138,15 +146,41 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 		return entityType;
 	}
 
-	private static List<?> values(Collection<Condition> conditions) {
+	private static List<?> values(Conjunction conjunction, Collection<Condition> conditions) {
+		if (all(conjunction, conditions)) {
+			return emptyList();
+		}
+
 		return conditions.stream()
 						.flatMap(condition -> condition.values().stream())
 						.collect(toList());
 	}
 
-	private static List<Column<?>> columns(Collection<Condition> conditions) {
+	private static List<Column<?>> columns(Conjunction conjunction, Collection<Condition> conditions) {
+		if (all(conjunction, conditions)) {
+			return emptyList();
+		}
+
 		return conditions.stream()
 						.flatMap(condition -> condition.columns().stream())
 						.collect(toList());
+	}
+
+	// True if the condition specifies all entities, its string empty and without values: an OR one if any of its
+	// conditions does, an AND one if all of them do
+	private static boolean all(Condition condition) {
+		if (condition instanceof Combination) {
+			Combination combination = (Combination) condition;
+
+			return all(combination.conjunction(), combination.conditions());
+		}
+
+		return condition instanceof All;
+	}
+
+	private static boolean all(Conjunction conjunction, Collection<Condition> conditions) {
+		return conjunction == Conjunction.OR ?
+						conditions.stream().anyMatch(DefaultConditionCombination::all) :
+						conditions.stream().allMatch(DefaultConditionCombination::all);
 	}
 }

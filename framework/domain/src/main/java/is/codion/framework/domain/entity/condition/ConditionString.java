@@ -32,7 +32,7 @@ public interface ConditionString {
 	 * Returns a query condition string based on the given columns and values
 	 * @param columns the condition columns, one for each value
 	 * @param values the values, each bound to a {@code ?} placeholder in the string, in the order they appear there
-	 * @return a query condition string
+	 * @return a query condition string, an empty one specifying all entities, as {@link Condition.All} does
 	 */
 	String get(List<Column<?>> columns, List<?> values);
 }

@@ -427,6 +427,43 @@ public final class ConditionTest {
 							Detail.STRING.equalTo("x"));
 			assertEquals("string = ?", nested.string(entities));
 		}
+
+		@Test
+		@DisplayName("all() makes an OR combination specify all entities, its values with it, and leaves an AND one as it is")
+		void allInCombinations() {
+			Condition string = Detail.STRING.equalTo("x");
+			Condition all = Condition.all(Detail.TYPE);
+			for (Combination everything : asList(
+							Condition.or(all, string),
+							Condition.or(string, all),
+							Condition.or(string, Condition.or(string, all)),
+							Condition.or(string, Condition.and(all, all)),
+							Condition.and(all, Condition.or(string, all)))) {
+				assertEquals("", everything.string(entities), everything::toString);
+				assertEquals(emptyList(), everything.values(), everything::toString);
+				assertEquals(emptyList(), everything.columns(), everything::toString);
+			}
+			for (Combination one : asList(
+							Condition.and(all, string),
+							Condition.or(string, Condition.and(string, all)),
+							Condition.and(Condition.or(Detail.INT.equalTo(1), all), string))) {
+				assertEquals(one.values().size(), one.string(entities).chars().filter(c -> c == '?').count(), one::toString);
+				assertTrue(one.string(entities).contains("string = ?"), one::toString);
+				assertFalse(one.string(entities).contains("int"), one::toString);
+			}
+			// the conditions as given
+			assertEquals(asList(all, string), Condition.or(all, string).conditions());
+		}
+
+		@Test
+		@DisplayName("a custom condition with an empty string specifies all entities, the values of the others still bound")
+		void emptyCustomInCombinations() {
+			Condition id = Employee.ID.equalTo(1);
+			Condition empty = Employee.CONDITION.get();
+			assertEquals("(1 = 1 OR empno = ?)", Condition.or(empty, id).string(entities));
+			assertEquals("(empno = ? OR 1 = 1)", Condition.or(id, Condition.and(empty, Condition.all(Employee.TYPE))).string(entities));
+			assertEquals(singletonList(1), Condition.or(empty, id).values());
+		}
 	}
 
 	@Nested

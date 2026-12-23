@@ -241,6 +241,8 @@ final class DefaultEntityConditions implements EntityConditions {
 						.filter(entry -> entry.getValue().enabled().is())
 						.map(entry -> condition(entry.getValue(), entry.getKey()))
 						.collect(toList());
+		// With none enabled the additional condition is the only one, whatever the conjunction
+		boolean additionalOnly = conditions.isEmpty();
 		// A condition missing the operand it compares to is no condition, every row matching it:
 		// left out where all the conditions must hold, and all there is where any of them may
 		if (conditions.stream().anyMatch(Condition.All.class::isInstance)) {
@@ -265,7 +267,9 @@ final class DefaultEntityConditions implements EntityConditions {
 		}
 
 		return additionalCondition.optional()
-						.map(condition -> combination(additionalCondition.conjunction().getOrThrow(), tableCondition, condition))
+						.map(condition -> additionalOnly ?
+										combination(additionalCondition.conjunction().getOrThrow(), condition) :
+										combination(additionalCondition.conjunction().getOrThrow(), tableCondition, condition))
 						.map(Condition.class::cast)
 						.orElse(tableCondition);
 	}
