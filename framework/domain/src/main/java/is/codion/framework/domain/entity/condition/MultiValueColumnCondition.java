@@ -31,7 +31,9 @@ final class MultiValueColumnCondition<T> extends AbstractColumnCondition<T> {
 	@Serial
 	private static final long serialVersionUID = 1;
 
-	private static final int IN_CLAUSE_LIMIT = 100;//JDBC limit
+	// The most Oracle accepts in one list. Not fewer, H2 reading the whole table for lists joined by OR,
+	// where it uses the index for one, and other databases taking longer the more lists there are
+	private static final int IN_CLAUSE_LIMIT = 1_000;
 	private static final String IN_PREFIX = " IN (";
 	private static final String NOT_IN_PREFIX = " NOT IN (";
 

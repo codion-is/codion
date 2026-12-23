@@ -45,8 +45,7 @@ import java.util.stream.IntStream;
 import static is.codion.framework.domain.DomainType.domainType;
 import static is.codion.framework.domain.entity.condition.Condition.Combination;
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
-import static java.util.Collections.singletonList;
+import static java.util.Collections.*;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -384,19 +383,22 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("large IN conditions handle many values")
 		void inConditions_largeCollections_workCorrectly() {
-
-			List<Integer> largeList = IntStream.rangeClosed(1, 1000)
+			// A single list up to 1000 values
+			List<Integer> values = IntStream.rangeClosed(1, 1000)
 							.boxed()
 							.collect(toList());
-
-			Condition condition = Employee.ID.in(largeList);
+			String list = String.join(", ", nCopies(1000, "?"));
+			Condition condition = Employee.ID.in(values);
 			assertEquals(1000, condition.values().size());
+			assertEquals("id IN (" + list + ")", condition.string(entities));
+			assertEquals("id NOT IN (" + list + ")", Employee.ID.notIn(values).string(entities));
 
-			String conditionString = condition.string(entities);
-			assertNotNull(conditionString);
-			assertTrue(conditionString.contains("id"));
-			assertTrue(conditionString.contains("?"));
-			// Large IN conditions might be formatted differently for performance
+			// More values are divided between lists
+			values.add(1001);
+			condition = Employee.ID.in(values);
+			assertEquals(1001, condition.values().size());
+			assertEquals("(id IN (" + list + ") OR id IN (?))", condition.string(entities));
+			assertEquals("(id NOT IN (" + list + ") AND id NOT IN (?))", Employee.ID.notIn(values).string(entities));
 		}
 
 		@Test
