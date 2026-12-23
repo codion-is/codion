@@ -644,6 +644,23 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
+	void customOtherEntityColumns() throws JsonProcessingException {
+		//the columns of other entities, a name the entity of the condition lacks, and one two of them share
+		CustomCondition condition = TestEntity.CONDITION_TYPE.get(
+						asList(Employee.HIREDATE, Employee.DEPARTMENT, Department.DEPTNO, TestEntity.DECIMAL),
+						asList(LocalDate.of(2026, 12, 23), 10, null, BigDecimal.valueOf(123.4)));
+
+		Condition readCondition = mapper.readValue(mapper.writeValueAsString(condition), Condition.class);
+
+		assertEquals(condition, readCondition);
+
+		//within a combination
+		Condition combination = and(TestEntity.BOOLEAN.equalTo(true), condition);
+
+		assertEquals(combination, mapper.readValue(mapper.writeValueAsString(combination), Condition.class));
+	}
+
+	@Test
 	void allCondition() throws JsonProcessingException {
 		Condition condition = Condition.all(Department.TYPE);
 

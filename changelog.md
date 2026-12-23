@@ -2,6 +2,8 @@ Codion Change Log
 =================
 
 ## 0.18.100
+### is.codion.framework.json.domain
+- CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
 
 ## 0.18.99
 ### is.codion.common.model

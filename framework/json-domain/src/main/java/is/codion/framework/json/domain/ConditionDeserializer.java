@@ -47,7 +47,7 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 		this.entities = requireNonNull(entities);
 		this.columnConditionDeserializer = new ColumnConditionDeserializer();
 		this.conditionCombinationDeserializer = new ConditionCombinationDeserializer(this);
-		this.customConditionDeserializer = new CustomConditionDeserializer();
+		this.customConditionDeserializer = new CustomConditionDeserializer(entities);
 	}
 
 	@Override

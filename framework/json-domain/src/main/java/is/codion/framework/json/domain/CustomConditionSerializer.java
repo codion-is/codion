@@ -18,7 +18,7 @@
  */
 package is.codion.framework.json.domain;
 
-import is.codion.framework.domain.entity.attribute.Attribute;
+import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.CustomCondition;
 
 import com.fasterxml.jackson.core.JsonGenerator;
@@ -27,8 +27,6 @@ import com.fasterxml.jackson.databind.SerializerProvider;
 import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
-
-import static java.util.stream.Collectors.toList;
 
 final class CustomConditionSerializer implements Serializable {
 
@@ -39,10 +37,15 @@ final class CustomConditionSerializer implements Serializable {
 		generator.writeStartObject();
 		generator.writeStringField("type", "custom");
 		generator.writeStringField("conditionType", condition.conditionType().name());
-		generator.writeFieldName("columns");
-		provider.defaultSerializeValue(condition.columns().stream()
-						.map(Attribute::name)
-						.collect(toList()), generator);
+		generator.writeArrayFieldStart("columns");
+		for (Column<?> column : condition.columns()) {
+			// with its entity type, a custom condition's columns not necessarily those of the entity it is on
+			generator.writeStartObject();
+			generator.writeStringField("entityType", column.entityType().name());
+			generator.writeStringField("column", column.name());
+			generator.writeEndObject();
+		}
+		generator.writeEndArray();
 		generator.writeFieldName("values");
 		provider.defaultSerializeValue(condition.values(), generator);
 		generator.writeEndObject();

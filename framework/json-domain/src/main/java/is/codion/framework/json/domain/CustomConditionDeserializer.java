@@ -18,8 +18,8 @@
  */
 package is.codion.framework.json.domain;
 
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
-import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.CustomCondition;
 
@@ -30,30 +30,34 @@ import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
-import static java.util.stream.Collectors.toList;
+import static java.util.Objects.requireNonNull;
 
 final class CustomConditionDeserializer implements Serializable {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
+	private final Entities entities;
+
+	CustomConditionDeserializer(Entities entities) {
+		this.entities = requireNonNull(entities);
+	}
+
 	CustomCondition deserialize(EntityDefinition definition, JsonNode conditionNode,
 															DeserializationContext context) throws IOException {
 		String conditionTypeName = conditionNode.get("conditionType").asText();
-		JsonNode columnsNode = conditionNode.get("columns");
-		List<Column<?>> columns = Arrays.stream(context.readTreeAsValue(columnsNode, String[].class))
-						.map(definition.attributes()::getOrThrow)
-						.map(attribute -> (Column<?>) attribute)
-						.collect(toList());
+		List<Column<?>> columns = new ArrayList<>();
+		for (JsonNode columnNode : conditionNode.get("columns")) {
+			columns.add((Column<?>) entities.definition(columnNode.get("entityType").asText())
+							.attributes().getOrThrow(columnNode.get("column").asText()));
+		}
 		JsonNode valuesNode = conditionNode.get("values");
 		List<Object> values = new ArrayList<>();
-		int attributeIndex = 0;
+		int columnIndex = 0;
 		for (JsonNode valueNode : valuesNode) {
-			AttributeDefinition<?> attributeDefinition = definition.columns().definition(columns.get(attributeIndex++));
-			values.add(context.readTreeAsValue(valueNode, attributeDefinition.attribute().type().get()));
+			values.add(context.readTreeAsValue(valueNode, columns.get(columnIndex++).type().get()));
 		}
 
 		return definition.type().conditionType(conditionTypeName).get(columns, values);
