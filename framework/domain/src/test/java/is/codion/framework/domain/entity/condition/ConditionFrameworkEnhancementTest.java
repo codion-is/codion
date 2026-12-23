@@ -24,7 +24,6 @@ import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
@@ -255,107 +254,103 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("equality conditions work for all data types")
 		void equalityConditions_allDataTypes_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Integer
 			Condition condition = Employee.ID.equalTo(42);
-			assertEquals("id = ?", condition.string(empDef));
+			assertEquals("id = ?", condition.string(entities));
 			assertEquals(1, condition.values().size());
 			assertEquals(42, condition.values().get(0));
 
 			// String
 			condition = Employee.NAME.equalTo("John Doe");
-			assertEquals("name = ?", condition.string(empDef));
+			assertEquals("name = ?", condition.string(entities));
 			assertEquals("John Doe", condition.values().get(0));
 
 			// BigDecimal
 			condition = Employee.SALARY.equalTo(new BigDecimal("75000"));
-			assertEquals("salary = ?", condition.string(empDef));
+			assertEquals("salary = ?", condition.string(entities));
 			assertEquals(new BigDecimal("75000"), condition.values().get(0));
 
 			// LocalDate
 			LocalDate date = LocalDate.of(2020, 1, 1);
 			condition = Employee.HIRE_DATE.equalTo(date);
-			assertEquals("hire_date = ?", condition.string(empDef));
+			assertEquals("hire_date = ?", condition.string(entities));
 			assertEquals(date, condition.values().get(0));
 
 			// Boolean
 			condition = Employee.REMOTE.equalTo(true);
-			assertEquals("remote = ?", condition.string(empDef));
+			assertEquals("remote = ?", condition.string(entities));
 			assertEquals(true, condition.values().get(0));
 		}
 
 		@Test
 		@DisplayName("comparison conditions work correctly")
 		void comparisonConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Greater than
 			Condition condition = Employee.SALARY.greaterThan(new BigDecimal("50000"));
-			assertEquals("salary > ?", condition.string(empDef));
+			assertEquals("salary > ?", condition.string(entities));
 
 			// Greater than or equal
 			condition = Employee.SALARY.greaterThanOrEqualTo(new BigDecimal("50000"));
-			assertEquals("salary >= ?", condition.string(empDef));
+			assertEquals("salary >= ?", condition.string(entities));
 
 			// Less than
 			condition = Employee.HIRE_DATE.lessThan(LocalDate.of(2020, 1, 1));
-			assertEquals("hire_date < ?", condition.string(empDef));
+			assertEquals("hire_date < ?", condition.string(entities));
 
 			// Less than or equal
 			condition = Employee.HIRE_DATE.lessThanOrEqualTo(LocalDate.of(2020, 1, 1));
-			assertEquals("hire_date <= ?", condition.string(empDef));
+			assertEquals("hire_date <= ?", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("like conditions with patterns work correctly")
 		void likeConditions_withPatterns_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Basic LIKE
 			Condition condition = Employee.NAME.like("John%");
-			assertEquals("name LIKE ? ESCAPE '!'", condition.string(empDef));
+			assertEquals("name LIKE ? ESCAPE '!'", condition.string(entities));
 			assertEquals("John%", condition.values().get(0));
 
 			// Case-insensitive LIKE
 			condition = Employee.NAME.likeIgnoreCase("john%");
-			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
+			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(entities));
 			assertEquals("john%", condition.values().get(0));
 
 			// NOT LIKE
 			condition = Employee.EMAIL.notLike("%.temp");
-			assertEquals("email NOT LIKE ? ESCAPE '!'", condition.string(empDef));
+			assertEquals("email NOT LIKE ? ESCAPE '!'", condition.string(entities));
 
 			// NOT LIKE case-insensitive
 			condition = Employee.EMAIL.notLikeIgnoreCase("%.TEMP");
-			assertEquals("UPPER(email) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
+			assertEquals("UPPER(email) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("between conditions work correctly")
 		void betweenConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Inclusive between
 			Condition condition = Employee.SALARY.between(
 							new BigDecimal("50000"), new BigDecimal("100000"));
-			assertEquals("(salary >= ? AND salary <= ?)", condition.string(empDef));
+			assertEquals("(salary >= ? AND salary <= ?)", condition.string(entities));
 			assertEquals(2, condition.values().size());
 
 			// Exclusive between
 			condition = Employee.HIRE_DATE.betweenExclusive(
 							LocalDate.of(2020, 1, 1), LocalDate.of(2021, 1, 1));
-			assertEquals("(hire_date > ? AND hire_date < ?)", condition.string(empDef));
+			assertEquals("(hire_date > ? AND hire_date < ?)", condition.string(entities));
 
 			// NOT between inclusive (true complement of BETWEEN, bounds excluded)
 			condition = Employee.SALARY.notBetween(
 							new BigDecimal("30000"), new BigDecimal("40000"));
-			assertEquals("(salary < ? OR salary > ?)", condition.string(empDef));
+			assertEquals("(salary < ? OR salary > ?)", condition.string(entities));
 
 			// NOT between exclusive (true complement of BETWEEN_EXCLUSIVE, bounds included)
 			condition = Employee.SALARY.notBetweenExclusive(
 							new BigDecimal("30000"), new BigDecimal("40000"));
-			assertEquals("(salary <= ? OR salary >= ?)", condition.string(empDef));
+			assertEquals("(salary <= ? OR salary >= ?)", condition.string(entities));
 		}
 	}
 
@@ -366,31 +361,29 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("IN conditions with various collection sizes")
 		void inConditions_variousCollectionSizes_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Single value
 			Condition condition = Employee.POSITION.in(singletonList("Manager"));
-			assertEquals("position IN (?)", condition.string(empDef));
+			assertEquals("position IN (?)", condition.string(entities));
 			assertEquals(1, condition.values().size());
 
 			// Multiple values
 			condition = Employee.POSITION.in(asList("Manager", "Developer", "Analyst"));
-			assertEquals("position IN (?, ?, ?)", condition.string(empDef));
+			assertEquals("position IN (?, ?, ?)", condition.string(entities));
 			assertEquals(3, condition.values().size());
 
 			// Array version
 			condition = Employee.POSITION.in("Manager", "Developer", "Analyst");
-			assertEquals("position IN (?, ?, ?)", condition.string(empDef));
+			assertEquals("position IN (?, ?, ?)", condition.string(entities));
 
 			// NOT IN
 			condition = Employee.POSITION.notIn("Intern", "Contractor");
-			assertEquals("position NOT IN (?, ?)", condition.string(empDef));
+			assertEquals("position NOT IN (?, ?)", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("large IN conditions handle many values")
 		void inConditions_largeCollections_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			List<Integer> largeList = IntStream.rangeClosed(1, 1000)
 							.boxed()
@@ -399,7 +392,7 @@ public final class ConditionFrameworkEnhancementTest {
 			Condition condition = Employee.ID.in(largeList);
 			assertEquals(1000, condition.values().size());
 
-			String conditionString = condition.string(empDef);
+			String conditionString = condition.string(entities);
 			assertNotNull(conditionString);
 			assertTrue(conditionString.contains("id"));
 			assertTrue(conditionString.contains("?"));
@@ -423,31 +416,29 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("null conditions format correctly")
 		void nullConditions_formatCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// IS NULL
 			Condition condition = Employee.MANAGER_ID.isNull();
-			assertEquals("manager_id IS NULL", condition.string(empDef));
+			assertEquals("manager_id IS NULL", condition.string(entities));
 			assertTrue(condition.values().isEmpty());
 
 			// IS NOT NULL
 			condition = Employee.MANAGER_ID.isNotNull();
-			assertEquals("manager_id IS NOT NULL", condition.string(empDef));
+			assertEquals("manager_id IS NOT NULL", condition.string(entities));
 			assertTrue(condition.values().isEmpty());
 
 			// equalTo(null) converts to IS NULL
 			condition = Employee.MANAGER_ID.equalTo(null);
-			assertEquals("manager_id IS NULL", condition.string(empDef));
+			assertEquals("manager_id IS NULL", condition.string(entities));
 
 			// notEqualTo(null) converts to IS NOT NULL
 			condition = Employee.MANAGER_ID.notEqualTo(null);
-			assertEquals("manager_id IS NOT NULL", condition.string(empDef));
+			assertEquals("manager_id IS NOT NULL", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("null values in collections are handled correctly")
 		void nullValues_inCollections_handledCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Test that null values in collections are handled 
 			List<Integer> listWithNull = Arrays.asList(1, null, 3);
@@ -456,7 +447,7 @@ public final class ConditionFrameworkEnhancementTest {
 			try {
 				Condition condition = Employee.MANAGER_ID.in(listWithNull);
 				assertNotNull(condition);
-				String conditionString = condition.string(empDef);
+				String conditionString = condition.string(entities);
 				assertNotNull(conditionString);
 				// The exact format depends on implementation
 				assertTrue(conditionString.contains("manager_id"));
@@ -475,7 +466,6 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("single column foreign key conditions work correctly")
 		void singleColumnForeignKey_conditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			Entity department = entities.entity(Department.TYPE)
 							.with(Department.ID, 10)
@@ -484,7 +474,7 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Equality with entity
 			Condition condition = Employee.DEPARTMENT_FK.equalTo(department);
-			assertEquals("department_id = ?", condition.string(empDef));
+			assertEquals("department_id = ?", condition.string(entities));
 			assertEquals(10, condition.values().get(0));
 
 			// IN with entities
@@ -493,14 +483,14 @@ public final class ConditionFrameworkEnhancementTest {
 							.build();
 
 			condition = Employee.DEPARTMENT_FK.in(asList(department, department2));
-			assertEquals("department_id IN (?, ?)", condition.string(empDef));
+			assertEquals("department_id IN (?, ?)", condition.string(entities));
 			assertEquals(2, condition.values().size());
 			assertEquals(10, condition.values().get(0));
 			assertEquals(20, condition.values().get(1));
 
 			// NOT IN
 			condition = Employee.DEPARTMENT_FK.notIn(department, department2);
-			assertEquals("department_id NOT IN (?, ?)", condition.string(empDef));
+			assertEquals("department_id NOT IN (?, ?)", condition.string(entities));
 		}
 
 		@Test
@@ -514,10 +504,9 @@ public final class ConditionFrameworkEnhancementTest {
 
 			// Test foreign key conditions with the department relationship
 			Condition condition = Employee.DEPARTMENT_FK.equalTo(department);
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			assertNotNull(condition);
-			assertEquals("department_id = ?", condition.string(empDef));
+			assertEquals("department_id = ?", condition.string(entities));
 			assertEquals(1, condition.values().size());
 			assertEquals(10, condition.values().get(0));
 		}
@@ -525,15 +514,14 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("foreign key null conditions work correctly")
 		void foreignKeyNull_conditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Foreign key IS NULL
 			Condition condition = Employee.MANAGER_FK.isNull();
-			assertEquals("manager_id IS NULL", condition.string(empDef));
+			assertEquals("manager_id IS NULL", condition.string(entities));
 
 			// Foreign key IS NOT NULL
 			condition = Employee.MANAGER_FK.isNotNull();
-			assertEquals("manager_id IS NOT NULL", condition.string(empDef));
+			assertEquals("manager_id IS NOT NULL", condition.string(entities));
 		}
 	}
 
@@ -544,31 +532,29 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("simple custom conditions work correctly")
 		void simpleCustomConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Single parameter custom condition
 			Condition condition = Employee.HIGH_EARNERS.get(Employee.SALARY, new BigDecimal("100000"));
-			assertEquals("salary > ?", condition.string(empDef));
+			assertEquals("salary > ?", condition.string(entities));
 			assertEquals(1, condition.values().size());
 			assertEquals(new BigDecimal("100000"), condition.values().get(0));
 
 			// Date-based custom condition
 			LocalDate cutoffDate = LocalDate.of(2022, 1, 1);
 			condition = Employee.RECENT_HIRES.get(Employee.HIRE_DATE, cutoffDate);
-			assertEquals("hire_date >= ?", condition.string(empDef));
+			assertEquals("hire_date >= ?", condition.string(entities));
 			assertEquals(cutoffDate, condition.values().get(0));
 		}
 
 		@Test
 		@DisplayName("multi-parameter custom conditions work correctly")
 		void multiParameterCustomConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Two parameter custom condition using columns and values lists
 			Condition condition = Employee.BY_DEPARTMENT_AND_POSITION.get(
 							asList(Employee.DEPARTMENT_ID, Employee.POSITION),
 							asList(10, "Developer"));
-			assertEquals("department_id = ? AND position = ?", condition.string(empDef));
+			assertEquals("department_id = ? AND position = ?", condition.string(entities));
 			assertEquals(2, condition.values().size());
 			assertEquals(10, condition.values().get(0));
 			assertEquals("Developer", condition.values().get(1));
@@ -577,13 +563,12 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("custom conditions with column specifications work correctly")
 		void customConditionsWithColumns_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Custom condition with explicit columns
 			Condition condition = Employee.BY_DEPARTMENT_AND_POSITION.get(
 							asList(Employee.DEPARTMENT_ID, Employee.POSITION),
 							asList(10, "Developer"));
-			assertEquals("department_id = ? AND position = ?", condition.string(empDef));
+			assertEquals("department_id = ? AND position = ?", condition.string(entities));
 			assertEquals(2, condition.values().size());
 			assertEquals(2, condition.columns().size());
 		}
@@ -591,11 +576,10 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("parameterless custom conditions work correctly")
 		void parameterlessCustomConditions_workCorrectly() {
-			EntityDefinition projDef = entities.definition(Project.TYPE);
 
 			// No-parameter custom condition using empty lists
 			Condition condition = Project.ACTIVE_PROJECTS.get(emptyList(), emptyList());
-			assertEquals("status IN ('PLANNING', 'ACTIVE')", condition.string(projDef));
+			assertEquals("status IN ('PLANNING', 'ACTIVE')", condition.string(entities));
 			assertTrue(condition.values().isEmpty());
 			assertTrue(condition.columns().isEmpty());
 		}
@@ -608,7 +592,6 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("AND combinations work correctly")
 		void andCombinations_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			Combination combination = Condition.and(
 							Employee.SALARY.greaterThan(new BigDecimal("50000")),
@@ -616,7 +599,7 @@ public final class ConditionFrameworkEnhancementTest {
 							Employee.POSITION.equalTo("Developer"));
 
 			assertEquals("(salary > ? AND remote = ? AND position = ?)",
-							combination.string(empDef));
+							combination.string(entities));
 			assertEquals(3, combination.values().size());
 			assertEquals(Conjunction.AND, combination.conjunction());
 		}
@@ -624,14 +607,13 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("OR combinations work correctly")
 		void orCombinations_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			Combination combination = Condition.or(
 							Employee.POSITION.equalTo("Manager"),
 							Employee.SALARY.greaterThan(new BigDecimal("100000")));
 
 			assertEquals("(position = ? OR salary > ?)",
-							combination.string(empDef));
+							combination.string(entities));
 			assertEquals(2, combination.values().size());
 			assertEquals(Conjunction.OR, combination.conjunction());
 		}
@@ -639,7 +621,6 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("nested combinations work correctly")
 		void nestedCombinations_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			Combination inner1 = Condition.and(
 							Employee.POSITION.equalTo("Developer"),
@@ -652,22 +633,21 @@ public final class ConditionFrameworkEnhancementTest {
 			Combination outer = Condition.or(inner1, inner2);
 
 			assertEquals("((position = ? AND salary > ?) OR (position = ? AND salary > ?))",
-							outer.string(empDef));
+							outer.string(entities));
 			assertEquals(4, outer.values().size());
 		}
 
 		@Test
 		@DisplayName("single condition combinations work correctly")
 		void singleConditionCombinations_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Single condition AND
 			Combination combination = Condition.and(Employee.REMOTE.equalTo(true));
-			assertEquals("remote = ?", combination.string(empDef));
+			assertEquals("remote = ?", combination.string(entities));
 
 			// Single condition OR
 			combination = Condition.or(Employee.REMOTE.equalTo(true));
-			assertEquals("remote = ?", combination.string(empDef));
+			assertEquals("remote = ?", combination.string(entities));
 		}
 
 		@ParameterizedTest
@@ -686,12 +666,11 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("single primary key conditions work correctly")
 		void singlePrimaryKey_conditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			Entity.Key key = entities.primaryKey(Employee.TYPE, 42);
 			Condition condition = Condition.key(key);
 
-			assertEquals("id = ?", condition.string(empDef));
+			assertEquals("id = ?", condition.string(entities));
 			assertEquals(1, condition.values().size());
 			assertEquals(42, condition.values().get(0));
 		}
@@ -699,12 +678,11 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("multiple primary key conditions work correctly")
 		void multiplePrimaryKey_conditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			List<Entity.Key> keys = entities.primaryKeys(Employee.TYPE, 1, 2, 3);
 			Condition condition = Condition.keys(keys);
 
-			assertEquals("id IN (?, ?, ?)", condition.string(empDef));
+			assertEquals("id IN (?, ?, ?)", condition.string(entities));
 			assertEquals(3, condition.values().size());
 		}
 
@@ -713,7 +691,6 @@ public final class ConditionFrameworkEnhancementTest {
 		void compositeKey_conditions_workCorrectly() {
 			// This would test composite primary keys
 			// For now, we test the concept with the assignment entity
-			EntityDefinition assignDef = entities.definition(Assignment.TYPE);
 
 			Entity assignment = entities.entity(Assignment.TYPE)
 							.with(Assignment.ID, 1)
@@ -722,7 +699,7 @@ public final class ConditionFrameworkEnhancementTest {
 							.build();
 
 			Condition condition = Condition.key(assignment.primaryKey());
-			assertEquals("id = ?", condition.string(assignDef));
+			assertEquals("id = ?", condition.string(entities));
 		}
 
 		@Test
@@ -751,10 +728,9 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("all condition toString returns meaningful description")
 		void allCondition_toString_returnsMeaningfulDescription() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 			Condition condition = Condition.all(Employee.TYPE);
 
-			String conditionString = condition.string(empDef);
+			String conditionString = condition.string(entities);
 			assertNotNull(conditionString);
 			// The exact format may vary, but it should be a valid representation
 		}
@@ -767,41 +743,39 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("case sensitive string conditions work correctly")
 		void caseSensitiveStringConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Case sensitive equality
 			Condition condition = Employee.NAME.equalTo("John");
-			assertEquals("name = ?", condition.string(empDef));
+			assertEquals("name = ?", condition.string(entities));
 
 			// Case sensitive LIKE
 			condition = Employee.NAME.like("John%");
-			assertEquals("name LIKE ? ESCAPE '!'", condition.string(empDef));
+			assertEquals("name LIKE ? ESCAPE '!'", condition.string(entities));
 
 			// Case sensitive NOT EQUAL
 			condition = Employee.NAME.notEqualTo("John");
-			assertEquals("name <> ?", condition.string(empDef));
+			assertEquals("name <> ?", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("case insensitive string conditions work correctly")
 		void caseInsensitiveStringConditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Case insensitive equality
 			Condition condition = Employee.NAME.equalToIgnoreCase("john");
-			assertEquals("UPPER(name) = UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(name) = UPPER(?)", condition.string(entities));
 
 			// Case insensitive LIKE
 			condition = Employee.NAME.likeIgnoreCase("john%");
-			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
+			assertEquals("UPPER(name) LIKE UPPER(?) ESCAPE '!'", condition.string(entities));
 
 			// Case insensitive NOT EQUAL
 			condition = Employee.NAME.notEqualToIgnoreCase("john");
-			assertEquals("UPPER(name) <> UPPER(?)", condition.string(empDef));
+			assertEquals("UPPER(name) <> UPPER(?)", condition.string(entities));
 
 			// Case insensitive NOT LIKE
 			condition = Employee.NAME.notLikeIgnoreCase("john%");
-			assertEquals("UPPER(name) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(empDef));
+			assertEquals("UPPER(name) NOT LIKE UPPER(?) ESCAPE '!'", condition.string(entities));
 		}
 	}
 
@@ -812,7 +786,6 @@ public final class ConditionFrameworkEnhancementTest {
 		@Test
 		@DisplayName("complex business query conditions work correctly")
 		void complexBusinessQuery_conditions_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Find high-earning developers in specific departments
 			Combination highEarningDevs = Condition.and(
@@ -830,34 +803,31 @@ public final class ConditionFrameworkEnhancementTest {
 
 			String expected = "((position = ? AND salary > ? AND department_id IN (?, ?, ?)) OR " +
 							"(position = ? AND remote = ?))";
-			assertEquals(expected, finalCondition.string(empDef));
+			assertEquals(expected, finalCondition.string(entities));
 			assertEquals(7, finalCondition.values().size());
 		}
 
 		@Test
 		@DisplayName("date range queries work correctly")
 		void dateRangeQueries_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
-			EntityDefinition projDef = entities.definition(Project.TYPE);
 
 			// Employees hired in last year
 			LocalDate oneYearAgo = LocalDate.now().minusYears(1);
 			Condition recentHires = Employee.HIRE_DATE.greaterThanOrEqualTo(oneYearAgo);
 
-			assertEquals("hire_date >= ?", recentHires.string(empDef));
+			assertEquals("hire_date >= ?", recentHires.string(entities));
 
 			// Projects starting this month
 			LocalDate monthStart = LocalDate.now().withDayOfMonth(1);
 			LocalDate monthEnd = monthStart.plusMonths(1).minusDays(1);
 			Condition thisMonthProjects = Project.START_DATE.between(monthStart, monthEnd);
 
-			assertEquals("(start_date >= ? AND start_date <= ?)", thisMonthProjects.string(projDef));
+			assertEquals("(start_date >= ? AND start_date <= ?)", thisMonthProjects.string(entities));
 		}
 
 		@Test
 		@DisplayName("numeric range conditions with multiple constraints")
 		void numericRangeConditions_multipleConstraints_workCorrectly() {
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 
 			// Salary bands
 			Combination juniorRange = Condition.and(
@@ -871,7 +841,7 @@ public final class ConditionFrameworkEnhancementTest {
 			Combination targetRanges = Condition.or(juniorRange, seniorRange);
 
 			String expected = "((salary >= ? AND salary < ?) OR (salary >= ? AND salary < ?))";
-			assertEquals(expected, targetRanges.string(empDef));
+			assertEquals(expected, targetRanges.string(entities));
 			assertEquals(4, targetRanges.values().size());
 		}
 	}
@@ -905,10 +875,9 @@ public final class ConditionFrameworkEnhancementTest {
 				finalCondition = Condition.and(finalCondition, Employee.SALARY.greaterThan(new BigDecimal("50000")));
 			}
 
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
 			Condition condition = finalCondition; // Final reference for lambda
 			assertDoesNotThrow(() -> {
-				String conditionString = condition.string(empDef);
+				String conditionString = condition.string(entities);
 				assertNotNull(conditionString);
 				assertTrue(conditionString.contains("position = ?"));
 			});
@@ -925,8 +894,7 @@ public final class ConditionFrameworkEnhancementTest {
 			Condition condition = Employee.POSITION.in(positions);
 			assertEquals(size, condition.values().size());
 
-			EntityDefinition empDef = entities.definition(Employee.TYPE);
-			String conditionString = condition.string(empDef);
+			String conditionString = condition.string(entities);
 			assertNotNull(conditionString);
 			assertTrue(conditionString.contains("position"));
 			assertTrue(conditionString.contains("?"));

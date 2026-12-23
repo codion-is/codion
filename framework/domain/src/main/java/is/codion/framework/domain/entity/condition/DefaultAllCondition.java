@@ -18,7 +18,7 @@
  */
 package is.codion.framework.domain.entity.condition;
 
-import is.codion.framework.domain.entity.EntityDefinition;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityType;
 
 import java.io.Serial;
@@ -38,8 +38,8 @@ final class DefaultAllCondition extends AbstractCondition implements Condition.A
 	}
 
 	@Override
-	public String string(EntityDefinition definition) {
-		requireNonNull(definition);
+	public String string(Entities entities) {
+		requireNonNull(entities);
 		return "";
 	}
 

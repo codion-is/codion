@@ -62,7 +62,7 @@ public final class SelectQueriesTest {
 	@BeforeEach
 	void setUp() {
 		testDomain = new TestDomain();
-		queries = new SelectQueries(Database.instance());
+		queries = new SelectQueries(Database.instance(), testDomain.entities());
 		employeeDefinition = testDomain.entities().definition(Employee.TYPE);
 		jobDefinition = testDomain.entities().definition(Job.TYPE);
 	}
@@ -263,7 +263,7 @@ public final class SelectQueriesTest {
 									return method.invoke(instance, args);
 							}
 						});
-		SelectQueries hintingQueries = new SelectQueries(hinting);
+		SelectQueries hintingQueries = new SelectQueries(hinting, testDomain.entities());
 		String query = hintingQueries.builder(employeeDefinition)
 						.select(Select.all(Employee.TYPE).forUpdate(Lock.NOWAIT).build())
 						.build();
@@ -524,7 +524,7 @@ public final class SelectQueriesTest {
 	void testDatabaseSpecificClauses() {
 		// Test that database-specific clauses are properly handled
 		Database db = Database.instance();
-		SelectQueries dbQueries = new SelectQueries(db);
+		SelectQueries dbQueries = new SelectQueries(db, testDomain.entities());
 
 		SelectQueries.Builder builder = dbQueries.builder(employeeDefinition);
 		Select select = Select.all(Employee.TYPE)

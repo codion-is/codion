@@ -61,7 +61,7 @@ final class DefaultEntityQueries implements EntityQueries {
 
 	DefaultEntityQueries(Database database, Entities entities) {
 		this.entities = requireNonNull(entities);
-		this.selectQueries = new SelectQueries(requireNonNull(database));
+		this.selectQueries = new SelectQueries(requireNonNull(database), entities);
 	}
 
 	@Override
@@ -92,7 +92,7 @@ final class DefaultEntityQueries implements EntityQueries {
 										.filter(columnDefinition -> entity.modified(columnDefinition.attribute()))
 										.collect(toList());
 
-		return format(populateParameters(updateQuery(entity.definition().table(), columnDefinitions, condition.string(entity.definition())),
+		return format(populateParameters(updateQuery(entity.definition().table(), columnDefinitions, condition.string(entities)),
 						parameterValues(entity, columnDefinitions, condition)));
 	}
 

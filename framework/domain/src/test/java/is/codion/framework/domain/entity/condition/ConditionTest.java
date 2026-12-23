@@ -154,7 +154,7 @@ public final class ConditionTest {
 			Condition condition = Detail2.MASTER_FK.equalTo(master);
 
 			assertEquals("(master_id = ? AND master_id_2 = ?)",
-							condition.string(entities.definition(Detail2.TYPE)));
+							condition.string(entities));
 		}
 
 		@Test
@@ -169,19 +169,18 @@ public final class ConditionTest {
 			Condition condition = Detail2.MASTER_VIA_CODE_FK.equalTo(master);
 
 			assertEquals("master_code = ?",
-							condition.string(entities.definition(Detail2.TYPE)));
+							condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("foreign key null conditions format correctly")
 		void foreignKeyCondition_null_formatsCorrectly() {
-			EntityDefinition definition = entities.definition(Employee.TYPE);
 
 			Condition nullCondition = Employee.DEPARTMENT_FK.isNull();
-			assertEquals("deptno IS NULL", nullCondition.string(definition));
+			assertEquals("deptno IS NULL", nullCondition.string(entities));
 
 			Condition notNullCondition = Employee.DEPARTMENT_FK.isNotNull();
-			assertEquals("deptno IS NOT NULL", notNullCondition.string(definition));
+			assertEquals("deptno IS NOT NULL", notNullCondition.string(entities));
 		}
 
 		@Test
@@ -194,19 +193,18 @@ public final class ConditionTest {
 							.with(Department.ID, 11)
 							.build();
 
-			EntityDefinition empDefinition = entities.definition(Employee.TYPE);
 
 			// Equality
 			Condition condition = Employee.DEPARTMENT_FK.equalTo(department);
-			assertEquals("deptno = ?", condition.string(empDefinition));
+			assertEquals("deptno = ?", condition.string(entities));
 
 			// IN
 			condition = Employee.DEPARTMENT_FK.in(asList(department, department2));
-			assertEquals("deptno IN (?, ?)", condition.string(empDefinition));
+			assertEquals("deptno IN (?, ?)", condition.string(entities));
 
 			// NOT IN
 			condition = Employee.DEPARTMENT_FK.notIn(asList(department, department2));
-			assertEquals("deptno NOT IN (?, ?)", condition.string(empDefinition));
+			assertEquals("deptno NOT IN (?, ?)", condition.string(entities));
 		}
 
 		@Test
@@ -222,39 +220,38 @@ public final class ConditionTest {
 							.with(Master2.ID_2, 4)
 							.build();
 
-			EntityDefinition detailDefinition = entities.definition(Detail2.TYPE);
 
 			// Equality
 			Condition condition = Detail2.MASTER_FK.equalTo(master1);
-			assertEquals("(master_id = ? AND master_id_2 = ?)", condition.string(detailDefinition));
+			assertEquals("(master_id = ? AND master_id_2 = ?)", condition.string(entities));
 
 			// Inequality, different in either column
 			condition = Detail2.MASTER_FK.notEqualTo(master1);
-			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(detailDefinition));
+			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(entities));
 
 			// IN with single value
 			condition = Detail2.MASTER_FK.in(singletonList(master1));
-			assertEquals("(master_id = ? AND master_id_2 = ?)", condition.string(detailDefinition));
+			assertEquals("(master_id = ? AND master_id_2 = ?)", condition.string(entities));
 
 			// IN with multiple values
 			condition = Detail2.MASTER_FK.in(asList(master1, master2));
 			assertEquals("((master_id = ? AND master_id_2 = ?) OR (master_id = ? AND master_id_2 = ?))",
-							condition.string(detailDefinition));
+							condition.string(entities));
 
 			// NOT IN with multiple values
 			condition = Detail2.MASTER_FK.notIn(asList(master1, master2));
 			assertEquals("((master_id <> ? OR master_id_2 <> ?) AND (master_id <> ? OR master_id_2 <> ?))",
-							condition.string(detailDefinition));
+							condition.string(entities));
 
 			// NOT IN with single value
 			condition = Detail2.MASTER_FK.notIn(singletonList(master1));
-			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(detailDefinition));
+			assertEquals("(master_id <> ? OR master_id_2 <> ?)", condition.string(entities));
 
 			// Null when either column is, not null when neither is
 			condition = Detail2.MASTER_FK.isNull();
-			assertEquals("(master_id IS NULL OR master_id_2 IS NULL)", condition.string(detailDefinition));
+			assertEquals("(master_id IS NULL OR master_id_2 IS NULL)", condition.string(entities));
 			condition = Detail2.MASTER_FK.isNotNull();
-			assertEquals("(master_id IS NOT NULL AND master_id_2 IS NOT NULL)", condition.string(detailDefinition));
+			assertEquals("(master_id IS NOT NULL AND master_id_2 IS NOT NULL)", condition.string(entities));
 		}
 	}
 
@@ -269,10 +266,9 @@ public final class ConditionTest {
 							Detail.STRING.equalTo("value"),
 							Detail.INT.equalTo(666));
 
-			EntityDefinition detailDefinition = entities.definition(Detail.TYPE);
 
 			assertEquals("(string = ? AND int = ?)",
-							combination.string(detailDefinition));
+							combination.string(entities));
 		}
 
 		@Test
@@ -288,23 +284,21 @@ public final class ConditionTest {
 
 			Combination combination3 = Condition.or(combination1, combination2);
 
-			EntityDefinition detailDefinition = entities.definition(Detail.TYPE);
 
 			assertEquals("((string = ? AND int = ?) OR (double = ? AND UPPER(string) LIKE UPPER(?) ESCAPE '!'))",
-							combination3.string(detailDefinition));
+							combination3.string(entities));
 		}
 
 		@Test
 		@DisplayName("combinations of empty conditions produce no parentheses")
 		void emptyCombinationsProduceNoParentheses() {
-			EntityDefinition detailDefinition = entities.definition(Detail.TYPE);
 			//a combination of only all() conditions stringifies to empty, not "()"
-			assertEquals("", Condition.and(Condition.all(Detail.TYPE), Condition.all(Detail.TYPE)).string(detailDefinition));
+			assertEquals("", Condition.and(Condition.all(Detail.TYPE), Condition.all(Detail.TYPE)).string(entities));
 			//a nested empty combination must not poison the enclosing one (no "()" survives the parent filter)
 			Combination nested = Condition.and(
 							Condition.or(Condition.all(Detail.TYPE), Condition.all(Detail.TYPE)),
 							Detail.STRING.equalTo("x"));
-			assertEquals("string = ?", nested.string(detailDefinition));
+			assertEquals("string = ?", nested.string(entities));
 		}
 	}
 
@@ -318,36 +312,34 @@ public final class ConditionTest {
 			Condition condition = Department.LOCATION.equalTo("New York");
 
 			assertEquals("loc = ?",
-							condition.string(entities.definition(Department.TYPE)));
+							condition.string(entities));
 			assertNotNull(condition);
 		}
 
 		@Test
 		@DisplayName("case-insensitive order operator applies UPPER to both sides")
 		void caseInsensitiveOrderOperatorAppliesUpper() {
-			EntityDefinition detailDefinition = entities.definition(Detail.TYPE);
 			SingleValueColumnCondition<String> condition =
 							new SingleValueColumnCondition<>(Detail.STRING, "x", Operator.LESS_THAN, false, false);
-			assertEquals("UPPER(string) < UPPER(?)", condition.string(detailDefinition));
+			assertEquals("UPPER(string) < UPPER(?)", condition.string(entities));
 		}
 
 		@Test
 		@DisplayName("case-insensitive in applies to string and character columns")
 		void inIgnoreCase() {
-			EntityDefinition departmentDefinition = entities.definition(Department.TYPE);
 			ColumnCondition<String> names = Department.NAME.inIgnoreCase("a", "b");
-			assertEquals("UPPER(dname) IN (UPPER(?), UPPER(?))", names.string(departmentDefinition));
+			assertEquals("UPPER(dname) IN (UPPER(?), UPPER(?))", names.string(entities));
 			assertEquals(asList("a", "b"), names.values());
-			assertEquals("UPPER(dname) NOT IN (UPPER(?), UPPER(?))", Department.NAME.notInIgnoreCase(asList("a", "b")).string(departmentDefinition));
+			assertEquals("UPPER(dname) NOT IN (UPPER(?), UPPER(?))", Department.NAME.notInIgnoreCase(asList("a", "b")).string(entities));
 			ColumnCondition<Character> codes = Department.CODE.inIgnoreCase('a', 'b');
-			assertEquals("UPPER(code) IN (UPPER(?), UPPER(?))", codes.string(departmentDefinition));
+			assertEquals("UPPER(code) IN (UPPER(?), UPPER(?))", codes.string(entities));
 			assertEquals(asList('a', 'b'), codes.values());
 			assertFalse(codes.caseSensitive());
-			assertEquals("UPPER(code) NOT IN (UPPER(?), UPPER(?))", Department.CODE.notInIgnoreCase(asList('a', 'b')).string(departmentDefinition));
-			assertEquals("code IN (?, ?)", Department.CODE.in('a', 'b').string(departmentDefinition));
+			assertEquals("UPPER(code) NOT IN (UPPER(?), UPPER(?))", Department.CODE.notInIgnoreCase(asList('a', 'b')).string(entities));
+			assertEquals("code IN (?, ?)", Department.CODE.in('a', 'b').string(entities));
 			assertNotEquals(Department.CODE.in('a', 'b'), codes);
 			// as the equal
-			assertEquals("UPPER(code) = UPPER(?)", Department.CODE.equalToIgnoreCase('a').string(departmentDefinition));
+			assertEquals("UPPER(code) = UPPER(?)", Department.CODE.equalToIgnoreCase('a').string(entities));
 			// neither a string nor a character
 			assertThrows(IllegalStateException.class, () -> Department.ID.inIgnoreCase(1, 2));
 			assertThrows(IllegalStateException.class, () -> Department.ID.notInIgnoreCase(asList(1, 2)));
@@ -358,11 +350,10 @@ public final class ConditionTest {
 		@Test
 		@DisplayName("a like pattern is escaped with an exclamation mark")
 		void likeEscape() {
-			EntityDefinition departmentDefinition = entities.definition(Department.TYPE);
 			// what is written is what is bound
 			for (String pattern : asList("100!%", "a!_c", "wow!!", "!!!%", "%!_%", "C:\\dir\\%", "a[bc]%", "")) {
 				ColumnCondition<String> condition = Department.LOCATION.like(pattern);
-				assertEquals("loc LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
+				assertEquals("loc LIKE ? ESCAPE '!'", condition.string(entities));
 				assertEquals(singletonList(pattern), condition.values());
 			}
 			// an escape character before anything but a wildcard or itself is refused, by all four
@@ -453,16 +444,15 @@ public final class ConditionTest {
 							.with(Master2.ID_2, 4)
 							.build();
 
-			EntityDefinition masterDefinition = entities.definition(Master2.TYPE);
 
 			// Single key
 			Condition condition = Condition.key(master1.primaryKey());
-			assertEquals("(id = ? AND id2 = ?)", condition.string(masterDefinition));
+			assertEquals("(id = ? AND id2 = ?)", condition.string(entities));
 
 			// Multiple keys
 			condition = Condition.keys(asList(master1.primaryKey(), master2.primaryKey()));
 			assertEquals("((id = ? AND id2 = ?) OR (id = ? AND id2 = ?))",
-							condition.string(masterDefinition));
+							condition.string(entities));
 		}
 	}
 
@@ -509,8 +499,7 @@ public final class ConditionTest {
 							() -> Employee.DEPARTMENT_FK.in(existing, department));
 
 			// equalTo still accepts one, an EQUAL condition being able to express a null
-			EntityDefinition employeeDefinition = entities.definition(Employee.TYPE);
-			assertEquals("deptno IS NULL", Employee.DEPARTMENT_FK.equalTo(department).string(employeeDefinition));
+			assertEquals("deptno IS NULL", Employee.DEPARTMENT_FK.equalTo(department).string(entities));
 		}
 
 		@Test
@@ -523,14 +512,13 @@ public final class ConditionTest {
 							.build();
 			assertTrue(master.primaryKey().present());
 
-			EntityDefinition detailDefinition = entities.definition(CompositeDetail.TYPE);
 			String expected = "(master_id IS NULL AND master_id2 = ? AND master_id3 = ?)";
 
 			// in() expresses it exactly as equalTo() does
 			assertEquals(expected,
-							CompositeDetail.COMPOSITE_DETAIL_MASTER_FK.equalTo(master).string(detailDefinition));
+							CompositeDetail.COMPOSITE_DETAIL_MASTER_FK.equalTo(master).string(entities));
 			assertEquals(expected,
-							CompositeDetail.COMPOSITE_DETAIL_MASTER_FK.in(master).string(detailDefinition));
+							CompositeDetail.COMPOSITE_DETAIL_MASTER_FK.in(master).string(entities));
 		}
 
 		@Test
@@ -545,23 +533,22 @@ public final class ConditionTest {
 		@Test
 		@DisplayName("null value conditions format as IS NULL")
 		void nullValueConditions_formatAsIsNull() {
-			EntityDefinition empDefinition = entities.definition(Employee.TYPE);
 
 			// isNull()
 			Condition condition = Employee.DEPARTMENT_FK.isNull();
-			assertEquals("deptno IS NULL", condition.string(empDefinition));
+			assertEquals("deptno IS NULL", condition.string(entities));
 
 			// equalTo(null)
 			condition = Employee.DEPARTMENT_FK.equalTo(null);
-			assertEquals("deptno IS NULL", condition.string(empDefinition));
+			assertEquals("deptno IS NULL", condition.string(entities));
 
 			// isNotNull()
 			condition = Employee.DEPARTMENT_FK.isNotNull();
-			assertEquals("deptno IS NOT NULL", condition.string(empDefinition));
+			assertEquals("deptno IS NOT NULL", condition.string(entities));
 
 			// notEqualTo(null)
 			condition = Employee.DEPARTMENT_FK.notEqualTo(null);
-			assertEquals("deptno IS NOT NULL", condition.string(empDefinition));
+			assertEquals("deptno IS NOT NULL", condition.string(entities));
 		}
 
 		@Test
@@ -572,18 +559,17 @@ public final class ConditionTest {
 							.with(Master2.ID_2, null)
 							.build();
 
-			EntityDefinition detailDefinition = entities.definition(Detail2.TYPE);
 
 			// All null
 			Condition condition = Detail2.MASTER_FK.equalTo(master1);
 			assertEquals("(master_id IS NULL AND master_id_2 IS NULL)",
-							condition.string(detailDefinition));
+							condition.string(entities));
 
 			// Partial null
 			master1.set(Master2.ID_2, 1);
 			condition = Detail2.MASTER_FK.equalTo(master1);
 			assertEquals("(master_id IS NULL AND master_id_2 = ?)",
-							condition.string(detailDefinition));
+							condition.string(entities));
 		}
 
 		@Test
@@ -593,9 +579,8 @@ public final class ConditionTest {
 							.with(Department.ID, 42)
 							.build();
 
-			EntityDefinition empDefinition = entities.definition(Employee.TYPE);
 			Condition condition = Employee.DEPARTMENT_FK.equalTo(dept);
-			assertEquals("deptno = ?", condition.string(empDefinition));
+			assertEquals("deptno = ?", condition.string(entities));
 		}
 	}
 
@@ -631,23 +616,22 @@ public final class ConditionTest {
 							.with(Department.ID, 10)
 							.build();
 
-			EntityDefinition deptDefinition = entities.definition(Department.TYPE);
 
 			// Key condition
 			Condition condition = Condition.key(entity.primaryKey());
-			assertDepartmentKeyCondition(condition, deptDefinition, "deptno = ?");
+			assertDepartmentKeyCondition(condition, "deptno = ?");
 
 			// Not equal
 			condition = Department.NAME.notEqualTo("DEPT");
-			assertDepartmentCondition(condition, deptDefinition, "dname <> ?", 1);
+			assertDepartmentCondition(condition, "dname <> ?", 1);
 
 			// NOT IN
 			condition = Department.NAME.notIn("DEPT", "DEPT2");
-			assertDepartmentCondition(condition, deptDefinition, "dname NOT IN (?, ?)", 2);
+			assertDepartmentCondition(condition, "dname NOT IN (?, ?)", 2);
 
 			// Keys IN
 			condition = Condition.keys(singletonList(entity.primaryKey()));
-			assertDepartmentKeyCondition(condition, deptDefinition, "deptno IN (?)");
+			assertDepartmentKeyCondition(condition, "deptno IN (?)");
 		}
 
 		@Test
@@ -680,87 +664,85 @@ public final class ConditionTest {
 
 			// Equality conditions
 			Condition condition = Department.NAME.equalTo("upper");
-			assertEquals(columnDefinition.expression() + " = ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " = ?", condition.string(entities));
 			// Like conditions
 			condition = Department.NAME.like("upper%");
-			assertEquals(columnDefinition.expression() + " LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " LIKE ? ESCAPE '!'", condition.string(entities));
 
 			// NULL conditions
 			condition = Department.NAME.isNull();
-			assertEquals(columnDefinition.expression() + " IS NULL", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " IS NULL", condition.string(entities));
 			condition = Department.NAME.equalTo(null);
-			assertEquals(columnDefinition.expression() + " IS NULL", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " IS NULL", condition.string(entities));
 
 			// Empty list validation
 			assertThrows(IllegalArgumentException.class, () -> Department.NAME.in(emptyList()));
 
 			// Not equal conditions
 			condition = Department.NAME.notEqualTo("upper");
-			assertEquals(columnDefinition.expression() + " <> ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " <> ?", condition.string(entities));
 			condition = Department.NAME.notLike("upper%");
-			assertEquals(columnDefinition.expression() + " NOT LIKE ? ESCAPE '!'", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " NOT LIKE ? ESCAPE '!'", condition.string(entities));
 
 			// NOT NULL conditions
 			condition = Department.NAME.isNotNull();
-			assertEquals(columnDefinition.expression() + " IS NOT NULL", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " IS NOT NULL", condition.string(entities));
 			condition = Department.NAME.notEqualTo(null);
-			assertEquals(columnDefinition.expression() + " IS NOT NULL", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " IS NOT NULL", condition.string(entities));
 
 			// Empty list validation for NOT IN
 			assertThrows(IllegalArgumentException.class, () -> Department.NAME.notIn(emptyList()));
 
 			// Comparison conditions
 			condition = Department.NAME.greaterThan("upper");
-			assertEquals(columnDefinition.expression() + " > ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " > ?", condition.string(entities));
 			condition = Department.NAME.greaterThanOrEqualTo("upper");
-			assertEquals(columnDefinition.expression() + " >= ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " >= ?", condition.string(entities));
 			condition = Department.NAME.lessThan("upper");
-			assertEquals(columnDefinition.expression() + " < ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " < ?", condition.string(entities));
 			condition = Department.NAME.lessThanOrEqualTo("upper");
-			assertEquals(columnDefinition.expression() + " <= ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " <= ?", condition.string(entities));
 
 			// Between conditions
 			condition = Department.NAME.betweenExclusive("upper", "lower");
 			assertEquals("(" + columnDefinition.expression() + " > ? AND " + columnDefinition.expression() + " < ?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 			condition = Department.NAME.between("upper", "lower");
 			assertEquals("(" + columnDefinition.expression() + " >= ? AND " + columnDefinition.expression() + " <= ?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 
 			// Not between conditions (true complements: notBetween excludes the bounds, notBetweenExclusive includes them)
 			condition = Department.NAME.notBetweenExclusive("upper", "lower");
 			assertEquals("(" + columnDefinition.expression() + " <= ? OR " + columnDefinition.expression() + " >= ?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 			condition = Department.NAME.notBetween("upper", "lower");
 			assertEquals("(" + columnDefinition.expression() + " < ? OR " + columnDefinition.expression() + " > ?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 
 			// Case-sensitive vs case-insensitive
 			columnDefinition = departmentDefinition.columns().definition(Department.CODE);
 			condition = Department.CODE.equalTo('h');
-			assertEquals(columnDefinition.expression() + " = ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " = ?", condition.string(entities));
 			condition = Department.CODE.equalToIgnoreCase('h');
 			assertEquals("UPPER(" + columnDefinition.expression() + ") = UPPER(?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 			condition = Department.CODE.notEqualTo('h');
-			assertEquals(columnDefinition.expression() + " <> ?", condition.string(departmentDefinition));
+			assertEquals(columnDefinition.expression() + " <> ?", condition.string(entities));
 			condition = Department.CODE.notEqualToIgnoreCase('h');
 			assertEquals("UPPER(" + columnDefinition.expression() + ") <> UPPER(?)",
-							condition.string(departmentDefinition));
+							condition.string(entities));
 		}
 
-		private void assertDepartmentKeyCondition(Condition condition, EntityDefinition departmentDefinition,
-																							String conditionString) {
-			assertEquals(conditionString, condition.string(departmentDefinition));
+		private void assertDepartmentKeyCondition(Condition condition, String conditionString) {
+			assertEquals(conditionString, condition.string(entities));
 			assertEquals(1, condition.values().size());
 			assertEquals(1, condition.columns().size());
 			assertEquals(10, condition.values().get(0));
 			assertEquals(Department.ID, condition.columns().get(0));
 		}
 
-		private void assertDepartmentCondition(Condition condition, EntityDefinition departmentDefinition,
-																					 String conditionString, int valueCount) {
-			assertEquals(conditionString, condition.string(departmentDefinition));
+		private void assertDepartmentCondition(Condition condition, String conditionString, int valueCount) {
+			assertEquals(conditionString, condition.string(entities));
 			assertEquals(valueCount, condition.values().size());
 			assertEquals(valueCount, condition.columns().size());
 			assertEquals("DEPT", condition.values().get(0));

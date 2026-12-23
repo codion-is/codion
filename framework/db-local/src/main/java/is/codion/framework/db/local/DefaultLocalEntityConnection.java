@@ -191,7 +191,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		this.session = new Session(connection);
 		this.parent = null;
 		this.user = user;
-		this.selectQueries = new SelectQueries(database);
+		this.selectQueries = new SelectQueries(database, domain.entities());
 	}
 
 	/**
@@ -207,7 +207,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		//a self-managing connection keeps its own transaction state, so it is the one called, rather than its delegate
 		this.parent = joined.parent == null ? connection : joined.parent;
 		this.user = connection.user();
-		this.selectQueries = new SelectQueries(database);
+		this.selectQueries = new SelectQueries(database, domain.entities());
 		this.optimisticLocking = connection.optimisticLocking();
 		this.limitReferenceDepth = connection.limitReferenceDepth();
 		this.iteratorBufferSize = connection.iteratorBufferSize();
@@ -558,7 +558,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		EntityDefinition entityDefinition = definition(condition.entityType());
 		List<?> statementValues = condition.values();
 		List<ColumnDefinition<?>> statementColumns = definitions(condition.columns());
-		String deleteQuery = deleteQuery(entityDefinition.table(), condition.string(entityDefinition));
+		String deleteQuery = deleteQuery(entityDefinition.table(), condition.string(entities()));
 		synchronized (session) {
 			try (PreparedStatement statement = prepareStatement(deleteQuery)) {
 				startIfTransactionIsNotOpen();
@@ -606,7 +606,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 						condition = keys(keysToDelete.subList(i, Math.min(i + keysPerStatement, keysToDelete.size())));
 						statementValues = condition.values();
 						statementColumns = definitions(condition.columns());
-						deleteQuery = deleteQuery(entityDefinition.table(), condition.string(entityDefinition));
+						deleteQuery = deleteQuery(entityDefinition.table(), condition.string(entities()));
 						try (PreparedStatement statement = prepareStatement(deleteQuery)) {
 							deleteCount += executeUpdate(statement, deleteQuery, statementColumns, statementValues, DELETE);
 						}
@@ -1212,7 +1212,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 						}
 
 						Condition condition = key(entity.originalPrimaryKey());
-						updateQuery = updateQuery(entityDefinition.table(), statementColumns, condition.string(entityDefinition));
+						updateQuery = updateQuery(entityDefinition.table(), statementColumns, condition.string(entities()));
 						try (PreparedStatement statement = prepareStatement(updateQuery)) {
 							statementColumns.addAll(definitions(condition.columns()));
 							statementValues.addAll(condition.values());
@@ -1300,7 +1300,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			statementColumns.add(columnDefinition);
 			statementValues.add(columnDefinition.attribute().type().validate(columnValue.getValue()));
 		}
-		String updateQuery = updateQuery(entityDefinition.table(), statementColumns, update.where().string(entityDefinition));
+		String updateQuery = updateQuery(entityDefinition.table(), statementColumns, update.where().string(entities()));
 		statementColumns.addAll(definitions(update.where().columns()));
 		statementValues.addAll(update.where().values());
 

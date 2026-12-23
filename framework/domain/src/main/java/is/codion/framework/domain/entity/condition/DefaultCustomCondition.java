@@ -18,7 +18,7 @@
  */
 package is.codion.framework.domain.entity.condition;
 
-import is.codion.framework.domain.entity.EntityDefinition;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.attribute.Column;
 
 import java.io.Serial;
@@ -45,8 +45,8 @@ final class DefaultCustomCondition extends AbstractCondition implements CustomCo
 	}
 
 	@Override
-	public String string(EntityDefinition definition) {
-		return requireNonNull(definition).condition(conditionType).get(columns(), values());
+	public String string(Entities entities) {
+		return requireNonNull(entities).definition(entityType()).condition(conditionType).get(columns(), values());
 	}
 
 	@Override

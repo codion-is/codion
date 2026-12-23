@@ -19,7 +19,7 @@
 package is.codion.framework.domain.entity.condition;
 
 import is.codion.common.utilities.Operator;
-import is.codion.framework.domain.entity.EntityDefinition;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.attribute.Column;
 
 import java.io.Serial;
@@ -75,8 +75,8 @@ abstract sealed class AbstractColumnCondition<T> extends AbstractCondition imple
 	}
 
 	@Override
-	public final String string(EntityDefinition definition) {
-		return string(requireNonNull(definition).columns().definition(column).expression());
+	public final String string(Entities entities) {
+		return string(requireNonNull(entities).definition(entityType()).columns().definition(column).expression());
 	}
 
 	@Override

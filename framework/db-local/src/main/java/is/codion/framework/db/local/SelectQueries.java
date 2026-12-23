@@ -23,6 +23,7 @@ import is.codion.common.db.database.Database.Lock;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Values;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
@@ -49,13 +50,15 @@ import static java.util.stream.Collectors.toList;
 final class SelectQueries {
 
 	private final Database database;
+	private final Entities entities;
 	private final Map<EntityType, List<ColumnDefinition<?>>> defaultSelectColumnsCache = new ConcurrentHashMap<>();
 	private final Map<EntityType, String> defaultColumnsClauseCache = new ConcurrentHashMap<>();
 	private final Map<EntityType, String> groupByClauseCache = new ConcurrentHashMap<>();
 	private final Map<EntityType, String> withClauseCache = new ConcurrentHashMap<>();
 
-	SelectQueries(Database database) {
+	SelectQueries(Database database, Entities entities) {
 		this.database = database;
+		this.entities = entities;
 	}
 
 	Builder builder(EntityDefinition definition) {
@@ -241,7 +244,7 @@ final class SelectQueries {
 		}
 
 		Builder where(Condition condition) {
-			String conditionString = condition.string(definition);
+			String conditionString = condition.string(entities);
 			if (!conditionString.isEmpty()) {
 				where(conditionString);
 			}
@@ -461,7 +464,7 @@ final class SelectQueries {
 		}
 
 		private void havingCondition(Condition condition) {
-			String conditionString = condition.string(definition);
+			String conditionString = condition.string(entities);
 			if (!conditionString.isEmpty()) {
 				// Combine HAVING conditions with AND - useful when both EntitySelectQuery and Select have HAVING clauses
 				having(having == null ? conditionString : "(" + having + ") AND (" + conditionString + ")");

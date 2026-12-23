@@ -779,8 +779,6 @@ public final class EntitiesTest {
 			assertThrows(IllegalStateException.class, () -> deserializedName.get(null, 1, null));
 			assertThrows(IllegalStateException.class, () -> deserializedName.get(null, null));
 			assertThrows(IllegalStateException.class, () -> deserializedName.set(null, 1, "name", null));
-			// A condition string is built from the column expression
-			assertThrows(IllegalStateException.class, () -> Employee.NAME.equalTo("name").string(deserialized));
 		}
 	}
 

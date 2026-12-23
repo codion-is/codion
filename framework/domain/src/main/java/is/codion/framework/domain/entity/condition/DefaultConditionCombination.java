@@ -19,7 +19,7 @@
 package is.codion.framework.domain.entity.condition;
 
 import is.codion.common.utilities.Conjunction;
-import is.codion.framework.domain.entity.EntityDefinition;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
@@ -61,10 +61,10 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 	}
 
 	@Override
-	public String string(EntityDefinition definition) {
-		requireNonNull(definition);
+	public String string(Entities entities) {
+		requireNonNull(entities);
 		List<String> strings = conditions.stream()
-						.map(condition -> condition.string(definition))
+						.map(condition -> condition.string(entities))
 						.filter(string -> !string.isEmpty())
 						.collect(toList());
 		if (strings.isEmpty()) {

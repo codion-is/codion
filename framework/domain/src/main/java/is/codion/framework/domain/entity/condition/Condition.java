@@ -19,8 +19,8 @@
 package is.codion.framework.domain.entity.condition;
 
 import is.codion.common.utilities.Conjunction;
+import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 
@@ -126,10 +126,10 @@ public sealed interface Condition permits Condition.All, Condition.Combination, 
 
 	/**
 	 * Returns a string representing this condition, e.g. "column = ?" or "col1 is not null and col2 in (?, ?)".
-	 * @param definition the entity definition
+	 * @param entities the entities of the domain the condition belongs to
 	 * @return a condition string
 	 */
-	String string(EntityDefinition definition);
+	String string(Entities entities);
 
 	/**
 	 * A condition specifying all entities of a given type, a no-condition.

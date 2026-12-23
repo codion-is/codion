@@ -27,7 +27,6 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
-import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.Condition;
@@ -311,7 +310,7 @@ public class DefaultEntityConditionsTest {
 		department.clear();
 		ConditionModel<String> name = conditions.get(Employee.NAME);
 		name.set().notEqualTo("KING");
-		assertFalse(conditions.where().string(CONNECTION.entities().definition(Employee.TYPE)).contains("IS NULL"));
+		assertFalse(conditions.where().string(CONNECTION.entities()).contains("IS NULL"));
 		assertQueryAndFilterAgree(15, conditions, name, employees, Employee.NAME);
 
 		// disabled per condition, the query follows SQL and no longer agrees with the filter
@@ -467,12 +466,11 @@ public class DefaultEntityConditionsTest {
 						.entityType(DateTimeTest.TYPE)
 						.connection(CONNECTION)
 						.build();
-		EntityDefinition entityDefinition = CONNECTION.entities().definition(DateTimeTest.TYPE);
 
 		ConditionModel<LocalTime> timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM);
 		timeConditionModel.set().equalTo(LocalTime.of(11, 00));
 		Condition where = condition.where();
-		assertEquals("(time_hh_mm >= ? AND time_hh_mm < ?)", where.string(entityDefinition));
+		assertEquals("(time_hh_mm >= ? AND time_hh_mm < ?)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalTime.of(11, 00), where.values().get(0));
 		assertEquals(LocalTime.of(11, 01), where.values().get(1));
@@ -485,7 +483,7 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS);
 		timeConditionModel.set().equalTo(LocalTime.of(11, 00, 2));
 		where = condition.where();
-		assertEquals("(time_hh_mm_ss >= ? AND time_hh_mm_ss < ?)", where.string(entityDefinition));
+		assertEquals("(time_hh_mm_ss >= ? AND time_hh_mm_ss < ?)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalTime.of(11, 00, 2), where.values().get(0));
 		assertEquals(LocalTime.of(11, 00, 3), where.values().get(1));
@@ -498,7 +496,7 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS_SSS);
 		timeConditionModel.set().equalTo(LocalTime.of(11, 00, 3, 999_000_000));
 		where = condition.where();
-		assertEquals("time_hh_mm_ss_sss = ?", where.string(entityDefinition));
+		assertEquals("time_hh_mm_ss_sss = ?", where.string(CONNECTION.entities()));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalTime.of(11, 00, 3, 999_000_000), where.values().get(0));
 
@@ -510,7 +508,7 @@ public class DefaultEntityConditionsTest {
 		ConditionModel<LocalDateTime> dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM);
 		dateTimeConditionModel.set().equalTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45));
 		where = condition.where();
-		assertEquals("(date_time_hh_mm >= ? AND date_time_hh_mm < ?)", where.string(entityDefinition));
+		assertEquals("(date_time_hh_mm >= ? AND date_time_hh_mm < ?)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45), where.values().get(0));
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 46), where.values().get(1));
@@ -523,7 +521,7 @@ public class DefaultEntityConditionsTest {
 		dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM_SS);
 		dateTimeConditionModel.set().equalTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15));
 		where = condition.where();
-		assertEquals("(date_time_hh_mm_ss >= ? AND date_time_hh_mm_ss < ?)", where.string(entityDefinition));
+		assertEquals("(date_time_hh_mm_ss >= ? AND date_time_hh_mm_ss < ?)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15), where.values().get(0));
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 16), where.values().get(1));
@@ -536,7 +534,7 @@ public class DefaultEntityConditionsTest {
 		dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM_SS_SSS);
 		dateTimeConditionModel.set().equalTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15, 999_000_000));
 		where = condition.where();
-		assertEquals("date_time_hh_mm_ss_sss = ?", where.string(entityDefinition));
+		assertEquals("date_time_hh_mm_ss_sss = ?", where.string(CONNECTION.entities()));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15, 999_000_000), where.values().get(0));
 	}
@@ -547,12 +545,11 @@ public class DefaultEntityConditionsTest {
 						.entityType(DateTimeTest.TYPE)
 						.connection(CONNECTION)
 						.build();
-		EntityDefinition entityDefinition = CONNECTION.entities().definition(DateTimeTest.TYPE);
 
 		ConditionModel<LocalTime> timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM);
 		timeConditionModel.set().notEqualTo(LocalTime.of(11, 00));
 		Condition where = condition.where();
-		assertEquals("((time_hh_mm < ? OR time_hh_mm >= ?) OR time_hh_mm IS NULL)", where.string(entityDefinition));
+		assertEquals("((time_hh_mm < ? OR time_hh_mm >= ?) OR time_hh_mm IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalTime.of(11, 00), where.values().get(0));
 		assertEquals(LocalTime.of(11, 01), where.values().get(1));
@@ -565,7 +562,7 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS);
 		timeConditionModel.set().notEqualTo(LocalTime.of(11, 00, 2));
 		where = condition.where();
-		assertEquals("((time_hh_mm_ss < ? OR time_hh_mm_ss >= ?) OR time_hh_mm_ss IS NULL)", where.string(entityDefinition));
+		assertEquals("((time_hh_mm_ss < ? OR time_hh_mm_ss >= ?) OR time_hh_mm_ss IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalTime.of(11, 00, 2), where.values().get(0));
 		assertEquals(LocalTime.of(11, 00, 3), where.values().get(1));
@@ -578,7 +575,7 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS_SSS);
 		timeConditionModel.set().notEqualTo(LocalTime.of(11, 00, 3, 999_000_000));
 		where = condition.where();
-		assertEquals("(time_hh_mm_ss_sss <> ? OR time_hh_mm_ss_sss IS NULL)", where.string(entityDefinition));
+		assertEquals("(time_hh_mm_ss_sss <> ? OR time_hh_mm_ss_sss IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalTime.of(11, 00, 3, 999_000_000), where.values().get(0));
 
@@ -590,7 +587,7 @@ public class DefaultEntityConditionsTest {
 		ConditionModel<LocalDateTime> dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM);
 		dateTimeConditionModel.set().notEqualTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45));
 		where = condition.where();
-		assertEquals("((date_time_hh_mm < ? OR date_time_hh_mm >= ?) OR date_time_hh_mm IS NULL)", where.string(entityDefinition));
+		assertEquals("((date_time_hh_mm < ? OR date_time_hh_mm >= ?) OR date_time_hh_mm IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45), where.values().get(0));
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 46), where.values().get(1));
@@ -603,7 +600,7 @@ public class DefaultEntityConditionsTest {
 		dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM_SS);
 		dateTimeConditionModel.set().notEqualTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15));
 		where = condition.where();
-		assertEquals("((date_time_hh_mm_ss < ? OR date_time_hh_mm_ss >= ?) OR date_time_hh_mm_ss IS NULL)", where.string(entityDefinition));
+		assertEquals("((date_time_hh_mm_ss < ? OR date_time_hh_mm_ss >= ?) OR date_time_hh_mm_ss IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(2, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15), where.values().get(0));
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 16), where.values().get(1));
@@ -616,7 +613,7 @@ public class DefaultEntityConditionsTest {
 		dateTimeConditionModel = condition.get(DateTimeTest.DATE_TIME_HH_MM_SS_SSS);
 		dateTimeConditionModel.set().notEqualTo(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15, 999_000_000));
 		where = condition.where();
-		assertEquals("(date_time_hh_mm_ss_sss <> ? OR date_time_hh_mm_ss_sss IS NULL)", where.string(entityDefinition));
+		assertEquals("(date_time_hh_mm_ss_sss <> ? OR date_time_hh_mm_ss_sss IS NULL)", where.string(CONNECTION.entities()));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalDateTime.of(1975, Month.OCTOBER, 3, 10, 45, 15, 999_000_000), where.values().get(0));
 	}
@@ -627,13 +624,12 @@ public class DefaultEntityConditionsTest {
 						.entityType(DateTimeTest.TYPE)
 						.connection(CONNECTION)
 						.build();
-		EntityDefinition entityDefinition = CONNECTION.entities().definition(DateTimeTest.TYPE);
 
 		//the last second of the day, a period without an end, 00:00:00 not being after it
 		ConditionModel<LocalTime> timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM_SS);
 		timeConditionModel.set().equalTo(LocalTime.of(23, 59, 59));
 		Condition where = condition.where();
-		assertEquals("time_hh_mm_ss >= ?", where.string(entityDefinition));
+		assertEquals("time_hh_mm_ss >= ?", where.string(CONNECTION.entities()));
 		assertEquals(1, where.values().size());
 		assertEquals(LocalTime.of(23, 59, 59), where.values().get(0));
 		// 23:59:59.900
@@ -647,7 +643,7 @@ public class DefaultEntityConditionsTest {
 		timeConditionModel = condition.get(DateTimeTest.TIME_HH_MM);
 		timeConditionModel.set().equalTo(LocalTime.of(23, 59));
 		where = condition.where();
-		assertEquals("time_hh_mm >= ?", where.string(entityDefinition));
+		assertEquals("time_hh_mm >= ?", where.string(CONNECTION.entities()));
 		// 23:59:30 and 23:59:59.900
 		assertEquals(2, CONNECTION.count(Count.where(where)));
 		timeConditionModel.set().notEqualTo(LocalTime.of(23, 59));
