@@ -25,6 +25,10 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * Provides sql server database implementations
+ * <p>The driver sends text as {@code nvarchar} by default, for which SQL Server does not use an index on a {@code varchar}
+ * column properly, looking up a thousand such values taking around a second instead of ten milliseconds or so. Adding
+ * {@code sendStringParametersAsUnicode=false} to the URL solves that, for a database with no {@code nvarchar} columns,
+ * those otherwise losing the characters outside the server's code page, without an error.
  */
 public final class SQLServerDatabaseFactory implements DatabaseFactory {
 
