@@ -111,7 +111,7 @@ public final class SelectQueriesTest {
 						.select(select);
 
 		//select should not affect columns when the columns are hardcoded in the entity query
-		assertEquals("SELECT e.empno, e.ename\nFROM employees.employee e\nWHERE e.deptno > 10\nAND ename = ?\nHAVING empno = ?\nORDER BY empno DESC, UPPER(ename)", builder.build());
+		assertEquals("SELECT e.empno, e.ename\nFROM employees.employee e\nWHERE (e.deptno > 10)\nAND (ename = ?)\nHAVING empno = ?\nORDER BY empno DESC, UPPER(ename)", builder.build());
 	}
 
 	@Test
@@ -348,9 +348,7 @@ public final class SelectQueriesTest {
 						.where("sal > 1000");
 
 		String query = builder.build();
-		assertTrue(query.contains("WHERE deptno = 10"));
-		assertTrue(query.contains("AND job = 'CLERK'"));
-		assertTrue(query.contains("AND sal > 1000"));
+		assertTrue(query.contains("WHERE (deptno = 10)\nAND (job = 'CLERK')\nAND (sal > 1000)"));
 	}
 
 	@Test

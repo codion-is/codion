@@ -298,12 +298,7 @@ final class SelectQueries {
 			builder.append(SELECT).append(columns).append(NEWLINE)
 							.append(FROM).append(from());
 			if (!where.isEmpty()) {
-				builder.append(NEWLINE).append(WHERE).append(where.get(0));
-				if (where.size() > 1) {
-					for (int i = 1; i < where.size(); i++) {
-						builder.append(NEWLINE).append(AND).append(where.get(i));
-					}
-				}
+				builder.append(NEWLINE).append(WHERE).append(whereClause());
 			}
 			if (groupBy != null && !groupBy.isEmpty()) {
 				builder.append(NEWLINE).append(GROUP_BY).append(groupBy);
@@ -326,6 +321,16 @@ final class SelectQueries {
 			}
 
 			return builder.toString();
+		}
+
+		private String whereClause() {
+			if (where.size() == 1) {
+				return where.get(0);
+			}
+
+			// The select query's own and the condition, either of which may contain an OR
+			return where.stream()
+							.collect(joining(")" + NEWLINE + AND + "(", "(", ")"));
 		}
 
 		private void setColumns(Select select) {

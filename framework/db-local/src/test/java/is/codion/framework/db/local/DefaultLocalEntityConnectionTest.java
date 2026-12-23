@@ -2214,6 +2214,16 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void selectQueryWhereOr() {
+		assertEquals(12, connection.count(Count.all(QueryWhereOrClause.TYPE)));
+		assertEquals(8, connection.selectSingle(QueryWhereOrClause.ENAME.equalTo("KING")).get(QueryWhereOrClause.EMPNO));
+		assertEquals(singletonList(3), connection.values(QueryWhereOrClause.EMPNO, QueryWhereOrClause.ENAME.equalTo("JONES")));
+		// In another department
+		assertTrue(connection.select(QueryWhereOrClause.ENAME.equalTo("ALLEN")).isEmpty());
+		assertEquals(0, connection.count(Count.where(QueryWhereOrClause.ENAME.equalTo("ALLEN"))));
+	}
+
+	@Test
 	void selectWithCte() {
 		// Test simple CTE that filters employees with salary > 2000
 		List<Entity> highEarners = connection.select(all(QueryWithCte.TYPE));

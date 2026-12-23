@@ -95,6 +95,7 @@ public final class TestDomain extends DomainModel {
 		queryColumnsWhereClause();
 		queryFromClause();
 		queryFromWhereClause();
+		queryWhereOrClause();
 		master();
 		detail();
 		masterFk();
@@ -719,6 +720,28 @@ public final class TestDomain extends DomainModel {
 										.from("employees.employee")
 										.where("deptno > 10")
 										.orderBy("deptno")
+										.build())
+						.build());
+	}
+
+	// A where clause with an or, which a condition must not join
+	public interface QueryWhereOrClause {
+		EntityType TYPE = DOMAIN.entityType("query_where_or");
+
+		Column<Integer> EMPNO = TYPE.integerColumn("empno");
+		Column<String> ENAME = TYPE.stringColumn("ename");
+	}
+
+	private void queryWhereOrClause() {
+		add(QueryWhereOrClause.TYPE.as()
+						.attributes(
+										QueryWhereOrClause.EMPNO.as()
+														.primaryKey(),
+										QueryWhereOrClause.ENAME.as()
+														.column())
+						.table("employees.employee")
+						.selectQuery(EntitySelectQuery.builder()
+										.where("deptno = 10 or deptno = 20")
 										.build())
 						.build());
 	}
