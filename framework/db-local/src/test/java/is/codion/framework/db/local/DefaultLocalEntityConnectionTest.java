@@ -2214,6 +2214,16 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void customConditionOr() {
+		Condition custom = Employee.DEPARTMENT_10_OR_20_CONDITION.get();
+		assertEquals(12, connection.count(Count.where(custom)));
+		assertEquals("KING", connection.selectSingle(and(custom, Employee.NAME.equalTo("KING"))).get(Employee.NAME));
+		// In another department
+		assertTrue(connection.select(and(custom, Employee.NAME.equalTo("ALLEN"))).isEmpty());
+		assertTrue(connection.select(and(Employee.NAME.equalTo("ALLEN"), and(custom))).isEmpty());
+	}
+
+	@Test
 	void selectQueryWhereOr() {
 		assertEquals(12, connection.count(Count.all(QueryWhereOrClause.TYPE)));
 		assertEquals(8, connection.selectSingle(QueryWhereOrClause.ENAME.equalTo("KING")).get(QueryWhereOrClause.EMPNO));

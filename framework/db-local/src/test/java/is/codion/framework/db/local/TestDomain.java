@@ -216,6 +216,7 @@ public final class TestDomain extends DomainModel {
 
 		ConditionType NAME_IS_BLAKE_CONDITION = TYPE.conditionType("condition1Id");
 		ConditionType MGR_GREATER_THAN_CONDITION = TYPE.conditionType("condition2Id");
+		ConditionType DEPARTMENT_10_OR_20_CONDITION = TYPE.conditionType("condition3Id");
 	}
 
 	void employee() {
@@ -281,6 +282,7 @@ public final class TestDomain extends DomainModel {
 						.formatter(Employee.NAME)
 						.condition(Employee.NAME_IS_BLAKE_CONDITION, (attributes, values) -> "ename = 'BLAKE'")
 						.condition(Employee.MGR_GREATER_THAN_CONDITION, (attributes, values) -> "mgr > ?")
+						.condition(Employee.DEPARTMENT_10_OR_20_CONDITION, (attributes, values) -> "deptno = 10 or deptno = 20")
 						.caption("Employee")
 						.build());
 	}

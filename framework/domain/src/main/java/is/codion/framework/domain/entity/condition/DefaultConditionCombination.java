@@ -64,7 +64,7 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 	public String string(Entities entities) {
 		requireNonNull(entities);
 		List<String> strings = conditions.stream()
-						.map(condition -> condition.string(entities))
+						.map(condition -> string(condition, entities))
 						.filter(string -> !string.isEmpty())
 						.collect(toList());
 		if (strings.isEmpty()) {
@@ -103,6 +103,13 @@ final class DefaultConditionCombination extends AbstractCondition implements Com
 		return "DefaultConditionCombination{" +
 						"conditions=" + conditions +
 						", conjunction=" + conjunction + "}";
+	}
+
+	private static String string(Condition condition, Entities entities) {
+		String string = condition.string(entities);
+
+		// The only one which may contain an OR not in parentheses
+		return condition instanceof CustomCondition && !string.isEmpty() ? "(" + string + ")" : string;
 	}
 
 	private static String toString(Conjunction conjunction) {

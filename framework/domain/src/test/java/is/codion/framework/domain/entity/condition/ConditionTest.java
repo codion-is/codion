@@ -101,6 +101,19 @@ public final class ConditionTest {
 		}
 
 		@Test
+		@DisplayName("custom condition is in parentheses when combined")
+		void customCondition_combined_inParentheses() {
+			Condition custom = Department.NAME_NOT_NULL_CONDITION.get();
+			assertEquals("department name is not null", custom.string(entities));
+			assertEquals("((department name is not null) AND deptno = ?)",
+							Condition.and(custom, Department.ID.equalTo(10)).string(entities));
+			assertEquals("(deptno = ? OR (department name is not null))",
+							Condition.or(Department.ID.equalTo(10), Condition.and(custom)).string(entities));
+			// An empty one is left out
+			assertEquals("empno = ?", Condition.and(Employee.CONDITION.get(), Employee.ID.equalTo(1)).string(entities));
+		}
+
+		@Test
 		@DisplayName("custom condition with values without columns throws exception")
 		void customCondition_valuesWithoutColumns_throwsException() {
 			assertThrows(IllegalArgumentException.class,
