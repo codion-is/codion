@@ -147,6 +147,16 @@ final class DefaultColumnConditions<T> implements ColumnConditions<T> {
 	}
 
 	@Override
+	public ColumnSubqueryCondition<T> in(Column<T> source, Condition condition) {
+		return new DefaultColumnSubqueryCondition<>(column, IN, source, condition);
+	}
+
+	@Override
+	public ColumnSubqueryCondition<T> notIn(Column<T> source, Condition condition) {
+		return new DefaultColumnSubqueryCondition<>(column, NOT_IN, source, condition);
+	}
+
+	@Override
 	public ColumnCondition<T> inIgnoreCase(T... values) {
 		return inIgnoreCase(asList(requireNonNull(values)));
 	}

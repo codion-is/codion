@@ -19,6 +19,7 @@
 package is.codion.framework.json.domain;
 
 import is.codion.framework.domain.entity.condition.ColumnCondition;
+import is.codion.framework.domain.entity.condition.ColumnSubqueryCondition;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.Condition.All;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
@@ -39,6 +40,7 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 
 	private final ColumnConditionSerializer columnConditionSerializer;
 	private final ConditionCombinationSerializer conditionCombinationSerializer;
+	private final ColumnSubqueryConditionSerializer columnSubqueryConditionSerializer;
 	private final ForeignKeySubqueryConditionSerializer foreignKeySubqueryConditionSerializer;
 	private final CustomConditionSerializer customConditionSerializer;
 
@@ -46,6 +48,7 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 		super(Condition.class);
 		this.columnConditionSerializer = new ColumnConditionSerializer();
 		this.conditionCombinationSerializer = new ConditionCombinationSerializer(this);
+		this.columnSubqueryConditionSerializer = new ColumnSubqueryConditionSerializer(this);
 		this.foreignKeySubqueryConditionSerializer = new ForeignKeySubqueryConditionSerializer(this);
 		this.customConditionSerializer = new CustomConditionSerializer();
 	}
@@ -68,6 +71,10 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 		else if (condition instanceof ColumnCondition) {
 			ColumnCondition<?> columnCondition = (ColumnCondition<?>) condition;
 			columnConditionSerializer.serialize(columnCondition, generator, provider);
+		}
+		else if (condition instanceof ColumnSubqueryCondition) {
+			ColumnSubqueryCondition<?> columnSubqueryCondition = (ColumnSubqueryCondition<?>) condition;
+			columnSubqueryConditionSerializer.serialize(columnSubqueryCondition, generator, provider);
 		}
 		else if (condition instanceof ForeignKeySubqueryCondition) {
 			ForeignKeySubqueryCondition foreignKeySubqueryCondition = (ForeignKeySubqueryCondition) condition;

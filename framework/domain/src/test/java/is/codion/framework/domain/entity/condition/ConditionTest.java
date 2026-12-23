@@ -194,6 +194,48 @@ public final class ConditionTest {
 	}
 
 	@Nested
+	@DisplayName("Conditions on the values of another column")
+	class ColumnSubqueryConditionTest {
+
+		@Test
+		@DisplayName("IN and NOT EXISTS, with and without a condition")
+		void string() {
+			ColumnSubqueryCondition<Integer> in = Department.ID.in(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("Scott"));
+			assertEquals("deptno IN (SELECT deptno FROM employees.employee WHERE ename = ?)", in.string(entities));
+			assertEquals(Department.TYPE, in.entityType());
+			assertEquals(Department.ID, in.column());
+			assertEquals(Operator.IN, in.operator());
+			assertEquals(Employee.DEPARTMENT_NO, in.source());
+			assertEquals(Employee.NAME.equalTo("Scott"), in.condition());
+			assertEquals(singletonList(Employee.NAME), in.columns());
+			assertEquals(singletonList("Scott"), in.values());
+
+			assertEquals("(deptno IS NOT NULL AND NOT EXISTS (SELECT 1 FROM (SELECT deptno AS codion_1 " +
+											"FROM employees.employee) codion_s WHERE codion_s.codion_1 = deptno))",
+							Department.ID.notIn(Employee.DEPARTMENT_NO).string(entities));
+			assertEquals(Department.ID.in(Employee.DEPARTMENT_NO, Condition.all(Employee.TYPE)), Department.ID.in(Employee.DEPARTMENT_NO));
+		}
+
+		@Test
+		@DisplayName("a condition on another entity than the one providing the values is refused")
+		void entityType() {
+			assertThrows(IllegalArgumentException.class, () -> Department.ID.in(Employee.DEPARTMENT_NO, Department.NAME.equalTo("SALES")));
+			assertThrows(IllegalArgumentException.class, () -> Department.ID.notIn(Employee.DEPARTMENT_NO, Condition.all(Department.TYPE)));
+		}
+
+		@Test
+		@DisplayName("equal when the columns, operator and condition are")
+		void equality() {
+			Condition condition = Department.ID.in(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("Scott"));
+			assertEquals(condition, Department.ID.in(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("Scott")));
+			assertEquals(condition.hashCode(), Department.ID.in(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("Scott")).hashCode());
+			assertNotEquals(condition, Department.ID.notIn(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("Scott")));
+			assertNotEquals(condition, Department.ID.in(Employee.ID, Employee.NAME.equalTo("Scott")));
+			assertNotEquals(condition, Department.ID.in(Employee.DEPARTMENT_NO, Employee.NAME.equalTo("King")));
+		}
+	}
+
+	@Nested
 	@DisplayName("Factory Methods")
 	class FactoryMethodsTest {
 

@@ -40,6 +40,7 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 	private final Entities entities;
 	private final ColumnConditionDeserializer columnConditionDeserializer;
 	private final ConditionCombinationDeserializer conditionCombinationDeserializer;
+	private final ColumnSubqueryConditionDeserializer columnSubqueryConditionDeserializer;
 	private final ForeignKeySubqueryConditionDeserializer foreignKeySubqueryConditionDeserializer;
 	private final CustomConditionDeserializer customConditionDeserializer;
 
@@ -48,16 +49,18 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 		this.entities = requireNonNull(entities);
 		this.columnConditionDeserializer = new ColumnConditionDeserializer();
 		this.conditionCombinationDeserializer = new ConditionCombinationDeserializer(this);
+		this.columnSubqueryConditionDeserializer = new ColumnSubqueryConditionDeserializer(this, entities);
 		this.foreignKeySubqueryConditionDeserializer = new ForeignKeySubqueryConditionDeserializer(this);
 		this.customConditionDeserializer = new CustomConditionDeserializer(entities);
 	}
 
 	@Override
 	public Condition deserialize(JsonParser parser, DeserializationContext ctxt) throws IOException {
-		JsonNode node = ctxt.readTree(parser);
-		JsonNode conditionNode = node.get("condition");
+		return deserialize(ctxt.readTree(parser), ctxt);
+	}
 
-		return deserialize(entities.definition(node.get("entityType").asText()), conditionNode, ctxt);
+	Condition deserialize(JsonNode node, DeserializationContext context) throws IOException {
+		return deserialize(entities.definition(node.get("entityType").asText()), node.get("condition"), context);
 	}
 
 	Condition deserialize(EntityDefinition definition, JsonNode conditionNode, DeserializationContext context) throws IOException {
@@ -68,6 +71,9 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 		}
 		else if ("column".equals(typeString)) {
 			return columnConditionDeserializer.deserialize(definition, conditionNode, context);
+		}
+		else if ("columnSubquery".equals(typeString)) {
+			return columnSubqueryConditionDeserializer.deserialize(definition, conditionNode, context);
 		}
 		else if ("foreignKeySubquery".equals(typeString)) {
 			return foreignKeySubqueryConditionDeserializer.deserialize(definition, conditionNode, context);

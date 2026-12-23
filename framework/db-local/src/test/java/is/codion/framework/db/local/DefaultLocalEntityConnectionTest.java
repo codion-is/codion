@@ -3404,6 +3404,64 @@ public class DefaultLocalEntityConnectionTest {
 	}
 
 	@Test
+	void columnSubqueryCondition() {
+		// Departments with employees, all but one of them, and those with a clerk
+		assertColumnSubqueryCondition(Department.DEPTNO, Employee.DEPARTMENT, all(Employee.TYPE));
+		assertColumnSubqueryCondition(Department.DEPTNO, Employee.DEPARTMENT, Employee.JOB.equalTo("CLERK"));
+		// Employees managing others, the values including a null, the same table on both sides
+		assertColumnSubqueryCondition(Employee.ID, Employee.MGR, all(Employee.TYPE));
+		assertColumnSubqueryCondition(Employee.ID, Employee.MGR, Employee.SALARY.lessThan(1500d));
+		// The null value of the column itself, the one without a manager
+		assertColumnSubqueryCondition(Employee.MGR, Employee.ID, Employee.NAME.equalTo("BLAKE"));
+		// Nested and combined, the values in the order they appear
+		assertColumnSubqueryCondition(Department.DEPTNO, Employee.DEPARTMENT, and(
+						Employee.SALARY.greaterThan(1000d),
+						Employee.ID.notIn(Employee.MGR, Employee.JOB.equalTo("SALESMAN")),
+						Employee.MGR_FK.in(Employee.NAME.like("%K%")),
+						Employee.NAME.notEqualTo("ALLEN")));
+		// Entities with a select query of their own
+		assertColumnSubqueryCondition(Employee.NAME, QueryFromWhereClause.ENAME, QueryFromWhereClause.EMPNO.lessThan(9));
+		assertColumnSubqueryCondition(Employee.ID, QueryWithCte.EMPNO, QueryWithCte.ENAME.notEqualTo("KING"));
+		assertColumnSubqueryCondition(Employee.JOB, Job.JOB, Job.JOB.in("CLERK", "PRESIDENT"));
+		assertEquals(singletonList(40), connection.values(Department.DEPTNO, Department.DEPTNO.notIn(Employee.DEPARTMENT)));
+	}
+
+	// The same as selecting the values first
+	private <T> void assertColumnSubqueryCondition(Column<T> column, Column<T> source, Condition condition) {
+		List<T> values = connection.values(source, condition);
+		Set<Entity> in = new HashSet<>(connection.select(column.in(values)));
+		assertFalse(in.isEmpty());
+		assertEquals(in, new HashSet<>(connection.select(column.in(source, condition))));
+		assertEquals(in.size(), connection.count(Count.where(column.in(source, condition))));
+		assertEquals(new HashSet<>(connection.select(column.notIn(values))),
+						new HashSet<>(connection.select(column.notIn(source, condition))));
+	}
+
+	@Test
+	void columnSubqueryConditionNoValues() {
+		Condition none = Employee.NAME.equalTo("NOBODY");
+		assertEquals(0, connection.count(Count.where(Employee.MGR.in(Employee.ID, none))));
+		// All but the one without a manager
+		assertEquals(15, connection.count(Count.where(Employee.MGR.notIn(Employee.ID, none))));
+	}
+
+	@Test
+	void columnSubqueryConditionModifying() {
+		connection.startTransaction();
+		try {
+			assertEquals(1, connection.update(Update.where(Department.DEPTNO.notIn(Employee.DEPARTMENT))
+							.set(Department.LOC, "NOWHERE")
+							.build()));
+			assertEquals(1, connection.count(Count.where(Department.LOC.equalTo("NOWHERE"))));
+			assertEquals(1, connection.delete(Department.DEPTNO.notIn(Employee.DEPARTMENT)));
+			assertEquals(3, connection.count(Count.all(Department.TYPE)));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void foreignKeySubqueryConditionNoneReferenced() {
 		Condition none = Employee.NAME.equalTo("NOBODY");
 		assertEquals(0, connection.count(Count.where(Employee.MGR_FK.in(none))));

@@ -36,7 +36,7 @@ import static java.util.Objects.requireNonNull;
  */
 abstract sealed class AbstractCondition implements Condition, Serializable
 				permits AbstractColumnCondition, DefaultAllCondition, DefaultConditionCombination, DefaultCustomCondition,
-				DefaultForeignKeySubqueryCondition {
+				DefaultColumnSubqueryCondition, DefaultForeignKeySubqueryCondition {
 
 	@Serial
 	private static final long serialVersionUID = 1;

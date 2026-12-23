@@ -23,7 +23,7 @@ import is.codion.common.utilities.Operator;
 /**
  * A condition based on a subquery instead of values, the rows it selects specified by a condition of their own.
  */
-public sealed interface SubqueryCondition extends Condition permits ForeignKeySubqueryCondition {
+public sealed interface SubqueryCondition extends Condition permits ColumnSubqueryCondition, ForeignKeySubqueryCondition {
 
 	/**
 	 * @return the operator, {@link Operator#IN} or {@link Operator#NOT_IN}

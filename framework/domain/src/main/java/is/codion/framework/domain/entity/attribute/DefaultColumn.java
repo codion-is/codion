@@ -20,6 +20,8 @@ package is.codion.framework.domain.entity.attribute;
 
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.ColumnCondition;
+import is.codion.framework.domain.entity.condition.ColumnSubqueryCondition;
+import is.codion.framework.domain.entity.condition.Condition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -157,6 +159,16 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 	@Override
 	public ColumnCondition<T> notIn(Collection<? extends T> values) {
 		return conditions(this).notIn(values);
+	}
+
+	@Override
+	public ColumnSubqueryCondition<T> in(Column<T> source, Condition condition) {
+		return conditions(this).in(source, condition);
+	}
+
+	@Override
+	public ColumnSubqueryCondition<T> notIn(Column<T> source, Condition condition) {
+		return conditions(this).notIn(source, condition);
 	}
 
 	@Override

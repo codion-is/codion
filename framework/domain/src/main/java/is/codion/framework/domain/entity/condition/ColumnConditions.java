@@ -24,8 +24,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 
+import static java.util.Objects.requireNonNull;
+
 /**
- * Creates {@link ColumnCondition}s.
+ * Creates {@link ColumnCondition}s and {@link ColumnSubqueryCondition}s.
  * <p>An 'in' or 'notIn' condition requires at least one value, an empty collection is refused with an
  * {@link IllegalArgumentException}. Where the values may be empty the caller decides what none means,
  * typically no rows for 'in', without a query, and no condition for 'notIn'.
@@ -156,6 +158,48 @@ public sealed interface ColumnConditions<T> permits DefaultColumnConditions, Col
 	 * @throws IllegalArgumentException in case {@code values} is empty
 	 */
 	ColumnCondition<T> notIn(Collection<? extends T> values);
+
+	/**
+	 * Returns a condition specifying the values found in the given column.
+	 * @param source the column providing the values
+	 * @return a {@link ColumnSubqueryCondition}
+	 * @see #in(Column, Condition)
+	 */
+	default ColumnSubqueryCondition<T> in(Column<T> source) {
+		return in(source, Condition.all(requireNonNull(source).entityType()));
+	}
+
+	/**
+	 * Returns a condition specifying the values not found in the given column.
+	 * @param source the column providing the values
+	 * @return a {@link ColumnSubqueryCondition}
+	 * @see #notIn(Column, Condition)
+	 */
+	default ColumnSubqueryCondition<T> notIn(Column<T> source) {
+		return notIn(source, Condition.all(requireNonNull(source).entityType()));
+	}
+
+	/**
+	 * Returns a condition specifying the values found in the given column, in the rows the given condition applies to, as
+	 * {@link #in(Collection)} does given those values, without selecting them first.
+	 * <p>The values are compared as the database holds them, no {@link Column.Converter} involved.
+	 * @param source the column providing the values
+	 * @param condition the condition specifying the rows providing the values
+	 * @return a {@link ColumnSubqueryCondition}
+	 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+	 */
+	ColumnSubqueryCondition<T> in(Column<T> source, Condition condition);
+
+	/**
+	 * Returns a condition specifying the values not found in the given column, in the rows the given condition applies to.
+	 * <p>A null value is not included, see {@link #isNull()}, and those in the given column are disregarded.
+	 * <p>The values are compared as the database holds them, no {@link Column.Converter} involved.
+	 * @param source the column providing the values
+	 * @param condition the condition specifying the rows providing the values
+	 * @return a {@link ColumnSubqueryCondition}
+	 * @throws IllegalArgumentException in case the condition is based on another entity type than the column
+	 */
+	ColumnSubqueryCondition<T> notIn(Column<T> source, Condition condition);
 
 	/**
 	 * Returns a case-insensitive 'in' {@link ColumnCondition}, for a String or Character based column.
