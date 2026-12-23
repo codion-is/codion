@@ -22,6 +22,7 @@ import is.codion.common.utilities.Operator;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
+import is.codion.framework.domain.internal.Subquery;
 
 import java.io.Serial;
 import java.util.Objects;
@@ -83,7 +84,7 @@ final class DefaultColumnSubqueryCondition<T> extends AbstractCondition implemen
 		EntityDefinition definition = requireNonNull(entities).definition(entityType());
 		EntityDefinition sourceDefinition = entities.definition(source.entityType());
 
-		return Subquery.string(singletonList(definition.columns().definition(column).expression()), operator,
+		return Subquery.condition(singletonList(definition.columns().definition(column).expression()), operator,
 						singletonList(sourceDefinition.columns().definition(source).expression()), sourceDefinition,
 						condition.string(entities));
 	}

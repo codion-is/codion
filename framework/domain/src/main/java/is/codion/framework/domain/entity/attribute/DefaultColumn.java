@@ -272,5 +272,10 @@ final class DefaultColumn<T> implements Column<T>, Serializable {
 		public <B extends ColumnDefinition.Builder<T, B>> ColumnDefinition.Builder<T, B> subquery(String subquery) {
 			return new DefaultColumnDefinition.DefaultSubqueryColumnDefinitionBuilder<>(column, subquery);
 		}
+
+		@Override
+		public <B extends ColumnDefinition.Builder<T, B>> ColumnDefinition.Builder<T, B> subquery(ForeignKey foreignKey, Column<T> value) {
+			return new DefaultColumnDefinition.DefaultSubqueryColumnDefinitionBuilder<>(column, foreignKey, value);
+		}
 	}
 }

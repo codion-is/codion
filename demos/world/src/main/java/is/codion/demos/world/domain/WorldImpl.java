@@ -81,6 +81,12 @@ public final class WorldImpl extends DomainModel {
 										City.COUNTRY_FK.as()
 														.foreignKey()
 														.caption("Country"),
+										// tag::referencedValueColumn[]
+										City.CONTINENT.as()
+														.subquery(City.COUNTRY_FK, Country.CONTINENT)
+														.items(CONTINENT_ITEMS)
+														.caption("Continent"),
+										// end::referencedValueColumn[]
 										City.DISTRICT.as()
 														.column()
 														.caption("District")

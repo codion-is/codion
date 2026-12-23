@@ -16,7 +16,7 @@
  *
  * Copyright (c) 2026, Björn Darri Sigurðsson.
  */
-package is.codion.framework.domain.entity.condition;
+package is.codion.framework.domain.internal;
 
 import is.codion.common.utilities.Operator;
 import is.codion.framework.domain.entity.EntityDefinition;
@@ -32,13 +32,15 @@ import static is.codion.common.utilities.Text.nullOrEmpty;
 import static java.util.stream.Collectors.joining;
 
 /**
- * The string of a condition on the rows of another entity, one being among those a subquery selects, or not.
+ * The subqueries selecting from the rows of another entity: the string of a condition on those rows, one being among those
+ * a subquery selects, or not, and the expression of a column holding a value from one of them.
  */
-final class Subquery {
+public final class Subquery {
 
-	// Names no column expression uses, see exists()
+	// Names no column expression uses, see renamed()
 	private static final String SUBQUERY = "codion_s";
 	private static final String COLUMN = "codion_";
+	private static final String VALUE = "codion_v";
 
 	private Subquery() {}
 
@@ -54,8 +56,8 @@ final class Subquery {
 	 * @param condition the condition string specifying the rows to select, empty for all
 	 * @return the condition string
 	 */
-	static String string(List<String> columns, Operator operator, List<String> selected,
-											 EntityDefinition definition, String condition) {
+	public static String condition(List<String> columns, Operator operator, List<String> selected,
+																 EntityDefinition definition, String condition) {
 		switch (operator) {
 			case IN:
 				return columns.size() == 1 ?
@@ -71,11 +73,31 @@ final class Subquery {
 	}
 
 	/**
+	 * The value in the row of the given entity matching the columns, null for none.
+	 * @param columns the expressions of the columns to match
+	 * @param value the expression of the column containing the value
+	 * @param selected the expressions of the columns selected to match, in the same order
+	 * @param definition the definition of the entity to select from
+	 * @return the column expression
+	 */
+	public static String value(List<String> columns, String value, List<String> selected, EntityDefinition definition) {
+		return "(SELECT " + SUBQUERY + "." + VALUE + " " + renamed(columns, selected, value + " AS " + VALUE, definition, "") + ")";
+	}
+
+	private static String exists(List<String> columns, List<String> selected, EntityDefinition definition, String condition) {
+		return "EXISTS (SELECT 1 " + renamed(columns, selected, null, definition, condition) + ")";
+	}
+
+	/**
 	 * Column expressions don't name their table, so in a plain correlated subquery one present in both would be the inner
 	 * one on both sides. The columns selected are therefore renamed, leaving the expressions to match only one meaning.
 	 */
-	private static String exists(List<String> columns, List<String> selected, EntityDefinition definition, String condition) {
+	private static String renamed(List<String> columns, List<String> selected, @Nullable String value,
+																EntityDefinition definition, String condition) {
 		List<String> renamed = new ArrayList<>();
+		if (value != null) {
+			renamed.add(value);
+		}
 		List<String> matched = new ArrayList<>();
 		for (int i = 0; i < columns.size(); i++) {
 			String name = COLUMN + (i + 1);
@@ -83,8 +105,8 @@ final class Subquery {
 			matched.add(SUBQUERY + "." + name + " = " + columns.get(i));
 		}
 
-		return "EXISTS (SELECT 1 FROM (" + select(String.join(", ", renamed), definition, condition) + ") " + SUBQUERY +
-						" WHERE " + String.join(" AND ", matched) + ")";
+		return "FROM (" + select(String.join(", ", renamed), definition, condition) + ") " + SUBQUERY +
+						" WHERE " + String.join(" AND ", matched);
 	}
 
 	private static String select(String columns, EntityDefinition definition, String condition) {

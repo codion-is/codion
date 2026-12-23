@@ -437,6 +437,19 @@ A Column can represent a subquery returning a single value.
 include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=subqueryColumn]
 ----
 
+A value from the row a foreign key references, such as the continent of a city's country, does not require any SQL. You specify the foreign key along with the column containing the value.
+
+[source,java,indent=0]
+----
+include::{dir-world-source}/is/codion/demos/world/domain/WorldImpl.java[tags=referencedValueColumn]
+----
+
+Such a column can be searched and ordered by, unlike a denormalized property, which on the other hand follows the foreign key when it is changed in memory. The column contains the value the database had when the entity was selected.
+
+The foreign key can itself be based on such a column, as can the value, for one more than one reference away. A foreign key based on one should be *soft*, not being an actual reference in the table, otherwise {url-javadoc}{framework-db}/is/codion/framework/db/EntityConnection.html#dependencies(java.util.Collection)[EntityConnection.dependencies()] includes the rows referencing by it.
+
+NOTE: A converter specified for the column containing the value must be specified for this one as well.
+
 === Boolean
 
 For databases supporting *Types.BOOLEAN* you simply specify a column.

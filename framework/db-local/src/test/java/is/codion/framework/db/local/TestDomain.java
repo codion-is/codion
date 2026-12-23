@@ -111,6 +111,7 @@ public final class TestDomain extends DomainModel {
 		mixedGenerated();
 		partialGeneratedPk();
 		partialReference();
+		employeeReferences();
 		preservingIdentity();
 		preservingSequence();
 		queryWithCte();
@@ -1155,6 +1156,62 @@ public final class TestDomain extends DomainModel {
 										PartialReference.DATA.as()
 														.column()
 														.maximumLength(10))
+						.build());
+	}
+
+	// Columns containing values from the rows referenced, by keys of the same name in both tables
+	public interface EmployeeReferences {
+		EntityType TYPE = DOMAIN.entityType("employee_references");
+
+		Column<Integer> ID = TYPE.integerColumn("empno");
+		Column<Integer> MGR = TYPE.integerColumn("mgr");
+		Column<Integer> DEPARTMENT = TYPE.integerColumn("deptno");
+		Column<String> LOCATION = TYPE.stringColumn("location");
+		Column<Integer> MGR_DEPARTMENT = TYPE.integerColumn("mgr_deptno");
+		Column<String> MGR_LOCATION = TYPE.stringColumn("mgr_location");
+		Column<String> MGR_DEPARTMENT_NAME = TYPE.stringColumn("mgr_dname");
+		Column<LocalDate> MGR_HIREDATE = TYPE.localDateColumn("mgr_hiredate");
+
+		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("dept_fk", DEPARTMENT, Department.DEPTNO);
+		ForeignKey MGR_FK = TYPE.foreignKey("mgr_fk", MGR, ID);
+		ForeignKey MGR_EMPLOYEE_FK = TYPE.foreignKey("mgr_employee_fk", MGR, Employee.ID);
+		ForeignKey MGR_DEPARTMENT_FK = TYPE.foreignKey("mgr_dept_fk", MGR_DEPARTMENT, Department.DEPTNO);
+	}
+
+	void employeeReferences() {
+		add(EmployeeReferences.TYPE.as()
+						.attributes(
+										EmployeeReferences.ID.as()
+														.primaryKey(),
+										EmployeeReferences.MGR.as()
+														.column(),
+										EmployeeReferences.MGR_FK.as()
+														.foreignKey(),
+										EmployeeReferences.MGR_EMPLOYEE_FK.as()
+														.foreignKey()
+														.soft(true)
+														.readOnly(EmployeeReferences.MGR),
+										EmployeeReferences.DEPARTMENT.as()
+														.column(),
+										EmployeeReferences.DEPARTMENT_FK.as()
+														.foreignKey()
+														.soft(true),
+										EmployeeReferences.LOCATION.as()
+														.subquery(EmployeeReferences.DEPARTMENT_FK, Department.LOC),
+										EmployeeReferences.MGR_HIREDATE.as()
+														.subquery(EmployeeReferences.MGR_EMPLOYEE_FK, Employee.HIREDATE),
+										// a value which is based on a reference itself
+										EmployeeReferences.MGR_LOCATION.as()
+														.subquery(EmployeeReferences.MGR_FK, EmployeeReferences.LOCATION),
+										// a foreign key based on such a value
+										EmployeeReferences.MGR_DEPARTMENT.as()
+														.subquery(EmployeeReferences.MGR_FK, EmployeeReferences.DEPARTMENT),
+										EmployeeReferences.MGR_DEPARTMENT_FK.as()
+														.foreignKey()
+														.soft(true),
+										EmployeeReferences.MGR_DEPARTMENT_NAME.as()
+														.subquery(EmployeeReferences.MGR_DEPARTMENT_FK, Department.DNAME))
+						.table("employees.employee")
 						.build());
 	}
 

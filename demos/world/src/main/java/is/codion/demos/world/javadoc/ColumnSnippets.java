@@ -52,6 +52,12 @@ final class ColumnSnippets {
             .build(); // @end
   }
 
+  void referencedValue() {
+    City.CONTINENT.as() // @start region=referencedValue
+            .subquery(City.COUNTRY_FK, Country.CONTINENT)
+            .caption("Continent"); // @end
+  }
+
   void sequence(EntityConnection connection, Entities entities, Entity iceland) {
     // Oracle or PostgreSQL sequence // @start region=sequence
     City.TYPE.as()

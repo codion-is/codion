@@ -32,6 +32,7 @@ import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.condition.ConditionString;
 import is.codion.framework.domain.entity.condition.ConditionType;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
+import is.codion.framework.domain.internal.ReferencedValue;
 
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +53,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import static is.codion.common.utilities.Text.nullOrEmpty;
 import static java.util.Arrays.asList;
@@ -353,6 +355,9 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							" expected for " + foreignKey);
 		}
 		referencedEntities.put(foreignKey, definition);
+		entityAttributes.referencedValues()
+						.filter(referencedValue -> referencedValue.foreignKey().equals(foreignKey))
+						.forEach(referencedValue -> referencedValue.referenced(this, definition));
 	}
 
 	final class DefaultAttributes implements Attributes, Serializable {
@@ -585,6 +590,7 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 			this.foreignKeyDefinitionMap = unmodifiableMap(foreignKeyDefinitionMap());
 			this.columnForeignKeyDefinitions = unmodifiableMap(columnForeignKeyDefinitions());
 			validateSharedColumns(columnForeignKeyDefinitions, entityType);
+			validateReferencedValues();
 			this.derivedProperties = unmodifiableMap(derivedProperties());
 			this.defaultSelectAttributes = unmodifiableList(defaultSelectAttributes());
 		}
@@ -650,6 +656,22 @@ final class DefaultEntityDefinition implements EntityDefinition, Serializable {
 							.filter(ColumnDefinition.class::isInstance)
 							.map(column -> (ColumnDefinition<?>) column)
 							.collect(toList());
+		}
+
+		private Stream<ReferencedValue> referencedValues() {
+			return columnDefinitions.stream()
+							.filter(ReferencedValue.class::isInstance)
+							.map(ReferencedValue.class::cast);
+		}
+
+		private void validateReferencedValues() {
+			referencedValues()
+							.map(ReferencedValue::foreignKey)
+							.filter(foreignKey -> !foreignKeyDefinitionMap.containsKey(foreignKey))
+							.findFirst()
+							.ifPresent(foreignKey -> {
+								throw new IllegalArgumentException("Foreign key " + foreignKey + ", which a subquery column is based on, is not part of entity " + entityType);
+							});
 		}
 
 		private List<Attribute<?>> defaultSelectAttributes() {

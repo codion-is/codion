@@ -21,8 +21,11 @@ package is.codion.framework.domain.entity.attribute;
 import is.codion.common.db.database.Database;
 import is.codion.common.db.database.GetValue;
 import is.codion.common.db.database.SetValue;
+import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.Column.Converter;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
+import is.codion.framework.domain.internal.ReferencedValue;
+import is.codion.framework.domain.internal.Subquery;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,17 +47,22 @@ import java.time.OffsetTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
+import static java.util.stream.Collectors.toList;
 
-final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<T> implements ColumnDefinition<T> {
+sealed class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<T> implements ColumnDefinition<T>
+				permits DefaultColumnDefinition.ReferencedValueDefinition {
 
 	@Serial
 	private static final long serialVersionUID = 1;
 
+	private static final String COLUMN_EXPRESSION = "column expression";
 	private static final Converter<Object, Object> DEFAULT_CONVERTER = new DefaultConverter();
 	private static final Converter<Instant, OffsetDateTime> INSTANT_CONVERTER = new InstantConverter();
 	private static final Map<Class<?>, Integer> TYPE_MAP = createTypeMap();
@@ -127,7 +135,7 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 
 	@Override
 	public String expression() {
-		requireLocal("column expression");
+		requireLocal(COLUMN_EXPRESSION);
 
 		return expression;
 	}
@@ -425,7 +433,7 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 		}
 
 		@Override
-		public final ValueAttributeDefinition<T> build() {
+		public ValueAttributeDefinition<T> build() {
 			return new DefaultColumnDefinition<>(this);
 		}
 
@@ -611,14 +619,110 @@ final class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition<
 	static final class DefaultSubqueryColumnDefinitionBuilder<T, B extends ColumnDefinition.Builder<T, B>>
 					extends AbstractReadOnlyColumnDefinitionBuilder<T, B> {
 
+		private final @Nullable ForeignKey foreignKey;
+		private final @Nullable Column<T> value;
+
 		DefaultSubqueryColumnDefinitionBuilder(Column<T> column, String subquery) {
 			super(column);
 			super.expression("(" + subquery + ")");
+			this.foreignKey = null;
+			this.value = null;
+		}
+
+		DefaultSubqueryColumnDefinitionBuilder(Column<T> column, ForeignKey foreignKey, Column<T> value) {
+			super(column);
+			if (!requireNonNull(foreignKey).entityType().equals(column.entityType())) {
+				throw new IllegalArgumentException("Foreign key " + foreignKey + " is not from the same entity as " + column);
+			}
+			if (!requireNonNull(value).entityType().equals(foreignKey.referencedType())) {
+				throw new IllegalArgumentException("Column " + value + " is not from the entity referenced by " + foreignKey);
+			}
+			this.foreignKey = foreignKey;
+			this.value = value;
+		}
+
+		@Override
+		public ValueAttributeDefinition<T> build() {
+			return foreignKey == null || value == null ? super.build() : new ReferencedValueDefinition<>(this, foreignKey, value);
 		}
 
 		@Override
 		public B expression(String expression) {
 			throw new UnsupportedOperationException("Column expression can not be set on a subquery column: " + super.attribute());
+		}
+	}
+
+	/**
+	 * A subquery column containing a value from the row a foreign key references.
+	 */
+	static final class ReferencedValueDefinition<T> extends DefaultColumnDefinition<T> implements ReferencedValue {
+
+		@Serial
+		private static final long serialVersionUID = 1;
+
+		private final transient ForeignKey foreignKey;
+		private final transient Column<T> value;
+
+		private transient @Nullable EntityDefinition definition;
+		private transient @Nullable EntityDefinition referenced;
+
+		private ReferencedValueDefinition(DefaultColumnDefinitionBuilder<T, ?> builder, ForeignKey foreignKey, Column<T> value) {
+			super(builder);
+			this.foreignKey = foreignKey;
+			this.value = value;
+		}
+
+		@Override
+		public ForeignKey foreignKey() {
+			return foreignKey;
+		}
+
+		@Override
+		public void referenced(EntityDefinition definition, EntityDefinition referenced) {
+			// a different SQL type being a converter missing from either one
+			if (referenced.columns().definition(value).sqlType() != sqlType()) {
+				throw new IllegalArgumentException("The SQL type of " + attribute() + " differs from the one of " + value +
+								", which it contains the value of, a converter must be specified for both");
+			}
+			this.definition = definition;
+			this.referenced = referenced;
+			preventCycle(new LinkedHashSet<>());
+		}
+
+		@Override
+		public String expression() {
+			super.requireLocal(COLUMN_EXPRESSION);
+			if (definition == null || referenced == null) {
+				throw new IllegalStateException("The expression of " + attribute() + " is not available, the entity referenced by "
+								+ foreignKey + " has not been defined");
+			}
+			EntityDefinition.Columns columns = definition.columns();
+			EntityDefinition.Columns referencedColumns = referenced.columns();
+
+			return Subquery.value(foreignKey.references().stream()
+											.map(reference -> columns.definition(reference.column()).expression())
+											.collect(toList()),
+							referencedColumns.definition(value).expression(),
+							foreignKey.references().stream()
+											.map(reference -> referencedColumns.definition(reference.referenced()).expression())
+											.collect(toList()), referenced);
+		}
+
+		// The value referenced, or a foreign key column, may be such a column as well
+		private void preventCycle(Set<Column<?>> path) {
+			if (definition == null || referenced == null) {
+				return;
+			}
+			if (!path.add(attribute())) {
+				throw new IllegalStateException("Column containing its own value: " + path);
+			}
+			EntityDefinition.Columns columns = definition.columns();
+			Stream.concat(foreignKey.references().stream()
+											.map(reference -> columns.definition(reference.column())),
+											Stream.of(referenced.columns().definition(value)))
+							.filter(ReferencedValueDefinition.class::isInstance)
+							.forEach(column -> ((ReferencedValueDefinition<?>) column).preventCycle(path));
+			path.remove(attribute());
 		}
 	}
 

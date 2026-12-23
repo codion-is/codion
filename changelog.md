@@ -15,6 +15,7 @@ Codion Change Log
 - ForeignKeyConditions.notEqualTo() and notIn() bug fixed, for a foreign key based on more than one column, an entity missing one of them, referencing nothing according to isNull(), is no longer included when another differs.
 - DefaultConditionCombination bug fixed, a combination using or, one of its conditions being all(), or a custom one with an empty string, now specifies all entities, where that one was left out.
 - MultiValueColumnCondition, a list of values is now divided at 1,000 values, where it was divided at 100, for which H2 read the whole table instead of using an index.
+- Column.ColumnDefiner.subquery(ForeignKey, Column) added, a subquery column containing a value from the row a foreign key references, without SQL.
 ### is.codion.framework.db.local
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
 - SelectQueries bug fixed, distinct values are now ordered by the position of the column, where a subquery column was repeated in the order by, EntityConnection.values() failing for one on Db2, Derby, HSQLDB, MySQL, Oracle and SQL Server.

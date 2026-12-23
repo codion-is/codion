@@ -23,6 +23,7 @@ import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKey.Reference;
+import is.codion.framework.domain.internal.Subquery;
 
 import java.io.Serial;
 import java.util.List;
@@ -85,7 +86,7 @@ final class DefaultForeignKeySubqueryCondition extends AbstractCondition impleme
 						.map(column -> referenced.columns().definition(column).expression())
 						.collect(toList());
 
-		return Subquery.string(columns, operator, referencedColumns, referenced, condition.string(entities));
+		return Subquery.condition(columns, operator, referencedColumns, referenced, condition.string(entities));
 	}
 
 	@Override

@@ -56,6 +56,7 @@ public interface World {
 		// tag::customType[]
 		Column<Location> LOCATION = TYPE.column("location", Location.class);
 		// end::customType[]
+		Column<String> CONTINENT = TYPE.stringColumn("continent");
 
 		ForeignKey COUNTRY_FK = TYPE.foreignKey("country", COUNTRY_CODE, Country.CODE);
 	}

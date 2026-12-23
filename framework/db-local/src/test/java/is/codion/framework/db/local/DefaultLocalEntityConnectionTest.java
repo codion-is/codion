@@ -76,6 +76,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -90,6 +91,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static is.codion.framework.db.EntityConnection.Count.where;
 import static is.codion.framework.db.EntityConnection.transaction;
@@ -108,7 +110,8 @@ import static java.util.Collections.emptyMap;
 import static java.util.Collections.singletonList;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static java.util.stream.Collectors.toList;
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultLocalEntityConnectionTest {
@@ -3450,6 +3453,97 @@ public class DefaultLocalEntityConnectionTest {
 		assertEquals(in.size(), connection.count(Count.where(column.in(source, condition))));
 		assertEquals(new HashSet<>(connection.select(column.notIn(values))),
 						new HashSet<>(connection.select(column.notIn(source, condition))));
+	}
+
+	@Test
+	void referencedValues() {
+		List<Entity> employees = connection.select(all(EmployeeReferences.TYPE));
+		assertEquals(16, employees.size());
+		Map<Integer, Entity> departments = connection.select(all(Department.TYPE)).stream()
+						.collect(toMap(department -> department.get(Department.DEPTNO), identity()));
+		Map<Integer, Entity> managers = employees.stream()
+						.collect(toMap(employee -> employee.get(EmployeeReferences.ID), identity()));
+		for (Entity employee : employees) {
+			// the values in the rows referenced
+			assertEquals(departments.get(employee.get(EmployeeReferences.DEPARTMENT)).get(Department.LOC),
+							employee.get(EmployeeReferences.LOCATION));
+			Entity manager = managers.get(employee.get(EmployeeReferences.MGR));
+			if (manager == null) {
+				assertNull(employee.get(EmployeeReferences.MGR_HIREDATE));
+				assertNull(employee.get(EmployeeReferences.MGR_LOCATION));
+				assertNull(employee.get(EmployeeReferences.MGR_DEPARTMENT_FK));
+				assertNull(employee.get(EmployeeReferences.MGR_DEPARTMENT_NAME));
+			}
+			else {
+				assertEquals(employee.get(EmployeeReferences.MGR_EMPLOYEE_FK).get(Employee.HIREDATE),
+								employee.get(EmployeeReferences.MGR_HIREDATE));
+				assertEquals(manager.get(EmployeeReferences.LOCATION), employee.get(EmployeeReferences.MGR_LOCATION));
+				Entity department = departments.get(manager.get(EmployeeReferences.DEPARTMENT));
+				assertEquals(department, employee.get(EmployeeReferences.MGR_DEPARTMENT_FK));
+				assertEquals(department.get(Department.DNAME), employee.get(EmployeeReferences.MGR_DEPARTMENT_NAME));
+			}
+		}
+	}
+
+	@Test
+	void referencedValueConditions() {
+		List<Entity> employees = connection.select(all(EmployeeReferences.TYPE));
+		assertReferencedValueCondition(employees, EmployeeReferences.LOCATION.equalTo("DALLAS"),
+						employee -> "DALLAS".equals(employee.get(EmployeeReferences.LOCATION)));
+		assertReferencedValueCondition(employees, EmployeeReferences.MGR_LOCATION.likeIgnoreCase("%o%"),
+						employee -> employee.optional(EmployeeReferences.MGR_LOCATION)
+										.filter(location -> location.toLowerCase().contains("o"))
+										.isPresent());
+		assertReferencedValueCondition(employees, EmployeeReferences.MGR_LOCATION.isNull(),
+						employee -> !employee.present(EmployeeReferences.MGR_LOCATION));
+		assertReferencedValueCondition(employees, EmployeeReferences.MGR_DEPARTMENT_NAME.in("SALES", "ACCOUNTING"),
+						employee -> asList("SALES", "ACCOUNTING").contains(employee.get(EmployeeReferences.MGR_DEPARTMENT_NAME)));
+		// the foreign key based on one, and the values of one selected by a condition
+		assertReferencedValueCondition(employees, EmployeeReferences.MGR_DEPARTMENT_FK.in(Department.LOC.equalTo("DALLAS")),
+						employee -> "DALLAS".equals(employee.get(EmployeeReferences.MGR_LOCATION)));
+		assertReferencedValueCondition(employees, EmployeeReferences.LOCATION.in(EmployeeReferences.MGR_LOCATION, EmployeeReferences.MGR_DEPARTMENT_NAME.equalTo("RESEARCH")),
+						employee -> employees.stream()
+										.filter(other -> "RESEARCH".equals(other.get(EmployeeReferences.MGR_DEPARTMENT_NAME)))
+										.anyMatch(other -> employee.get(EmployeeReferences.LOCATION).equals(other.get(EmployeeReferences.MGR_LOCATION))));
+	}
+
+	private void assertReferencedValueCondition(List<Entity> employees, Condition condition, Predicate<Entity> predicate) {
+		Set<Entity> expected = employees.stream()
+						.filter(predicate)
+						.collect(toSet());
+		assertFalse(expected.isEmpty());
+		assertTrue(expected.size() < employees.size());
+		assertEquals(expected, new HashSet<>(connection.select(condition)));
+		assertEquals(expected.size(), connection.count(Count.where(condition)));
+	}
+
+	@Test
+	void referencedValueOrderedAndUpdated() {
+		List<String> locations = connection.select(Select.all(EmployeeReferences.TYPE)
+										.orderBy(OrderBy.descending(EmployeeReferences.LOCATION))
+										.build()).stream()
+						.map(employee -> employee.get(EmployeeReferences.LOCATION))
+						.collect(toList());
+		assertEquals(locations.stream()
+						.sorted(Comparator.reverseOrder())
+						.collect(toList()), locations);
+		assertEquals(locations.stream()
+						.distinct()
+						.sorted()
+						.collect(toList()), connection.values(EmployeeReferences.LOCATION));
+		connection.startTransaction();
+		try {
+			// read-only, the value following the foreign key once updated
+			Entity employee = connection.select(all(EmployeeReferences.TYPE)).get(0);
+			Entity department = connection.selectSingle(Department.LOC.equalTo("BOSTON"));
+			assertNotEquals("BOSTON", employee.get(EmployeeReferences.LOCATION));
+			employee.set(EmployeeReferences.DEPARTMENT_FK, department);
+			assertEquals("BOSTON", connection.updateSelect(employee).get(EmployeeReferences.LOCATION));
+			assertEquals(1, connection.count(Count.where(EmployeeReferences.LOCATION.equalTo("BOSTON"))));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
 	}
 
 	@Test

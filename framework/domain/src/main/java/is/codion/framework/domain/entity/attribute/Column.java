@@ -201,6 +201,29 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 		 * @return a new {@link ColumnDefinition.Builder}
 		 */
 		<B extends ColumnDefinition.Builder<T, B>> ColumnDefinition.Builder<T, B> subquery(String subquery);
+
+		/**
+		 * Creates a new {@link ColumnDefinition.Builder} instance, based on a subquery selecting the value of the given
+		 * column from the row the given foreign key references, null in case it references none.
+		 * {@snippet class = "is.codion.demos.world.javadoc.ColumnSnippets" region = "referencedValue":
+		 * City.CONTINENT.as() // @start region=referencedValue
+		 *         .subquery(City.COUNTRY_FK, Country.CONTINENT)
+		 *         .caption("Continent"); // @end}
+		 * <p>The column is read-only and, unlike a {@link Property.PropertyDefiner#denormalized() denormalized} property, it can
+		 * be used in a condition and to order by, and a foreign key can be based on it. Its value is the one in the database
+		 * when the entity was selected, not changing with the foreign key in memory.
+		 * <p>The foreign key, as well as the value, can be based on such a column in turn, for a value more than one
+		 * reference away.
+		 * <p>A {@link ColumnDefinition.Builder#converter(Class, Converter) converter} specified for the column containing the
+		 * value must be specified for this one as well, defining the entities failing in case their SQL types differ.
+		 * @param foreignKey the foreign key, from the same entity as this column
+		 * @param value the column containing the value, from the entity referenced
+		 * @param <B> the builder type
+		 * @return a new {@link ColumnDefinition.Builder}
+		 * @throws IllegalArgumentException in case the foreign key is not from the same entity as this column, or the value
+		 * is not from the entity it references
+		 */
+		<B extends ColumnDefinition.Builder<T, B>> ColumnDefinition.Builder<T, B> subquery(ForeignKey foreignKey, Column<T> value);
 	}
 
 	/**
