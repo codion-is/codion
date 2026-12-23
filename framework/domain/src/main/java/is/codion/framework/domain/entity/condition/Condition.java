@@ -104,7 +104,8 @@ import static java.util.stream.Collectors.toMap;
  * @see ColumnConditions
  * @see ForeignKeyConditions
  */
-public sealed interface Condition permits Condition.All, Condition.Combination, ColumnCondition, CustomCondition, AbstractCondition {
+public sealed interface Condition permits Condition.All, Condition.Combination,
+				ColumnCondition, SubqueryCondition, CustomCondition, AbstractCondition {
 
 	/**
 	 * @return the entity type

@@ -659,6 +659,22 @@ public final class EntityObjectMapperTest {
 	}
 
 	@Test
+	void foreignKeyCondition() throws JsonProcessingException {
+		for (Condition condition : asList(
+						Employee.DEPARTMENT_FK.in(Department.LOCATION.equalTo("NEW YORK")),
+						Employee.DEPARTMENT_FK.notIn(Department.LOCATION.in("NEW YORK", "DALLAS")),
+						Employee.DEPARTMENT_FK.in(Condition.all(Department.TYPE)),
+						Employee.MGR_FK.in(Employee.DEPARTMENT_FK.notIn(Department.NAME.isNull())),
+						and(Employee.NAME.like("A%"), Employee.MGR_FK.in(or(Employee.JOB.equalTo("CLERK"), Employee.HIREDATE.lessThan(LocalDate.now())))))) {
+			Condition read = mapper.readValue(mapper.writeValueAsString(condition), Condition.class);
+			assertEquals(condition, read);
+			assertEquals(condition.string(entities), read.string(entities));
+			assertEquals(condition.values(), read.values());
+			assertEquals(condition.columns(), read.columns());
+		}
+	}
+
+	@Test
 	void allCondition() throws JsonProcessingException {
 		Condition condition = Condition.all(Department.TYPE);
 

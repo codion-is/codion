@@ -51,6 +51,7 @@ import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
+import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.ColumnConditions;
 import is.codion.framework.domain.entity.condition.Condition;
 
@@ -3331,6 +3332,12 @@ public class DefaultLocalEntityConnectionTest {
 			assertEquals(asList(2, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(2))));
 			assertEquals(asList(3, 4), referenceIds(PartialReference.MASTER_FK.notIn(masters.get(0), masters.get(1))));
 			assertEquals(asList(), referenceIds(PartialReference.MASTER_FK.notIn(masters)));
+			// The masters by a condition of their own
+			assertEquals(asList(1, 2), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.MANUAL_ID.equalTo(7))));
+			assertEquals(asList(3, 4), referenceIds(PartialReference.MASTER_FK.notIn(PartialGeneratedPk.MANUAL_ID.equalTo(7))));
+			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.DATA.equalTo("master"))));
+			assertEquals(asList(), referenceIds(PartialReference.MASTER_FK.in(PartialGeneratedPk.MANUAL_ID.equalTo(9))));
+			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.notIn(PartialGeneratedPk.MANUAL_ID.equalTo(9))));
 			// A reference missing a column references nothing, null as the entity has it
 			assertEquals(asList(5, 6), referenceIds(PartialReference.MASTER_FK.isNull()));
 			assertEquals(asList(5, 6), referenceIds(PartialReference.MASTER_FK.equalTo(null)));
@@ -3338,6 +3345,62 @@ public class DefaultLocalEntityConnectionTest {
 			assertEquals(asList(1, 2, 3, 4), referenceIds(PartialReference.MASTER_FK.notEqualTo(null)));
 			connection.select(all(PartialReference.TYPE)).forEach(reference ->
 							assertEquals(reference.get(PartialReference.ID) <= 4, reference.present(PartialReference.MASTER_FK)));
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	void foreignKeySubqueryCondition() {
+		assertForeignKeySubqueryCondition(Employee.DEPARTMENT_FK, Department.LOC.in("DALLAS", "BOSTON"));
+		// Referencing its own type, the same column names on both sides
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, Employee.NAME.equalTo("BLAKE"));
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, all(Employee.TYPE));
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, Employee.NAME_IS_BLAKE_CONDITION.get());
+		// Nested and combined, the values in the order they appear
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, Employee.DEPARTMENT_FK.in(Department.LOC.equalTo("DALLAS")));
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, Employee.MGR_FK.notIn(Employee.NAME.equalTo("JONES")));
+		assertForeignKeySubqueryCondition(Employee.MGR_FK, and(
+						Employee.SALARY.greaterThan(2500d),
+						or(Employee.DEPARTMENT_FK.in(Department.LOC.equalTo("DALLAS")), Employee.NAME.like("K%")),
+						Employee.ID.lessThan(9)));
+		// Referencing entities with a select query of their own
+		assertForeignKeySubqueryCondition(QueryReference.FROM_WHERE_FK, QueryFromWhereClause.ENAME.in("JONES", "KING"));
+		assertForeignKeySubqueryCondition(QueryReference.FROM_WHERE_FK, all(QueryFromWhereClause.TYPE));
+		assertForeignKeySubqueryCondition(QueryReference.CTE_FK, QueryWithCte.ENAME.in("KING", "ALLEN"));
+		assertForeignKeySubqueryCondition(QueryReference.JOB_FK, Job.JOB.in("CLERK", "PRESIDENT"));
+	}
+
+	// The same as selecting the referenced entities first
+	private void assertForeignKeySubqueryCondition(ForeignKey foreignKey, Condition condition) {
+		List<Entity> referenced = connection.select(condition);
+		Set<Entity> in = new HashSet<>(connection.select(foreignKey.in(referenced)));
+		assertFalse(in.isEmpty());
+		assertEquals(in, new HashSet<>(connection.select(foreignKey.in(condition))));
+		assertEquals(in.size(), connection.count(Count.where(foreignKey.in(condition))));
+		assertEquals(new HashSet<>(connection.select(foreignKey.notIn(referenced))),
+						new HashSet<>(connection.select(foreignKey.notIn(condition))));
+	}
+
+	@Test
+	void foreignKeySubqueryConditionNoneReferenced() {
+		Condition none = Employee.NAME.equalTo("NOBODY");
+		assertEquals(0, connection.count(Count.where(Employee.MGR_FK.in(none))));
+		// All but the one without a manager
+		assertEquals(15, connection.count(Count.where(Employee.MGR_FK.notIn(none))));
+		assertEquals(16, connection.count(Count.all(Employee.TYPE)));
+	}
+
+	@Test
+	void foreignKeySubqueryConditionModifying() {
+		connection.startTransaction();
+		try {
+			assertEquals(5, connection.update(Update.where(Employee.DEPARTMENT_FK.in(Department.LOC.equalTo("DALLAS")))
+							.set(Employee.COMMISSION, 500d)
+							.build()));
+			assertEquals(1, connection.delete(Employee.MGR_FK.in(Employee.NAME.equalTo("CLARK"))));
+			assertEquals(15, connection.count(Count.all(Employee.TYPE)));
 		}
 		finally {
 			connection.rollbackTransaction();

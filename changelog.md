@@ -5,8 +5,10 @@ Codion Change Log
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
+- ForeignKeyConditions.in(Condition) and notIn(Condition) added, along with SubqueryCondition and ForeignKeySubqueryCondition, a condition on the entities referenced, without selecting them first.
 ### is.codion.framework.json.domain
 - CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
+- ConditionSerializer, ConditionDeserializer, support for ForeignKeySubqueryCondition added.
 
 ## 0.18.99
 ### is.codion.common.model

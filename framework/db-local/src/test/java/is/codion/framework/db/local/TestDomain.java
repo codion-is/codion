@@ -115,6 +115,7 @@ public final class TestDomain extends DomainModel {
 		queryWithCte();
 		queryWithRecursiveCte();
 		queryWithMultipleCtes();
+		queryReference();
 		employeeTitle();
 	}
 
@@ -1258,6 +1259,39 @@ public final class TestDomain extends DomainModel {
 										.as("SELECT deptno, dname FROM employees.department WHERE deptno IN (10, 20)")
 										.from("high_earners he JOIN selected_depts sd ON he.deptno = sd.deptno")
 										.build())
+						.build());
+	}
+
+	// Foreign keys referencing entities with a select query of their own, a from and a where clause, a CTE and a group by
+	public interface QueryReference {
+		EntityType TYPE = DOMAIN.entityType("query_reference");
+
+		Column<Integer> EMPNO = TYPE.integerColumn("empno");
+		Column<Integer> MGR = TYPE.integerColumn("mgr");
+		Column<String> JOB = TYPE.stringColumn("job");
+
+		ForeignKey FROM_WHERE_FK = TYPE.foreignKey("from_where_fk", MGR, QueryFromWhereClause.EMPNO);
+		ForeignKey CTE_FK = TYPE.foreignKey("cte_fk", MGR, QueryWithCte.EMPNO);
+		ForeignKey JOB_FK = TYPE.foreignKey("job_fk", JOB, Job.JOB);
+	}
+
+	private void queryReference() {
+		add(QueryReference.TYPE.as()
+						.attributes(
+										QueryReference.EMPNO.as()
+														.primaryKey(),
+										QueryReference.MGR.as()
+														.column(),
+										QueryReference.JOB.as()
+														.column(),
+										QueryReference.FROM_WHERE_FK.as()
+														.foreignKey(),
+										QueryReference.CTE_FK.as()
+														.foreignKey()
+														.readOnly(QueryReference.MGR),
+										QueryReference.JOB_FK.as()
+														.foreignKey())
+						.table("employees.employee")
 						.build());
 	}
 }

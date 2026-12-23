@@ -141,6 +141,24 @@ public sealed interface ForeignKeyConditions permits ForeignKey, DefaultForeignK
 	Condition notIn(Collection<Entity> values);
 
 	/**
+	 * Returns a condition specifying the entities referencing one the given condition applies to, as
+	 * {@link #in(Collection)} does given the entities it selects, without selecting them first.
+	 * @param condition the condition specifying the referenced entities
+	 * @return a {@link ForeignKeySubqueryCondition}
+	 * @throws IllegalArgumentException in case the condition is not based on the entity type the foreign key references
+	 */
+	ForeignKeySubqueryCondition in(Condition condition);
+
+	/**
+	 * Returns a condition specifying the entities referencing one the given condition does not apply to.
+	 * <p>An entity referencing nothing, its foreign key null, is not included, see {@link #isNull()}.
+	 * @param condition the condition specifying the referenced entities to exclude
+	 * @return a {@link ForeignKeySubqueryCondition}
+	 * @throws IllegalArgumentException in case the condition is not based on the entity type the foreign key references
+	 */
+	ForeignKeySubqueryCondition notIn(Condition condition);
+
+	/**
 	 * Returns an 'isNull' {@link Condition}.
 	 * <p>For a foreign key based on more than one column, the reference is null when any of its columns is,
 	 * referencing nothing, the complement of {@link #isNotNull()}.

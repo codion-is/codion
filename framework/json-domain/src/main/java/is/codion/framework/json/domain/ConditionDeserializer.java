@@ -40,6 +40,7 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 	private final Entities entities;
 	private final ColumnConditionDeserializer columnConditionDeserializer;
 	private final ConditionCombinationDeserializer conditionCombinationDeserializer;
+	private final ForeignKeySubqueryConditionDeserializer foreignKeySubqueryConditionDeserializer;
 	private final CustomConditionDeserializer customConditionDeserializer;
 
 	ConditionDeserializer(Entities entities) {
@@ -47,6 +48,7 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 		this.entities = requireNonNull(entities);
 		this.columnConditionDeserializer = new ColumnConditionDeserializer();
 		this.conditionCombinationDeserializer = new ConditionCombinationDeserializer(this);
+		this.foreignKeySubqueryConditionDeserializer = new ForeignKeySubqueryConditionDeserializer(this);
 		this.customConditionDeserializer = new CustomConditionDeserializer(entities);
 	}
 
@@ -66,6 +68,9 @@ final class ConditionDeserializer extends StdDeserializer<Condition> {
 		}
 		else if ("column".equals(typeString)) {
 			return columnConditionDeserializer.deserialize(definition, conditionNode, context);
+		}
+		else if ("foreignKeySubquery".equals(typeString)) {
+			return foreignKeySubqueryConditionDeserializer.deserialize(definition, conditionNode, context);
 		}
 		else if ("custom".equals(typeString)) {
 			return customConditionDeserializer.deserialize(definition, conditionNode, context);

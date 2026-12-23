@@ -23,6 +23,7 @@ import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.condition.Condition.All;
 import is.codion.framework.domain.entity.condition.Condition.Combination;
 import is.codion.framework.domain.entity.condition.CustomCondition;
+import is.codion.framework.domain.entity.condition.ForeignKeySubqueryCondition;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.SerializerProvider;
@@ -38,12 +39,14 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 
 	private final ColumnConditionSerializer columnConditionSerializer;
 	private final ConditionCombinationSerializer conditionCombinationSerializer;
+	private final ForeignKeySubqueryConditionSerializer foreignKeySubqueryConditionSerializer;
 	private final CustomConditionSerializer customConditionSerializer;
 
 	ConditionSerializer() {
 		super(Condition.class);
 		this.columnConditionSerializer = new ColumnConditionSerializer();
 		this.conditionCombinationSerializer = new ConditionCombinationSerializer(this);
+		this.foreignKeySubqueryConditionSerializer = new ForeignKeySubqueryConditionSerializer(this);
 		this.customConditionSerializer = new CustomConditionSerializer();
 	}
 
@@ -65,6 +68,10 @@ final class ConditionSerializer extends StdSerializer<Condition> {
 		else if (condition instanceof ColumnCondition) {
 			ColumnCondition<?> columnCondition = (ColumnCondition<?>) condition;
 			columnConditionSerializer.serialize(columnCondition, generator, provider);
+		}
+		else if (condition instanceof ForeignKeySubqueryCondition) {
+			ForeignKeySubqueryCondition foreignKeySubqueryCondition = (ForeignKeySubqueryCondition) condition;
+			foreignKeySubqueryConditionSerializer.serialize(foreignKeySubqueryCondition, generator, provider);
 		}
 		else if (condition instanceof CustomCondition) {
 			CustomCondition customCondition = (CustomCondition) condition;

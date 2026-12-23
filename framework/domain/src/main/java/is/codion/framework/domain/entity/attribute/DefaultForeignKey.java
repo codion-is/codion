@@ -21,6 +21,7 @@ package is.codion.framework.domain.entity.attribute;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.condition.Condition;
+import is.codion.framework.domain.entity.condition.ForeignKeySubqueryCondition;
 
 import org.jspecify.annotations.Nullable;
 
@@ -141,6 +142,16 @@ final class DefaultForeignKey implements ForeignKey, Serializable {
 	@Override
 	public Condition notIn(Collection<Entity> values) {
 		return conditions(this).notIn(values);
+	}
+
+	@Override
+	public ForeignKeySubqueryCondition in(Condition condition) {
+		return conditions(this).in(condition);
+	}
+
+	@Override
+	public ForeignKeySubqueryCondition notIn(Condition condition) {
+		return conditions(this).notIn(condition);
 	}
 
 	@Override

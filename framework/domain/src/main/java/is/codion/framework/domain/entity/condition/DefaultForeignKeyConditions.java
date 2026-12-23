@@ -113,6 +113,16 @@ final class DefaultForeignKeyConditions implements ForeignKeyConditions {
 	}
 
 	@Override
+	public ForeignKeySubqueryCondition in(Condition condition) {
+		return new DefaultForeignKeySubqueryCondition(foreignKey, Operator.IN, condition);
+	}
+
+	@Override
+	public ForeignKeySubqueryCondition notIn(Condition condition) {
+		return new DefaultForeignKeySubqueryCondition(foreignKey, Operator.NOT_IN, condition);
+	}
+
+	@Override
 	public Condition isNull() {
 		List<Column<?>> columns = foreignKey.references().stream()
 						.map(Reference::column)

@@ -109,6 +109,78 @@ public final class ConditionTest {
 	}
 
 	@Nested
+	@DisplayName("Conditions on the entities referenced by a foreign key")
+	class ForeignKeySubqueryConditionTest {
+
+		@Test
+		@DisplayName("a single column is matched by IN, NOT_IN by NOT EXISTS")
+		void singleColumn() {
+			ForeignKeySubqueryCondition in = Employee.DEPARTMENT_FK.in(Department.NAME.equalTo("SALES"));
+			assertEquals("deptno IN (SELECT deptno FROM employees.department WHERE dname = ?)", in.string(entities));
+			assertEquals(Employee.TYPE, in.entityType());
+			assertEquals(Employee.DEPARTMENT_FK, in.foreignKey());
+			assertEquals(Operator.IN, in.operator());
+			assertEquals(Department.NAME.equalTo("SALES"), in.condition());
+			assertEquals(singletonList(Department.NAME), in.columns());
+			assertEquals(singletonList("SALES"), in.values());
+
+			ForeignKeySubqueryCondition notIn = Employee.DEPARTMENT_FK.notIn(Department.NAME.equalTo("SALES"));
+			assertEquals("(deptno IS NOT NULL AND NOT EXISTS (SELECT 1 FROM (SELECT deptno AS codion_1 " +
+							"FROM employees.department WHERE dname = ?) codion_s WHERE codion_s.codion_1 = deptno))", notIn.string(entities));
+			assertEquals(Operator.NOT_IN, notIn.operator());
+
+			assertEquals("deptno IN (SELECT deptno FROM employees.department)",
+							Employee.DEPARTMENT_FK.in(Condition.all(Department.TYPE)).string(entities));
+		}
+
+		@Test
+		@DisplayName("several columns are matched by EXISTS")
+		void severalColumns() {
+			assertEquals("EXISTS (SELECT 1 FROM (SELECT id AS codion_1, id2 AS codion_2 FROM db.master_entity WHERE code = ?) codion_s " +
+											"WHERE codion_s.codion_1 = master_id AND codion_s.codion_2 = master_id_2)",
+							Detail2.MASTER_FK.in(Master2.CODE.equalTo(3)).string(entities));
+			assertEquals("(master_id IS NOT NULL AND master_id_2 IS NOT NULL AND " +
+											"NOT EXISTS (SELECT 1 FROM (SELECT id AS codion_1, id2 AS codion_2 FROM db.master_entity WHERE code = ?) codion_s " +
+											"WHERE codion_s.codion_1 = master_id AND codion_s.codion_2 = master_id_2))",
+							Detail2.MASTER_FK.notIn(Master2.CODE.equalTo(3)).string(entities));
+		}
+
+		@Test
+		@DisplayName("nested and combined, the values in the order they appear")
+		void nested() {
+			Condition condition = Condition.and(
+							Employee.NAME.equalTo("Scott"),
+							Employee.MANAGER_FK.in(Condition.and(
+											Employee.DEPARTMENT_FK.in(Department.NAME.in("SALES", "RESEARCH")),
+											Employee.NAME.notEqualTo("King"))),
+							Employee.ID.greaterThan(1));
+			assertEquals("(ename = ? AND mgr IN (SELECT empno FROM employees.employee WHERE " +
+							"(deptno IN (SELECT deptno FROM employees.department WHERE dname IN (?, ?)) AND ename <> ?)) AND empno > ?)", condition.string(entities));
+			assertEquals(asList("Scott", "SALES", "RESEARCH", "King", 1), condition.values());
+			assertEquals(asList(Employee.NAME, Department.NAME, Department.NAME, Employee.NAME, Employee.ID), condition.columns());
+		}
+
+		@Test
+		@DisplayName("a condition on another entity than the one referenced is refused")
+		void entityType() {
+			assertThrows(IllegalArgumentException.class, () -> Employee.DEPARTMENT_FK.in(Employee.NAME.equalTo("Scott")));
+			assertThrows(IllegalArgumentException.class, () -> Employee.DEPARTMENT_FK.notIn(Condition.all(Employee.TYPE)));
+			assertThrows(NullPointerException.class, () -> Employee.DEPARTMENT_FK.in((Condition) null));
+		}
+
+		@Test
+		@DisplayName("equal when the foreign key, operator and condition are")
+		void equality() {
+			Condition condition = Employee.DEPARTMENT_FK.in(Department.NAME.equalTo("SALES"));
+			assertEquals(condition, Employee.DEPARTMENT_FK.in(Department.NAME.equalTo("SALES")));
+			assertEquals(condition.hashCode(), Employee.DEPARTMENT_FK.in(Department.NAME.equalTo("SALES")).hashCode());
+			assertNotEquals(condition, Employee.DEPARTMENT_FK.notIn(Department.NAME.equalTo("SALES")));
+			assertNotEquals(condition, Employee.DEPARTMENT_FK.in(Department.NAME.equalTo("RESEARCH")));
+			assertNotEquals(condition, Employee.DEPARTMENT_FK.in(Condition.all(Department.TYPE)));
+		}
+	}
+
+	@Nested
 	@DisplayName("Factory Methods")
 	class FactoryMethodsTest {
 
