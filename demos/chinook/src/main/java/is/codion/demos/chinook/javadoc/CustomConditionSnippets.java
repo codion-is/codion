@@ -50,7 +50,7 @@ final class CustomConditionSnippets {
     Column<String> NAME = TYPE.stringColumn("name");
 
     // Custom condition with any number of values
-    ConditionType NOT_IN_PLAYLISTS = TYPE.conditionType("not_in_playlists");
+    ConditionType IN_SEVERAL_PLAYLISTS = TYPE.conditionType("in_several_playlists");
   }
 
   // Register custom conditions in the entity definition
@@ -62,22 +62,23 @@ final class CustomConditionSnippets {
                     Track.NAME.as()
                             .column()
                             .caption("Name"))
-            .condition(Track.NOT_IN_PLAYLISTS, (columns, values) ->
+            .condition(Track.IN_SEVERAL_PLAYLISTS, (columns, values) ->
                     // A parameter placeholder for each value
-                    "track.id NOT IN (SELECT track_id FROM chinook.playlisttrack WHERE playlist_id IN (" +
-                            String.join(", ", Collections.nCopies(values.size(), "?")) + "))")
+                    "track.id IN (SELECT track_id FROM chinook.playlisttrack WHERE playlist_id IN (" +
+                            String.join(", ", Collections.nCopies(values.size(), "?")) + ") " +
+                            "GROUP BY track_id HAVING COUNT(*) > 1)")
             .build();
   }
 
   List<Entity> tracks(EntityConnection connection) {
-    // Tracks not in specific playlists
-    List<Entity> notInPlaylists = connection.select(
-            Track.NOT_IN_PLAYLISTS.get(Playlist.ID, List.of(1L, 5L, 10L)));
+    // Tracks in more than one of the given playlists
+    List<Entity> inSeveral = connection.select(
+            Track.IN_SEVERAL_PLAYLISTS.get(Playlist.ID, List.of(1L, 5L, 10L)));
 
     // Combine custom conditions with standard conditions
     Condition condition = and(
             Track.NAME.like("The%"),
-            Track.NOT_IN_PLAYLISTS.get(Playlist.ID, List.of(1L)));
+            Track.IN_SEVERAL_PLAYLISTS.get(Playlist.ID, List.of(1L, 5L)));
 
     // Use a Select for additional control
     return connection.select(

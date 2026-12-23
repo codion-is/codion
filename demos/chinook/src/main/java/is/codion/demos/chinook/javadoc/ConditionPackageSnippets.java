@@ -24,6 +24,9 @@ import is.codion.demos.chinook.domain.api.Chinook.Customer;
 import is.codion.demos.chinook.domain.api.Chinook.Employee;
 import is.codion.demos.chinook.domain.api.Chinook.Genre;
 import is.codion.demos.chinook.domain.api.Chinook.Invoice;
+import is.codion.demos.chinook.domain.api.Chinook.InvoiceLine;
+import is.codion.demos.chinook.domain.api.Chinook.Playlist;
+import is.codion.demos.chinook.domain.api.Chinook.PlaylistTrack;
 import is.codion.demos.chinook.domain.api.Chinook.Track;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
@@ -93,6 +96,19 @@ final class ConditionPackageSnippets {
 
     // Null foreign key
     Condition noGenre = Track.GENRE_FK.isNull(); // @end
+  }
+
+  void otherEntities() {
+    // The entities referenced, by a condition of their own // @start region=otherEntities
+    Condition byTheArtists = Album.ARTIST_FK.in(Artist.NAME.like("The %"));
+    Condition onAlbumsByTheArtists = Track.ALBUM_FK.in(byTheArtists);
+
+    // The values of another column, all of them
+    Condition sold = Track.ID.in(InvoiceLine.TRACK_ID);
+
+    // Those in the rows matching a condition
+    Condition notInGrunge = Track.ID.notIn(PlaylistTrack.TRACK_ID,
+            PlaylistTrack.PLAYLIST_FK.in(Playlist.NAME.equalTo("Grunge"))); // @end
   }
 
   void combinations() {

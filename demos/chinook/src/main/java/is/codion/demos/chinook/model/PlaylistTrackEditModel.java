@@ -18,7 +18,6 @@
  */
 package is.codion.demos.chinook.model;
 
-import is.codion.demos.chinook.domain.api.Chinook.Playlist;
 import is.codion.demos.chinook.domain.api.Chinook.PlaylistTrack;
 import is.codion.demos.chinook.domain.api.Chinook.Track;
 import is.codion.framework.db.EntityConnection;
@@ -46,7 +45,7 @@ public final class PlaylistTrackEditModel extends SwingEntityEditModel {
 			return all(Track.TYPE);
 		}
 
-		// Use a custom subquery based condition, see domain model implementation
-		return Track.NOT_IN_PLAYLIST.get(Playlist.ID, playlist.getOrThrow().get(Playlist.ID));
+		return Track.ID.notIn(PlaylistTrack.TRACK_ID,
+						PlaylistTrack.PLAYLIST_FK.equalTo(playlist.getOrThrow()));
 	}
 }

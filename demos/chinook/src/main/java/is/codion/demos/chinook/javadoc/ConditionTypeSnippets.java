@@ -18,8 +18,8 @@
  */
 package is.codion.demos.chinook.javadoc;
 
+import is.codion.demos.chinook.domain.api.Chinook.Invoice;
 import is.codion.demos.chinook.domain.api.Chinook.InvoiceLine;
-import is.codion.demos.chinook.domain.api.Chinook.Playlist;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
@@ -27,6 +27,7 @@ import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.condition.ConditionType;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static is.codion.demos.chinook.domain.api.Chinook.DOMAIN;
@@ -37,9 +38,9 @@ import static is.codion.demos.chinook.domain.api.Chinook.DOMAIN;
  */
 final class ConditionTypeSnippets {
 
-  static final class NotInPlaylist {
+  static final class SoldAtLeast {
 
-    // Define a custom condition type for finding tracks not in a playlist // @start region=notInPlaylist
+    // Define a custom condition type for finding tracks by the quantity sold // @start region=soldAtLeast
     interface Track {
       EntityType TYPE = DOMAIN.entityType("chinook.track");
 
@@ -47,7 +48,7 @@ final class ConditionTypeSnippets {
       Column<String> NAME = TYPE.stringColumn("name");
 
       // Define a custom condition for complex subquery logic
-      ConditionType NOT_IN_PLAYLIST = TYPE.conditionType("not_in_playlist");
+      ConditionType SOLD_AT_LEAST = TYPE.conditionType("sold_at_least");
     }
 
     // In the entity definition, provide the SQL generation logic
@@ -59,44 +60,47 @@ final class ConditionTypeSnippets {
                       Track.NAME.as()
                               .column()
                               .caption("Name"))
-              .condition(Track.NOT_IN_PLAYLIST, (columns, values) ->
-                      "track.id NOT IN (SELECT track_id FROM chinook.playlisttrack WHERE playlist_id = ?)")
+              .condition(Track.SOLD_AT_LEAST, (columns, values) ->
+                      "track.id IN (SELECT track_id FROM chinook.invoiceline " +
+                              "GROUP BY track_id HAVING SUM(quantity) >= ?)")
               .build();
     }
 
-    // Usage - find tracks not in a specific playlist
-    List<Entity> tracks(EntityConnection connection, Long playlistId) {
-      return connection.select(Track.NOT_IN_PLAYLIST.get(Playlist.ID, playlistId));
+    // Usage - find tracks sold twice or more, the column used when binding the value
+    List<Entity> tracks(EntityConnection connection) {
+      return connection.select(Track.SOLD_AT_LEAST.get(InvoiceLine.QUANTITY, 2));
     } // @end
   }
 
   static final class MultipleColumns {
 
-    interface Invoice { // @start region=multipleColumns
-      EntityType TYPE = DOMAIN.entityType("chinook.invoice");
+    interface Track { // @start region=multipleColumns
+      EntityType TYPE = DOMAIN.entityType("chinook.track");
 
       Column<Long> ID = TYPE.longColumn("id");
 
       // Define a condition that uses multiple columns
-      ConditionType CONTAINS_TRACK = TYPE.conditionType("contains_track");
+      ConditionType SOLD_SINCE = TYPE.conditionType("sold_since");
     }
 
     // In the entity definition
-    EntityDefinition invoice() {
-      return Invoice.TYPE.as()
+    EntityDefinition track() {
+      return Track.TYPE.as()
               .attributes(
-                      Invoice.ID.as()
+                      Track.ID.as()
                               .primaryKey())
-              .condition(Invoice.CONTAINS_TRACK, (columns, values) ->
-                      "invoice.id IN (SELECT invoice_id FROM chinook.invoiceline WHERE track_id = ? AND quantity >= ?)")
+              .condition(Track.SOLD_SINCE, (columns, values) ->
+                      "track.id IN (SELECT track_id FROM chinook.invoiceline " +
+                              "JOIN chinook.invoice ON invoice.id = invoiceline.invoice_id " +
+                              "WHERE invoicedate >= ? GROUP BY track_id HAVING SUM(quantity) >= ?)")
               .build();
     }
 
     // Usage - a column for each value, used when binding it
-    List<Entity> invoices(EntityConnection connection, Long trackId) {
-      return connection.select(Invoice.CONTAINS_TRACK.get(
-              List.of(InvoiceLine.TRACK_ID, InvoiceLine.QUANTITY),
-              List.of(trackId, 2)));
+    List<Entity> tracks(EntityConnection connection, LocalDate since) {
+      return connection.select(Track.SOLD_SINCE.get(
+              List.of(Invoice.DATE, InvoiceLine.QUANTITY),
+              List.of(since, 2)));
     } // @end
   }
 
@@ -108,7 +112,7 @@ final class ConditionTypeSnippets {
       Column<Long> ID = TYPE.longColumn("id");
 
       // Define a condition without columns or values
-      ConditionType NOT_PURCHASED = TYPE.conditionType("not_purchased");
+      ConditionType LONGER_THAN_AVERAGE = TYPE.conditionType("longer_than_average");
     }
 
     // In the entity definition
@@ -117,14 +121,14 @@ final class ConditionTypeSnippets {
               .attributes(
                       Track.ID.as()
                               .primaryKey())
-              .condition(Track.NOT_PURCHASED, (columns, values) ->
-                      "track.id NOT IN (SELECT track_id FROM chinook.invoiceline)")
+              .condition(Track.LONGER_THAN_AVERAGE, (columns, values) ->
+                      "track.milliseconds > (SELECT AVG(milliseconds) FROM chinook.track)")
               .build();
     }
 
     // Usage
     List<Entity> tracks(EntityConnection connection) {
-      return connection.select(Track.NOT_PURCHASED.get());
+      return connection.select(Track.LONGER_THAN_AVERAGE.get());
     } // @end
   }
 }

@@ -35,8 +35,42 @@ include::{dir-chinook-source}/is/codion/demos/chinook/manual/ConditionDemo.java[
 
 NOTE: An *in* or *notIn* condition requires at least one value, an empty collection is refused with an *IllegalArgumentException*, there being no SQL for an empty list. Where the values may be empty, check before creating the condition and decide what none means, typically no rows for *in*, without a query, and no condition for *notIn*. The condition models behind the table condition panels have a rule of their own: a condition enabled without an operand means null, so *in* without operands selects the rows where the value is null.
 
+*{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/condition/ForeignKeySubqueryCondition.html[ForeignKeySubqueryCondition]*::
+Represents a `Condition` on the entities a foreign key references, by a condition of their own. It finds the same rows as selecting those entities first and passing them to *in* or *notIn*, in a single query.
+
+[source,java,indent=0]
+----
+include::{dir-chinook-source}/is/codion/demos/chinook/manual/ConditionDemo.java[tags=foreignKeySubqueryCondition]
+----
+
+*{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/condition/ColumnSubqueryCondition.html[ColumnSubqueryCondition]*::
+Represents a `Condition` on the values of another column, all of them, or those in the rows matching a condition. This covers the other direction, a master by its details, and entities with no foreign key between them. It finds the same rows as passing the result of *EntityConnection.values()* to *in* or *notIn*.
+
+[source,java,indent=0]
+----
+include::{dir-chinook-source}/is/codion/demos/chinook/manual/ConditionDemo.java[tags=columnSubqueryCondition]
+----
+
+Both can be nested and combined like any other condition.
+
+* **Nothing found is not an error,** as an empty collection is: *in* then finds no rows, and *notIn* excludes none.
+* **A null matches neither** *in* nor *notIn*, a foreign key referencing nothing for example. Combine with *isNull()* to include those rows. Nulls among the values of the other column are disregarded.
+* **The values are compared as the database holds them,** no *Column.Converter* involved, so two columns holding the same values in different forms don't match.
+
+NOTE: MySQL refuses to update or delete rows in a table the condition selects from as well. An entity with a *WITH* clause in its *EntitySelectQuery* can't be used in such a condition on SQL Server, Db2 and Derby.
+
 *{url-javadoc}{framework-domain}/is/codion/framework/domain/entity/condition/CustomCondition.html[CustomCondition]*::
-A CustomCondition can be used when your logic can't be expressed through column-based or foreign-key-based conditions — for example, when writing native SQL fragments or using DB-specific syntax.
+A CustomCondition can be used when your logic can't be expressed through the other conditions — for example, when grouping or aggregating the rows of a subquery, writing native SQL fragments or using DB-specific syntax. The SQL is defined along with the entity, a `?` for each value. Each value requires a column, which is used when binding it.
+
+[source,java,indent=0]
+----
+include::{dir-chinook-source}/is/codion/demos/chinook/domain/api/Chinook.java[tags=soldAtLeast]
+----
+
+[source,java,indent=0]
+----
+include::{dir-chinook-source}/is/codion/demos/chinook/domain/ChinookImpl.java[tags=soldAtLeast]
+----
 
 [source,java,indent=0]
 ----

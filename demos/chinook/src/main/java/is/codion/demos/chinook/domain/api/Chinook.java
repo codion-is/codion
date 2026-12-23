@@ -208,7 +208,9 @@ public interface Chinook {
 		FunctionType<EntityConnection, RaisePriceParameters, Collection<Entity>> RAISE_PRICE = functionType("chinook.raise_price");
 		// end::raisePrice[]
 
-		ConditionType NOT_IN_PLAYLIST = TYPE.conditionType("not_in_playlist");
+		// tag::soldAtLeast[]
+		ConditionType SOLD_AT_LEAST = TYPE.conditionType("sold_at_least");
+		// end::soldAtLeast[]
 
 		record RaisePriceParameters(Collection<Long> trackIds, BigDecimal priceIncrease) implements Serializable {
 

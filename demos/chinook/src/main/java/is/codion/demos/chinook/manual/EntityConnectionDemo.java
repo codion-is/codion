@@ -87,11 +87,12 @@ public final class EntityConnectionDemo {
 						Select.where(Artist.NAME.equalTo("Metallica"))
 										.exclude(Artist.NUMBER_OF_ALBUMS, Artist.NUMBER_OF_TRACKS));
 
-		Long classicalPlaylistId = connection.value(
-						Playlist.ID, Playlist.NAME.equalTo("Classical"));
+		List<Entity> tracksByTheArtists = connection.select(
+						Track.ALBUM_FK.in(Album.ARTIST_FK.in(artists)));
 
 		List<Entity> nonClassicalTracks = connection.select(
-						Track.NOT_IN_PLAYLIST.get(Playlist.ID, classicalPlaylistId));
+						Track.ID.notIn(PlaylistTrack.TRACK_ID,
+										PlaylistTrack.PLAYLIST_FK.in(Playlist.NAME.equalTo("Classical"))));
 		// end::select[]
 	}
 

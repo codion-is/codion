@@ -88,7 +88,7 @@ import java.util.List;
  *           Album.ARTIST_FK.equalTo(acdc));
  *
  *   List<Entity> albumsByTheArtists = connection.select(
- *           Album.ARTIST_FK.in(connection.select(Artist.NAME.like("The %"))));
+ *           Album.ARTIST_FK.in(Artist.NAME.like("The %")));
  * } // @end}
  * @see ForeignKeyConditions
  * @see #as()

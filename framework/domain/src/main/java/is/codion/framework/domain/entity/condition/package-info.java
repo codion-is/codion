@@ -97,13 +97,28 @@
  * // Null foreign key
  * Condition noGenre = Track.GENRE_FK.isNull(); // @end}
  *
+ * <h3>Conditions on Other Entities</h3>
+ * <p>The entities a foreign key references, or the values of another column, can be specified by a condition of their own,
+ * the database finding them:
+ * {@snippet class = "is.codion.demos.chinook.javadoc.ConditionPackageSnippets" region = "otherEntities":
+ * // The entities referenced, by a condition of their own // @start region=otherEntities
+ * Condition byTheArtists = Album.ARTIST_FK.in(Artist.NAME.like("The %"));
+ * Condition onAlbumsByTheArtists = Track.ALBUM_FK.in(byTheArtists);
+ *
+ * // The values of another column, all of them
+ * Condition sold = Track.ID.in(InvoiceLine.TRACK_ID);
+ *
+ * // Those in the rows matching a condition
+ * Condition notInGrunge = Track.ID.notIn(PlaylistTrack.TRACK_ID,
+ *         PlaylistTrack.PLAYLIST_FK.in(Playlist.NAME.equalTo("Grunge"))); // @end}
+ *
  * <h3>Custom Conditions</h3>
  * <p>For complex queries that cannot be expressed with standard operators,
  * use {@link is.codion.framework.domain.entity.condition.ConditionType} to define
  * custom SQL conditions:
  * <p>
- * {@snippet class = "is.codion.demos.chinook.javadoc.ConditionTypeSnippets" region = "notInPlaylist":
- * // Define a custom condition type for finding tracks not in a playlist // @start region=notInPlaylist
+ * {@snippet class = "is.codion.demos.chinook.javadoc.ConditionTypeSnippets" region = "soldAtLeast":
+ * // Define a custom condition type for finding tracks by the quantity sold // @start region=soldAtLeast
  * interface Track {
  *   EntityType TYPE = DOMAIN.entityType("chinook.track");
  *
@@ -111,7 +126,7 @@
  *   Column<String> NAME = TYPE.stringColumn("name");
  *
  *   // Define a custom condition for complex subquery logic
- *   ConditionType NOT_IN_PLAYLIST = TYPE.conditionType("not_in_playlist");
+ *   ConditionType SOLD_AT_LEAST = TYPE.conditionType("sold_at_least");
  * }
  *
  * // In the entity definition, provide the SQL generation logic
@@ -123,14 +138,15 @@
  *                   Track.NAME.as()
  *                           .column()
  *                           .caption("Name"))
- *           .condition(Track.NOT_IN_PLAYLIST, (columns, values) ->
- *                   "track.id NOT IN (SELECT track_id FROM chinook.playlisttrack WHERE playlist_id = ?)")
+ *           .condition(Track.SOLD_AT_LEAST, (columns, values) ->
+ *                   "track.id IN (SELECT track_id FROM chinook.invoiceline " +
+ *                           "GROUP BY track_id HAVING SUM(quantity) >= ?)")
  *           .build();
  * }
  *
- * // Usage - find tracks not in a specific playlist
- * List<Entity> tracks(EntityConnection connection, Long playlistId) {
- *   return connection.select(Track.NOT_IN_PLAYLIST.get(Playlist.ID, playlistId));
+ * // Usage - find tracks sold twice or more, the column used when binding the value
+ * List<Entity> tracks(EntityConnection connection) {
+ *   return connection.select(Track.SOLD_AT_LEAST.get(InvoiceLine.QUANTITY, 2));
  * } // @end}
  *
  * <h3>Condition Combinations</h3>

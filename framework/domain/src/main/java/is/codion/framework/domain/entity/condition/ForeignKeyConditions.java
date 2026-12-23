@@ -56,6 +56,14 @@ import java.util.Collection;
  * List<Entity> albumsByTheArtists = connection.select(
  *         Album.ARTIST_FK.in(theArtists));
  *
+ * // The same, without selecting the artists first
+ * albumsByTheArtists = connection.select(
+ *         Album.ARTIST_FK.in(Artist.NAME.like("The %")));
+ *
+ * // Find tracks on those albums
+ * List<Entity> tracksByTheArtists = connection.select(
+ *         Track.ALBUM_FK.in(Album.ARTIST_FK.in(Artist.NAME.like("The %"))));
+ *
  * // Find tracks without a genre
  * List<Entity> uncategorizedTracks = connection.select(
  *         Track.GENRE_FK.isNull());

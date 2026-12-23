@@ -403,14 +403,17 @@ public final class ChinookImpl extends DomainModel {
 														"JOIN chinook.artist ON album.artist_id = artist.id")
 										.build())
 						.orderBy(ascending(Track.NAME))
+						// tag::soldAtLeast[]
 						// Implement a custom condition for specifying
-						// tracks that are not in a given playlist
-						.condition(Track.NOT_IN_PLAYLIST, (columns, values) -> """
-										track.id NOT IN (
+						// tracks sold in a given quantity at least
+						.condition(Track.SOLD_AT_LEAST, (columns, values) -> """
+										track.id IN (
 												SELECT track_id
-												FROM chinook.playlisttrack
-												WHERE playlist_id = ?
+												FROM chinook.invoiceline
+												GROUP BY track_id
+												HAVING SUM(quantity) >= ?
 										)""")
+						// end::soldAtLeast[]
 						.formatter(Track.NAME)
 						.build();
 	}
