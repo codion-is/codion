@@ -27,14 +27,18 @@ import is.codion.swing.framework.model.SwingEntityApplicationModel;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.Preferences;
+import java.util.stream.Stream;
 
 import static is.codion.common.model.preferences.JsonPreferences.jsonPreferences;
 import static java.util.Collections.emptyList;
@@ -172,6 +176,60 @@ public final class EntityApplicationTest {
 		assertTrue(labels(panel.createAboutPanel()).contains(version.toString()));
 	}
 
+	@Test
+	void uncaughtExceptionAfterExit() throws Exception {
+		AtomicReference<TestApplicationPanel> started = new AtomicReference<>();
+		EntityApplication.builder(TestApplicationModel.class, TestApplicationPanel.class)
+						.domain(TestDomain.DOMAIN)
+						.preferences(jsonPreferences())
+						.model(connection -> new TestApplicationModel(connection))
+						.user(User.user("sa"))
+						.onStarted(started::set)
+						.startupDialog(false)
+						.displayFrame(false)
+						.start(false);
+		TestApplicationPanel panel = started.get();
+		assertTrue(Ancestor.ofType(JFrame.class).of(panel).get().isDisplayable());
+		// failing while the model is being closed, the frame not yet disposed, one on the
+		// event dispatch thread, as a refresh would, and one on a thread of its own
+		panel.model().closing = () -> {
+			SwingUtilities.invokeLater(EntityApplicationTest::throwException);
+			Thread thread = new Thread(EntityApplicationTest::throwException);
+			thread.start();
+			join(thread);
+		};
+		List<JDialog> displayed = new ArrayList<>();
+		try {
+			SwingUtilities.invokeAndWait(panel::exit);
+			// dispatched after both, a dialog dispatching events while displayed
+			SwingUtilities.invokeAndWait(() -> Stream.of(Window.getWindows())
+							.filter(JDialog.class::isInstance)
+							.map(JDialog.class::cast)
+							.filter(JDialog::isShowing)
+							.forEach(displayed::add));
+			// keeping the JVM running
+			assertEquals(emptyList(), displayed);
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> displayed.forEach(JDialog::dispose));
+			Thread.setDefaultUncaughtExceptionHandler(null);
+		}
+	}
+
+	private static void throwException() {
+		throw new IllegalStateException("after exit");
+	}
+
+	private static void join(Thread thread) {
+		try {
+			// not waiting for good, should the thread be waiting for the event dispatch thread
+			thread.join(1000);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
 	private static List<String> labels(Container container) {
 		List<String> labels = new ArrayList<>();
 		for (Component component : container.getComponents()) {
@@ -189,12 +247,20 @@ public final class EntityApplicationTest {
 	// Constructors of both arities, a method reference to them ambiguous between the two model() overloads
 	public static class TestApplicationModel extends SwingEntityApplicationModel {
 
+		private Runnable closing = () -> {};
+
 		public TestApplicationModel(EntityConnection connection) {
 			super(connection, emptyList());
 		}
 
 		public TestApplicationModel(EntityConnection connection, User user) {
 			super(connection, user, emptyList());
+		}
+
+		@Override
+		public void close() {
+			super.close();
+			closing.run();
 		}
 	}
 

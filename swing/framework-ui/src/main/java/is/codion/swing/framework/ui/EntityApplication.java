@@ -478,6 +478,7 @@ public final class EntityApplication<M extends SwingEntityApplicationModel, P ex
 
 	/**
 	 * Specifies whether to set the default uncaught exception handler when starting the application, true by default.
+	 * <p>The handler displays the exception, or logs it in case the application has exited.
 	 * @param uncaughtExceptionHandler if true the default uncaught exception handler is set on application start
 	 * @return this {@link EntityApplication} instance
 	 * @see Thread#setDefaultUncaughtExceptionHandler(Thread.UncaughtExceptionHandler)
@@ -1049,7 +1050,22 @@ public final class EntityApplication<M extends SwingEntityApplicationModel, P ex
 
 		@Override
 		public void uncaughtException(Thread thread, Throwable exception) {
-			displayException(exception, applicationFrame);
+			if (SwingUtilities.isEventDispatchThread()) {
+				handleException(exception);
+			}
+			else {
+				SwingUtilities.invokeLater(() -> handleException(exception));
+			}
+		}
+
+		private void handleException(Throwable exception) {
+			if (applicationFrame.isDisplayable()) {
+				displayException(exception, applicationFrame);
+			}
+			else {
+				//disposed when the application exited, a dialog would keep the JVM running
+				LOG.error("Exception after the application exited", exception);
+			}
 		}
 	}
 
