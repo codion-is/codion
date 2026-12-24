@@ -127,8 +127,11 @@ final class DefaultNumberSpinnerBuilder<T extends Number> extends AbstractSpinne
 		JSpinner.NumberEditor numberEditor = decimalFormatPattern == null ?
 						new JSpinner.NumberEditor(spinner) : new JSpinner.NumberEditor(spinner, decimalFormatPattern);
 		numberEditor.getFormat().setGroupingUsed(groupingUsed);
+		DefaultFormatter formatter = (DefaultFormatter) numberEditor.getTextField().getFormatter();
+		// Otherwise the one of the initial model value, an Integer by default, whatever the type
+		formatter.setValueClass(type);
 		if (commitOnValidEdit) {
-			((DefaultFormatter) numberEditor.getTextField().getFormatter()).setCommitsOnValidEdit(true);
+			formatter.setCommitsOnValidEdit(true);
 		}
 		spinner.setEditor(numberEditor);
 

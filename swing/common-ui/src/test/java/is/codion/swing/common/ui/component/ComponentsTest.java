@@ -32,6 +32,7 @@ import is.codion.swing.common.ui.component.combobox.Completion;
 import is.codion.swing.common.ui.component.list.FilterList;
 import is.codion.swing.common.ui.component.multi.MultiInput;
 import is.codion.swing.common.ui.component.panel.InputPanelLayout;
+import is.codion.swing.common.ui.component.spinner.NumberSpinnerBuilder;
 import is.codion.swing.common.ui.component.text.FileInput;
 import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.common.ui.component.text.TemporalField;
@@ -93,6 +94,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.text.DecimalFormatSymbols;
+import java.text.ParseException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -1055,6 +1058,35 @@ public final class ComponentsTest {
 						.maximum(10d)
 						.value(11d)
 						.build());
+	}
+
+	@Test
+	void doubleSpinnerTyped() throws ParseException {
+		assertDoubleTyped(Components.doubleSpinner());
+		assertDoubleTyped(Components.doubleSpinner()
+						.range(0d, 1d));
+		assertDoubleTyped(Components.doubleSpinner()
+						.minimum(0d));
+		assertDoubleTyped(Components.doubleSpinner()
+						.commitOnValidEdit(false)
+						.maximum(1d));
+		assertDoubleTyped(Components.doubleSpinner()
+						.model(new SpinnerNumberModel(0, null, null, 1)));
+		assertDoubleTyped(Components.doubleSpinner()
+						.decimalFormatPattern("0.00"));
+	}
+
+	private static void assertDoubleTyped(NumberSpinnerBuilder<Double> builder) throws ParseException {
+		Value<Double> value = Value.nullable(0.5);
+		JSpinner spinner = builder.link(value).build();
+		JFormattedTextField textField = ((JSpinner.NumberEditor) spinner.getEditor()).getTextField();
+		textField.setText("0" + DecimalFormatSymbols.getInstance().getDecimalSeparator() + "75");
+		spinner.commitEdit();
+		assertEquals(0.75, value.get());
+		// a whole number
+		textField.setText("1");
+		spinner.commitEdit();
+		assertEquals(1d, value.get());
 	}
 
 	@Test
