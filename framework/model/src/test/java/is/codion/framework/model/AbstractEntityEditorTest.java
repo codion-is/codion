@@ -2993,6 +2993,95 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void defaultsOfPersistentValues() {
+		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		Entity accounting = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, -9)
+						.with(Department.NAME, "Accounting")
+						.build();
+		Entity research = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, -10)
+						.with(Department.NAME, "Research")
+						.build();
+		editor.value(Employee.DEPARTMENT_FK).defaultValue().set(() -> accounting);
+		editor.value(Employee.SALARY).defaultValue().set(() -> 5000d);
+		editor.value(Employee.SALARY).persist().set(true);
+
+		//a new editor holds no values to keep, so the persistent ones get their defaults as well
+		assertTrue(editor.value(Employee.DEPARTMENT_FK).persist().is());
+		editor.entity().defaults();
+		assertEquals(accounting, editor.value(Employee.DEPARTMENT_FK).get());
+		assertEquals(5000d, editor.value(Employee.SALARY).get());
+		assertFalse(editor.entity().modified().is());
+
+		//from there on they are kept
+		editor.value(Employee.DEPARTMENT_FK).set(research);
+		editor.value(Employee.SALARY).set(6000d);
+		editor.entity().defaults();
+		assertEquals(research, editor.value(Employee.DEPARTMENT_FK).get());
+		assertEquals(6000d, editor.value(Employee.SALARY).get());
+
+		//no value included
+		editor.value(Employee.DEPARTMENT_FK).clear();
+		editor.value(Employee.SALARY).clear();
+		editor.entity().defaults();
+		assertNull(editor.value(Employee.DEPARTMENT_FK).get());
+		assertNull(editor.value(Employee.SALARY).get());
+
+		//as are those of an existing entity
+		editor.entity().set(CONNECTION.entities().entity(Employee.TYPE)
+						.with(Employee.ID, 2)
+						.with(Employee.DEPARTMENT_FK, null)
+						.with(Employee.SALARY, 7000d)
+						.build());
+		editor.entity().defaults();
+		assertNull(editor.value(Employee.DEPARTMENT_FK).get());
+		assertEquals(7000d, editor.value(Employee.SALARY).get());
+
+		//a cleared editor holds no more than a new one
+		editor.entity().clear();
+		assertNull(editor.value(Employee.DEPARTMENT_FK).get());
+		editor.entity().defaults();
+		assertEquals(accounting, editor.value(Employee.DEPARTMENT_FK).get());
+		assertEquals(5000d, editor.value(Employee.SALARY).get());
+	}
+
+	@Test
+	void defaultsOfPersistentValuesSetBeforehand() {
+		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		Entity accounting = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, -9)
+						.with(Department.NAME, "Accounting")
+						.build();
+		editor.value(Employee.DEPARTMENT_FK).defaultValue().set(() -> accounting);
+		editor.value(Employee.SALARY).defaultValue().set(() -> 5000d);
+		editor.value(Employee.SALARY).persist().set(true);
+
+		//one value set in a new editor is kept, the other one getting its default
+		editor.value(Employee.SALARY).set(6000d);
+		editor.entity().defaults();
+		assertEquals(accounting, editor.value(Employee.DEPARTMENT_FK).get());
+		assertEquals(6000d, editor.value(Employee.SALARY).get());
+
+		//a foreign key referencing an entity which isn't loaded included
+		TestEntityEditor byColumn = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		byColumn.value(Employee.DEPARTMENT_FK).defaultValue().set(() -> accounting);
+		byColumn.value(Employee.DEPARTMENT).set(-10);
+		byColumn.entity().defaults();
+		assertEquals(-10, byColumn.value(Employee.DEPARTMENT).get());
+
+		//the default of a persistent value propagates, as it does each time it's kept
+		TestEntityEditor propagating = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		propagating.value(Employee.DEPARTMENT_FK).defaultValue().set(() -> accounting);
+		propagating.value(Employee.DEPARTMENT_FK).propagate(Employee.NAME,
+						department -> department == null ? null : department.get(Department.NAME));
+		propagating.entity().defaults();
+		assertEquals("Accounting", propagating.value(Employee.NAME).get());
+		propagating.entity().defaults();
+		assertEquals("Accounting", propagating.value(Employee.NAME).get());
+	}
+
+	@Test
 	void defaultsPersistedTargetDerived() {
 		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
 		//both foreign keys persist

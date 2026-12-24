@@ -45,6 +45,7 @@ Each editor value has a {url-javadoc}{framework-model}/is/codion/framework/model
 A default value can be configured in the domain model, via the attribute definition, or set on the editor value directly, as in the *UUID* example in the previous section.
 
 The {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.EditorValue.html#persist()[persist()] state controls whether a value survives *defaults()* — whether it carries over from one entity to the next.
+The first entity in a new editor has none to carry over, so a persistent value starts out with its default one.
 Foreign key values persist by default, since when entering a batch of records the reference typically stays the same, while the other values change.
 
 == Foreign key values: persist and propagate

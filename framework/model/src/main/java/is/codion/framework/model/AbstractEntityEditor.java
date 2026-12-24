@@ -734,6 +734,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private final Entity instance = createEntity(DefaultEditorEntity::nullValue);
 
 		/**
+		 * True in a new editor, and a cleared one, until an entity is set. A null is then not a value to persist, see
+		 * {@link #persistedOrDefaultValue(AttributeDefinition)}.
+		 */
+		private boolean empty = true;
+
+		/**
 		 * True while the values of the entity being set are notified, see {@link #setEntity(Entity)}
 		 */
 		private boolean notifying = false;
@@ -865,7 +871,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			detailsPending = false;
 			populating = false;
 			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetCleared(false));
-			setEntity(createEntity(DefaultEditorEntity::nullValue));
+			clearEntity();
 			changed.accept(get());
 		}
 
@@ -923,6 +929,15 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		 * @param entity the entity to set
 		 */
 		private void setEntity(Entity entity) {
+			setEntity(entity, false);
+		}
+
+		private void clearEntity() {
+			setEntity(createEntity(DefaultEditorEntity::nullValue), true);
+		}
+
+		private void setEntity(Entity entity, boolean empty) {
+			this.empty = empty;
 			Map<Attribute<?>, Object> affectedAttributes = instance.set(entity);
 			notifyValues(affectedAttributes::containsKey);
 		}
@@ -1018,14 +1033,21 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private <T> @Nullable T persistedOrDefaultValue(AttributeDefinition<T> attributeDefinition) {
 			if (value(attributeDefinition.attribute()).persist().is()) {
-				if (attributeDefinition instanceof ForeignKeyDefinition) {
-					return (T) instance.entity((ForeignKey) attributeDefinition.attribute());
+				T persistedValue = persistedValue(attributeDefinition);
+				if (persistedValue != null || !empty) {
+					return persistedValue;
 				}
-
-				return instance.get(attributeDefinition.attribute());
 			}
 
 			return defaultValue(attributeDefinition);
+		}
+
+		private <T> @Nullable T persistedValue(AttributeDefinition<T> attributeDefinition) {
+			if (attributeDefinition instanceof ForeignKeyDefinition) {
+				return (T) instance.entity((ForeignKey) attributeDefinition.attribute());
+			}
+
+			return instance.get(attributeDefinition.attribute());
 		}
 
 		private <T> @Nullable T defaultValue(AttributeDefinition<T> attributeDefinition) {
@@ -1134,7 +1156,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			detailsPending = false;
 			populating = false;
 			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetCleared(false));
-			setEntity(createEntity(DefaultEditorEntity::nullValue));
+			clearEntity();
 			notifyReset(notifyChanged);
 		}
 

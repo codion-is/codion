@@ -25,6 +25,7 @@ Codion Change Log
 - ConditionSerializer, ConditionDeserializer, support for ColumnSubqueryCondition added.
 ### is.codion.framework.model
 - DefaultEntityConditions, an additional condition is no longer combined with all() while no condition model is enabled, being the only one, whatever its conjunction.
+- AbstractEntityEditor bug fixed, a persistent value now gets its default value in a new or cleared editor, there being none to persist, where it got null, a default value given to a foreign key, those being persistent by default, never applying.
 
 ## 0.18.99
 ### is.codion.common.model

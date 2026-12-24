@@ -682,6 +682,8 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * <p>A persisted value which isn't null applies its propagators, as if it had just been set, in the order of
 		 * the attributes, so the values derived from it are derived rather than given their defaults, a persisted
 		 * one included. A persisted null propagates nothing. The derived values are defaults, not edits.
+		 * <p>A new editor, or one which has been cleared, see {@link #clear()}, has no values to persist, so a persistent
+		 * one gets its default value as well, unless it has been given a value since.
 		 * <p>A column whose default the database provides,
 		 * {@link is.codion.framework.domain.entity.attribute.ColumnDefinition#withDefault() withDefault()}, and which has
 		 * no default value of its own, is left out of the entity, so the database fills it in on insert. So is a foreign
@@ -1120,6 +1122,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 
 		/**
 		 * <p>Returns a {@link State} controlling whether the last used value for this attribute should persist when defaults are set.
+		 * A new editor has no last used value, the default one being used the first time, see {@link #defaultValue()}.
 		 * <p>A detail editor which a load finds empty gets the default values without the persisted ones, which would otherwise
 		 * make the missing detail present, leaving the master modified as loaded, see {@link EditorLink.Builder#clearEmpty(boolean)}.
 		 * <p>For the master foreign key of a detail editor registered via
@@ -1206,7 +1209,8 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 
 		/**
 		 * <p>Returns the {@link Value} instance controlling the default value supplier for the given attribute.
-		 * <p>Used when the underlying value is not persistent.
+		 * <p>Used when the underlying value is not persistent, and for a persistent one without a value in a new editor
+		 * or a cleared one, there being none to persist.
 		 * <p>Use {@link EditorEntity#defaults()} to populate the editor with default values.
 		 * @return the {@link Value} instance controlling the default value supplier
 		 * @see #persist()
