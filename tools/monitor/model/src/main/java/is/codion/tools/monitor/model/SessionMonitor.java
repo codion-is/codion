@@ -20,11 +20,13 @@ package is.codion.tools.monitor.model;
 
 import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.rmi.server.RemoteSession;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.framework.server.EntityServerAdmin;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 
 import java.rmi.RemoteException;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.function.Supplier;
 
@@ -95,6 +97,13 @@ public final class SessionMonitor {
 		public static final String TIMEZONE = "Timezone";
 		public static final String CREATION_TIME = "Created";
 
+		private static final DateTimeFormatter CREATED_FORMATTER = LocaleDateTimePattern.builder()
+						.delimiterDash()
+						.yearFourDigits()
+						.hoursMinutesSeconds()
+						.build()
+						.formatter();
+
 		private static final TableColumns<RemoteSession, String> COLUMNS = TableColumns.builder()
 						.column(USER, String.class, (RemoteSession session) -> session.request().user().username())
 						.column(CLIENT_HOST, String.class, RemoteSession::clientHost)
@@ -107,6 +116,7 @@ public final class SessionMonitor {
 						.column(LOCALE, String.class, session -> session.request().locale().toString())
 						.column(TIMEZONE, String.class, session -> session.request().timeZone().toString())
 						.column(CREATION_TIME, LocalDateTime.class, RemoteSession::creationTime)
+						.formatter(CREATION_TIME, session -> CREATED_FORMATTER.format(session.creationTime()))
 						.build();
 
 		private RemoteSessionColumns() {}

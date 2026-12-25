@@ -19,7 +19,6 @@
 package is.codion.tools.loadtest.ui;
 
 import is.codion.common.model.preferences.UserPreferences;
-import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.item.Item;
 import is.codion.common.utilities.scheduler.TaskScheduler;
 import is.codion.common.utilities.user.User;
@@ -105,17 +104,13 @@ public final class LoadTestPanel<T> extends JPanel {
 	private static final double RESIZE_WEIGHT = 0.8;
 	private static final String LOOK_AND_FEEL_PROPERTY = ".lookAndFeel";
 	private static final NumberFormat DURATION_FORMAT = NumberFormat.getIntegerInstance();
-	private static final DateTimeFormatter CREATED_FORMAT = LocaleDateTimePattern.builder()
-						.hoursMinutesSeconds()
-						.build()
-						.formatter();
 	private static final String DEFAULT_TITLE = "Codion LoadTest";
 	private static final NumberFormat MEMORY_USAGE_FORMAT = NumberFormat.getIntegerInstance();
 	private static final Runtime RUNTIME = Runtime.getRuntime();
 
 	private final LoadTestModel<T> loadTestModel;
 	private final SwingFilterComboBoxModel<Item<User>> userComboBoxModel = SwingFilterComboBoxModel.builder()
-					.<Item<User>>items(() -> Collections.emptyList())
+					.<Item<User>>items(Collections::emptyList)
 					.nullItem(item(null, "-"))
 					.build();
 	private final JComboBox<Item<User>> userComboBox = comboBox()
@@ -451,9 +446,6 @@ public final class LoadTestPanel<T> extends JPanel {
 						.autoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS)
 						.doubleClick(command(this::viewException))
 						.scrollToSelected(false)
-						.cellRenderer(ApplicationRow.CREATED, LocalDateTime.class, renderer -> renderer
-										.formatter(CREATED_FORMAT::format)
-										.build())
 						.cellRenderer(ApplicationRow.DURATION, Long.class, renderer -> renderer
 										.formatter(duration -> duration == null ? "" : DURATION_FORMAT.format(duration)))
 						.popupControls(table -> Controls.builder()

@@ -18,15 +18,22 @@
  */
 package is.codion.tools.loadtest.model;
 
+import is.codion.common.model.component.table.FilterTableModel.TableColumns;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.user.User;
 import is.codion.tools.loadtest.LoadTest;
 import is.codion.tools.loadtest.Scenario;
 import is.codion.tools.loadtest.Scenario.Performer;
+import is.codion.tools.loadtest.Scenario.Result;
+import is.codion.tools.loadtest.model.LoadTestModel.ApplicationRow;
 
 import org.jfree.data.xy.IntervalXYDataset;
 import org.jfree.data.xy.XYDataset;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -115,6 +122,53 @@ public class DefaultLoadTestModelTest {
 		loadTest.shuttingDown().addListener(exitCounter::incrementAndGet);
 		loadTest.shutdown();
 		assertEquals(1, exitCounter.get());
+	}
+
+	@Test
+	void applicationColumns() {
+		TableColumns<ApplicationRow, String> columns = loadTestModel(LoadTest.builder()
+						.createApplication(user -> new Object())
+						.closeApplication(object -> {})
+						.user(UNIT_TEST_USER)
+						.build())
+						.applicationTableModel().columns();
+		List<Result> results = new ArrayList<>();
+		ApplicationRow row = new ApplicationRow() {
+			@Override
+			public String name() {
+				return "Application";
+			}
+
+			@Override
+			public String username() {
+				return "scott";
+			}
+
+			@Override
+			public LocalDateTime created() {
+				return LocalDateTime.of(2026, 12, 25, 13, 5, 7);
+			}
+
+			@Override
+			public List<Result> results() {
+				return results;
+			}
+		};
+		// including the seconds
+		assertEquals(LocaleDateTimePattern.builder()
+						.hoursMinutesSeconds()
+						.build()
+						.formatter()
+						.format(row.created()), columns.formatted(row, ApplicationRow.CREATED));
+		assertNull(columns.value(row, ApplicationRow.DURATION));
+		results.add(Result.success("first", 0, 7));
+		results.add(Result.failure("second", 0, 1234567, new Exception("message")));
+		// the last one
+		assertEquals("second", columns.value(row, ApplicationRow.SCENARIO));
+		assertEquals("message", columns.value(row, ApplicationRow.MESSAGE));
+		assertEquals(1234567L, columns.value(row, ApplicationRow.DURATION));
+		// the number as it is, for copying and exporting, the panel formatting the one displayed
+		assertEquals("1234567", columns.formatted(row, ApplicationRow.DURATION));
 	}
 
 	@Test

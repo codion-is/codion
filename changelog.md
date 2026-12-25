@@ -55,10 +55,13 @@ Codion Change Log
 - EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
+### is.codion.tools.loadtest.model
+- DefaultLoadTestModel bug fixed, searching for or copying a value in the Created column of the application table now uses the one displayed, now being formatted by the table model, where only the cell renderer did so.
 ### is.codion.tools.loadtest.ui
 - ScenarioPanel bug fixed, typing a weight into the table now sets it, where the first digit was lost.
 ### is.codion.tools.monitor.model
 - ServerMonitor.DomainColumns, ReportColumns and OperationColumns, SessionMonitor.RemoteSessionColumns and SessionUserMonitor.UserHistoryColumns no longer implement TableColumns, containing the column identifiers only.
+- SessionMonitor bug fixed, searching for or copying a value in the Created column now uses the one displayed, now being formatted by the table model, where only the cell renderer did so.
 
 ## 0.18.99
 ### is.codion.common.model

@@ -22,6 +22,7 @@ import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
+import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.common.utilities.scheduler.TaskScheduler;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.tools.loadtest.LoadTest;
@@ -40,6 +41,7 @@ import org.jfree.data.xy.YIntervalSeriesCollection;
 
 import java.lang.management.ManagementFactory;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -402,6 +404,11 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 
 	private static final class ApplicationColumns {
 
+		private static final DateTimeFormatter CREATED_FORMATTER = LocaleDateTimePattern.builder()
+						.hoursMinutesSeconds()
+						.build()
+						.formatter();
+
 		private static final TableColumns<ApplicationRow, String> COLUMNS = TableColumns.builder()
 						.column(ApplicationRow.NAME, String.class, ApplicationRow::name)
 						.column(ApplicationRow.USERNAME, String.class, ApplicationRow::username)
@@ -411,6 +418,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 						.column(ApplicationRow.EXCEPTION, Exception.class, row -> exception(row).orElse(null))
 						.column(ApplicationRow.MESSAGE, String.class, row -> exception(row).map(Exception::getMessage).orElse(null))
 						.column(ApplicationRow.CREATED, LocalDateTime.class, ApplicationRow::created)
+						.formatter(ApplicationRow.CREATED, row -> CREATED_FORMATTER.format(row.created()))
 						.build();
 
 		private static Optional<Result> result(ApplicationRow row) {

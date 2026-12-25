@@ -19,7 +19,6 @@
 package is.codion.tools.monitor.ui;
 
 import is.codion.common.rmi.server.RemoteSession;
-import is.codion.common.utilities.format.LocaleDateTimePattern;
 import is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView;
 import is.codion.swing.common.ui.component.table.FilterTable;
 import is.codion.swing.common.ui.component.table.FilterTable.Filters;
@@ -36,25 +35,15 @@ import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import java.awt.BorderLayout;
 import java.rmi.RemoteException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 import static is.codion.swing.common.ui.component.Components.*;
 import static is.codion.swing.common.ui.control.Control.command;
 import static is.codion.swing.common.ui.layout.Layouts.borderLayout;
-import static is.codion.tools.monitor.model.SessionMonitor.RemoteSessionColumns.CREATION_TIME;
 
 /**
  * A SessionMonitorPanel
  */
 public final class SessionMonitorPanel extends JPanel {
-
-	private static final DateTimeFormatter CREATED_FORMATTER = LocaleDateTimePattern.builder()
-					.delimiterDash()
-					.yearFourDigits()
-					.hoursMinutesSeconds()
-					.build()
-					.formatter();
 
 	private final SessionMonitor model;
 	private final FilterTable<RemoteSession, String> sessionTable;
@@ -68,8 +57,6 @@ public final class SessionMonitorPanel extends JPanel {
 		this.model = model;
 		sessionTable = FilterTable.builder()
 						.model(model.sessionTableModel())
-						.cellRenderer(CREATION_TIME, LocalDateTime.class, renderer -> renderer
-										.formatter(CREATED_FORMATTER::format))
 						.popupMenu(this::createPopupMenu)
 						.autoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS)
 						.filterView(ConditionView.SIMPLE)
