@@ -14,6 +14,7 @@ Codion Change Log
 - FilterTable bug fixed, what is typed into a cell while the table keeps the focus now reaches the text field of a cell editor component containing one, such as a spinner, TextInput or TemporalInput, the default ones for text and dates in an entity table, where it was lost.
 - FilterTable bug fixed, typing into a cell now replaces its value, where what was typed ended up in front of it in a spinner, was ignored in a date, and was added to it in a text or number field.
 - CompletionDocument bug fixed, typing right after an item is selected now completes from the first key, where its text was selected after that key, the next one starting over, the wrong item being selected when typing into a table cell with a combo box.
+- DefaultFilterTableCellEditor bug fixed, ending an edit now sets what has been typed into a list spinner, a number spinner not committing on valid edit, or an editable combo box, where the previous value was kept, text which is no number in a number spinner now keeping the edit going.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

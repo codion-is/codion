@@ -128,7 +128,7 @@ public interface FilterTableCellEditor<C extends JComponent, T> extends TableCel
 
 		/**
 		 * Note that an edit does not stop while its text component holds text and no value, a date half typed or
-		 * a number's sign alone, whatever this function returns.
+		 * a number's sign alone, or a number spinner text which is no number, whatever this function returns.
 		 * @param stopCellEditing a function specifying whether cell editing can be stopped, receives the current editor value
 		 * @return this builder
 		 * @see TableCellEditor#stopCellEditing()

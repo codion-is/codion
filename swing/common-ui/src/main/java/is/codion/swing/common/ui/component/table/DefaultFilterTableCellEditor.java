@@ -152,8 +152,9 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 	@Override
 	public boolean stopCellEditing() {
 		if (componentValue != null) {
+			boolean committed = commit(componentValue.component());
 			T value = componentValue.get();
-			if (value == null && incomplete(componentValue.component())) {
+			if (!committed || (value == null && incomplete(componentValue.component()))) {
 				UIManager.getLookAndFeel().provideErrorFeedback(componentValue.component());
 
 				return false;
@@ -174,6 +175,32 @@ final class DefaultFilterTableCellEditor<C extends JComponent, T> extends Abstra
 
 	boolean resizeRow(boolean resizeRowToFitEditor) {
 		return resizeRow == null ? resizeRowToFitEditor : resizeRow;
+	}
+
+	// text typed but not yet the value, which in a form it becomes when the component loses the focus,
+	// text left as it was not being committed, since it may show less than the value, a decimal number rounded
+	private static boolean commit(JComponent component) {
+		if (component instanceof JSpinner && ((JSpinner) component).getEditor() instanceof JSpinner.DefaultEditor) {
+			JFormattedTextField textField = ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField();
+			try {
+				if (!textField.getText().equals(textField.getFormatter().valueToString(textField.getValue()))) {
+					textField.commitEdit();
+				}
+			}
+			catch (ParseException e) {
+				return false;
+			}
+		}
+		else if (component instanceof JComboBox<?> && ((JComboBox<?>) component).isEditable()) {
+			JComboBox<?> comboBox = (JComboBox<?>) component;
+			Object item = comboBox.getEditor().getItem();
+			Object selectedItem = comboBox.getSelectedItem();
+			if (item != null && !item.equals(selectedItem == null ? "" : selectedItem)) {
+				comboBox.setSelectedItem(item);
+			}
+		}
+
+		return true;
 	}
 
 	// text which is no value, a date half typed or a number's sign alone

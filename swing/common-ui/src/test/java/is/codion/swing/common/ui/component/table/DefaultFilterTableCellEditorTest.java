@@ -18,14 +18,19 @@
  */
 package is.codion.swing.common.ui.component.table;
 
+import is.codion.swing.common.ui.component.Components;
 import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.common.ui.component.text.TemporalField;
 import is.codion.swing.common.ui.component.text.TemporalInput;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JComboBox;
+import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SpinnerListModel;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
@@ -35,6 +40,7 @@ import static java.awt.event.InputEvent.*;
 import static java.awt.event.KeyEvent.KEY_PRESSED;
 import static java.awt.event.KeyEvent.VK_A;
 import static java.awt.event.MouseEvent.MOUSE_PRESSED;
+import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultFilterTableCellEditorTest {
@@ -59,6 +65,59 @@ public final class DefaultFilterTableCellEditorTest {
 		assertFalse(editor.isCellEditable(pressed(0, 1)));
 		assertFalse(editor.isCellEditable(pressed(SHIFT_DOWN_MASK, 2)));
 		assertFalse(editor.isCellEditable(pressed(CTRL_DOWN_MASK, 2)));
+	}
+
+	@Test
+	void typedTextCommittedOnStop() {
+		// a spinner only taking what is typed when it loses the focus
+		FilterTableCellEditor<JSpinner, Integer> integer = FilterTableCellEditor.builder()
+						.component(() -> integerSpinner().commitOnValidEdit(false).value(5).buildValue())
+						.build();
+		JTextField integerField = textField(integer);
+		integerField.setText("17");
+		assertEquals(5, integer.getCellEditorValue());
+		assertTrue(integer.stopCellEditing());
+		assertEquals(17, integer.getCellEditorValue());
+		// no number, the edit left as it is
+		integerField.setText("x");
+		assertFalse(integer.stopCellEditing());
+		assertEquals("x", integerField.getText());
+
+		FilterTableCellEditor<JSpinner, String> list = FilterTableCellEditor.builder()
+						.component(() -> Components.<String>listSpinner()
+										.model(new SpinnerListModel(asList("one", "two")))
+										.buildValue())
+						.build();
+		textField(list).setText("two");
+		assertTrue(list.stopCellEditing());
+		assertEquals("two", list.getCellEditorValue());
+
+		// showing fewer decimals than the value has, which are kept when nothing was typed
+		FilterTableCellEditor<JSpinner, Double> decimal = FilterTableCellEditor.builder()
+						.component(() -> doubleSpinner().commitOnValidEdit(false).value(0.12345).buildValue())
+						.build();
+		assertTrue(textField(decimal).getText().length() < 7);
+		assertTrue(decimal.stopCellEditing());
+		assertEquals(0.12345, decimal.getCellEditorValue());
+
+		// an editable combo box, an item typed or something else
+		FilterTableCellEditor<JComboBox<String>, String> combo = FilterTableCellEditor.builder()
+						.component(() -> Components.<String, DefaultComboBoxModel<String>>comboBox()
+										.model(new DefaultComboBoxModel<>(new String[] {"one", "two"}))
+										.editable(true)
+										.buildValue())
+						.build();
+		JTextField comboField = (JTextField) combo.componentValue().component().getEditor().getEditorComponent();
+		comboField.setText("two");
+		assertTrue(combo.stopCellEditing());
+		assertEquals("two", combo.getCellEditorValue());
+		comboField.setText("three");
+		assertTrue(combo.stopCellEditing());
+		assertEquals("three", combo.getCellEditorValue());
+	}
+
+	private static JTextField textField(FilterTableCellEditor<JSpinner, ?> cellEditor) {
+		return ((JSpinner.DefaultEditor) cellEditor.componentValue().component().getEditor()).getTextField();
 	}
 
 	@Test
