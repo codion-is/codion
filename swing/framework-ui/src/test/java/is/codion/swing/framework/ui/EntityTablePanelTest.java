@@ -33,6 +33,7 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.swing.common.ui.component.table.ColumnConditionPanel;
 import is.codion.swing.common.ui.component.table.ConditionPanel.ConditionView;
 import is.codion.swing.common.ui.component.table.FilterTable;
+import is.codion.swing.common.ui.component.table.FilterTableCellEditor;
 import is.codion.swing.common.ui.component.table.FilterTableColumn;
 import is.codion.swing.common.ui.component.table.FilterTableConditionPanel;
 import is.codion.swing.common.ui.component.text.TemporalField;
@@ -45,6 +46,7 @@ import is.codion.swing.framework.model.SwingEntityTableModel;
 import is.codion.swing.framework.ui.TestDomain.Department;
 import is.codion.swing.framework.ui.TestDomain.Detail;
 import is.codion.swing.framework.ui.TestDomain.Employee;
+import is.codion.swing.framework.ui.component.EntityComboBox;
 
 import org.junit.jupiter.api.Test;
 
@@ -91,6 +93,19 @@ public class EntityTablePanelTest {
 					.user(UNIT_TEST_USER)
 					.domain(new TestDomain())
 					.build();
+
+	@Test
+	void foreignKeyCellEditorItems() throws Exception {
+		SwingEntityTableModel tableModel = new SwingEntityTableModel(Employee.TYPE, CONNECTION);
+		FilterTable<Entity, Attribute<?>> table = new EntityTablePanel(tableModel).table();
+		FilterTableCellEditor<?, ?> cellEditor = (FilterTableCellEditor<?, ?>) table.columns().get(Employee.DEPARTMENT_FK).getCellEditor();
+		SwingUtilities.invokeAndWait(() -> {
+			// available at once, also on the event dispatch thread, for the key beginning the edit
+			EntityComboBox comboBox = (EntityComboBox) cellEditor.componentValue().component();
+			comboBox.model().items().refresh();
+			assertFalse(comboBox.model().items().get().isEmpty());
+		});
+	}
 
 	@Test
 	void tableModelWithoutConditions() {

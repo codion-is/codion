@@ -24,9 +24,11 @@ import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.swing.common.ui.component.table.FilterTable;
 import is.codion.swing.common.ui.component.table.FilterTableCellEditor;
+import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.framework.model.SwingEntityEditor;
 import is.codion.swing.framework.model.SwingEntityTableModel;
 import is.codion.swing.framework.ui.component.EditComponent;
+import is.codion.swing.framework.ui.component.EntityComboBox;
 
 import javax.swing.JComponent;
 import java.util.Optional;
@@ -46,8 +48,18 @@ final class EntityTableCellEditors implements FilterTableCellEditor.Factory<Enti
 						editComponent((Attribute<Object>) attribute);
 
 		return Optional.of(FilterTableCellEditor.builder()
-						.component(() -> editComponent.component(editor))
+						.component(() -> componentValue(editComponent, editor))
 						.build());
+	}
+
+	private static ComponentValue<JComponent, Object> componentValue(EditComponent<JComponent, Object> editComponent, SwingEntityEditor editor) {
+		ComponentValue<JComponent, Object> componentValue = editComponent.component(editor);
+		if (componentValue.component() instanceof EntityComboBox) {
+			// Refreshed as the first edit begins, the key beginning it typed right after, lost without the items
+			((EntityComboBox) componentValue.component()).getModel().items().refresher().async().set(false);
+		}
+
+		return componentValue;
 	}
 
 	private static boolean nonUpdatableForeignKey(Attribute<?> attribute, SwingEntityEditor editor) {
