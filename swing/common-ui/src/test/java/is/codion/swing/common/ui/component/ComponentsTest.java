@@ -103,6 +103,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -1058,6 +1059,35 @@ public final class ComponentsTest {
 						.maximum(10d)
 						.value(11d)
 						.build());
+	}
+
+	@Test
+	void editableSpinnerRequestFocus() {
+		JSpinner spinner = Components.integerSpinner().build();
+		List<String> requests = new ArrayList<>();
+		spinner.setEditor(new JSpinner.DefaultEditor(spinner) {
+
+			private final JFormattedTextField textField = new JFormattedTextField() {
+				@Override
+				public void requestFocus() {
+					requests.add("requestFocus");
+				}
+
+				@Override
+				public boolean requestFocusInWindow() {
+					return requests.add("requestFocusInWindow");
+				}
+			};
+
+			@Override
+			public JFormattedTextField getTextField() {
+				return textField;
+			}
+		});
+		// the text field, not the editor, which is a panel
+		spinner.requestFocus();
+		assertTrue(spinner.requestFocusInWindow());
+		assertEquals(asList("requestFocus", "requestFocusInWindow"), requests);
 	}
 
 	@Test

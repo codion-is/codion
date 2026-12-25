@@ -10,6 +10,7 @@ Codion Change Log
 - SingleSelection.empty() added.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
+- AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
@@ -32,6 +33,7 @@ Codion Change Log
 - AbstractEntityEditor bug fixed, a persistent value now gets its default value in a new or cleared editor, there being none to persist, where it got null, a default value given to a foreign key, those being persistent by default, never applying.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
+- EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
 
 ## 0.18.99
 ### is.codion.common.model

@@ -42,7 +42,9 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.event.ActionEvent;
@@ -98,6 +100,29 @@ public final class EntityEditPanelTest {
 		assertNotNull(editPanel.control(UPDATE));
 		assertNotNull(editPanel.control(DELETE));
 		assertNotNull(editPanel.control(CLEAR));
+	}
+
+	@Test
+	void requestFocusSpinner() throws Exception {
+		assertSpinnerFocused(true);
+		assertSpinnerFocused(false);
+	}
+
+	private static void assertSpinnerFocused(boolean editable) throws Exception {
+		SpinnerEditPanel editPanel = new SpinnerEditPanel(new SwingEntityEditModel(Department.TYPE, CONNECTION), editable);
+		editPanel.initialize();
+		// the text field handles the focus in an editable one, the spinner itself in one which is not
+		String focused = editable ? "textField" : "spinner";
+		editPanel.focus().initial().set(Department.ID);
+		editPanel.focus().initial().request();
+		SwingUtilities.invokeAndWait(() -> {});
+		assertEquals(singletonList(focused), editPanel.requests);
+		editPanel.focus().request(Department.ID);
+		SwingUtilities.invokeAndWait(() -> {});
+		assertEquals(asList(focused, focused), editPanel.requests);
+		editPanel.focus().afterInsert().request();
+		SwingUtilities.invokeAndWait(() -> {});
+		assertEquals(asList(focused, focused, focused), editPanel.requests);
 	}
 
 	@Test
@@ -473,6 +498,44 @@ public final class EntityEditPanelTest {
 
 		@Override
 		protected void initializeUI() {}
+	}
+
+	private static final class SpinnerEditPanel extends EntityEditPanel {
+
+		private final List<String> requests = new ArrayList<>();
+		private final boolean editable;
+
+		private SpinnerEditPanel(SwingEntityEditModel editModel, boolean editable) {
+			super(editModel);
+			this.editable = editable;
+		}
+
+		@Override
+		protected void initializeUI() {
+			JSpinner spinner = new JSpinner() {
+				@Override
+				public boolean requestFocusInWindow() {
+					return requests.add("spinner");
+				}
+			};
+			JFormattedTextField textField = new JFormattedTextField() {
+				@Override
+				public boolean requestFocusInWindow() {
+					return requests.add("textField");
+				}
+			};
+			spinner.setEditor(new JSpinner.DefaultEditor(spinner) {
+				@Override
+				public JFormattedTextField getTextField() {
+					return textField;
+				}
+			});
+			// as SpinnerBuilder does
+			spinner.setFocusable(!editable);
+			textField.setFocusable(editable);
+			component(Department.ID).set(spinner);
+			add(spinner);
+		}
 	}
 
 	private static final class PersistEditPanel extends EntityEditPanel {

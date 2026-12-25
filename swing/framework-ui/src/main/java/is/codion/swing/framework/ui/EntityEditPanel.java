@@ -1117,15 +1117,18 @@ public abstract class EntityEditPanel extends JPanel {
 						component.isDisplayable() &&
 						component.isVisible() &&
 						component.isEnabled() &&
-						focusable(component);
+						focusableComponent(component).isFocusable();
 	}
 
-	private static boolean focusable(JComponent component) {
-		if (component instanceof JSpinner) {
-			return ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField().isFocusable();
+	private static JComponent focusableComponent(JComponent component) {
+		if (component instanceof JSpinner && ((JSpinner) component).getEditor() instanceof JSpinner.DefaultEditor) {
+			JComponent textField = ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField();
+			if (textField.isFocusable()) {
+				return textField;
+			}
 		}
 
-		return component.isFocusable();
+		return component;
 	}
 
 	private static Controls.Layout createControlsLayout() {
@@ -1897,7 +1900,7 @@ public abstract class EntityEditPanel extends JPanel {
 		private static void requestFocus(@Nullable JComponent component) {
 			if (component != null) {
 				SwingUtilities.invokeLater(() -> {
-					if (component.isFocusable() && component.isEnabled()) {
+					if (focusableComponent(component).isFocusable() && component.isEnabled()) {
 						focus(component);
 					}
 				});
@@ -1907,14 +1910,6 @@ public abstract class EntityEditPanel extends JPanel {
 		private static void focus(JComponent component) {
 			Ancestor.window().of(component).toFront();
 			focusableComponent(component).requestFocusInWindow();
-		}
-
-		private static JComponent focusableComponent(JComponent component) {
-			if (component instanceof JSpinner) {
-				return ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField();
-			}
-
-			return component;
 		}
 
 		/**

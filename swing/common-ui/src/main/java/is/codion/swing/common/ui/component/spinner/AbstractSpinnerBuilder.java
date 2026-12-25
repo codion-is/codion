@@ -167,12 +167,19 @@ abstract class AbstractSpinnerBuilder<T, B extends SpinnerBuilder<T, B>> extends
 
 		@Override
 		public void requestFocus() {
-			getEditor().requestFocus();
+			focusComponent().requestFocus();
 		}
 
 		@Override
 		public boolean requestFocusInWindow() {
-			return getEditor().requestFocusInWindow();
+			return focusComponent().requestFocusInWindow();
+		}
+
+		// The default editor is a panel, which would accept the focus, containing the text field
+		private JComponent focusComponent() {
+			JComponent editor = getEditor();
+
+			return editor instanceof DefaultEditor ? ((DefaultEditor) editor).getTextField() : editor;
 		}
 	}
 }
