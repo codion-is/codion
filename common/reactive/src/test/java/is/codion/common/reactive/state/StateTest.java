@@ -571,6 +571,32 @@ public class StateTest {
 	}
 
 	@Test
+	void nestedCombination() {
+		State one = State.state();
+		State two = State.state(true);
+		List<Boolean> read = new ArrayList<>();
+		List<ObservableState> combinations = new ArrayList<>();
+		// ahead of the combinations, which have not been notified when this one is
+		one.addListener(() -> {
+			two.set(!one.is());
+			combinations.forEach(combination -> read.add(combination.is()));
+		});
+		ObservableState first = State.and(one);
+		ObservableState second = State.and(two);
+		ObservableState either = State.or(first, second);
+		combinations.addAll(asList(first, second, either));
+		List<Boolean> notified = new ArrayList<>();
+		either.addConsumer(notified::add);
+		one.set(true);
+		assertEquals(asList(true, false, true), read);
+		read.clear();
+		one.set(false);
+		assertEquals(asList(false, true, true), read);
+		// one of the two at all times, the first one being read as it was had it change and change back
+		assertTrue(notified.isEmpty());
+	}
+
+	@Test
 	void linking() {
 		State state = State.state();
 		State linked = State.state();

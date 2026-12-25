@@ -35,7 +35,8 @@ final class DefaultStateCombination implements ObservableState {
 	private final boolean and;
 
 	private final Lock updateLock = new Lock() {};
-	private volatile boolean value;
+	//the value last notified, is() reading the states, so that a combination of this one does not read it out of date
+	private boolean notified;
 
 	DefaultStateCombination(boolean and, ObservableState... states) {
 		this(and, states == null ? emptyList() : asList(states));
@@ -47,14 +48,14 @@ final class DefaultStateCombination implements ObservableState {
 		this.stateListeners = states.stream() // Create consumers but don't register them yet
 						.map(state -> new StateCombinationConsumer(requireNonNull(state)))
 						.collect(toList());
-		this.value = calculateValue(); // Calculate initial value before registering listeners
+		this.notified = calculateValue(); // Calculate initial value before registering listeners
 		this.stateListeners.forEach(StateCombinationConsumer::registerListener);
 	}
 
 	@Override
 	public String toString() {
 		StringBuilder stringBuilder = new StringBuilder("Combination");
-		stringBuilder.append(toString(and)).append(value);
+		stringBuilder.append(toString(and)).append(is());
 		for (StateCombinationConsumer listener : stateListeners) {
 			stringBuilder.append(", ").append(listener.state);
 		}
@@ -64,7 +65,7 @@ final class DefaultStateCombination implements ObservableState {
 
 	@Override
 	public boolean is() {
-		return value;
+		return calculateValue();
 	}
 
 	@Override
@@ -108,10 +109,8 @@ final class DefaultStateCombination implements ObservableState {
 		public void run() {
 			boolean newValue = calculateValue();
 			synchronized (updateLock) {
-				boolean oldValue = value;
-				if (oldValue != newValue) {
-					value = newValue;
-				}
+				boolean oldValue = notified;
+				notified = newValue;
 				observableState.notifyObservers(newValue, oldValue);
 			}
 		}
