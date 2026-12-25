@@ -398,7 +398,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 * where dropping a result discards a stale load and nothing else. A persisting task superseded here would
 	 * leave the work done and nothing notified, see {@link EditorTask}.
 	 * <p>A detail load which fails clears the detail editors, so that they do not show the details of the previous
-	 * active entity, the exception rethrown, on the UI thread when executed asynchronously.
+	 * active entity, the exception rethrown, on the UI thread when executed asynchronously. One throwing a
+	 * {@link is.codion.common.model.CancelException} does as well, not rethrown when executed asynchronously.
 	 * @param task the task to execute
 	 */
 	protected void execute(EditorTask<Entity> task) {
@@ -467,19 +468,28 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public void onException(Exception exception) {
-			//guarded as a result is, a superseded task leaving the detail editors to the one superseding it
-			if (currentTask == task) {
-				currentTask = null;
-				//whichever task failed
-				entity.loadFailed();
-			}
+			failed();
 			ResultTaskHandler.super.onException(exception);
+		}
+
+		@Override
+		public void onCancelled() {
+			failed();//superseded, or by the task itself, throwing a CancelException
 		}
 
 		@Override
 		public void onDone() {
 			if (currentTask == task) {
 				worker = null;
+			}
+		}
+
+		private void failed() {
+			//guarded as a result is, a superseded task leaving the detail editors to the one superseding it
+			if (currentTask == task) {
+				currentTask = null;
+				//whichever task failed
+				entity.loadFailed();
 			}
 		}
 	}

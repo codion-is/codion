@@ -301,6 +301,52 @@ public final class SwingEntityEditorTest {
 	}
 
 	@Test
+	void cancelledDetailLoadClearsDetail() throws Exception {
+		detailToLoad.set(employee("emp"));
+		CountDownLatch changed = new CountDownLatch(1);
+		master.entity().observer().addListener(changed::countDown);
+		invokeLater(() -> master.entity().set(department(1)));
+		assertTrue(changed.await(5, SECONDS));
+
+		// superseded while it runs, it leaves the detail editor to the one superseding it
+		CountDownLatch loadingFirst = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		AtomicBoolean first = new AtomicBoolean(true);
+		loading.set(() -> {
+			if (first.getAndSet(false)) {
+				loadingFirst.countDown();
+				try {
+					release.await(10, SECONDS);
+				}
+				catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+			throw new CancelException();
+		});
+		invokeLater(() -> master.entity().set(department(2)));
+		assertTrue(loadingFirst.await(5, SECONDS));
+		List<@Nullable String> names = synchronizedList(new ArrayList<>());
+		CountDownLatch cleared = new CountDownLatch(1);
+		onEdt(() -> {
+			detail.entity().replaced().addListener(() -> {
+				names.add(detail.value(Employee.NAME).get());
+				cleared.countDown();
+			});
+			master.entity().set(department(3));
+		});
+		release.countDown();
+		// cancelling itself, it clears it, as one which fails does
+		assertTrue(cleared.await(5, SECONDS));
+		flushEventQueue();
+		onEdt(() -> {
+			assertEquals(singletonList(null), names);
+			assertEquals(3, master.entity().get().get(Department.ID));
+			assertThrows(IllegalStateException.class, master.tasks()::delete);
+		});
+	}
+
+	@Test
 	void asyncDisabledIsSynchronous() throws Exception {
 		master.async().set(false);
 		detailToLoad.set(employee("emp"));
