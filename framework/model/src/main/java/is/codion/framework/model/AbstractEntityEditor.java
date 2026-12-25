@@ -763,8 +763,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		/**
 		 * True while the detail editors do not hold the details of the entity held, from when its detail load is handed
 		 * to {@link #execute(EditorTask)} until the load is handled, and for good if it fails, until the entity is set
-		 * again, replaced by another, refreshed or reset. Nothing then persists with the entity, see
-		 * {@link DetailEditor#updateUpdatable()}.
+		 * again, replaced by another, refreshed or reset, and while they are reset ahead of it, see
+		 * {@link #resetDetails(Consumer)}. Nothing then persists with the entity, see {@link DetailEditor#updateUpdatable()}.
 		 */
 		private boolean detailsPending = false;
 
@@ -872,9 +872,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			changing.run();
 			movedOn();
 			supersede();
-			detailsPending = false;
-			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false, true));
+			resetDetails(detailEntity -> detailEntity.resetDefaults(false, true));
 			setEntity(defaultEntity(true));
 			changed.accept(get());
 		}
@@ -884,9 +882,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			changing.run();
 			movedOn();
 			supersede();
-			detailsPending = false;
-			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetCleared(false));
+			resetDetails(detailEntity -> detailEntity.resetCleared(false));
 			clearEntity();
 			changed.accept(get());
 		}
@@ -1091,6 +1087,18 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		/**
+		 * Resets the detail editors ahead of the entity held, which they no longer hold the details of. Not pending, one
+		 * present after its reset would be a detail to insert, an existing entity modified until it had been reset as well.
+		 * @param reset resets a detail editor
+		 */
+		private void resetDetails(Consumer<DefaultEditorEntity> reset) {
+			populating = false;
+			detailsPending = true;
+			detail.editors.values().forEach(detailEditor -> reset.accept(detailEditor.editor.entity));
+			detailsPending = false;
+		}
+
+		/**
 		 * Clears the detail editors in case they do not hold the details of the entity held, a load of them pending,
 		 * so that a failed task, whichever, does not leave the details of a previous entity on display. The details
 		 * remain pending.
@@ -1113,9 +1121,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void resetDefaults(boolean notifyChanged, boolean persisted) {
 			movedOn();
 			supersede();
-			detailsPending = false;
-			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetDefaults(false, persisted));
+			resetDetails(detailEntity -> detailEntity.resetDefaults(false, persisted));
 			setEntity(defaultEntity(persisted));
 			notifyReset(notifyChanged);
 		}
@@ -1170,9 +1176,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void resetCleared(boolean notifyChanged) {
 			movedOn();
 			supersede();
-			detailsPending = false;
-			populating = false;
-			detail.editors.values().forEach(detailEditor -> detailEditor.editor.entity.resetCleared(false));
+			resetDetails(detailEntity -> detailEntity.resetCleared(false));
 			clearEntity();
 			notifyReset(notifyChanged);
 		}
@@ -1629,6 +1633,10 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				Collection<Result<Entity>> detail = detail();
 				persistence.get().delete(entity, connection);
 				return () -> {
+					if (held.current()) {
+						//the details are reset as they are handled, ahead of the entity, see DefaultEditorEntity.resetDetails()
+						AbstractEntityEditor.this.entity.detailsPending = true;
+					}
 					detail.forEach(Result::handle);
 					if (held.current()) {
 						AbstractEntityEditor.this.entity.resetDefaults(true, true);

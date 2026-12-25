@@ -2142,6 +2142,46 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void resetWithDetailPresent() {
+		CONNECTION.startTransaction();
+		try {
+			CONNECTION.insert(CONNECTION.entities().entity(Department.TYPE)
+							.with(Department.ID, 57)
+							.with(Department.NAME, "Master")
+							.build());
+			insertExtra(57, "extra");
+			Entity master = CONNECTION.selectSingle(Department.ID.equalTo(57));
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+			// always present, being without a predicate
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(extraEditor)
+							.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+							.build());
+			// the detail was reset ahead of the master, which was modified until it had been reset as well, one to insert
+			List<Boolean> changes = new ArrayList<>();
+			departmentEditor.entity().modified().addConsumer(changes::add);
+			departmentEditor.entity().set(master);
+			departmentEditor.entity().defaults();
+			assertFalse(extraEditor.entity().exists().is());
+			departmentEditor.entity().set(master);
+			departmentEditor.entity().clear();
+			assertFalse(extraEditor.entity().exists().is());
+			departmentEditor.entity().set(master);
+			assertTrue(extraEditor.entity().exists().is());
+			delete(departmentEditor);
+			assertFalse(departmentEditor.entity().exists().is());
+			assertEquals(emptyList(), changes);
+			// not pending once reset
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			assertEquals(singletonList(true), changes);
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void detailEditorUpdateMasterUnmodifiedDetailModified() throws EntityValidationException {
 		CONNECTION.startTransaction();
 		try {
