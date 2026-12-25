@@ -116,6 +116,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	private final Dispatcher dispatcher;
 
 	private final AtomicBoolean executed = new AtomicBoolean();
+	private final AtomicReference<Status> status = new AtomicReference<>(Status.CANCELLABLE);
 
 	private Executor dispatchExecutor = Runnable::run;
 	private volatile boolean working = false;// set and read by the handlers only, which are all run by the dispatch executor
@@ -167,42 +168,40 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	}
 
 	/**
-	 * Attempts to cancel the background task.
+	 * Attempts to cancel the background task, discarding its outcome, whether a result or an exception.
+	 * <p>This is possible until the outcome is handled, so also once the task has completed. Cancelling the previous task is
+	 * therefore enough for handling only the result of the latest one.
 	 * <p>The {@code onDone} and {@code onCancelled} handlers are called as soon as the task is cancelled,
-	 * while it may still be running, until it notices the interruption or completes. Its result is discarded,
-	 * and any progress it reports or chunks it publishes once cancelled are dropped. A task cancelled before its
-	 * {@code onStarted} and {@code onWorking} handlers have been called is not run, nor are they called.
+	 * while it may still be running, until it notices the interruption or completes. Any progress it reports or chunks it
+	 * publishes once cancelled are dropped. A task cancelled before its {@code onStarted} and {@code onWorking} handlers have
+	 * been called is not run, nor are they called.
+	 * <p>A task which has changed something may be reported as cancelled although it completed, unless it refuses to be
+	 * cancelled from then on, see {@link ProgressReporter#cancellable(boolean)}.
 	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps.
 	 * Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
 	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one. Nor for a
 	 * task in a transaction on an HTTP connection, which can not roll it back once interrupted, the request refused, the
 	 * server rolling it back at the connection's next request, or at its idle timeout where none comes, its locks held
 	 * until then.
-	 * <p>A task which has completed can not be cancelled, its result being handled even if it was still waiting to be when
-	 * this was called. So cancelling the previous task is not enough for handling only the result of the newest one, for that
-	 * the handler must check:
-	 * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "newest":
-	 * int search = ++newestSearch; // @start region=newest
-	 * ProgressWorker.builder()
-	 *         .task(() -> search(text))
-	 *         .onResult(result -> {
-	 *           if (search == newestSearch) {
-	 *             display(result);
-	 *           }
-	 *         })
-	 *         .execute(); // @end}
 	 * @param mayInterruptIfRunning true if the thread executing the task should be interrupted
-	 * @return false if the task could not be cancelled, typically because it has already completed
+	 * @return true if the task was cancelled, false if its outcome has been handled, or is being handled,
+	 * if it is not cancellable, or if it had been cancelled already
 	 */
 	public boolean cancel(boolean mayInterruptIfRunning) {
-		return future.cancel(mayInterruptIfRunning);
+		if (!status.compareAndSet(Status.CANCELLABLE, Status.CANCELLED)) {
+			return false;
+		}
+		// does nothing if the task has completed, finished() being about to be called
+		future.cancel(mayInterruptIfRunning);
+
+		return true;
 	}
 
 	/**
-	 * @return true if this task was cancelled before it completed
+	 * @return true if this task was cancelled before its outcome was handled
 	 */
 	public boolean cancelled() {
-		return future.isCancelled();
+		return status.get() == Status.CANCELLED;
 	}
 
 	/**
@@ -226,13 +225,16 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		if (!future.isDone() && dispatcher.bound()) {
 			throw new IllegalStateException("ProgressWorker.get() must not be called where the dispatch context is bound before the task is done");
 		}
+		if (cancelled()) {
+			throw new CancellationException();
+		}
 
 		return future.get();
 	}
 
 	private T doInBackground() throws Exception {
 		runOnStarted();
-		if (future.isCancelled()) {
+		if (cancelled()) {
 			throw new CancellationException();
 		}
 		if (task instanceof Task) {
@@ -261,8 +263,20 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 			working = false;
 			exceptions.accept(onWorking, false);
 		}
-		outcome.run();
+		if (handle()) {
+			outcome.run();
+		}
+		else {
+			exceptions.run(onCancelled);
+		}
 		exceptions.rethrow();
+	}
+
+	/**
+	 * @return true if the outcome should be handled, after which it is too late to cancel, false if cancelled
+	 */
+	private boolean handle() {
+		return status.getAndUpdate(current -> current == Status.CANCELLED ? current : Status.HANDLED) != Status.CANCELLED;
 	}
 
 	/**
@@ -306,7 +320,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 			dispatchExecutor.execute(() -> {
 				try {
 					// cancelled before getting here, finished() called already or about to be
-					if (!future.isCancelled()) {
+					if (!cancelled()) {
 						working = true;
 						onWorking.forEach(handler -> handler.accept(true));
 						onStarted.forEach(Runnable::run);
@@ -587,9 +601,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 *   }
 	 *   progress.report(downloaded);
 	 * }
+	 * progress.cancellable(false);
+	 * if (progress.cancelled()) {
+	 *   return;
+	 * }
 	 * progress.message("Installing");
-	 * progress.maximum(0);
-	 * progress.cancellable(false); // @end}
+	 * progress.maximum(0); // @end}
 	 * @param <V> the intermediate result type
 	 */
 	public interface ProgressReporter<V> {
@@ -613,9 +630,10 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		void message(@Nullable String message);
 
 		/**
-		 * Whether the task may be cancelled now, false for a stage it must finish once begun, a progress dialog offering a
-		 * cancel enabling it accordingly. A cancel arriving anyway, before the dialog knows, is for the task to handle as it
-		 * would any other, at its next check of {@link #cancelled()}.
+		 * Whether the task may be cancelled now, false for a stage it must finish once begun,
+		 * {@link ProgressWorker#cancel(boolean)} then being refused, a progress dialog offering a cancel enabling it accordingly.
+		 * A task cancelled before this is called remains so, checking {@link #cancelled()} right after it tells.
+		 * <p>The outcome of a task completing without being cancellable is always handled.
 		 * @param cancellable true if the task may be cancelled now
 		 */
 		void cancellable(boolean cancellable);
@@ -776,6 +794,13 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 	private interface WorkerTask {}
 
+	/**
+	 * Whether the task can be cancelled, until it either has been or its outcome is handled, whichever comes first
+	 */
+	private enum Status {
+		CANCELLABLE, NOT_CANCELLABLE, CANCELLED, HANDLED
+	}
+
 	private final class TaskProgressReporter implements ProgressReporter<V> {
 
 		private DefaultProgress current = new DefaultProgress(0, DEFAULT_MAXIMUM, null, true);
@@ -800,14 +825,20 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		@Override
 		public void cancellable(boolean cancellable) {
+			if (cancellable) {
+				status.compareAndSet(Status.NOT_CANCELLABLE, Status.CANCELLABLE);
+			}
+			else {
+				status.compareAndSet(Status.CANCELLABLE, Status.NOT_CANCELLABLE);
+			}
 			update(previous -> new DefaultProgress(previous.value, previous.maximum, previous.message, cancellable));
 		}
 
 		@Override
 		public void publish(V... chunks) {
-			if (!onPublish.isEmpty() && !future.isCancelled()) {
+			if (!onPublish.isEmpty() && !cancelled()) {
 				dispatchExecutor.execute(() -> {
-					if (!future.isCancelled()) {
+					if (!cancelled()) {
 						onPublish.forEach(c -> c.accept(asList(chunks)));
 					}
 				});
@@ -816,7 +847,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		@Override
 		public boolean cancelled() {
-			return future.isCancelled();
+			return ProgressWorker.this.cancelled();
 		}
 
 		// The change and its dispatch as one, changes made from several threads reaching the handlers in the order made
@@ -826,10 +857,10 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		}
 
 		private void dispatch(Progress progress) {
-			if (!onProgress.isEmpty() && !future.isCancelled()) {
+			if (!onProgress.isEmpty() && !cancelled()) {
 				dispatchExecutor.execute(() -> {
 					// dispatched before the task was cancelled but run after, when the handlers may no longer expect it
-					if (!future.isCancelled()) {
+					if (!cancelled()) {
 						onProgress.forEach(c -> c.accept(progress));
 					}
 				});

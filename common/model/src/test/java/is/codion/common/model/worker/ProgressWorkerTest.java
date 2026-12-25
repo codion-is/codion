@@ -881,29 +881,186 @@ public final class ProgressWorkerTest {
 
 	@Test
 	void cancelledOnceCompleted() throws Throwable {
+		ResultTask<String> result = () -> "result";
+		ResultTask<String> exception = () -> {
+			throw new IllegalStateException("exception");
+		};
+		assertCancelledOnceCompleted(result);
+		assertCancelledOnceCompleted(exception);
+	}
+
+	private static void assertCancelledOnceCompleted(ResultTask<String> task) throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = new ArrayList<>();
-			ResultTask<String> task = () -> "result";
 			dispatcher.call(() -> {
 				// no handlers called before the task, so it completes while the dispatch thread is occupied here
 				ProgressWorker<String, ?> worker = ProgressWorker.builder()
 								.task(task)
+								.onDone(() -> calls.add("done"))
 								.onResult(calls::add)
+								.onSuccess(() -> calls.add("success"))
+								.onException(e -> calls.add(e.getMessage()))
 								.onCancelled(() -> calls.add("cancelled"))
 								.dispatcher(dispatcher)
 								.execute();
 				while (!worker.done()) {
 					Thread.sleep(1);
 				}
-				assertFalse(worker.cancel(false));
 				assertFalse(worker.cancelled());
+				assertTrue(worker.cancel(false));
+				assertTrue(worker.cancelled());
+				assertTrue(worker.done());
+				assertThrows(CancellationException.class, worker::get);
+				assertFalse(worker.cancel(false));
 				assertTrue(calls.isEmpty());
 
 				return null;
 			});
-			// too late, the result handled although it had not been when cancelled
+			dispatcher.flush();
+			assertEquals(asList("done", "cancelled"), calls);
+		}
+	}
+
+	@Test
+	void cancelledByHandler() throws Exception {
+		// not too late until the outcome is handled
+		assertEquals(asList("done true", "cancelled"), cancelledByHandler(true));
+		assertEquals(asList("result", "result false", "success"), cancelledByHandler(false));
+	}
+
+	private static List<String> cancelledByHandler(boolean onDone) throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			AtomicReference<ProgressWorker<?, ?>> worker = new AtomicReference<>();
+			CountDownLatch built = new CountDownLatch(1);
+			CountDownLatch handled = new CountDownLatch(1);
+			ResultTask<String> task = () -> {
+				built.await();
+
+				return "result";
+			};
+			worker.set(dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onDone(() -> {
+								if (onDone) {
+									calls.add("done " + worker.get().cancel(false));
+								}
+							})
+							.onResult(calls::add)
+							.onResult(result -> calls.add("result " + worker.get().cancel(false)))
+							.onSuccess(() -> {
+								calls.add("success");
+								handled.countDown();
+							})
+							.onCancelled(() -> {
+								calls.add("cancelled");
+								handled.countDown();
+							})));
+			built.countDown();
+			assertTrue(handled.await(5, SECONDS));
+
+			return calls;
+		}
+	}
+
+	@Test
+	void notCancellable() throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			BlockingQueue<Boolean> declared = new LinkedBlockingQueue<>();
+			BlockingQueue<Boolean> proceed = new LinkedBlockingQueue<>();
+			CountDownLatch handled = new CountDownLatch(1);
+			// a stage which must finish, one which need not and one more which must, the last one
+			ProgressResultTask<String, String> task = progress -> {
+				for (boolean cancellable : new boolean[] {false, true, false}) {
+					progress.cancellable(cancellable);
+					declared.add(cancellable);
+					// not interrupted
+					proceed.take();
+					if (progress.cancelled()) {
+						calls.add("noticed");
+					}
+				}
+
+				return "result";
+			};
+			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onResult(result -> {
+								calls.add(result);
+								handled.countDown();
+							})
+							.onCancelled(() -> calls.add("cancelled")));
+			assertFalse(declared.take());
+			assertFalse(worker.cancel(true));
+			assertFalse(worker.cancelled());
+			proceed.add(true);
+			assertTrue(declared.take());
+			proceed.add(true);
+			assertFalse(declared.take());
+			proceed.add(true);
+			while (!worker.done()) {
+				Thread.sleep(1);
+			}
+			// refused once completed as well, whether its result has been handled or not
+			assertFalse(worker.cancel(true));
+			assertTrue(handled.await(5, SECONDS));
 			dispatcher.flush();
 			assertEquals(singletonList("result"), calls);
+		}
+	}
+
+	@Test
+	void cancellableAgain() throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			CountDownLatch declared = new CountDownLatch(1);
+			CountDownLatch cancelled = new CountDownLatch(1);
+			ProgressTask<String> task = progress -> {
+				progress.cancellable(false);
+				progress.cancellable(true);
+				declared.countDown();
+				cancelled.await();
+			};
+			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onCancelled(cancelled::countDown));
+			assertTrue(declared.await(5, SECONDS));
+			assertTrue(worker.cancel(false));
+			assertTrue(cancelled.await(5, SECONDS));
+		}
+	}
+
+	@Test
+	void notCancellableOnceCancelled() throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			CountDownLatch started = new CountDownLatch(1);
+			CountDownLatch cancelled = new CountDownLatch(1);
+			CountDownLatch noticed = new CountDownLatch(1);
+			ProgressTask<String> task = progress -> {
+				started.countDown();
+				cancelled.await();
+				// too late, as the task learns by checking
+				progress.cancellable(false);
+				if (progress.cancelled()) {
+					noticed.countDown();
+				}
+			};
+			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onSuccess(() -> calls.add("success"))
+							.onCancelled(() -> calls.add("cancelled")));
+			assertTrue(started.await(5, SECONDS));
+			assertTrue(worker.cancel(false));
+			cancelled.countDown();
+			assertTrue(noticed.await(5, SECONDS));
+			assertTrue(worker.cancelled());
+			dispatcher.flush();
+			assertEquals(singletonList("cancelled"), calls);
 		}
 	}
 
