@@ -101,6 +101,14 @@ public class EntityTablePanelTest {
 					.build();
 
 	@Test
+	void typingDoesNotBeginAnEdit() {
+		SwingEntityTableModel tableModel = new SwingEntityTableModel(Employee.TYPE, CONNECTION);
+		assertEquals(false, new EntityTablePanel(tableModel).table().getClientProperty("JTable.autoStartsEdit"));
+		assertEquals(true, new EntityTablePanel(tableModel, config -> config
+						.table(table -> table.autoStartsEdit(true))).table().getClientProperty("JTable.autoStartsEdit"));
+	}
+
+	@Test
 	void searchFieldCellEditorSearchesBeforeStopping() throws Exception {
 		SwingEntityTableModel tableModel = new SwingEntityTableModel(Employee.TYPE, CONNECTION);
 		FilterTable<Entity, Attribute<?>> table = new EntityTablePanel(tableModel).table();

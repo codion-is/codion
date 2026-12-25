@@ -41,6 +41,7 @@ public final class PreferencesTablePanel extends EntityTablePanel {
 	public PreferencesTablePanel(SwingEntityTableModel tableModel) {
 		super(tableModel, config -> config
 						.editComponent(Preferences.NEWSLETTER, new NewsletterEditor())
+						.table(table -> table.autoStartsEdit(true))// Toggle the newsletter with the space bar
 						.cellRenderer(Preferences.NEWSLETTER, renderer -> renderer
 										.renderer(new NewsletterRenderer()))
 						.cellEditor(Preferences.NEWSLETTER, FilterTableCellEditor.builder()

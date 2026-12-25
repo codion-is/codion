@@ -45,6 +45,7 @@ Codion Change Log
 - EntitySearchField.pending() added.
 - EntityTableCellEditors bug fixed, text typed into a table cell with a search field is now searched for before the edit ends, where the edit ended with the previous value.
 - EntityTablePanel.Config.surrendersFocusOnKeystroke() removed.
+- EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
 ### is.codion.tools.loadtest.ui
 - ScenarioPanel bug fixed, typing a weight into the table now sets it, where the first digit was lost.
 
