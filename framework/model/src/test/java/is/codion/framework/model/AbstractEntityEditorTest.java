@@ -69,9 +69,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.condition.Condition.and;
@@ -2825,6 +2827,74 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void failedLoadClearsDetails() {
+		// whatever executes it, an editor overriding execute() knowing nothing of the detail editors
+		ExecutingEditor departmentEditor = new ExecutingEditor(Department.TYPE, CONNECTION);
+		TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+		TestEntityEditor employeeEditor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		AtomicReference<Runnable> loading = new AtomicReference<>(() -> {});
+		departmentEditor.detail().add(EditorLink.builder()
+						.editor(extraEditor)
+						.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+						.entity((department, connection) -> connection.entities().entity(DepartmentExtra.TYPE)
+										.with(DepartmentExtra.ID, department.get(Department.ID))
+										.with(DepartmentExtra.DESCRIPTION, "extra " + department.get(Department.ID))
+										.build())
+						.present(extra -> extra.present(DepartmentExtra.DESCRIPTION))
+						.build());
+		departmentEditor.detail().add(EditorLink.builder()
+						.editor(employeeEditor)
+						.foreignKey(Employee.DEPARTMENT_FK)
+						.entity((department, connection) -> {
+							loading.get().run();
+
+							return connection.entities().entity(Employee.TYPE)
+											.with(Employee.ID, department.get(Department.ID))
+											.with(Employee.NAME, "employee " + department.get(Department.ID))
+											.build();
+						})
+						.present(employee -> employee.present(Employee.NAME))
+						.build());
+		List<String> loaded = asList("extra 1", "employee 1");
+		List<String> cleared = asList(null, null);
+		Supplier<List<String>> details = () -> asList(extraEditor.value(DepartmentExtra.DESCRIPTION).get(),
+						employeeEditor.value(Employee.NAME).get());
+		departmentEditor.entity().set(department(1));
+		assertEquals(loaded, details.get());
+
+		loading.set(() -> {
+			throw new IllegalStateException("load failed");
+		});
+		departmentEditor.entity().set(department(2));
+		assertEquals(asList("load failed"), departmentEditor.exceptions);
+		assertEquals(cleared, details.get());
+		assertEquals(2, departmentEditor.value(Department.ID).get());
+		assertThrows(IllegalStateException.class, departmentEditor.tasks()::delete);
+
+		// set again, once it can be loaded
+		loading.set(() -> {});
+		departmentEditor.entity().set(department(1));
+		assertEquals(loaded, details.get());
+
+		// loaded, but the first one failing to be set, a listener throwing an exception, the other one then not set
+		Runnable failing = () -> {
+			throw new IllegalStateException("set failed");
+		};
+		extraEditor.entity().changed().addListener(failing);
+		employeeEditor.entity().changed().addListener(failing);
+		departmentEditor.entity().set(department(2));
+		assertEquals(asList("load failed", "set failed"), departmentEditor.exceptions);
+		assertEquals(cleared, details.get());
+	}
+
+	private static Entity department(int id) {
+		return CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, id)
+						.with(Department.NAME, "dept " + id)
+						.build();
+	}
+
+	@Test
 	void detailStatesFollowMasterExistence() {
 		// defaults() reset the detail editors before the master, computing what persists with it against the previous
 		// master's existence, so the next master set read as modified until its details were loaded
@@ -4249,6 +4319,28 @@ public final class AbstractEntityEditorTest {
 		@Override
 		public TestEntityEditor create(EntityType entityType, ComponentModels componentModels) {
 			return new TestEntityEditor(entityType, connection(), (TestComponentModels) componentModels);
+		}
+	}
+
+	/**
+	 * Executes its tasks itself, as the one of a UI platform may, collecting the messages of the exceptions
+	 */
+	private static final class ExecutingEditor extends TestEntityEditor {
+
+		private final List<String> exceptions = new ArrayList<>();
+
+		private ExecutingEditor(EntityType entityType, EntityConnection connection) {
+			super(entityType, connection);
+		}
+
+		@Override
+		protected void execute(EditorTask<Entity> task) {
+			try {
+				task.perform().handle();
+			}
+			catch (RuntimeException e) {
+				exceptions.add(e.getMessage());
+			}
 		}
 	}
 

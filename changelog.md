@@ -53,6 +53,7 @@ Codion Change Log
 - AbstractEntityEditor bug fixed, an asynchronous detail load throwing a CancelException now clears the detail editors, as one which fails does, where they kept the details of the previous entity.
 - AbstractEntityTableModel bug fixed, an insert, update or delete made while the table is being refreshed is no longer undone in the table once refreshed, an update reverting to the previous values, in the editor as well.
 - DefaultEntityComboBoxModel bug fixed, an insert, update or delete made while the model is being refreshed is no longer undone in the model once refreshed.
+- AbstractEntityEditor bug fixed, a detail load which fails now clears the detail editors when executed by an editor overriding execute(), as when a listener throws an exception while the details are being set asynchronously, where they kept the details of the previous entity.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

@@ -397,9 +397,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 * {@link EditorEntity#set(Entity)}, {@link EditorEntity#replace(Entity)} and {@link EditorEntity#refresh()},
 	 * where dropping a result discards a stale load and nothing else. A persisting task superseded here would
 	 * leave the work done and nothing notified, see {@link EditorTask}.
-	 * <p>A detail load which fails clears the detail editors, so that they do not show the details of the previous
-	 * active entity, the exception rethrown, on the UI thread when executed asynchronously. One throwing a
-	 * {@link is.codion.common.model.CancelException} does as well, not rethrown when executed asynchronously.
+	 * <p>A detail load which fails does so when its result is handled, clearing the detail editors, so that they do not show
+	 * the details of the previous active entity, and rethrowing the exception. An override need only perform the task,
+	 * and handle the result on the UI thread, unless superseded, see {@link #supersede()}.
 	 * @param task the task to execute
 	 */
 	protected void execute(EditorTask<Entity> task) {
@@ -412,14 +412,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 							.execute();
 		}
 		else {
-			try {
-				task.perform().handle();
-			}
-			catch (RuntimeException e) {
-				//whichever task failed
-				entity.loadFailed();
-				throw e;
-			}
+			task.perform().handle();
 		}
 	}
 
@@ -467,29 +460,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		@Override
-		public void onException(Exception exception) {
-			failed();
-			ResultTaskHandler.super.onException(exception);
-		}
-
-		@Override
-		public void onCancelled() {
-			failed();//superseded, or by the task itself, throwing a CancelException
-		}
-
-		@Override
 		public void onDone() {
 			if (currentTask == task) {
 				worker = null;
-			}
-		}
-
-		private void failed() {
-			//guarded as a result is, a superseded task leaving the detail editors to the one superseding it
-			if (currentTask == task) {
-				currentTask = null;
-				//whichever task failed
-				entity.loadFailed();
 			}
 		}
 	}
@@ -817,7 +790,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			if (detailsPending || populating) {
 				// the detail editors must be loaded for the new entity, and the values populated which it does not hold,
 				// on a background thread
-				execute(defaultTasks().setDetails(validated, lacking));
+				execute(load(defaultTasks().setDetails(validated, lacking)));
 			}
 			else {
 				// nothing to load; supersede any in-flight load and fire changed
@@ -861,7 +834,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			if (loadDetails || !lacking.isEmpty()) {
 				// the detail editors must be reloaded for the new identity, and the values populated which the entity does
 				// not hold loaded, on a background thread
-				execute(defaultTasks().replaceDetails(validated, lacking, loadDetails));
+				execute(load(defaultTasks().replaceDetails(validated, lacking, loadDetails)));
 			}
 			else {
 				// nothing to load; supersede any in-flight refresh and fire replaced
@@ -874,7 +847,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public void refresh() {
-			execute(tasks().refresh());
+			execute(load(tasks().refresh()));
 		}
 
 		@Override
@@ -1044,6 +1017,40 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			});
 
 			return merged;
+		}
+
+		/**
+		 * A load which fails, whether when performed or when its result is handled, clears the detail editors and throws the
+		 * exception as its result is handled, on the UI thread. So whatever executes it, see {@link #execute(EditorTask)}, need
+		 * not know of it, and a superseded one, its result not handled, leaves the detail editors to the one superseding it.
+		 * @param task the task performing the load
+		 * @return a task performing the load, which does not throw
+		 */
+		private EditorTask<Entity> load(EditorTask<Entity> task) {
+			return () -> {
+				Result<Entity> result = perform(task);
+
+				return () -> {
+					try {
+						return result.handle();
+					}
+					catch (RuntimeException | Error e) {
+						loadFailed();
+						throw e;
+					}
+				};
+			};
+		}
+
+		private Result<Entity> perform(EditorTask<Entity> task) {
+			try {
+				return task.perform();
+			}
+			catch (RuntimeException | Error e) {
+				return () -> {
+					throw e;
+				};
+			}
 		}
 
 		/**
