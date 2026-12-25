@@ -18,11 +18,13 @@
  */
 package is.codion.swing.common.model.filter;
 
+import is.codion.common.model.CancelException;
 import is.codion.common.model.filter.FilterModel.Refresher;
 
 import org.junit.jupiter.api.Test;
 
 import javax.swing.SwingUtilities;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -31,6 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Collections.singletonList;
+import static java.util.Collections.synchronizedList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -174,6 +177,59 @@ public final class RefreshDelayTest {
 		assertTrue(refreshed.await(10, SECONDS));
 		assertEquals(2, fetches.get());
 		assertEquals(0, exceptions.get());
+	}
+
+	@Test
+	void fetchCancellingItself() throws Exception {
+		CountDownLatch blocked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch refreshed = new CountDownLatch(1);
+		AtomicInteger fetches = new AtomicInteger();
+		AtomicInteger callbacks = new AtomicInteger();
+		CountDownLatch inactive = new CountDownLatch(1);
+		Refresher<String> refresher = Refresher.<String>builder()
+						.items(() -> {
+							switch (fetches.incrementAndGet()) {
+								case 1:
+									throw new CancelException();
+								case 2:
+									blocked.countDown();
+									try {
+										release.await(10, SECONDS);
+									}
+									catch (InterruptedException e) {
+										Thread.currentThread().interrupt();
+									}
+									throw new CancelException();
+								default:
+									return singletonList("latest");
+							}
+						})
+						.onException(exception -> callbacks.incrementAndGet())
+						.build();
+		refresher.result().addListener(callbacks::incrementAndGet);
+		refresher.exception().addListener(callbacks::incrementAndGet);
+		refresher.active().addConsumer(active -> {
+			if (!active) {
+				inactive.countDown();
+			}
+		});
+		SwingUtilities.invokeAndWait(refresher::refresh);
+		//neither refreshed nor failed, but no longer under way
+		assertTrue(inactive.await(10, SECONDS));
+		assertEquals(0, callbacks.get());
+		//superseded this time, so the one waiting is still under way once it has cancelled itself
+		SwingUtilities.invokeAndWait(refresher::refresh);
+		assertTrue(blocked.await(10, SECONDS));
+		List<Boolean> active = synchronizedList(new ArrayList<>());
+		SwingUtilities.invokeAndWait(() -> {
+			refresher.active().addConsumer(active::add);
+			refresher.refresh(items -> refreshed.countDown());
+		});
+		release.countDown();
+		assertTrue(refreshed.await(10, SECONDS));
+		SwingUtilities.invokeAndWait(() -> assertEquals(singletonList(false), active));
+		assertEquals(3, fetches.get());
 	}
 
 	@Test

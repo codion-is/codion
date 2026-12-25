@@ -325,6 +325,15 @@ final class DefaultRefresher<T> implements Refresher<T> {
 				onRefreshException(exception);
 			}
 		}
+
+		@Override
+		public void onCancelled() {
+			//by the fetch itself, throwing a CancelException, a superseded one being left to finish
+			if (currentTask == this) {
+				currentTask = null;
+				active.set(false);
+			}
+		}
 	}
 
 	private static final class DelayValidator implements Value.Validator<Integer> {

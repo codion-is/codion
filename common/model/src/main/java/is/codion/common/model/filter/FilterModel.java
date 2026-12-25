@@ -674,6 +674,8 @@ public interface FilterModel<T> {
 			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh. Give the
 			 * refresher a {@link Refresher#delay()} where a superseded refresh should not start in the first place.
 			 * <p>An exception from preparing is handled as one from the supplier, see {@link #onException(Consumer)}.
+			 * <p>A supplier throwing a {@link is.codion.common.model.CancelException} cancels the refresh when refreshing
+			 * asynchronously, which then ends without any callbacks. A synchronous one fails as with any other exception.
 			 * @param source the source of the items, null for a {@link Refresher} which does nothing
 			 * @return this builder instance
 			 */
