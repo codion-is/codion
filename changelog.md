@@ -38,6 +38,7 @@ Codion Change Log
 ### is.codion.framework.model
 - DefaultEntityConditions, an additional condition is no longer combined with all() while no condition model is enabled, being the only one, whatever its conjunction.
 - AbstractEntityEditor bug fixed, a persistent value now gets its default value in a new or cleared editor, there being none to persist, where it got null, a default value given to a foreign key, those being persistent by default, never applying.
+- AbstractEntityEditor bug fixed, every state is now up to date before the first one is notified, where one combined from two of them, exists() and present() of a value for example, could go off and on again when an entity was set or a value edited, a focused component enabled by it losing the focus, as modified() could with a detail editor.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

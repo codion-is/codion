@@ -2076,6 +2076,72 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void combinedStates() {
+		// each state was notified as it was updated, a combination of two then reading the other as it was for the previous
+		// entity, changing and changing back, a focused component enabled by it losing the focus
+		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		EditorValue<Entity> manager = editor.value(Employee.MANAGER_FK);
+		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
+		Entity jones = CONNECTION.selectSingle(Employee.NAME.equalTo("JONES"));
+		EditorValue<String> name = editor.value(Employee.NAME);
+		manager.persist().set(false);
+		manager.defaultValue().set(() -> jones);
+		editor.entity().set(king);
+		assertFalse(manager.present().is());
+		List<String> changes = new ArrayList<>();
+		ObservableState existsOrPresent = State.or(editor.entity().exists(), manager.present());
+		existsOrPresent.addConsumer(satisfied -> changes.add("exists or present " + satisfied));
+		ObservableState newAndMissing = State.and(editor.entity().exists().not(), manager.present().not());
+		newAndMissing.addConsumer(satisfied -> changes.add("new and missing " + satisfied));
+		editor.entity().defaults();
+		assertTrue(manager.present().is());
+		assertTrue(existsOrPresent.is());
+		editor.entity().set(king);
+		assertEquals(emptyList(), changes);
+		// one edit, the name present and valid until it is cleared
+		ObservableState presentOrInvalid = State.or(name.present(), name.valid().not());
+		presentOrInvalid.addConsumer(satisfied -> changes.add("present or invalid " + satisfied));
+		ObservableState missingAndValid = State.and(name.present().not(), name.valid());
+		missingAndValid.addConsumer(satisfied -> changes.add("missing and valid " + satisfied));
+		name.clear();
+		assertFalse(name.valid().is());
+		name.set("SCOTT");
+		assertEquals(emptyList(), changes);
+	}
+
+	@Test
+	void modifiedWhenDetailGoesFromUpdatedToDeleted() throws EntityValidationException {
+		CONNECTION.startTransaction();
+		try {
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor employeeEditor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(employeeEditor)
+							.foreignKey(Employee.DEPARTMENT_FK)
+							.present(EMPLOYEE_PRESENT)
+							.build());
+			departmentEditor.value(Department.ID).set(57);
+			departmentEditor.value(Department.NAME).set("Master");
+			employeeEditor.value(Employee.NAME).set("Emp");
+			employeeEditor.value(Employee.SALARY).set(2000d);
+			insert(departmentEditor);
+			employeeEditor.value(Employee.SALARY).set(4000d);
+			assertTrue(departmentEditor.entity().modified().is());
+			// the update of the detail was withdrawn before its deletion was in place, the master unmodified in between
+			List<Boolean> changes = new ArrayList<>();
+			departmentEditor.entity().modified().addConsumer(changes::add);
+			employeeEditor.value(Employee.NAME).clear();
+			assertTrue(departmentEditor.entity().modified().is());
+			employeeEditor.value(Employee.NAME).set("Emp");
+			assertTrue(departmentEditor.entity().modified().is());
+			assertEquals(emptyList(), changes);
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void detailEditorUpdateMasterUnmodifiedDetailModified() throws EntityValidationException {
 		CONNECTION.startTransaction();
 		try {

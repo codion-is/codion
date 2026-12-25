@@ -136,9 +136,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	private final Map<Attribute<?>, EditorValue<?>> editorValues = new HashMap<>();
 	private final Map<Attribute<?>, State> persistValues = new HashMap<>();
 	private final Map<Attribute<?>, State> populateValues = new HashMap<>();
-	private final Map<Attribute<?>, State> attributeModified = new HashMap<>();
-	private final Map<Attribute<?>, State> attributePresent = new HashMap<>();
-	private final Map<Attribute<?>, State> attributeValid = new HashMap<>();
+	private final Map<Attribute<?>, EditorState> attributeModified = new HashMap<>();
+	private final Map<Attribute<?>, EditorState> attributePresent = new HashMap<>();
+	private final Map<Attribute<?>, EditorState> attributeValid = new HashMap<>();
 	private final Map<Attribute<?>, State> attributeEditable = new HashMap<>();
 	private final Map<Attribute<?>, Value<String>> errors = new HashMap<>();
 	private final Map<Attribute<?>, Value<String>> warnings = new HashMap<>();
@@ -543,7 +543,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	}
 
 	private void notifyValueChange(Attribute<?> attribute) {
-		updateAttributeStates(attribute);
+		notifyAttributeStates(attribute);
 		DefaultEditorValue<?> editorValue = (DefaultEditorValue<?>) editorValues.get(attribute);
 		if (editorValue != null) {
 			editorValue.valueChanged();
@@ -551,29 +551,36 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		values.changed.accept(attribute);
 	}
 
+	/**
+	 * Updates every state from the entity held before notifying the first one, so that none is out of date when read by
+	 * a listener of another, such as a state combined from both. The present and modified states of a value are notified
+	 * along with it, see {@link #notifyValueChange(Attribute)}.
+	 */
 	private void updateStates() {
 		Entity instance = entity.get();
 		entity.exists.update(instance);
 		entity.present.update(instance);
-		//what persists with the master depends on whether it exists, so before modified, which reads it
-		detail.editors.values().forEach(DetailEditor::updateUpdatable);
-		entity.modified.update();
-		entity.primaryKeyPresent.set(entity.instance.primaryKey().present());
+		entity.primaryKeyPresent.update(entity.instance.primaryKey().present());
+		attributePresent.forEach((attribute, present) -> present.update(entity.instance.present(attribute)));
+		attributeModified.forEach((attribute, modified) -> modified.update(entity.instance.modified(attribute)));
 		updateValidity(instance);
+		//last, reading whether the entity exists, and any of the others in case it is one of the additional states
+		entity.modified.update();
+		entity.exists.state.notifyChange();
+		entity.present.state.notifyChange();
+		entity.modified.notifyChange();
+		entity.primaryKeyPresent.notifyChange();
+		notifyValidity();
 	}
 
-	/**
-	 * The present and modified states of a value, the valid state and error being refreshed for every value at once,
-	 * see {@link #updateValidity(Entity)}.
-	 */
-	private void updateAttributeStates(Attribute<?> attribute) {
-		State presentState = attributePresent.get(attribute);
+	private void notifyAttributeStates(Attribute<?> attribute) {
+		EditorState presentState = attributePresent.get(attribute);
 		if (presentState != null) {
-			presentState.set(entity.instance.present(attribute));
+			presentState.notifyChange();
 		}
-		State modifiedState = attributeModified.get(attribute);
+		EditorState modifiedState = attributeModified.get(attribute);
 		if (modifiedState != null) {
-			modifiedState.set(entity.instance.modified(attribute));
+			modifiedState.notifyChange();
 		}
 	}
 
@@ -582,20 +589,29 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 */
 	private void revalidate() {
 		updateValidity(entity.get());
+		notifyValidity();
 	}
 
 	/**
-	 * Validates the entity, setting its valid state, and refreshes every warning, valid state and error held from that
-	 * one validation. A rule frequently spans attributes, a value required above a threshold of another for example, so
-	 * refreshing only the attribute which changed would leave the others stale, and validating an attribute on its own
-	 * would disagree with the entity, which validates an unmodified value of an existing entity only where its validator
-	 * says so, see {@link EntityValidator#validated(Entity, AttributeDefinition)}.
+	 * Validates the entity, updating its valid state and every valid state held from that one validation. A rule
+	 * frequently spans attributes, a value required above a threshold of another for example, so updating only the
+	 * attribute which changed would leave the others stale, and validating an attribute on its own would disagree with
+	 * the entity, which validates an unmodified value of an existing entity only where its validator says so, see
+	 * {@link EntityValidator#validated(Entity, AttributeDefinition)}.
 	 */
 	private void updateValidity(Entity instance) {
-		updateWarnings();
 		invalidAttributes = invalidAttributes(instance);
-		attributeValid.forEach((attribute, state) -> state.set(!invalidAttributes.containsKey(attribute)));
-		errors.forEach((attribute, value) -> value.set(invalidAttributes.get(attribute)));
+		attributeValid.forEach((attribute, valid) -> valid.update(!invalidAttributes.containsKey(attribute)));
+	}
+
+	/**
+	 * Notifies the valid states, refreshing every warning and error held along with them
+	 */
+	private void notifyValidity() {
+		updateWarnings();
+		entity.valid.notifyChange();
+		attributeValid.values().forEach(EditorState::notifyChange);
+		errors.forEach((attribute, error) -> error.set(invalidAttributes.get(attribute)));
 	}
 
 	/**
@@ -606,12 +622,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	private Map<Attribute<?>, String> invalidAttributes(Entity instance) {
 		try {
 			validate(instance);
-			entity.valid.set(true);
+			entity.valid.update(true);
 
 			return emptyMap();
 		}
 		catch (EntityValidationException e) {
-			entity.valid.set(false);
+			entity.valid.update(false);
 
 			return e.exceptions().stream()
 							.collect(toMap(AttributeValidationException::attribute, Throwable::getMessage, (first, second) -> first));
@@ -726,8 +742,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private final Event changing = event();
 		private final Signal<Entity> changed = signal();
 		private final Signal<Entity> replaced = signal();
-		private final State primaryKeyPresent = state(false);
-		private final State valid = state();
+		private final EditorState primaryKeyPresent = new EditorState();
+		private final EditorState valid = new EditorState();
 		private final DefaultExists exists;
 		private final DefaultModified modified;
 		private final DefaultPresent present = new DefaultPresent();
@@ -892,12 +908,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public ObservableState primaryKeyPresent() {
-			return primaryKeyPresent.observable();
+			return primaryKeyPresent;
 		}
 
 		@Override
 		public ObservableState valid() {
-			return valid.observable();
+			return valid;
 		}
 
 		@Override
@@ -959,7 +975,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			finally {
 				notifying = wasNotifying;
 			}
-			attributeModified.forEach((attribute, modifiedState) -> modifiedState.set(instance.modified(attribute)));
+			//those of the values which did not change, one being modified in only one of the two entities for example
+			attributePresent.values().forEach(EditorState::notifyChange);
+			attributeModified.values().forEach(EditorState::notifyChange);
 		}
 
 		/**
@@ -1069,8 +1087,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void detailsLoaded() {
 			detailsPending = false;
 			populating = false;
-			detail.editors.values().forEach(DetailEditor::updateUpdatable);
-			modified.update();
+			modified.refresh();
 		}
 
 		/**
@@ -1397,13 +1414,13 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				throw new IllegalStateException(NOT_MODIFIED + entity().get());
 			}
 			for (DetailEditor detailEditor : detail.editors.values()) {
-				if (detailEditor.updatable.insert.is()) {
+				if (detailEditor.insert) {
 					detailTasks(detailEditor).verifyInsert();
 				}
-				else if (detailEditor.updatable.update.is()) {
+				else if (detailEditor.update) {
 					detailTasks(detailEditor).verifyUpdate();
 				}
-				else if (detailEditor.updatable.delete.is()) {
+				else if (detailEditor.delete) {
 					detailTasks(detailEditor).verifyDelete();
 				}
 			}
@@ -1541,14 +1558,14 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			private UpdateDetail(Entity entity) throws EntityValidationException {
 				this.entity = entity;
 				for (DetailEditor detailEditor : detail.editors.values()) {
-					if (detailEditor.updatable.insert.is()) {
+					if (detailEditor.insert) {
 						tasks.add(detailEditor.editor.tasks(connection).insert(detail ->
 										detailEditor.link.beforeInsert.apply(detail, updated(), connection)));
 					}
-					else if (detailEditor.updatable.update.is()) {
+					else if (detailEditor.update) {
 						tasks.add(detailEditor.editor.tasks(connection).update());
 					}
-					else if (detailEditor.updatable.delete.is()) {
+					else if (detailEditor.delete) {
 						tasks.add(detailEditor.editor.tasks(connection).delete());
 					}
 				}
@@ -2546,12 +2563,17 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private final R editor;
 		private final DefaultEditorLink link;
-		private final Updatable updatable = new Updatable();
+		//whether this detail persists with the master, one of insert, update and delete
+		private final EditorState updatable = new EditorState();
 		private final Runnable refreshStates = this::refreshStates;
 		private final LinkKey key;
 
 		private final PreventValidatorModification preventValidatorModification = new PreventValidatorModification();
 		private final PreventPersistModification preventPersistModification = new PreventPersistModification();
+
+		private volatile boolean insert = false;
+		private volatile boolean update = false;
+		private volatile boolean delete = false;
 
 		private @Nullable EntityValidator previousValidator;
 		private boolean previousPersist;
@@ -2627,8 +2649,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		private void refreshStates() {
-			updateUpdatable();
-			AbstractEntityEditor.this.entity.modified.update();
+			AbstractEntityEditor.this.entity.modified.refresh();
 		}
 
 		/**
@@ -2638,9 +2659,10 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			boolean masterExists = entity().exists().is() && !AbstractEntityEditor.this.entity.detailsPending;
 			boolean exists = editor.entity().exists().is();
 			boolean modified = editor.entity().modified().is();
-			updatable.insert.set(masterExists && editor.entity().present().is() && !exists);
-			updatable.update.set(masterExists && editor.entity().present().is() && exists && modified);
-			updatable.delete.set(masterExists && !editor.entity().present().is() && exists);
+			insert = masterExists && editor.entity().present().is() && !exists;
+			update = masterExists && editor.entity().present().is() && exists && modified;
+			delete = masterExists && !editor.entity().present().is() && exists;
+			updatable.update(insert || update || delete);
 		}
 
 		private EditorTask<Entity> populate(Entity master, @Nullable Entity detail, EntityConnection connection, boolean replace) {
@@ -2661,30 +2683,6 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			DefaultEditorTasks tasks = (DefaultEditorTasks) editor.tasks(connection);
 
 			return replace ? tasks.replace(detail) : tasks.set(detail);
-		}
-
-		private final class Updatable implements ObservableState {
-
-			private final State insert = state();
-			private final State update = state();
-			private final State delete = state();
-
-			private final ObservableState state = State.or(insert, update, delete);
-
-			@Override
-			public boolean is() {
-				return state.is();
-			}
-
-			@Override
-			public ObservableState not() {
-				return state.not();
-			}
-
-			@Override
-			public Observer<Boolean> observer() {
-				return state.observer();
-			}
 		}
 	}
 
@@ -3062,7 +3060,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	private final class DefaultExists implements Exists {
 
-		private final State exists = state(false);
+		private final EditorState state = new EditorState();
 		private final Value<Predicate<Entity>> predicate;
 
 		private DefaultExists(EntityDefinition definition) {
@@ -3079,33 +3077,34 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public ObservableState not() {
-			return exists.not();
+			return state.not();
 		}
 
 		@Override
 		public boolean is() {
-			return exists.is();
+			return state.is();
 		}
 
 		@Override
 		public Observer<Boolean> observer() {
-			return exists.observer();
+			return state.observer();
 		}
 
 		private void update() {
 			update(entity.get());
+			state.notifyChange();
 		}
 
 		private void update(Entity instance) {
-			exists.set(predicate.getOrThrow().test(instance));
+			state.update(predicate.getOrThrow().test(instance));
 		}
 	}
 
 	private final class DefaultModified implements Modified {
 
-		private final State modified = state();
+		private final EditorState modified = new EditorState();
 		private final ValueSet<Attribute<?>> attributes = valueSet();
-		private final Runnable additionalListener = this::update;
+		private final Runnable additionalListener = this::refresh;
 		private final ValueSet<ObservableState> additional = ValueSet.<ObservableState>builder()
 						.changeConsumer(this::additionalChanged)
 						.build();
@@ -3136,10 +3135,22 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		private void update() {
+			//what persists with the master is a part of the additional states
+			detail.editors.values().forEach(DetailEditor::updateUpdatable);
+			modified.update(entity.exists.is() && (entity.instance.modified() || additional.get().stream()
+							.anyMatch(ObservableState::is)));
+		}
+
+		private void notifyChange() {
+			detail.editors.values().forEach(detailEditor -> detailEditor.updatable.notifyChange());
 			//attributes before modified, a modified() listener describing what changed must see the current attributes
 			attributes.set(modifiedAttributes());
-			modified.set(entity.exists.is() && (entity.instance.modified() || additional.get().stream()
-							.anyMatch(ObservableState::is)));
+			modified.notifyChange();
+		}
+
+		private void refresh() {
+			update();
+			notifyChange();
 		}
 
 		private Set<Attribute<?>> modifiedAttributes() {
@@ -3177,7 +3188,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void additionalChanged(Change<Set<ObservableState>> change) {
 			change.previous().forEach(state -> state.removeListener(additionalListener));
 			change.current().forEach(state -> state.addListener(additionalListener));
-			update();
+			refresh();
 		}
 	}
 
@@ -3188,7 +3199,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 						.listener(this::update)
 						.build();
 
-		private final State state = state();
+		private final EditorState state = new EditorState();
 
 		@Override
 		public Value<Predicate<Entity>> predicate() {
@@ -3212,10 +3223,11 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		private void update() {
 			update(entity.get());
+			state.notifyChange();
 		}
 
 		private void update(Entity entity) {
-			state.set(predicate.get().test(entity));
+			state.update(predicate.get().test(entity));
 		}
 	}
 
@@ -3272,13 +3284,13 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public ObservableState valid() {
 			return attributeValid.computeIfAbsent(attribute,
-							k -> state(!invalidAttributes.containsKey(attribute))).observable();
+							k -> new EditorState(!invalidAttributes.containsKey(attribute)));
 		}
 
 		@Override
 		public ObservableState present() {
 			return attributePresent.computeIfAbsent(attribute,
-							k -> state(entity.instance.present(attribute))).observable();
+							k -> new EditorState(entity.instance.present(attribute)));
 		}
 
 		@Override
@@ -3313,7 +3325,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public ObservableState modified() {
 			return attributeModified.computeIfAbsent(attribute,
-							k -> state(entity.instance.modified(attribute))).observable();
+							k -> new EditorState(entity.instance.modified(attribute)));
 		}
 
 		@Override
