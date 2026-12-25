@@ -23,9 +23,12 @@ import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static java.util.Collections.unmodifiableList;
@@ -34,11 +37,17 @@ import static java.util.Objects.requireNonNull;
 final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 
 	private final Map<C, Column<R, ?>> columns;
+	private final Map<C, String> descriptions;
+	private final Map<C, Function<? super R, String>> formatters;
+	private final Map<C, Comparator<?>> comparators;
 	private final List<C> identifiers;
 
-	private DefaultTableColumns(Map<C, Column<R, ?>> columns) {
-		this.columns = new LinkedHashMap<>(columns);
-		this.identifiers = unmodifiableList(new ArrayList<>(columns.keySet()));
+	private DefaultTableColumns(DefaultBuilder<R, C> builder) {
+		this.columns = new HashMap<>(builder.columns);
+		this.descriptions = new HashMap<>(builder.descriptions);
+		this.formatters = new HashMap<>(builder.formatters);
+		this.comparators = new HashMap<>(builder.comparators);
+		this.identifiers = unmodifiableList(new ArrayList<>(builder.columns.keySet()));
 	}
 
 	@Override
@@ -59,6 +68,28 @@ final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 	@Override
 	public String caption(C identifier) {
 		return column(identifier).caption;
+	}
+
+	@Override
+	public Optional<String> description(C identifier) {
+		return Optional.ofNullable(descriptions.get(requireNonNull(identifier)));
+	}
+
+	@Override
+	public String formatted(R row, C identifier) {
+		Function<? super R, String> formatter = formatters.get(requireNonNull(identifier));
+		if (formatter == null) {
+			return TableColumns.super.formatted(row, identifier);
+		}
+
+		return value(row, identifier) == null ? "" : formatter.apply(row);
+	}
+
+	@Override
+	public Comparator<?> comparator(C identifier) {
+		Comparator<?> comparator = comparators.get(requireNonNull(identifier));
+
+		return comparator == null ? TableColumns.super.comparator(identifier) : comparator;
 	}
 
 	private Column<R, ?> column(C identifier) {
@@ -101,6 +132,9 @@ final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 		static final ColumnStep COLUMN = new DefaultColumnStep();
 
 		private final Map<C, Column<R, ?>> columns = new LinkedHashMap<>();
+		private final Map<C, String> descriptions = new HashMap<>();
+		private final Map<C, Function<? super R, String>> formatters = new HashMap<>();
+		private final Map<C, Comparator<?>> comparators = new HashMap<>();
 
 		@Override
 		public <T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value) {
@@ -117,8 +151,34 @@ final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 		}
 
 		@Override
+		public Builder<R, C> description(C identifier, String description) {
+			descriptions.put(validate(identifier), requireNonNull(description));
+			return this;
+		}
+
+		@Override
+		public Builder<R, C> formatter(C identifier, Function<? super R, String> formatter) {
+			formatters.put(validate(identifier), requireNonNull(formatter));
+			return this;
+		}
+
+		@Override
+		public <T> Builder<R, C> comparator(C identifier, Comparator<T> comparator) {
+			comparators.put(validate(identifier), requireNonNull(comparator));
+			return this;
+		}
+
+		@Override
 		public TableColumns<R, C> build() {
-			return new DefaultTableColumns<>(columns);
+			return new DefaultTableColumns<>(this);
+		}
+
+		private C validate(C identifier) {
+			if (!columns.containsKey(requireNonNull(identifier))) {
+				throw new IllegalArgumentException("Column has not been specified: " + identifier);
+			}
+
+			return identifier;
 		}
 	}
 }

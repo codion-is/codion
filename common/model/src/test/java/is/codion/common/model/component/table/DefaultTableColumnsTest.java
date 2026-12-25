@@ -28,6 +28,7 @@ import java.util.Optional;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.Comparator.comparing;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultTableColumnsTest {
@@ -81,6 +82,39 @@ public final class DefaultTableColumnsTest {
 	}
 
 	@Test
+	void exceptions() {
+		TableColumns<Person, PersonColumn> columns = TableColumns.builder()
+						.column(PersonColumn.NAME, String.class, Person::name)
+						.column(PersonColumn.AGE, Integer.class, person -> person.age)
+						.description(PersonColumn.AGE, "In years")
+						.formatter(PersonColumn.AGE, person -> person.age + " years")
+						// the last one specified
+						.comparator(PersonColumn.NAME, String.CASE_INSENSITIVE_ORDER)
+						.comparator(PersonColumn.NAME, comparing(String::length))
+						.build();
+		assertEquals(Optional.of("In years"), columns.description(PersonColumn.AGE));
+		assertEquals(Optional.empty(), columns.description(PersonColumn.NAME));
+		assertEquals("42 years", columns.formatted(JOHN, PersonColumn.AGE));
+		// not called without a value
+		assertEquals("", columns.formatted(ANNA, PersonColumn.AGE));
+		assertEquals("John", columns.formatted(JOHN, PersonColumn.NAME));
+
+		Person christine = new Person("Christine", 7);
+		Person bo = new Person("bo", 100);
+		FilterTableModel<Person, PersonColumn> tableModel = FilterTableModel.builder()
+						.columns(columns)
+						.items(() -> asList(christine, JOHN, ANNA, bo))
+						.refresh(true)
+						.build();
+		tableModel.sort().ascending(PersonColumn.NAME);
+		assertEquals(asList(bo, JOHN, ANNA, christine), tableModel.items().included().get());
+		// by the value, not its string representation, by which 100 is less than 42
+		tableModel.sort().ascending(PersonColumn.AGE);
+		assertEquals(asList(ANNA, christine, JOHN, bo), tableModel.items().included().get());
+		assertTrue(tableModel.export().get().contains("John\t42 years"));
+	}
+
+	@Test
 	void unknownColumn() {
 		TableColumns<Person, PersonColumn> columns = TableColumns.builder()
 						.column(PersonColumn.NAME, String.class, Person::name)
@@ -100,7 +134,16 @@ public final class DefaultTableColumnsTest {
 		TableColumns<Person, String> both = builder
 						.column("age", Integer.class, person -> person.age)
 						.build();
-		// a column added later is not in the ones already built
+		builder.description("name", "First and last")
+						.formatter("name", person -> person.name.toUpperCase())
+						.comparator("name", String.CASE_INSENSITIVE_ORDER);
+		assertThrows(IllegalArgumentException.class, () -> builder.description("address", "Not there"));
+		assertThrows(IllegalArgumentException.class, () -> builder.formatter("address", Person::name));
+		assertThrows(IllegalArgumentException.class, () -> builder.comparator("address", String.CASE_INSENSITIVE_ORDER));
+		// what is specified later is not in the ones already built
+		assertEquals(Optional.empty(), both.description("name"));
+		assertEquals("John", both.formatted(JOHN, "name"));
+		assertNotSame(String.CASE_INSENSITIVE_ORDER, both.comparator("name"));
 		assertEquals(singletonList("name"), name.identifiers());
 		assertEquals(asList("name", "age"), both.identifiers());
 		assertEquals("John", both.value(JOHN, "name"));

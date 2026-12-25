@@ -51,9 +51,9 @@ public final class FilterTableModelDemo {
 
 	// tag::personColumns[]
 	// Specify the table columns, their identifiers and types and how
-	// to extract the column values from row objects. Implement the
-	// TableColumns interface for further control, over how a column
-	// is formatted or compared for example.
+	// to extract the column values from row objects. A column can also
+	// be given a description, a string representation and a comparator,
+	// where the defaults do not suffice.
 	public static final TableColumns<Person, String> PERSON_COLUMNS =
 					TableColumns.builder()
 									.column(NAME, String.class, Person::name)

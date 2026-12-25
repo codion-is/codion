@@ -33,6 +33,7 @@ final class TableColumnsSnippets {
     TableColumns<Person, String> columns = TableColumns.builder() // @start region=builder
             .column(NAME, String.class, Person::name)
             .column(AGE, Integer.class, "Age in years", Person::age)
+            .comparator(NAME, String.CASE_INSENSITIVE_ORDER)
             .build(); // @end
   }
 }

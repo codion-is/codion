@@ -386,12 +386,14 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 		}
 
 		/**
-		 * Specifies the columns one at a time, each by its identifier, type, caption and value. Implement {@link TableColumns}
-		 * directly for further control, over how a column is formatted or compared for example.
+		 * Specifies the columns one at a time, each by its identifier, type, caption and value, along with its description,
+		 * formatting and comparator, where the defaults do not suffice. Implement {@link TableColumns} directly for further
+		 * control.
 		 * {@snippet class = "is.codion.manual.javadoc.TableColumnsSnippets" region = "builder":
 		 * TableColumns<Person, String> columns = TableColumns.builder() // @start region=builder
 		 *         .column(NAME, String.class, Person::name)
 		 *         .column(AGE, Integer.class, "Age in years", Person::age)
+		 *         .comparator(NAME, String.CASE_INSENSITIVE_ORDER)
 		 *         .build(); // @end}
 		 * @return a {@link Builder.ColumnStep}
 		 */
@@ -458,6 +460,39 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 			 * @throws IllegalArgumentException in case a column with the given identifier has already been added
 			 */
 			<T> Builder<R, C> column(C identifier, Class<T> type, String caption, Function<? super R, ? extends @Nullable T> value);
+
+			/**
+			 * @param identifier the identifier of a column already added
+			 * @param description the column description
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case no column with the given identifier has been added
+			 * @see TableColumns#description(Object)
+			 */
+			Builder<R, C> description(C identifier, String description);
+
+			/**
+			 * Specifies the formatter providing the string representation of a column value, wherever one is used: the value
+			 * displayed, searched, copied, exported and filtered by a {@link String} filter, so a number rounded here is copied
+			 * and exported rounded.
+			 * @param identifier the identifier of a column already added
+			 * @param formatter formats the column value of a row, not called for a null value, represented by an empty string
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case no column with the given identifier has been added
+			 * @see TableColumns#formatted(Object, Object)
+			 */
+			Builder<R, C> formatter(C identifier, Function<? super R, String> formatter);
+
+			/**
+			 * Specifies the comparator to use when sorting by a column, a null value being less than any other, without the
+			 * comparator being called.
+			 * @param identifier the identifier of a column already added
+			 * @param comparator the comparator, for values of the column type
+			 * @param <T> the column value type
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case no column with the given identifier has been added
+			 * @see TableColumns#comparator(Object)
+			 */
+			<T> Builder<R, C> comparator(C identifier, Comparator<T> comparator);
 
 			/**
 			 * @return a new {@link TableColumns} instance
