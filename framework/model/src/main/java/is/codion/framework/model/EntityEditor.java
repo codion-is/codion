@@ -554,6 +554,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * set via {@link #set(Entity)}, or the defaulted or cleared one after {@link #defaults()} or {@link #clear()}, or the
 	 * defaulted one after the entity has been deleted, never null. Whether it is an existing entity or a new one is told by {@link Entity#exists()}, or by this editor's
 	 * {@link #exists()} where its predicate has been replaced, up to date when the consumers are notified.
+	 * An insert or an update does not notify them, the entity then being replaced, see {@link #replaced()}.
 	 * <p>When the entity changes as a whole, via {@link #set(Entity)}, {@link #replace(Entity)}, {@link #defaults()}
 	 * or {@link #clear()}, the editor holds every new value before any is notified, the values which changed being
 	 * notified one at a time, in the order of the attributes. An edit made while they are notified is ignored, so
@@ -561,12 +562,15 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * previous entity, a combo box filtered by an earlier value clearing its selection for example, or from a consumer
 	 * of one value setting another. Such a consumer reacts to edits via {@link EditorValue#edited()}, and to the
 	 * entity having been set via this editor entity's consumers, notified once every value has been.
+	 * <p>The states, such as {@link #exists()} and {@link EditorValue#present()}, {@link EditorValue#warned()} aside, are
+	 * likewise all up to date before any is notified, so one combined from several of them reads each as it is.
 	 * <p>The consumers are notified once the entity is complete. With detail editors registered, or values to
 	 * {@link EditorValue#populate() populate} which the entity came without, that is once those have been loaded,
 	 * which with a UI bound is on a background thread, the consumers then being notified after {@link #set(Entity)}
 	 * has returned, not before, see {@link #set(Entity)}. The values populated are notified when they arrive, as
 	 * when an entity is set, an edit made meanwhile likewise ignored.
 	 * @see #defaults()
+	 * @see #replaced()
 	 */
 	interface EditorEntity extends Observable<Entity> {
 

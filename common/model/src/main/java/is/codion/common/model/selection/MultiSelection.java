@@ -100,6 +100,7 @@ public interface MultiSelection<T> extends SingleSelection<T> {
 	 * but not the same object. {@link #indexes()} notifies only when the indexes change, and
 	 * {@link Items#changed()} only when the selected items differ by {@code equals()}, for a listener acting on
 	 * the selection.
+	 * <p>During a group of changes {@link Items#get()} is ahead of the notification, see {@link #grouping()}.
 	 * @return the {@link Items} controlling the selected items
 	 */
 	Items<T> items();
@@ -118,6 +119,9 @@ public interface MultiSelection<T> extends SingleSelection<T> {
 	/**
 	 * {@link Grouping} controls whether the subsequent selection events
 	 * should be grouped and not triggered individually
+	 * <p>The selection itself changes right away, {@code get()} on {@link #index()}, {@link #indexes()}, {@link #item()}
+	 * and {@link #items()} returning the current one, ahead of what their listeners have been notified of until the group
+	 * ends. In a Swing list or table a group lasts while the mouse button is held down.
 	 * <p>Note that grouping is not reentrant, {@code grouping().set(false)} ends the group whether or not it
 	 * opened one. Code which may run inside a group of its caller's making saves and restores the state:
 	 * {@snippet class = "is.codion.manual.javadoc.MultiSelectionSnippets" region = "grouping":
