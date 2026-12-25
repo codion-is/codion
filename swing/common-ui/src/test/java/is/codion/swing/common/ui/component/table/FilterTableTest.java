@@ -1623,17 +1623,23 @@ public class FilterTableTest {
 		});
 		try {
 			SwingUtilities.invokeAndWait(() -> {
-				// the first key begins the edit, the table keeping the focus and handing the keys to the panel
+				// the first key begins the edit, replacing the value, the table keeping the focus and handing the keys to the panel
 				type(table, KeyEvent.VK_B, 'b');
 				assertTrue(table.isEditing());
-				assertEquals("ab", textField.getText());
+				assertEquals("b", textField.getText());
 				type(table, KeyEvent.VK_C, 'c');
 				type(table, KeyEvent.VK_D, 'd');
-				assertEquals("abcd", textField.getText());
+				assertEquals("bcd", textField.getText());
 				type(table, KeyEvent.VK_BACK_SPACE, '\b');
-				assertEquals("abc", textField.getText());
+				assertEquals("bc", textField.getText());
 				assertTrue(table.getCellEditor().stopCellEditing());
-				assertEquals("abc", row.name);
+				assertEquals("bc", row.name);
+				// begun otherwise, the value is left as it is
+				table.editCellAt(0, 0);
+				assertNull(textField.getSelectedText());
+				table.getCellEditor().cancelCellEditing();
+				type(table, KeyEvent.VK_BACK_SPACE, '\b');
+				assertEquals("", textField.getText());
 			});
 		}
 		finally {

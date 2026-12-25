@@ -86,6 +86,7 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
+import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -611,6 +612,11 @@ public final class FilterTable<R, C> extends JTable {
 		boolean editing = super.editCellAt(row, column, event);
 		if (editing) {
 			edited = tableModel.items().included().get(row);
+			JComponent input = event instanceof KeyEvent ? inputComponent() : null;
+			if (input instanceof JTextComponent) {
+				//what is typed replaces the value
+				((JTextComponent) input).selectAll();
+			}
 		}
 
 		return editing;
@@ -666,14 +672,23 @@ public final class FilterTable<R, C> extends JTable {
 	 * with it when containing the one receiving the input, as a spinner or an input panel does, losing what is typed.
 	 */
 	private boolean processInputKeyBinding(KeyStroke keyStroke, KeyEvent event) {
-		Component input = EDITOR_FOCUS_TRAVERSAL_POLICY.getDefaultComponent((Container) getEditorComponent());
-		if (!(input instanceof JComponent) || input == getEditorComponent()) {
+		JComponent input = inputComponent();
+		if (input == null || input == getEditorComponent()) {
 			return false;
 		}
-		Object key = ((JComponent) input).getInputMap(WHEN_FOCUSED).get(keyStroke);
-		Action action = key == null ? null : ((JComponent) input).getActionMap().get(key);
+		Object key = input.getInputMap(WHEN_FOCUSED).get(keyStroke);
+		Action action = key == null ? null : input.getActionMap().get(key);
 
 		return action != null && SwingUtilities.notifyAction(action, keyStroke, event, input, event.getModifiers());
+	}
+
+	/**
+	 * @return the component receiving the input during an edit, the editor component or the one in it which would get the focus
+	 */
+	private @Nullable JComponent inputComponent() {
+		Component component = EDITOR_FOCUS_TRAVERSAL_POLICY.getDefaultComponent((Container) getEditorComponent());
+
+		return component instanceof JComponent ? (JComponent) component : null;
 	}
 
 	@Override

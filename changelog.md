@@ -12,6 +12,7 @@ Codion Change Log
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.
 - FilterTable bug fixed, what is typed into a cell while the table keeps the focus now reaches the text field of a cell editor component containing one, such as a spinner, TextInput or TemporalInput, the default ones for text and dates in an entity table, where it was lost.
+- FilterTable bug fixed, typing into a cell now replaces its value, where what was typed ended up in front of it in a spinner, was ignored in a date, and was added to it in a text or number field.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
