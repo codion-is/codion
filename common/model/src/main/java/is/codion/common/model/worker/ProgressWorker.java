@@ -177,6 +177,19 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 * task in a transaction on an HTTP connection, which can not roll it back once interrupted, the request refused, the
 	 * server rolling it back at the connection's next request, or at its idle timeout where none comes, its locks held
 	 * until then.
+	 * <p>A task which has completed can not be cancelled, its result being handled even if it was still waiting to be when
+	 * this was called. So cancelling the previous task is not enough for handling only the result of the newest one, for that
+	 * the handler must check:
+	 * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "newest":
+	 * int search = ++newestSearch; // @start region=newest
+	 * ProgressWorker.builder()
+	 *         .task(() -> search(text))
+	 *         .onResult(result -> {
+	 *           if (search == newestSearch) {
+	 *             display(result);
+	 *           }
+	 *         })
+	 *         .execute(); // @end}
 	 * @param mayInterruptIfRunning true if the thread executing the task should be interrupted
 	 * @return false if the task could not be cancelled, typically because it has already completed
 	 */

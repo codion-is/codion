@@ -29,6 +29,8 @@ import java.util.List;
  */
 final class ProgressWorkerSnippets {
 
+  private int newestSearch = 0;
+
   void usage() {
     ProgressWorker.builder() // @start region=usage
             .task(this::performTask)
@@ -61,6 +63,24 @@ final class ProgressWorkerSnippets {
     progress.maximum(0);
     progress.cancellable(false); // @end
   }
+
+  void newest(String text) {
+    int search = ++newestSearch; // @start region=newest
+    ProgressWorker.builder()
+            .task(() -> search(text))
+            .onResult(result -> {
+              if (search == newestSearch) {
+                display(result);
+              }
+            })
+            .execute(); // @end
+  }
+
+  private static List<String> search(String text) {
+    return List.of(text);
+  }
+
+  private void display(List<String> result) {}
 
   private void setBusy(boolean busy) {}
 

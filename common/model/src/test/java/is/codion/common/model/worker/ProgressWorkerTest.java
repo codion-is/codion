@@ -47,6 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.singletonList;
 import static java.util.Collections.synchronizedList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
@@ -816,6 +817,34 @@ public final class ProgressWorkerTest {
 			assertTrue(reportedLatch.await(5, SECONDS));
 			dispatcher.flush();
 			assertEquals(asList("done", "cancelled"), calls);
+		}
+	}
+
+	@Test
+	void cancelledOnceCompleted() throws Throwable {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = new ArrayList<>();
+			ResultTask<String> task = () -> "result";
+			dispatcher.call(() -> {
+				// no handlers called before the task, so it completes while the dispatch thread is occupied here
+				ProgressWorker<String, ?> worker = ProgressWorker.builder()
+								.task(task)
+								.onResult(calls::add)
+								.onCancelled(() -> calls.add("cancelled"))
+								.dispatcher(dispatcher)
+								.execute();
+				while (!worker.done()) {
+					Thread.sleep(1);
+				}
+				assertFalse(worker.cancel(false));
+				assertFalse(worker.cancelled());
+				assertTrue(calls.isEmpty());
+
+				return null;
+			});
+			// too late, the result handled although it had not been when cancelled
+			dispatcher.flush();
+			assertEquals(singletonList("result"), calls);
 		}
 	}
 
