@@ -47,6 +47,7 @@ import is.codion.swing.framework.ui.TestDomain.Department;
 import is.codion.swing.framework.ui.TestDomain.Detail;
 import is.codion.swing.framework.ui.TestDomain.Employee;
 import is.codion.swing.framework.ui.component.EntityComboBox;
+import is.codion.swing.framework.ui.component.EntitySearchField;
 
 import org.junit.jupiter.api.Test;
 
@@ -62,12 +63,16 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.DefaultKeyboardFocusManager;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -81,6 +86,7 @@ import static java.awt.event.KeyEvent.VK_A;
 import static java.awt.event.KeyEvent.VK_F5;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
+import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -93,6 +99,58 @@ public class EntityTablePanelTest {
 					.user(UNIT_TEST_USER)
 					.domain(new TestDomain())
 					.build();
+
+	@Test
+	void searchFieldCellEditorSearchesBeforeStopping() throws Exception {
+		SwingEntityTableModel tableModel = new SwingEntityTableModel(Employee.TYPE, CONNECTION);
+		FilterTable<Entity, Attribute<?>> table = new EntityTablePanel(tableModel).table();
+		FilterTableCellEditor<?, ?> cellEditor = (FilterTableCellEditor<?, ?>) table.columns().get(Employee.MGR_FK).getCellEditor();
+		EntitySearchField searchField = (EntitySearchField) cellEditor.componentValue().component();
+		Entity clark = CONNECTION.selectSingle(Employee.NAME.equalTo("CLARK"));
+		Entity blake = CONNECTION.selectSingle(Employee.NAME.equalTo("BLAKE"));
+		List<Boolean> stoppedWhileSearching = new ArrayList<>();
+		CountDownLatch searched = new CountDownLatch(1);
+		KeyboardFocusManager focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				searchField.model().selection().entity().set(clark);
+				assertFalse(searchField.pending().is());
+				assertTrue(cellEditor.stopCellEditing());
+				// not searched for, the search left to the search field while the table does not have the focus
+				searchField.setText("BLA");
+				assertTrue(searchField.pending().is());
+				assertFalse(cellEditor.stopCellEditing());
+				assertTrue(searchField.searchControl().isEnabled());
+				KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
+					@Override
+					public Component getFocusOwner() {
+						return table;
+					}
+				});
+				// disabled as the search starts, and again once it has ended, stopping refused in between
+				searchField.searchControl().addPropertyChangeListener(event -> {
+					if (!searchField.searchControl().isEnabled() && stoppedWhileSearching.isEmpty()) {
+						stoppedWhileSearching.add(cellEditor.stopCellEditing());
+					}
+				});
+				searchField.model().selection().entity().addListener(searched::countDown);
+				assertFalse(cellEditor.stopCellEditing());
+			});
+			assertTrue(searched.await(10, TimeUnit.SECONDS));
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals(singletonList(false), stoppedWhileSearching);
+				assertEquals(blake, cellEditor.getCellEditorValue());
+				assertTrue(cellEditor.stopCellEditing());
+				// nothing to search for
+				searchField.setText("");
+				assertTrue(cellEditor.stopCellEditing());
+				assertNull(cellEditor.getCellEditorValue());
+			});
+		}
+		finally {
+			KeyboardFocusManager.setCurrentKeyboardFocusManager(focusManager);
+		}
+	}
 
 	@Test
 	void foreignKeyCellEditorItems() throws Exception {

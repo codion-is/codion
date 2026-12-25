@@ -25,15 +25,23 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.swing.common.ui.component.table.FilterTable;
 import is.codion.swing.common.ui.component.table.FilterTableCellEditor;
 import is.codion.swing.common.ui.component.value.ComponentValue;
+import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.framework.model.SwingEntityEditor;
 import is.codion.swing.framework.model.SwingEntityTableModel;
 import is.codion.swing.framework.ui.component.EditComponent;
 import is.codion.swing.framework.ui.component.EntityComboBox;
+import is.codion.swing.framework.ui.component.EntitySearchField;
+
+import org.jspecify.annotations.Nullable;
 
 import javax.swing.JComponent;
+import java.awt.event.ActionEvent;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static is.codion.swing.framework.ui.component.EditComponent.editComponent;
+import static java.awt.event.ActionEvent.ACTION_PERFORMED;
 
 final class EntityTableCellEditors implements FilterTableCellEditor.Factory<Entity, Attribute<?>> {
 
@@ -44,22 +52,12 @@ final class EntityTableCellEditors implements FilterTableCellEditor.Factory<Enti
 			return Optional.empty();
 		}
 
-		EditComponent<JComponent, Object> editComponent =
-						editComponent((Attribute<Object>) attribute);
+		CellEditorComponent component = new CellEditorComponent(editComponent((Attribute<Object>) attribute), editor, table);
 
 		return Optional.of(FilterTableCellEditor.builder()
-						.component(() -> componentValue(editComponent, editor))
+						.component(component)
+						.stopCellEditing(component)
 						.build());
-	}
-
-	private static ComponentValue<JComponent, Object> componentValue(EditComponent<JComponent, Object> editComponent, SwingEntityEditor editor) {
-		ComponentValue<JComponent, Object> componentValue = editComponent.component(editor);
-		if (componentValue.component() instanceof EntityComboBox) {
-			// Refreshed as the first edit begins, the key beginning it typed right after, lost without the items
-			((EntityComboBox) componentValue.component()).getModel().items().refresher().async().set(false);
-		}
-
-		return componentValue;
 	}
 
 	private static boolean nonUpdatableForeignKey(Attribute<?> attribute, SwingEntityEditor editor) {
@@ -74,5 +72,50 @@ final class EntityTableCellEditors implements FilterTableCellEditor.Factory<Enti
 		}
 
 		return false;
+	}
+
+	private static final class CellEditorComponent implements Supplier<ComponentValue<JComponent, Object>>, Function<@Nullable Object, Boolean> {
+
+		private final EditComponent<JComponent, Object> editComponent;
+		private final SwingEntityEditor editor;
+		private final FilterTable<Entity, Attribute<?>> table;
+
+		private @Nullable EntitySearchField searchField;
+
+		private CellEditorComponent(EditComponent<JComponent, Object> editComponent, SwingEntityEditor editor,
+																FilterTable<Entity, Attribute<?>> table) {
+			this.editComponent = editComponent;
+			this.editor = editor;
+			this.table = table;
+		}
+
+		@Override
+		public ComponentValue<JComponent, Object> get() {
+			ComponentValue<JComponent, Object> componentValue = editComponent.component(editor);
+			if (componentValue.component() instanceof EntityComboBox) {
+				// Refreshed as the first edit begins, the key beginning it typed right after, lost without the items
+				((EntityComboBox) componentValue.component()).getModel().items().refresher().async().set(false);
+			}
+			else if (componentValue.component() instanceof EntitySearchField) {
+				searchField = (EntitySearchField) componentValue.component();
+			}
+
+			return componentValue;
+		}
+
+		// Whether the edit may stop, which it may not until the text in a search field has been searched for
+		@Override
+		public Boolean apply(@Nullable Object value) {
+			if (searchField == null) {
+				return true;
+			}
+			Control search = searchField.searchControl();
+			if (search.isEnabled() && table.isFocusOwner()) {
+				// The search field does this itself when focused
+				search.actionPerformed(new ActionEvent(searchField, ACTION_PERFORMED, null));
+			}
+
+			return !searchField.pending().is();
+		}
 	}
 }

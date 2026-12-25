@@ -39,6 +39,8 @@ Codion Change Log
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
 - EntityTableCellEditors bug fixed, the items of a foreign key combo box are now available as the first edit of its column begins, where they were still being refreshed when the key beginning it was typed, that key being lost and the wrong item possibly selected.
+- EntitySearchField.pending() added.
+- EntityTableCellEditors bug fixed, text typed into a table cell with a search field is now searched for before the edit ends, where the edit ended with the previous value.
 
 ## 0.18.99
 ### is.codion.common.model

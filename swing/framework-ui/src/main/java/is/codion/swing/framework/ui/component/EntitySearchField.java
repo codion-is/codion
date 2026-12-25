@@ -207,11 +207,11 @@ public final class EntitySearchField extends HintTextField {
 	private final Function<Entity, String> formatter;
 	private final boolean searchOnFocusLost;
 	private final boolean selectionToolTip;
-	private final State searchReady = State.builder()
+	private final State pending = State.builder()
 					.listener(this::updateColors)
 					.build();
 	private final State searching = State.state();
-	private final ObservableState searchEnabled = State.and(searchReady, searching.not());
+	private final ObservableState searchEnabled = State.and(pending, searching.not());
 	private final Consumer<Boolean> searchIndicator;
 	private final int searchRefreshProgressBarDelay;
 	private final Function<EntitySearchField, Selector> selector;
@@ -297,6 +297,14 @@ public final class EntitySearchField extends HintTextField {
 		}
 
 		return searchControl;
+	}
+
+	/**
+	 * @return an observable indicating whether a selection is pending, the text having been changed
+	 * and a search not yet performed, or in progress
+	 */
+	public ObservableState pending() {
+		return pending.observable();
 	}
 
 	/**
@@ -468,7 +476,7 @@ public final class EntitySearchField extends HintTextField {
 			model.search().string().set(text);
 		}
 		// here, not when the search string changes, as it does not when the text displaying the selection is deleted all at once
-		searchReady.set(text.isEmpty() && model.selection().present().is() || !text.equals(selectionString()));
+		pending.set(text.isEmpty() && model.selection().present().is() || !text.equals(selectionString()));
 	}
 
 	private void onSelectionChanged() {
@@ -479,7 +487,7 @@ public final class EntitySearchField extends HintTextField {
 		setText(text);
 		setCaretPosition(text.length());
 		moveCaretPosition(0);
-		searchReady.set(false);
+		pending.set(false);
 	}
 
 	private Consumer<Boolean> createSearchIndicator(SearchIndicator indicator) {
@@ -501,7 +509,7 @@ public final class EntitySearchField extends HintTextField {
 
 	private void updateColors() {
 		if (isEnabled()) {
-			setBackground(searchReady.is() ? searchBackgroundColor : backgroundColor);
+			setBackground(pending.is() ? searchBackgroundColor : backgroundColor);
 		}
 	}
 
