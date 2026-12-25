@@ -180,6 +180,87 @@ public final class RefreshDelayTest {
 	}
 
 	@Test
+	void restart() throws Exception {
+		CountDownLatch blocked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch refreshed = new CountDownLatch(1);
+		AtomicInteger prepared = new AtomicInteger();
+		AtomicInteger fetches = new AtomicInteger();
+		List<Collection<String>> results = synchronizedList(new ArrayList<>());
+		List<Boolean> active = synchronizedList(new ArrayList<>());
+		Refresher<String> refresher = Refresher.<String>builder()
+						.source(() -> {
+							String based = "prepared " + prepared.incrementAndGet();
+
+							return () -> {
+								int fetch = fetches.incrementAndGet();
+								if (fetch == 1) {
+									blocked.countDown();
+									try {
+										release.await(10, SECONDS);
+									}
+									catch (InterruptedException e) {
+										Thread.currentThread().interrupt();
+									}
+								}
+
+								return singletonList(based + ", fetch " + fetch);
+							};
+						})
+						.build();
+		refresher.active().addConsumer(active::add);
+		//nothing under way
+		SwingUtilities.invokeAndWait(refresher::restart);
+		SwingUtilities.invokeAndWait(() -> refresher.refresh(items -> {
+			results.add(items);
+			refreshed.countDown();
+		}));
+		assertTrue(blocked.await(10, SECONDS));
+		//more than once while the same fetch runs, which is fetching once more
+		SwingUtilities.invokeAndWait(refresher::restart);
+		SwingUtilities.invokeAndWait(refresher::restart);
+		release.countDown();
+		assertTrue(refreshed.await(10, SECONDS));
+		//done, so nothing under way
+		SwingUtilities.invokeAndWait(refresher::restart);
+		Thread.sleep(100);
+		SwingUtilities.invokeAndWait(() -> {});
+		assertEquals(singletonList(singletonList("prepared 1, fetch 2")), results);
+		assertEquals(2, fetches.get());
+		assertEquals(List.of(true, false), active);
+	}
+
+	@Test
+	void restartWhereNoDispatchContextIsBound() throws Exception {
+		CountDownLatch blocked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch refreshed = new CountDownLatch(1);
+		AtomicInteger fetches = new AtomicInteger();
+		Refresher<String> refresher = Refresher.<String>builder()
+						.items(() -> {
+							fetches.incrementAndGet();
+							blocked.countDown();
+							try {
+								release.await(10, SECONDS);
+							}
+							catch (InterruptedException e) {
+								Thread.currentThread().interrupt();
+							}
+
+							return singletonList("a");
+						})
+						.onResult(items -> refreshed.countDown())
+						.build();
+		SwingUtilities.invokeAndWait(refresher::refresh);
+		assertTrue(blocked.await(10, SECONDS));
+		//on this thread, so the refresh carries on
+		refresher.restart();
+		release.countDown();
+		assertTrue(refreshed.await(10, SECONDS));
+		assertEquals(1, fetches.get());
+	}
+
+	@Test
 	void fetchCancellingItself() throws Exception {
 		CountDownLatch blocked = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);

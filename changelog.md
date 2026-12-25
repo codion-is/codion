@@ -16,6 +16,7 @@ Codion Change Log
 - ProgressWorker.cancel() now cancels a task which has completed, until its outcome is handled, where it was too late once the task had completed, its result handled anyway.
 - ProgressReporter.cancellable(false) now refuses a cancel, where it only informed the progress dialog.
 - FilterModel.Refresher bug fixed, an asynchronous refresh is no longer active once its fetch has thrown a CancelException, where it stayed active until the next refresh.
+- FilterModel.Refresher.restart() added, for fetching again when what the refresh under way is based on has changed since it was fetched.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.
@@ -50,6 +51,8 @@ Codion Change Log
 - AbstractEntityEditor bug fixed, modified() no longer goes on and off again as an existing entity with a detail editor is replaced by its defaults, cleared or deleted, the detail being present by its default values, or always.
 - AbstractEntityEditor bug fixed, a detail editor whose detail is deleted when its master is updated is now emptied as when no detail is found on load, according to EditorLink.Builder.clearEmpty(), the persisted values excluded, where it got its default and persisted values, which could make the detail present again, leaving the master modified, the next update inserting it.
 - AbstractEntityEditor bug fixed, an asynchronous detail load throwing a CancelException now clears the detail editors, as one which fails does, where they kept the details of the previous entity.
+- AbstractEntityTableModel bug fixed, an insert, update or delete made while the table is being refreshed is no longer undone in the table once refreshed, an update reverting to the previous values, in the editor as well.
+- DefaultEntityComboBoxModel bug fixed, an insert, update or delete made while the model is being refreshed is no longer undone in the model once refreshed.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

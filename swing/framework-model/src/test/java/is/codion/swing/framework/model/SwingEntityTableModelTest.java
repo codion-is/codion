@@ -22,11 +22,14 @@ import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.filter.SortOrder;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.utilities.Operator;
+import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
+import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.model.test.AbstractEntityTableModelTest;
+import is.codion.framework.model.test.TestDomain;
 import is.codion.framework.model.test.TestDomain.Department;
 import is.codion.framework.model.test.TestDomain.Detail;
 import is.codion.framework.model.test.TestDomain.Employee;
@@ -39,13 +42,17 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class SwingEntityTableModelTest extends AbstractEntityTableModelTest<
@@ -481,6 +488,106 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 		assertEquals(1, tableModel.items().get().size());
 
 		return tableModel.items().get().iterator().next().get(Employee.NAME);
+	}
+
+	@Test
+	void editedWhileRefreshing() throws Exception {
+		try (EntityConnection connection = LocalEntityConnection.builder()
+						.domain(new TestDomain())
+						.user(User.parse(System.getProperty("codion.test.user", "scott:tiger")))
+						.build()) {
+			connection.startTransaction();
+			SwingEntityTableModel departments = new SwingEntityTableModel(Department.TYPE, connection);
+			SwingEntityEditor editor = departments.editModel().editor();
+			editWhileRefreshing(departments, () -> {
+				editor.value(Department.ID).set(-42);
+				editor.value(Department.NAME).set("Inserted");
+				editor.value(Department.LOCATION).set("Here");
+				departments.selection().item().set(editor.insert());
+			});
+			assertEquals("Inserted", departmentName(departments));
+			assertEquals("Inserted", editor.value(Department.NAME).get());
+
+			editWhileRefreshing(departments, () -> {
+				editor.value(Department.NAME).set("Updated");
+				editor.update();
+			});
+			assertEquals("Updated", departmentName(departments));
+			assertEquals("Updated", editor.value(Department.NAME).get());
+
+			// by another client for example, the row then refreshed, see refresh(Collection)
+			editWhileRefreshing(departments, () -> departments.replace(List.of(connection.updateSelect(departments.selection().item().getOrThrow().copy().builder()
+							.with(Department.NAME, "Replaced")
+							.build()))));
+			assertEquals("Replaced", departmentName(departments));
+
+			// a foreign key value
+			SwingEntityTableModel employees = new SwingEntityTableModel(Employee.TYPE, connection);
+			Entity accounting = connection.selectSingle(Department.NAME.equalTo("ACCOUNTING"));
+			editWhileRefreshing(employees, () -> {
+				editor.entity().set(accounting);
+				editor.value(Department.NAME).set("Audit");
+				editor.update();
+			});
+			assertEquals(Set.of("Audit"), employees.items().get().stream()
+							.map(employee -> employee.get(Employee.DEPARTMENT_FK))
+							.filter(accounting::equals)
+							.map(department -> department.get(Department.NAME))
+							.collect(toSet()));
+
+			SwingUtilities.invokeAndWait(() -> editor.entity().set(connection.selectSingle(Department.ID.equalTo(-42))));
+			editWhileRefreshing(departments, editor::delete);
+			assertTrue(departments.items().get().stream().noneMatch(department -> department.get(Department.ID).equals(-42)));
+			connection.rollbackTransaction();
+		}
+	}
+
+	private static String departmentName(SwingEntityTableModel departments) {
+		Entity selected = departments.selection().item().getOrThrow();
+		assertEquals(-42, selected.get(Department.ID));
+
+		return selected.get(Department.NAME);
+	}
+
+	private interface Edit {
+
+		void perform() throws Exception;
+	}
+
+	// The edit made once the refresh has fetched the rows, but before it is done
+	private static void editWhileRefreshing(SwingEntityTableModel tableModel, Edit edit) throws Exception {
+		AtomicInteger fetches = new AtomicInteger();
+		AtomicInteger callbacks = new AtomicInteger();
+		CountDownLatch fetched = new CountDownLatch(1);
+		CountDownLatch edited = new CountDownLatch(1);
+		tableModel.query().source().set(select -> () -> {
+			List<Entity> rows = tableModel.connection().select(select);
+			if (fetches.incrementAndGet() == 1) {
+				fetched.countDown();
+				try {
+					edited.await(10, SECONDS);
+				}
+				catch (InterruptedException e) {
+					throw new RuntimeException(e);
+				}
+			}
+
+			return rows;
+		});
+		SwingUtilities.invokeAndWait(() -> tableModel.items().refresh(rows -> callbacks.incrementAndGet()));
+		assertTrue(fetched.await(10, SECONDS));
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				edit.perform();
+			}
+			catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+		edited.countDown();
+		awaitRefresh(tableModel);
+		assertEquals(2, fetches.get());
+		assertEquals(1, callbacks.get());
 	}
 
 	private static void awaitRefresh(SwingEntityTableModel tableModel) throws Exception {

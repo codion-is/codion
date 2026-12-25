@@ -149,7 +149,8 @@ public interface EntityQueryModel {
 
 		/**
 		 * @param select the query as prepared by the query model, from its conditions, attributes, limit and order as they are
-		 * @return the fetch, returning the entities
+		 * @return the fetch, returning the entities, called again in case an edit made during it restarts the refresh, see
+		 * {@link is.codion.common.model.filter.FilterModel.Refresher#restart()}
 		 */
 		Supplier<List<Entity>> prepare(Select select);
 	}

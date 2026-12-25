@@ -128,6 +128,14 @@ final class DefaultRefresher<T> implements Refresher<T> {
 		doRefresh(requireNonNull(onResult));
 	}
 
+	@Override
+	public void restart() {
+		RefreshTask task = currentTask;
+		if (task != null && Dispatcher.instance().bound()) {
+			startRefresh(task.items, task.onResult);
+		}
+	}
+
 	private void doRefresh(@Nullable Consumer<Collection<T>> onResult) {
 		if (source == null) {
 			return;

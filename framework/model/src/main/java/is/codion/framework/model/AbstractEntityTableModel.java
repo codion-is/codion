@@ -186,6 +186,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	public final void replace(Collection<Entity> entities) {
 		items().replace(requireNonNull(entities).stream()
 						.collect(toMap(identity(), identity())));
+		restartRefresh();
 	}
 
 	@Override
@@ -276,6 +277,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 				}
 			}
 		}
+		restartRefresh();
 	}
 
 	/**
@@ -357,6 +359,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 			// The selection notifies only when it actually changes, so the editor is left holding the
 			// inserted entity, leaving the clear-after-insert decision to the UI.
 			items().included().add(onInsertAction == OnInsert.PREPEND ? 0 : items().included().size(), entitiesToAdd);
+			restartRefresh();
 		}
 	}
 
@@ -367,12 +370,19 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 										.builder()
 										.originalPrimaryKey()
 										.build(), Map.Entry::getValue)));
+		restartRefresh();
 	}
 
 	private void onDelete(Collection<Entity> deletedEntities) {
 		if (removeDeleted.is()) {
 			items().remove(deletedEntities);
+			restartRefresh();
 		}
+	}
+
+	// The rows a refresh under way has fetched are from before the edit, which they would undo
+	private void restartRefresh() {
+		items().refresher().restart();
 	}
 
 	/**

@@ -536,7 +536,8 @@ public interface FilterModel<T> {
 
 		/**
 		 * Prepares a fetch, on the thread refreshing.
-		 * @return the supplier of the items, performing the fetch
+		 * @return the supplier of the items, performing the fetch, called again in case the refresh is restarted, see
+		 * {@link Refresher#restart()}
 		 */
 		Supplier<Collection<T>> prepare();
 	}
@@ -638,6 +639,17 @@ public interface FilterModel<T> {
 		 * @see #async()
 		 */
 		void refresh(Consumer<Collection<T>> onResult);
+
+		/**
+		 * Fetches again for the asynchronous refresh under way, if any, what it is based on having changed since it was fetched,
+		 * a row having been inserted for example, which the refresh would otherwise undo.
+		 * <p>The fetch is the one already prepared, see {@link ItemSource}, and the callbacks called are those of the refresh
+		 * restarted. As when superseded, the fetch running is left to finish, its result discarded, see {@link #refresh()}.
+		 * A refresh restarted again and again does not finish until that stops.
+		 * <p>Does nothing in case no asynchronous refresh is under way, nor where no dispatch context is bound, on a background
+		 * thread for example, the refresh under way then carrying on.
+		 */
+		void restart();
 
 		/**
 		 * @param <T> the item type

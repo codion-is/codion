@@ -176,6 +176,11 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 		return comboBoxModel.sort();
 	}
 
+	// The entities a refresh under way has fetched are from before the edit, which they would undo
+	private void restartRefresh() {
+		items().refresher().restart();
+	}
+
 	private Optional<Entity> find(Entity.Key primaryKey) {
 		return items().get().stream()
 						.filter(entity -> entity.primaryKey().equals(primaryKey))
@@ -189,6 +194,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 			if (inserted.isEmpty()) {
 				return;
 			}
+			restartRefresh();
 			if (entityItems.condition.getOrThrow() instanceof DefaultConditionSupplier) {
 				items().add(inserted);
 				LOG.debug("{} - added {} inserted entities", DefaultEntityComboBoxModel.this, inserted.size());
@@ -217,6 +223,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 			if (updated.isEmpty()) {
 				return;
 			}
+			restartRefresh();
 			//keyed by their original primary keys, the ones in this model
 			Map<Entity, Entity> replacements = updated.entrySet().stream()
 							.collect(toMap(entry -> entry.getKey().copy().builder()
@@ -293,6 +300,7 @@ final class DefaultEntityComboBoxModel implements EntityComboBoxModel {
 
 		@Override
 		public void accept(Collection<Entity> deleted) {
+			restartRefresh();
 			int sizeBefore = items().included().size();
 			items().remove(deleted);
 			int removed = sizeBefore - items().included().size();
