@@ -170,7 +170,8 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 * Attempts to cancel the background task.
 	 * <p>The {@code onDone} and {@code onCancelled} handlers are called as soon as the task is cancelled,
 	 * while it may still be running, until it notices the interruption or completes. Its result is discarded,
-	 * and any progress it reports or chunks it publishes once cancelled are dropped.
+	 * and any progress it reports or chunks it publishes once cancelled are dropped. A task cancelled before its
+	 * {@code onStarted} and {@code onWorking} handlers have been called is not run, nor are they called.
 	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps.
 	 * Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
 	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one. Nor for a
@@ -231,6 +232,9 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 	private T doInBackground() throws Exception {
 		runOnStarted();
+		if (future.isCancelled()) {
+			throw new CancellationException();
+		}
 		if (task instanceof Task) {
 			((Task) task).execute();
 			return null;
@@ -301,9 +305,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 			CountDownLatch startedLatch = new CountDownLatch(1);
 			dispatchExecutor.execute(() -> {
 				try {
-					working = true;
-					onWorking.forEach(handler -> handler.accept(true));
-					onStarted.forEach(Runnable::run);
+					// cancelled before getting here, finished() called already or about to be
+					if (!future.isCancelled()) {
+						working = true;
+						onWorking.forEach(handler -> handler.accept(true));
+						onStarted.forEach(Runnable::run);
+					}
 				}
 				catch (Throwable e) {
 					exception.set(e);

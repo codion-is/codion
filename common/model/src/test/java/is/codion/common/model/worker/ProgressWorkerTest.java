@@ -821,6 +821,65 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
+	void cancelledBeforeStarted() throws Exception {
+		// whichever is dispatched first, the onStarted handlers or the ones called when cancelled
+		assertNotStarted(true);
+		assertNotStarted(false);
+	}
+
+	private static void assertNotStarted(boolean startedFirst) throws Exception {
+		List<String> calls = new ArrayList<>();
+		// what is dispatched, for this thread to run, standing in for a UI thread
+		BlockingQueue<Runnable> dispatched = new LinkedBlockingQueue<>();
+		CountDownLatch starting = new CountDownLatch(1);
+		CountDownLatch cancelled = new CountDownLatch(1);
+		CountDownLatch performed = new CountDownLatch(1);
+		Thread dispatchThread = Thread.currentThread();
+		Dispatcher dispatcher = new Dispatcher() {
+			@Override
+			public Executor executor() {
+				return runnable -> {
+					if (Thread.currentThread() != dispatchThread && !startedFirst) {
+						starting.countDown();
+						try {
+							cancelled.await(5, SECONDS);
+						}
+						catch (InterruptedException e) {
+							throw new IllegalStateException(e);
+						}
+					}
+					dispatched.add(runnable);
+					starting.countDown();
+				};
+			}
+
+			@Override
+			public boolean bound() {
+				return Thread.currentThread() == dispatchThread;
+			}
+		};
+		Task task = performed::countDown;
+		ProgressWorker<?, ?> worker = ProgressWorker.builder()
+						.task(task)
+						.dispatcher(dispatcher)
+						.onWorking(working -> calls.add("working " + working))
+						.onStarted(() -> calls.add("started"))
+						.onDone(() -> calls.add("done"))
+						.onCancelled(() -> calls.add("cancelled"))
+						.execute();
+		assertTrue(starting.await(5, SECONDS));
+		assertTrue(worker.cancel(false));
+		cancelled.countDown();
+		for (int i = 0; i < 2; i++) {
+			Runnable next = dispatched.poll(5, SECONDS);
+			assertNotNull(next);
+			next.run();
+		}
+		assertEquals(asList("done", "cancelled"), calls);
+		assertFalse(performed.await(100, TimeUnit.MILLISECONDS));
+	}
+
+	@Test
 	void cancelledOnceCompleted() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = new ArrayList<>();
