@@ -88,6 +88,11 @@ final class DefaultListSelection<R> extends DefaultListSelectionModel implements
 	}
 
 	@Override
+	public ObservableState empty() {
+		return selection.empty();
+	}
+
+	@Override
 	public Sensor changing() {
 		return changing.sensor();
 	}

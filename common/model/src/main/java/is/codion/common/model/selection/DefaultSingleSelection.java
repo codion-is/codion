@@ -43,6 +43,11 @@ final class DefaultSingleSelection<T> implements SingleSelection<T> {
 	}
 
 	@Override
+	public ObservableState empty() {
+		return selected.present.not();
+	}
+
+	@Override
 	public Sensor changing() {
 		return selected.changing;
 	}

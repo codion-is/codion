@@ -106,6 +106,11 @@ final class DefaultMultiSelection<R> implements MultiSelection<R> {
 	}
 
 	@Override
+	public ObservableState empty() {
+		return present.not();
+	}
+
+	@Override
 	public Sensor changing() {
 		return store.changing();
 	}

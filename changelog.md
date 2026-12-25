@@ -6,6 +6,8 @@ Codion Change Log
 - Db2Database.maximumCompositeKeys() implemented, 50, selecting or deleting by 5,000 keys of two columns in a table of 100,000 rows, or selecting rows referencing as many, taking over three seconds as statements of two thousand keys, a fraction of a second as statements of fifty.
 ### is.codion.dbms.h2
 - H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
+### is.codion.common.model
+- SingleSelection.empty() added.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 ### is.codion.framework.domain

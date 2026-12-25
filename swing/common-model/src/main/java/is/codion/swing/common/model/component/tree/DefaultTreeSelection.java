@@ -97,6 +97,11 @@ final class DefaultTreeSelection<T> extends DefaultTreeSelectionModel implements
 	}
 
 	@Override
+	public ObservableState empty() {
+		return selection.empty();
+	}
+
+	@Override
 	public Sensor changing() {
 		return changing.sensor();
 	}

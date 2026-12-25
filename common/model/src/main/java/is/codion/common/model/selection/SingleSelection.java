@@ -31,8 +31,15 @@ public interface SingleSelection<T> {
 
 	/**
 	 * @return an {@link ObservableState} indicating whether a selection is present
+	 * @see #empty()
 	 */
 	ObservableState present();
+
+	/**
+	 * @return an {@link ObservableState} indicating whether the selection is empty
+	 * @see #present()
+	 */
+	ObservableState empty();
 
 	/**
 	 * To prevent a selection change, add a listener throwing a {@link CancelException}.

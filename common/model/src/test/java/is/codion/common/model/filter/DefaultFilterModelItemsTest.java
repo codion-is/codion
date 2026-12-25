@@ -1283,6 +1283,11 @@ public class DefaultFilterModelItemsTest {
 		}
 
 		@Override
+		public ObservableState empty() {
+			return present().not();
+		}
+
+		@Override
 		public Sensor changing() {
 			return selectedItems.observer();
 		}

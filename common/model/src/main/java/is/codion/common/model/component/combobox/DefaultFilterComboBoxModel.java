@@ -746,6 +746,11 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 		}
 
 		@Override
+		public ObservableState empty() {
+			return selected.present.not();
+		}
+
+		@Override
 		public Sensor changing() {
 			return selected.changing;
 		}
