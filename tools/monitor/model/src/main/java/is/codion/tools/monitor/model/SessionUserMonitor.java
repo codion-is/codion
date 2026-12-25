@@ -51,8 +51,6 @@ import java.util.function.Supplier;
 
 import static java.time.Instant.ofEpochMilli;
 import static java.time.LocalDateTime.ofInstant;
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -78,7 +76,7 @@ public final class SessionUserMonitor {
 	private final State maintenanceOnTime = State.state(true);
 	private final SwingFilterTableModel<UserInfo, String> userHistoryTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new UserHistoryColumns())
+									.columns(UserHistoryColumns.COLUMNS)
 									.items(new UserHistoryItems())
 									.build();
 
@@ -264,7 +262,7 @@ public final class SessionUserMonitor {
 		}
 	}
 
-	public static final class UserHistoryColumns implements TableColumns<UserInfo, String> {
+	public static final class UserHistoryColumns {
 
 		public static final String USERNAME = "Username";
 		public static final String CLIENT_TYPE = "Client type";
@@ -274,58 +272,17 @@ public final class SessionUserMonitor {
 		public static final String LAST_SEEN = "Last seen";
 		public static final String CONNECTION_COUNT = "Connections";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(
-						USERNAME, CLIENT_TYPE, CLIENT_VERSION, FRAMEWORK_VERSION, CLIENT_HOST, LAST_SEEN, CONNECTION_COUNT
-		));
+		private static final TableColumns<UserInfo, String> COLUMNS = TableColumns.builder()
+						.column(USERNAME, String.class, (UserInfo info) -> info.user().username())
+						.column(CLIENT_TYPE, String.class, UserInfo::clientType)
+						.column(CLIENT_VERSION, Version.class, UserInfo::clientVersion)
+						.column(FRAMEWORK_VERSION, Version.class, UserInfo::frameworkVersion)
+						.column(CLIENT_HOST, String.class, UserInfo::clientHost)
+						.column(LAST_SEEN, LocalDateTime.class, UserInfo::lastSeen)
+						.column(CONNECTION_COUNT, Integer.class, UserInfo::connectionCount)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			switch (identifier) {
-				case USERNAME:
-					return String.class;
-				case CLIENT_TYPE:
-					return String.class;
-				case CLIENT_VERSION:
-					return Version.class;
-				case FRAMEWORK_VERSION:
-					return Version.class;
-				case CLIENT_HOST:
-					return String.class;
-				case LAST_SEEN:
-					return LocalDateTime.class;
-				case CONNECTION_COUNT:
-					return Integer.class;
-				default:
-					throw new IllegalArgumentException(identifier);
-			}
-		}
-
-		@Override
-		public Object value(UserInfo row, String identifier) {
-			switch (identifier) {
-				case USERNAME:
-					return row.user().username();
-				case CLIENT_TYPE:
-					return row.clientType();
-				case CLIENT_VERSION:
-					return row.clientVersion();
-				case FRAMEWORK_VERSION:
-					return row.frameworkVersion();
-				case CLIENT_HOST:
-					return row.clientHost();
-				case LAST_SEEN:
-					return row.lastSeen();
-				case CONNECTION_COUNT:
-					return row.connectionCount();
-				default:
-					throw new IllegalArgumentException(identifier);
-			}
-		}
+		private UserHistoryColumns() {}
 	}
 
 	private static final class UserInfo {

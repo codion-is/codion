@@ -40,8 +40,6 @@ import java.util.List;
 import static is.codion.swing.common.ui.component.Components.checkBox;
 import static is.codion.swing.common.ui.component.Components.integerSpinner;
 import static is.codion.swing.common.ui.layout.Layouts.borderLayout;
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
@@ -57,7 +55,7 @@ final class ScenarioPanel<T> extends JPanel {
 		this.itemRandomizer = requireNonNull(randomizer);
 		this.scenarioRows = createRows();
 		this.scenarioTableModel = SwingFilterTableModel.builder()
-						.columns(new ScenarioColumns())
+						.columns(ScenarioColumns.<T>columns())
 						.rowEditor(ScenarioEditor::new)
 						.items(() -> scenarioRows)
 						.onSelectedItems(this::onScenariosSelected)
@@ -111,45 +109,18 @@ final class ScenarioPanel<T> extends JPanel {
 						.collect(toList()));
 	}
 
-	private final class ScenarioColumns implements TableColumns<RandomItem<Scenario<T>>, String> {
+	private static final class ScenarioColumns {
 
 		private static final String SCENARIO = "Scenario";
 		private static final String WEIGHT = "Weight";
 		private static final String ENABLED = "Enabled";
 
-		private final List<String> identifiers = unmodifiableList(asList(SCENARIO, ENABLED, WEIGHT));
-
-		@Override
-		public List<String> identifiers() {
-			return identifiers;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			switch (identifier) {
-				case SCENARIO:
-					return String.class;
-				case ENABLED:
-					return Boolean.class;
-				case WEIGHT:
-					return Integer.class;
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
-
-		@Override
-		public Object value(RandomItem<Scenario<T>> row, String identifier) {
-			switch (identifier) {
-				case SCENARIO:
-					return row.item().name();
-				case ENABLED:
-					return row.enabled().is();
-				case WEIGHT:
-					return row.weight().get();
-				default:
-					throw new IllegalArgumentException();
-			}
+		private static <T> TableColumns<RandomItem<Scenario<T>>, String> columns() {
+			return TableColumns.builder()
+							.column(SCENARIO, String.class, (RandomItem<Scenario<T>> item) -> item.item().name())
+							.column(ENABLED, Boolean.class, item -> item.enabled().is())
+							.column(WEIGHT, Integer.class, item -> item.weight().get())
+							.build();
 		}
 	}
 

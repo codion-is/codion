@@ -50,6 +50,13 @@ final class KeyBindingModel {
 	private static final String PRESSED = "pressed ";
 	private static final String RELEASED = "released ";
 
+	private static final TableColumns<KeyBindingRow, String> COLUMNS = TableColumns.builder()
+					.column("Action", String.class, KeyBindingRow::action)
+					.column("When focused", String.class, KeyBindingRow::whenFocused)
+					.column("When in focused window", String.class, KeyBindingRow::whenInFocusedWindow)
+					.column("When ancestor", String.class, KeyBindingRow::whenAncestor)
+					.build();
+
 	private final SwingFilterComboBoxModel<String> componentModel;
 	private final SwingFilterTableModel<KeyBindingRow, String> tableModel;
 
@@ -59,7 +66,7 @@ final class KeyBindingModel {
 						.refresh(true)
 						.build();
 		this.tableModel = SwingFilterTableModel.builder()
-						.columns(new KeyBindingColumns())
+						.columns(COLUMNS)
 						.items(new KeyBindingItems())
 						.build();
 		bindEvents(lookAndFeelModel);
@@ -82,43 +89,7 @@ final class KeyBindingModel {
 		componentModel.selection().item().addListener(tableModel.items()::refresh);
 	}
 
-	record KeyBindingRow(String action, String whenFocused, String whenInFocusedWindow, String whenAncestor) {
-
-		Object value(String columnId) {
-			return switch (columnId) {
-				case KeyBindingColumns.ACTION -> action;
-				case KeyBindingColumns.WHEN_FOCUSED -> whenFocused;
-				case KeyBindingColumns.WHEN_IN_FOCUSED_WINDOW -> whenInFocusedWindow;
-				case KeyBindingColumns.WHEN_ANCESTOR -> whenAncestor;
-				default -> throw new IllegalStateException(columnId);
-			};
-		}
-	}
-
-	static final class KeyBindingColumns implements TableColumns<KeyBindingRow, String> {
-
-		static final String ACTION = "Action";
-		static final String WHEN_FOCUSED = "When focused";
-		static final String WHEN_IN_FOCUSED_WINDOW = "When in focused window";
-		static final String WHEN_ANCESTOR = "When ancestor";
-
-		private static final List<String> IDENTIFIERS = List.of(ACTION, WHEN_FOCUSED, WHEN_IN_FOCUSED_WINDOW, WHEN_ANCESTOR);
-
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String columnId) {
-			return String.class;
-		}
-
-		@Override
-		public Object value(KeyBindingRow row, String columnId) {
-			return row.value(columnId);
-		}
-	}
+	record KeyBindingRow(String action, String whenFocused, String whenInFocusedWindow, String whenAncestor) {}
 
 	// Provides the items when populating the component combo box model
 	private static final class ComponentItems implements Supplier<Collection<String>> {

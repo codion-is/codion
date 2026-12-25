@@ -61,7 +61,6 @@ import static is.codion.common.model.preferences.FilePreferences.filePreferences
 import static is.codion.common.reactive.value.Value.Notify.SET;
 import static is.codion.common.utilities.Configuration.stringValue;
 import static is.codion.common.utilities.Text.nullOrEmpty;
-import static java.util.Arrays.asList;
 import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.*;
@@ -111,14 +110,14 @@ public final class DomainGeneratorModel {
 
 	private final SwingFilterTableModel<SchemaRow, String> schemaTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new SchemaColumns())
+									.columns(SchemaColumns.COLUMNS)
 									.items(new SchemaItems())
 									.onSelectionChanged(this::schemaSelectionChanged)
 									.build();
 	private final State populatedSchemaSelected = State.state();
 	private final SwingFilterTableModel<EntityRow, String> entityTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new EntityColumns())
+									.columns(EntityColumns.COLUMNS)
 									.items(new EntityItems())
 									.onSelectedItem(this::search)
 									.rowEditor(EntityEditor::new)
@@ -564,77 +563,33 @@ public final class DomainGeneratorModel {
 		}
 	}
 
-	public static final class SchemaColumns implements TableColumns<SchemaRow, String> {
+	public static final class SchemaColumns {
 
 		public static final String CATALOG = "Catalog";
 		public static final String SCHEMA = "Schema";
 		public static final String POPULATED = "Populated";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(CATALOG, SCHEMA, POPULATED));
+		private static final TableColumns<SchemaRow, String> COLUMNS = TableColumns.builder()
+						.column(CATALOG, String.class, SchemaRow::catalog)
+						.column(SCHEMA, String.class, SchemaRow::name)
+						.column(POPULATED, Boolean.class, SchemaRow::populated)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			if (identifier.equals(POPULATED)) {
-				return Boolean.class;
-			}
-
-			return String.class;
-		}
-
-		@Override
-		public Object value(SchemaRow row, String identifier) {
-			switch (identifier) {
-				case CATALOG:
-					return row.catalog();
-				case SCHEMA:
-					return row.name();
-				case POPULATED:
-					return row.populated();
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
+		private SchemaColumns() {}
 	}
 
-	public static final class EntityColumns implements TableColumns<EntityRow, String> {
+	public static final class EntityColumns {
 
 		public static final String ENTITY = "Entity";
 		public static final String TABLE_TYPE = "Type";
 		public static final String DTO = "Dto";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(ENTITY, TABLE_TYPE, DTO));
+		private static final TableColumns<EntityRow, String> COLUMNS = TableColumns.builder()
+						.column(ENTITY, String.class, (EntityRow row) -> row.definition.type().name())
+						.column(TABLE_TYPE, String.class, row -> row.tableType)
+						.column(DTO, Boolean.class, row -> row.dto)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			if (identifier.equals(DTO)) {
-				return Boolean.class;
-			}
-
-			return String.class;
-		}
-
-		@Override
-		public Object value(EntityRow row, String identifier) {
-			switch (identifier) {
-				case ENTITY:
-					return row.definition.type().name();
-				case TABLE_TYPE:
-					return row.tableType;
-				case DTO:
-					return row.dto;
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
+		private EntityColumns() {}
 	}
 }

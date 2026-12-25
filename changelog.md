@@ -52,8 +52,12 @@ Codion Change Log
 - EntityTableCellEditors bug fixed, text typed into a table cell with a search field is now searched for before the edit ends, where the edit ended with the previous value.
 - EntityTablePanel.Config.surrendersFocusOnKeystroke() removed.
 - EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
+### is.codion.tools.generator.model
+- DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.ui
 - ScenarioPanel bug fixed, typing a weight into the table now sets it, where the first digit was lost.
+### is.codion.tools.monitor.model
+- ServerMonitor.DomainColumns, ReportColumns and OperationColumns, SessionMonitor.RemoteSessionColumns and SessionUserMonitor.UserHistoryColumns no longer implement TableColumns, containing the column identifiers only.
 
 ## 0.18.99
 ### is.codion.common.model

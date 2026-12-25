@@ -20,7 +20,6 @@ package is.codion.swing.framework.ui;
 
 import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.utilities.resource.MessageBundle;
-import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.model.EntityMerge;
 import is.codion.framework.model.EntityMerge.AttributeMerge;
 import is.codion.framework.model.EntityMerge.Side;
@@ -39,8 +38,6 @@ import java.awt.BorderLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -48,7 +45,6 @@ import static is.codion.swing.common.ui.component.Components.scrollPane;
 import static is.codion.swing.common.ui.control.Control.command;
 import static is.codion.swing.common.ui.key.KeyEvents.keyStroke;
 import static java.awt.event.KeyEvent.*;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
 import static javax.swing.JTable.AUTO_RESIZE_ALL_COLUMNS;
@@ -92,7 +88,7 @@ public final class EntityMergePanel extends JPanel {
 		super(new BorderLayout());
 		this.merge = builder.merge;
 		SwingFilterTableModel<AttributeMerge<?>, MergeColumn> model = SwingFilterTableModel.builder()
-						.columns(new MergeColumns(builder))
+						.columns(columns(builder))
 						.items(merge::attributes)
 						.build();
 		// the attributes at hand, so in place before the first one is selected below
@@ -238,92 +234,36 @@ public final class EntityMergePanel extends JPanel {
 		}
 	}
 
-	private static final class MergeColumns implements TableColumns<AttributeMerge<?>, MergeColumn> {
+	private static TableColumns<AttributeMerge<?>, MergeColumn> columns(DefaultBuilder builder) {
+		EntityMerge merge = builder.merge;
+		String mineCaption = builder.mineCaption;
+		String theirsCaption = builder.theirsCaption;
+		TableColumns.Builder<AttributeMerge<?>, MergeColumn> columns = TableColumns.builder()
+						.column(MergeColumn.ATTRIBUTE, String.class, MESSAGES.getString("attribute"), (AttributeMerge<?> row) ->
+										merge.mine().definition().attributes().definition(row.attribute()).caption());
+		// without a base, neither who changed a value nor its original known
+		merge.base().ifPresent(base -> columns
+						.column(MergeColumn.CHANGE, String.class, MESSAGES.getString("changed"), row ->
+										change(row, mineCaption, theirsCaption))
+						.column(MergeColumn.BASE, String.class, builder.baseCaption, row ->
+										row.change() == EntityMerge.Change.UNKNOWN ? "" : base.formatted(row.attribute())));
 
-		private final EntityMerge merge;
-		private final List<MergeColumn> identifiers;
-		private final String baseCaption;
-		private final String mineCaption;
-		private final String theirsCaption;
+		return columns
+						.column(MergeColumn.MINE, String.class, mineCaption, row -> merge.mine().formatted(row.attribute()))
+						.column(MergeColumn.THEIRS, String.class, theirsCaption, row -> merge.theirs().formatted(row.attribute()))
+						.build();
+	}
 
-		private MergeColumns(DefaultBuilder builder) {
-			this.merge = builder.merge;
-			this.baseCaption = builder.baseCaption;
-			this.mineCaption = builder.mineCaption;
-			this.theirsCaption = builder.theirsCaption;
-			List<MergeColumn> columns = new ArrayList<>();
-			columns.add(MergeColumn.ATTRIBUTE);
-			// without a base, neither who changed a value nor its original known
-			if (merge.base().isPresent()) {
-				columns.add(MergeColumn.CHANGE);
-				columns.add(MergeColumn.BASE);
-			}
-			columns.add(MergeColumn.MINE);
-			columns.add(MergeColumn.THEIRS);
-			this.identifiers = unmodifiableList(columns);
-		}
-
-		@Override
-		public List<MergeColumn> identifiers() {
-			return identifiers;
-		}
-
-		@Override
-		public Class<?> type(MergeColumn identifier) {
-			return String.class;
-		}
-
-		@Override
-		public String caption(MergeColumn identifier) {
-			switch (identifier) {
-				case ATTRIBUTE:
-					return MESSAGES.getString("attribute");
-				case CHANGE:
-					return MESSAGES.getString("changed");
-				case BASE:
-					return baseCaption;
-				case MINE:
-					return mineCaption;
-				case THEIRS:
-					return theirsCaption;
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
-
-		@Override
-		public String value(AttributeMerge<?> row, MergeColumn identifier) {
-			switch (identifier) {
-				case ATTRIBUTE:
-					return merge.mine().definition().attributes().definition(row.attribute()).caption();
-				case CHANGE:
-					return change(row);
-				case BASE:
-					return row.change() == EntityMerge.Change.UNKNOWN ? "" : formatted(merge.base().get(), row);
-				case MINE:
-					return formatted(merge.mine(), row);
-				case THEIRS:
-					return formatted(merge.theirs(), row);
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
-
-		private String change(AttributeMerge<?> row) {
-			switch (row.change()) {
-				case MINE:
-					return mineCaption;
-				case THEIRS:
-					return theirsCaption;
-				case BOTH:
-					return MESSAGES.getString("both");
-				default:
-					return "";
-			}
-		}
-
-		private static String formatted(Entity entity, AttributeMerge<?> row) {
-			return entity.formatted(row.attribute());
+	private static String change(AttributeMerge<?> row, String mineCaption, String theirsCaption) {
+		switch (row.change()) {
+			case MINE:
+				return mineCaption;
+			case THEIRS:
+				return theirsCaption;
+			case BOTH:
+				return MESSAGES.getString("both");
+			default:
+				return "";
 		}
 	}
 

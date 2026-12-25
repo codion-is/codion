@@ -61,8 +61,6 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static is.codion.common.utilities.Text.nullOrEmpty;
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -105,17 +103,17 @@ public final class ServerMonitor {
 	private final Value<String> memoryUsageValue = Value.nullable("");
 	private final SwingFilterTableModel<DomainEntityDefinition, String> domainTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new DomainColumns())
+									.columns(DomainColumns.COLUMNS)
 									.items(new DomainTableItems())
 									.build();
 	private final SwingFilterTableModel<DomainReport, String> reportTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new ReportColumns())
+									.columns(ReportColumns.COLUMNS)
 									.items(new ReportTableItems())
 									.build();
 	private final SwingFilterTableModel<DomainOperation, String> operationTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new OperationColumns())
+									.columns(OperationColumns.COLUMNS)
 									.items(new OperationTableItems())
 									.build();
 	private final XYSeries connectionRequestsPerSecondSeries = new XYSeries("Service requests per second");
@@ -648,39 +646,20 @@ public final class ServerMonitor {
 		}
 	}
 
-	public static final class OperationColumns implements TableColumns<DomainOperation, String> {
+	public static final class OperationColumns {
 
 		public static final String TYPE = "Type";
 		public static final String OPERATION = "Operation";
 		public static final String CLASS = "Class";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(DOMAIN, TYPE, OPERATION, CLASS));
+		private static final TableColumns<DomainOperation, String> COLUMNS = TableColumns.builder()
+						.column(DOMAIN, String.class, DomainOperation::domain)
+						.column(TYPE, String.class, DomainOperation::type)
+						.column(OPERATION, String.class, DomainOperation::name)
+						.column(CLASS, String.class, DomainOperation::className)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			return String.class;
-		}
-
-		@Override
-		public Object value(DomainOperation row, String identifier) {
-			switch (identifier) {
-				case DOMAIN:
-					return row.domain();
-				case TYPE:
-					return row.type();
-				case OPERATION:
-					return row.name();
-				case CLASS:
-					return row.className();
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
+		private OperationColumns() {}
 	}
 
 	private final class ReportTableItems implements Supplier<Collection<DomainReport>> {
@@ -698,46 +677,22 @@ public final class ServerMonitor {
 		}
 	}
 
-	public static final class ReportColumns implements TableColumns<DomainReport, String> {
+	public static final class ReportColumns {
 
 		public static final String REPORT = "Report";
 		public static final String TYPE = "Type";
 		public static final String PATH = "Path";
 		public static final String CACHED = "Cached";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(DOMAIN, REPORT, TYPE, PATH, CACHED));
+		private static final TableColumns<DomainReport, String> COLUMNS = TableColumns.builder()
+						.column(DOMAIN, String.class, DomainReport::domain)
+						.column(REPORT, String.class, DomainReport::name)
+						.column(TYPE, String.class, DomainReport::type)
+						.column(PATH, String.class, DomainReport::path)
+						.column(CACHED, Boolean.class, DomainReport::cached)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			if (identifier.equals(CACHED)) {
-				return Boolean.class;
-			}
-
-			return String.class;
-		}
-
-		@Override
-		public Object value(DomainReport row, String identifier) {
-			switch (identifier) {
-				case DOMAIN:
-					return row.domain();
-				case REPORT:
-					return row.name();
-				case TYPE:
-					return row.type();
-				case PATH:
-					return row.path();
-				case CACHED:
-					return row.cached();
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
+		private ReportColumns() {}
 	}
 
 	private final class DomainTableItems implements Supplier<Collection<DomainEntityDefinition>> {
@@ -754,35 +709,17 @@ public final class ServerMonitor {
 		}
 	}
 
-	public static final class DomainColumns implements TableColumns<DomainEntityDefinition, String> {
+	public static final class DomainColumns {
 
 		public static final String ENTITY = "Entity";
 		public static final String TABLE = "Table";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(DOMAIN, ENTITY, TABLE));
+		private static final TableColumns<DomainEntityDefinition, String> COLUMNS = TableColumns.builder()
+						.column(DOMAIN, String.class, DomainEntityDefinition::domain)
+						.column(ENTITY, String.class, DomainEntityDefinition::entity)
+						.column(TABLE, String.class, DomainEntityDefinition::table)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			return String.class;
-		}
-
-		@Override
-		public Object value(DomainEntityDefinition row, String identifier) {
-			switch (identifier) {
-				case DOMAIN:
-					return row.domain();
-				case ENTITY:
-					return row.entity();
-				case TABLE:
-					return row.table();
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
+		private DomainColumns() {}
 	}
 }

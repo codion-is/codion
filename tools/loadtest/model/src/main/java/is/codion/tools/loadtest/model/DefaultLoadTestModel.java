@@ -46,12 +46,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static java.lang.System.currentTimeMillis;
-import static java.util.Arrays.asList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
@@ -102,7 +102,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 	DefaultLoadTestModel(LoadTest<T> loadTest) {
 		this.loadTest = requireNonNull(loadTest);
 		applicationTableModel = SwingFilterTableModel.builder()
-						.columns(new ApplicationColumns())
+						.columns(ApplicationColumns.COLUMNS)
 						.items(new ApplicationItems())
 						.build();
 		chartUpdateSchedulerEnabled = State.and(loadTest.paused().not(), chartStatistics);
@@ -400,68 +400,27 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		}
 	}
 
-	public static final class ApplicationColumns implements TableColumns<ApplicationRow, String> {
+	private static final class ApplicationColumns {
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(
-						ApplicationRow.NAME, ApplicationRow.USERNAME, ApplicationRow.SCENARIO,
-						ApplicationRow.SUCCESSFUL, ApplicationRow.DURATION, ApplicationRow.EXCEPTION,
-						ApplicationRow.MESSAGE, ApplicationRow.CREATED
-		));
+		private static final TableColumns<ApplicationRow, String> COLUMNS = TableColumns.builder()
+						.column(ApplicationRow.NAME, String.class, ApplicationRow::name)
+						.column(ApplicationRow.USERNAME, String.class, ApplicationRow::username)
+						.column(ApplicationRow.SCENARIO, String.class, row -> result(row).map(Result::scenario).orElse(null))
+						.column(ApplicationRow.SUCCESSFUL, Boolean.class, row -> result(row).map(Result::successful).orElse(null))
+						.column(ApplicationRow.DURATION, Long.class, row -> result(row).map(Result::duration).orElse(null))
+						.column(ApplicationRow.EXCEPTION, Exception.class, row -> exception(row).orElse(null))
+						.column(ApplicationRow.MESSAGE, String.class, row -> exception(row).map(Exception::getMessage).orElse(null))
+						.column(ApplicationRow.CREATED, LocalDateTime.class, ApplicationRow::created)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
+		private static Optional<Result> result(ApplicationRow row) {
+			List<Result> results = row.results();
+
+			return results.isEmpty() ? Optional.empty() : Optional.of(results.get(results.size() - 1));
 		}
 
-		@Override
-		public Class<?> type(String identifier) {
-			switch (identifier) {
-				case ApplicationRow.NAME:
-					return String.class;
-				case ApplicationRow.USERNAME:
-					return String.class;
-				case ApplicationRow.SCENARIO:
-					return String.class;
-				case ApplicationRow.SUCCESSFUL:
-					return Boolean.class;
-				case ApplicationRow.DURATION:
-					return Long.class;
-				case ApplicationRow.EXCEPTION:
-					return Exception.class;
-				case ApplicationRow.MESSAGE:
-					return String.class;
-				case ApplicationRow.CREATED:
-					return LocalDateTime.class;
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
-
-		@Override
-		public Object value(ApplicationRow application, String identifier) {
-			List<Result> results = application.results();
-			Result result = results.isEmpty() ? null : results.get(results.size() - 1);
-			Exception exception = result == null ? null : result.exception().orElse(null);
-			switch (identifier) {
-				case ApplicationRow.NAME:
-					return application.name();
-				case ApplicationRow.USERNAME:
-					return application.username();
-				case ApplicationRow.SCENARIO:
-					return result == null ? null : result.scenario();
-				case ApplicationRow.SUCCESSFUL:
-					return result == null ? null : result.successful();
-				case ApplicationRow.DURATION:
-					return result == null ? null : result.duration();
-				case ApplicationRow.EXCEPTION:
-					return exception;
-				case ApplicationRow.MESSAGE:
-					return exception == null ? null : exception.getMessage();
-				case ApplicationRow.CREATED:
-					return application.created();
-				default:
-					throw new IllegalArgumentException();
-			}
+		private static Optional<Exception> exception(ApplicationRow row) {
+			return result(row).flatMap(Result::exception);
 		}
 	}
 }

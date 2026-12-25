@@ -47,7 +47,6 @@ import static is.codion.swing.common.ui.component.Components.comboBox;
 import static is.codion.swing.common.ui.component.Components.scrollPane;
 import static is.codion.swing.common.ui.control.Control.command;
 import static is.codion.swing.common.ui.layout.Layouts.borderLayout;
-import static java.util.Arrays.asList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
@@ -85,6 +84,11 @@ public final class LogLevelPanel extends JPanel {
 	private static final MessageBundle MESSAGES =
 					messageBundle(LogLevelPanel.class, getBundle(LogLevelPanel.class.getName()));
 
+	private static final TableColumns<LogLevelRow, LogLevelColumn> COLUMNS = TableColumns.builder()
+					.column(LogLevelColumn.LOGGER, String.class, LogLevelRow::logger)
+					.column(LogLevelColumn.LEVEL, Object.class, LogLevelRow::level)
+					.build();
+
 	private final LoggerProxy loggerProxy;
 	private final SwingFilterTableModel<LogLevelRow, LogLevelColumn> tableModel;
 	private final FilterTable<LogLevelRow, LogLevelColumn> table;
@@ -94,7 +98,7 @@ public final class LogLevelPanel extends JPanel {
 		super(borderLayout());
 		this.loggerProxy = loggerProxy;
 		tableModel = SwingFilterTableModel.builder()
-						.columns(new LogLevelColumns())
+						.columns(COLUMNS)
 						.items(new LogLevelItems())
 						.rowEditor(LogLevelEditor::new)
 						.refresh(true)
@@ -260,40 +264,6 @@ public final class LogLevelPanel extends JPanel {
 		@Override
 		public int hashCode() {
 			return Objects.hashCode(logger);
-		}
-	}
-
-	private static class LogLevelColumns implements TableColumns<LogLevelRow, LogLevelColumn> {
-
-		private static final List<LogLevelColumn> IDENTIFIERS = unmodifiableList(asList(LogLevelColumn.values()));
-
-		@Override
-		public List<LogLevelColumn> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(LogLevelColumn identifier) {
-			switch (identifier) {
-				case LOGGER:
-					return String.class;
-				case LEVEL:
-					return Object.class;
-				default:
-					throw new IllegalArgumentException();
-			}
-		}
-
-		@Override
-		public Object value(LogLevelRow row, LogLevelColumn identifier) {
-			switch (identifier) {
-				case LOGGER:
-					return row.logger();
-				case LEVEL:
-					return row.level();
-				default:
-					throw new IllegalArgumentException();
-			}
 		}
 	}
 }

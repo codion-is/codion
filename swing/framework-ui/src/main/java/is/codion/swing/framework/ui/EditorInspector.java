@@ -44,7 +44,6 @@ import javax.swing.SwingConstants;
 import javax.swing.event.DocumentListener;
 import java.awt.Font;
 import java.util.Collection;
-import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -52,8 +51,6 @@ import static is.codion.swing.common.ui.border.Borders.emptyBorder;
 import static is.codion.swing.common.ui.component.Components.*;
 import static is.codion.swing.common.ui.layout.Layouts.borderLayout;
 import static java.awt.BorderLayout.CENTER;
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.toList;
 import static javax.swing.SwingConstants.HORIZONTAL;
 import static javax.swing.SwingUtilities.invokeLater;
@@ -147,11 +144,26 @@ final class EditorInspector extends JPanel {
 
 	private static final class EditorComponentsPanel extends JPanel {
 
+		private static final TableColumns<AttributeRow, AttributeColumn> COLUMNS = TableColumns.builder()
+						.column(AttributeColumn.ATTRIBUTE, String.class, "Attribute", (AttributeRow row) -> row.attribute)
+						.column(AttributeColumn.PRESENT, Boolean.class, "Present", row -> row.present)
+						.column(AttributeColumn.VALID, Boolean.class, "Valid", row -> row.valid)
+						.column(AttributeColumn.WARNED, Boolean.class, "Warned", row -> row.warned)
+						.column(AttributeColumn.WARNING, String.class, "Warning", row -> row.warning)
+						.column(AttributeColumn.MODIFIED, Boolean.class, "Modified", row -> row.modified)
+						.column(AttributeColumn.PERSISTS, Boolean.class, "Persists", row -> row.persists)
+						.column(AttributeColumn.COMPONENT, Boolean.class, "Component", row -> row.component)
+						.column(AttributeColumn.VALUE, String.class, "Value", row -> row.value)
+						.column(AttributeColumn.ORIGINAL, String.class, "Original", row -> row.original)
+						.column(AttributeColumn.DEFAULT, String.class, "Default", row -> row.defaultValue)
+						.column(AttributeColumn.ERROR, String.class, "Error", row -> row.error)
+						.build();
+
 		private EditorComponentsPanel(EditorComponents components) {
 			super(borderLayout());
 			SwingFilterTableModel<AttributeRow, AttributeColumn> attributeModel =
 							SwingFilterTableModel.builder()
-											.columns(new AttributeColumns())
+											.columns(COLUMNS)
 											.items(new AttributeItems(components))
 											.refresh(true)
 											.build();
@@ -254,95 +266,6 @@ final class EditorInspector extends JPanel {
 													value.error().get(), value.warning().get());
 								})
 								.collect(toList());
-			}
-		}
-
-		private static final class AttributeColumns implements TableColumns<AttributeRow, AttributeColumn> {
-
-			private static final List<AttributeColumn> IDENTIFIERS = unmodifiableList(asList(AttributeColumn.values()));
-
-			@Override
-			public List<AttributeColumn> identifiers() {
-				return IDENTIFIERS;
-			}
-
-			@Override
-			public Class<?> type(AttributeColumn identifier) {
-				switch (identifier) {
-					case ATTRIBUTE:
-					case VALUE:
-					case ORIGINAL:
-					case DEFAULT:
-					case ERROR:
-					case WARNING:
-						return String.class;
-					default:
-						return Boolean.class;
-				}
-			}
-
-			@Override
-			public String caption(AttributeColumn identifier) {
-				switch (identifier) {
-					case ATTRIBUTE:
-						return "Attribute";
-					case PRESENT:
-						return "Present";
-					case VALID:
-						return "Valid";
-					case WARNED:
-						return "Warned";
-					case WARNING:
-						return "Warning";
-					case MODIFIED:
-						return "Modified";
-					case PERSISTS:
-						return "Persists";
-					case VALUE:
-						return "Value";
-					case ORIGINAL:
-						return "Original";
-					case DEFAULT:
-						return "Default";
-					case ERROR:
-						return "Error";
-					case COMPONENT:
-						return "Component";
-					default:
-						throw new IllegalArgumentException();
-				}
-			}
-
-			@Override
-			public @Nullable Object value(AttributeRow row, AttributeColumn identifier) {
-				switch (identifier) {
-					case ATTRIBUTE:
-						return row.attribute;
-					case PRESENT:
-						return row.present;
-					case VALID:
-						return row.valid;
-					case WARNED:
-						return row.warned;
-					case WARNING:
-						return row.warning;
-					case MODIFIED:
-						return row.modified;
-					case PERSISTS:
-						return row.persists;
-					case VALUE:
-						return row.value;
-					case ORIGINAL:
-						return row.original;
-					case DEFAULT:
-						return row.defaultValue;
-					case ERROR:
-						return row.error;
-					case COMPONENT:
-						return row.component;
-					default:
-						throw new IllegalArgumentException();
-				}
 			}
 		}
 

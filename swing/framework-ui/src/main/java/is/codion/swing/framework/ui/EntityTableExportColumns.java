@@ -57,9 +57,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static is.codion.common.model.component.tree.NodePath.nodePath;
-import static java.util.Arrays.asList;
 import static java.util.Collections.emptySet;
-import static java.util.Collections.unmodifiableList;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
 
@@ -130,7 +128,10 @@ final class EntityTableExportColumns {
 		this.entities = entities;
 		this.defaults = defaults;
 		this.columns = SwingFilterTableModel.builder()
-						.columns(new ExportColumns())
+						.columns(TableColumns.builder()
+										.column(ExportColumn.ATTRIBUTE, String.class, (NodePath<AttributeDefinition<?>> path) -> captions(path, PATH_SEPARATOR))
+										.column(ExportColumn.HEADER, String.class, this::header)
+										.build())
 						.items(this::defaultColumns)
 						.rowEditor(table -> new HeaderEditor())
 						.build();
@@ -643,33 +644,6 @@ final class EntityTableExportColumns {
 		return path.items().stream()
 						.map(AttributeDefinition::caption)
 						.collect(joining(separator));
-	}
-
-	private final class ExportColumns implements TableColumns<NodePath<AttributeDefinition<?>>, ExportColumn> {
-
-		private final List<ExportColumn> identifiers = unmodifiableList(asList(ExportColumn.values()));
-
-		@Override
-		public List<ExportColumn> identifiers() {
-			return identifiers;
-		}
-
-		@Override
-		public Class<?> type(ExportColumn identifier) {
-			return String.class;
-		}
-
-		@Override
-		public Object value(NodePath<AttributeDefinition<?>> path, ExportColumn identifier) {
-			switch (identifier) {
-				case ATTRIBUTE:
-					return captions(path, PATH_SEPARATOR);
-				case HEADER:
-					return header(path);
-				default:
-					throw new IllegalArgumentException("Unknown column: " + identifier);
-			}
-		}
 	}
 
 	private final class HeaderEditor implements RowEditor<NodePath<AttributeDefinition<?>>, ExportColumn> {

@@ -26,11 +26,8 @@ import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import java.rmi.RemoteException;
 import java.time.LocalDateTime;
 import java.util.Collection;
-import java.util.List;
 import java.util.function.Supplier;
 
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -42,7 +39,7 @@ public final class SessionMonitor {
 
 	private final SwingFilterTableModel<RemoteSession, String> sessionTableModel =
 					SwingFilterTableModel.builder()
-									.columns(new RemoteSessionColumns())
+									.columns(RemoteSessionColumns.COLUMNS)
 									.items(new RemoteSessionItems())
 									.build();
 
@@ -86,7 +83,7 @@ public final class SessionMonitor {
 		}
 	}
 
-	public static final class RemoteSessionColumns implements TableColumns<RemoteSession, String> {
+	public static final class RemoteSessionColumns {
 
 		public static final String USER = "User";
 		public static final String CLIENT_HOST = "Host";
@@ -98,50 +95,20 @@ public final class SessionMonitor {
 		public static final String TIMEZONE = "Timezone";
 		public static final String CREATION_TIME = "Created";
 
-		private static final List<String> IDENTIFIERS = unmodifiableList(asList(
-						USER, CLIENT_HOST, CLIENT_TYPE, CLIENT_VERSION, CODION_VERSION, CONNECTION_ID, LOCALE, TIMEZONE, CREATION_TIME
-		));
+		private static final TableColumns<RemoteSession, String> COLUMNS = TableColumns.builder()
+						.column(USER, String.class, (RemoteSession session) -> session.request().user().username())
+						.column(CLIENT_HOST, String.class, RemoteSession::clientHost)
+						.column(CLIENT_TYPE, String.class, session -> session.request().clientType())
+						.column(CLIENT_VERSION, String.class, session -> session.request().version()
+										.map(Object::toString)
+										.orElse(null))
+						.column(CODION_VERSION, String.class, session -> session.request().frameworkVersion().toString())
+						.column(CONNECTION_ID, String.class, session -> session.id().toString())
+						.column(LOCALE, String.class, session -> session.request().locale().toString())
+						.column(TIMEZONE, String.class, session -> session.request().timeZone().toString())
+						.column(CREATION_TIME, LocalDateTime.class, RemoteSession::creationTime)
+						.build();
 
-		@Override
-		public List<String> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public Class<?> type(String identifier) {
-			if (identifier.equals(CREATION_TIME)) {
-				return LocalDateTime.class;
-			}
-
-			return String.class;
-		}
-
-		@Override
-		public Object value(RemoteSession row, String identifier) {
-			switch (identifier) {
-				case USER:
-					return row.request().user().username();
-				case CLIENT_HOST:
-					return row.clientHost();
-				case CLIENT_TYPE:
-					return row.request().clientType();
-				case CLIENT_VERSION:
-					return row.request().version()
-									.map(Object::toString)
-									.orElse(null);
-				case CODION_VERSION:
-					return row.request().frameworkVersion().toString();
-				case CONNECTION_ID:
-					return row.id().toString();
-				case LOCALE:
-					return row.request().locale().toString();
-				case TIMEZONE:
-					return row.request().timeZone().toString();
-				case CREATION_TIME:
-					return row.creationTime();
-				default:
-					throw new IllegalArgumentException("Unknown column");
-			}
-		}
+		private RemoteSessionColumns() {}
 	}
 }

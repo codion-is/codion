@@ -27,8 +27,6 @@ import is.codion.swing.common.ui.component.table.FilterTableColumn;
 import is.codion.swing.common.ui.frame.Frames;
 import is.codion.tools.swing.robot.Controller.KeyStrokeDescription;
 
-import org.jspecify.annotations.Nullable;
-
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
@@ -42,15 +40,12 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
 import java.lang.reflect.InvocationTargetException;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static is.codion.common.utilities.Configuration.integerValue;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
 import static is.codion.swing.common.ui.border.Borders.emptyBorder;
 import static is.codion.swing.common.ui.component.Components.*;
-import static java.util.Arrays.asList;
-import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
 import static javax.swing.BorderFactory.createTitledBorder;
@@ -64,6 +59,11 @@ public final class Narrator {
 
 	private static final MessageBundle MESSAGES =
 					messageBundle(Narrator.class, getBundle(Narrator.class.getName()));
+
+	private static final TableColumns<KeyStrokeDescription, Integer> COLUMNS = TableColumns.builder()
+					.column(0, String.class, MESSAGES.getString("keystrokes"), KeyStrokeDescription::keyStroke)
+					.column(1, String.class, MESSAGES.getString("description"), KeyStrokeDescription::description)
+					.build();
 
 	/**
 	 * Species the narrator frame width.
@@ -83,7 +83,7 @@ public final class Narrator {
 					.build();
 	private final SwingFilterTableModel<KeyStrokeDescription, Integer> keyStrokeModel =
 					SwingFilterTableModel.builder()
-									.columns(new KeyStrokeColumns())
+									.columns(COLUMNS)
 									.build();
 	private final FilterTable<KeyStrokeDescription, Integer> keyStrokeTable =
 					FilterTable.builder()
@@ -263,45 +263,6 @@ public final class Narrator {
 		@Override
 		public void windowClosing(WindowEvent e) {
 			detach();
-		}
-	}
-
-	private static final class KeyStrokeColumns implements TableColumns<KeyStrokeDescription, Integer> {
-
-		private static final List<Integer> IDENTIFIERS = unmodifiableList(asList(0, 1));
-
-		@Override
-		public List<Integer> identifiers() {
-			return IDENTIFIERS;
-		}
-
-		@Override
-		public String caption(Integer identifier) {
-			if (identifier == 0) {
-				return MESSAGES.getString("keystrokes");
-			}
-			else if (identifier == 1) {
-				return MESSAGES.getString("description");
-			}
-
-			throw new IllegalArgumentException();
-		}
-
-		@Override
-		public Class<?> type(Integer identifier) {
-			return String.class;
-		}
-
-		@Override
-		public @Nullable Object value(KeyStrokeDescription row, Integer identifier) {
-			if (identifier == 0) {
-				return row.keyStroke();
-			}
-			else if (identifier == 1) {
-				return row.description();
-			}
-
-			throw new IllegalArgumentException();
 		}
 	}
 }
