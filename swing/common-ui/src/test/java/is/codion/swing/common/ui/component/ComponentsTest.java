@@ -33,6 +33,7 @@ import is.codion.swing.common.ui.component.list.FilterList;
 import is.codion.swing.common.ui.component.multi.MultiInput;
 import is.codion.swing.common.ui.component.panel.InputPanelLayout;
 import is.codion.swing.common.ui.component.spinner.NumberSpinnerBuilder;
+import is.codion.swing.common.ui.component.spinner.SpinnerBuilder;
 import is.codion.swing.common.ui.component.text.FileInput;
 import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.common.ui.component.text.TemporalField;
@@ -100,6 +101,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.Month;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -1151,6 +1153,32 @@ public final class ComponentsTest {
 		assertEquals(1, componentValue.get());
 		value.set(2);
 		assertEquals(2, componentValue.get());
+	}
+
+	@Test
+	void listSpinnersTyped() throws ParseException {
+		assertListTyped(Components.<Integer>itemSpinner()
+						.model(new SpinnerListModel(asList(item(1, "One"), item(2, "Two")))), "Two", 1, 2);
+		assertListTyped(Components.<Month>listSpinner()
+						.model(new SpinnerListModel(Month.values())), "MARCH", Month.JANUARY, Month.MARCH);
+		assertListTyped(Components.<String>listSpinner()
+						.model(new SpinnerListModel(asList("One", "Two"))), "Two", "One", "Two");
+	}
+
+	private static <T> void assertListTyped(SpinnerBuilder<T, ?> builder, String text, T initial, T typed) throws ParseException {
+		ComponentValue<JSpinner, T> componentValue = builder.buildValue();
+		JSpinner spinner = componentValue.component();
+		JFormattedTextField textField = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+		assertEquals(initial, componentValue.get());
+		textField.setText(text);
+		spinner.commitEdit();
+		assertEquals(typed, componentValue.get());
+		assertEquals(text, textField.getText());
+		// not in the list
+		textField.setText("None");
+		spinner.commitEdit();
+		assertEquals(typed, componentValue.get());
+		assertEquals(text, textField.getText());
 	}
 
 	@Test

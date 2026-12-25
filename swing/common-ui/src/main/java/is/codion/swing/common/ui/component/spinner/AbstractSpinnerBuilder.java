@@ -23,6 +23,7 @@ import is.codion.swing.common.ui.component.builder.AbstractComponentValueBuilder
 import javax.swing.JComponent;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.SpinnerListModel;
 import javax.swing.SpinnerModel;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -165,6 +166,15 @@ abstract class AbstractSpinnerBuilder<T, B extends SpinnerBuilder<T, B>> extends
 			super(model);
 		}
 
+		/**
+		 * Overridden since the list editor provides what is typed as a String, whatever the type of the list elements,
+		 * the model accepting only the elements themselves
+		 */
+		@Override
+		public void setValue(Object value) {
+			super.setValue(value instanceof String && getModel() instanceof SpinnerListModel ? element((String) value) : value);
+		}
+
 		@Override
 		public void requestFocus() {
 			focusComponent().requestFocus();
@@ -173,6 +183,16 @@ abstract class AbstractSpinnerBuilder<T, B extends SpinnerBuilder<T, B>> extends
 		@Override
 		public boolean requestFocusInWindow() {
 			return focusComponent().requestFocusInWindow();
+		}
+
+		private Object element(String value) {
+			for (Object element : ((SpinnerListModel) getModel()).getList()) {
+				if (element != null && value.equals(element.toString())) {
+					return element;
+				}
+			}
+
+			return value;
 		}
 
 		// The default editor is a panel, which would accept the focus, containing the text field
