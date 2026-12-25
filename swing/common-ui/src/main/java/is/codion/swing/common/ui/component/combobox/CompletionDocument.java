@@ -59,6 +59,8 @@ class CompletionDocument extends PlainDocument {
 	// flag to indicate if setSelectedItem has been called
 	// subsequent calls to remove/insertString should be ignored
 	private boolean selecting = false;
+	// true from an item being selected outside of the completion until text is typed
+	private boolean selectedOutside = false;
 	private boolean hitBackspace = false;
 	private boolean hitBackspaceOnSelection;
 
@@ -82,6 +84,10 @@ class CompletionDocument extends PlainDocument {
 			super.replace(offset, length, string, attrs);
 		}
 		else if (string != null) {
+			if (!string.equals(selectedItemText())) {
+				// Typed, not the editor being updated with the selected item
+				selectedOutside = false;
+			}
 			if (length > 0) {
 				remove(offset, length);
 			}
@@ -140,12 +146,10 @@ class CompletionDocument extends PlainDocument {
 	}
 
 	protected final void setTextAccordingToSelectedItem() {
-		Object item = comboBox.getSelectedItem();
-		String text = item == null ? "" : item.toString();
 		try {
 			// remove all text and insert the completed string
 			super.remove(0, getLength());
-			super.insertString(0, text, null);
+			super.insertString(0, selectedItemText(), null);
 		}
 		catch (BadLocationException e) {
 			throw new RuntimeException(e);
@@ -197,6 +201,12 @@ class CompletionDocument extends PlainDocument {
 	protected static String normalize(String string) {
 		//http://stackoverflow.com/a/4225698/317760
 		return Normalizer.normalize(string, Normalizer.Form.NFD).replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+	}
+
+	private String selectedItemText() {
+		Object item = comboBox.getSelectedItem();
+
+		return item == null ? "" : item.toString();
 	}
 
 	private void setEditorComponent(JTextComponent component) {
@@ -345,9 +355,16 @@ class CompletionDocument extends PlainDocument {
 		@Override
 		public void actionPerformed(ActionEvent e) {
 			if (!selecting) {
+				selectedOutside = true;
 				// Later, the editor being updated with the selected item after this action event, the caret
 				// otherwise ending up after the new text, where typing does not complete anew
-				SwingUtilities.invokeLater(() -> highlightCompletedText(0));
+				SwingUtilities.invokeLater(this::highlightSelected);
+			}
+		}
+
+		private void highlightSelected() {
+			if (selectedOutside) {
+				highlightCompletedText(0);
 			}
 		}
 	}

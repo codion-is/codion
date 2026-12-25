@@ -60,4 +60,31 @@ public final class CompletionDocumentTest {
 			assertEquals("Selfoss", value.get());
 		}
 	}
+
+	@Test
+	void typingCompletesOnFromTheFirstKey() throws Exception {
+		for (Mode mode : asList(Mode.AUTOCOMPLETE, Mode.MAXIMUM_MATCH)) {
+			// with an item selected and with the one typed already selected
+			for (String selected : asList("Reykjavik", "Selfoss")) {
+				SwingFilterComboBoxModel<String> model = SwingFilterComboBoxModel.builder()
+								.items(asList("Egilsstadir", "Reykjavik", "Selfoss"))
+								.build();
+				model.items().refresh();
+				ComponentValue<JComboBox<String>, String> value = Components.comboBox()
+								.model(model)
+								.completionMode(mode)
+								.buildValue();
+				JTextField editor = (JTextField) value.component().getEditor().getEditorComponent();
+				// the first key typed before the contents are selected, as when it begins the edit of a table cell
+				SwingUtilities.invokeAndWait(() -> {
+					value.set(selected);
+					editor.selectAll();
+					editor.replaceSelection("s");
+				});
+				SwingUtilities.invokeAndWait(() -> editor.replaceSelection("e"));
+				assertEquals("Selfoss", value.get());
+				assertEquals("Selfoss", editor.getText());
+			}
+		}
+	}
 }
