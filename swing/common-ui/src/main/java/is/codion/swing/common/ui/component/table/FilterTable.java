@@ -477,9 +477,6 @@ public final class FilterTable<R, C> extends JTable {
 		if (builder.autoStartsEdit != null) {
 			autoStartsEdit(builder.autoStartsEdit);
 		}
-		if (builder.surrendersFocusOnKeystroke != null) {
-			setSurrendersFocusOnKeystroke(builder.surrendersFocusOnKeystroke);
-		}
 		if (builder.stopEditOnFocusLost) {
 			putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
 		}
@@ -1788,13 +1785,6 @@ public final class FilterTable<R, C> extends JTable {
 		Builder<R, C> autoStartsEdit(boolean autoStartsEdit);
 
 		/**
-		 * @param surrendersFocusOnKeystroke true if the table should surrenders focus on keystroke
-		 * @return this builder instance
-		 * @see JTable#setSurrendersFocusOnKeystroke(boolean)
-		 */
-		Builder<R, C> surrendersFocusOnKeystroke(boolean surrendersFocusOnKeystroke);
-
-		/**
 		 * @param stopEditOnFocusLost whether the table should stop and commit editing when it loses focus
 		 * @return this builder instance
 		 * @see #STOP_EDIT_ON_FOCUS_LOST
@@ -2111,7 +2101,6 @@ public final class FilterTable<R, C> extends JTable {
 		private FilterTableCellEditor.Factory<R, C> cellEditorFactory;
 		private BiPredicate<? super R, ? super C> cellEditable = (BiPredicate<R, C>) CELL_EDITABLE;
 		private @Nullable Boolean autoStartsEdit;
-		private @Nullable Boolean surrendersFocusOnKeystroke;
 		private boolean stopEditOnFocusLost = STOP_EDIT_ON_FOCUS_LOST.getOrThrow();
 		private CenterOnScroll centerOnScroll = CenterOnScroll.NEITHER;
 		private @Nullable Action doubleClick;
@@ -2223,12 +2212,6 @@ public final class FilterTable<R, C> extends JTable {
 		@Override
 		public Builder<R, C> autoStartsEdit(boolean autoStartsEdit) {
 			this.autoStartsEdit = autoStartsEdit;
-			return this;
-		}
-
-		@Override
-		public Builder<R, C> surrendersFocusOnKeystroke(boolean surrendersFocusOnKeystroke) {
-			this.surrendersFocusOnKeystroke = surrendersFocusOnKeystroke;
 			return this;
 		}
 

@@ -41,7 +41,6 @@ public final class PreferencesTablePanel extends EntityTablePanel {
 	public PreferencesTablePanel(SwingEntityTableModel tableModel) {
 		super(tableModel, config -> config
 						.editComponent(Preferences.NEWSLETTER, new NewsletterEditor())
-						.surrendersFocusOnKeystroke(true)
 						.cellRenderer(Preferences.NEWSLETTER, renderer -> renderer
 										.renderer(new NewsletterRenderer()))
 						.cellEditor(Preferences.NEWSLETTER, FilterTableCellEditor.builder()

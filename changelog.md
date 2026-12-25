@@ -16,6 +16,8 @@ Codion Change Log
 - CompletionDocument bug fixed, typing right after an item is selected now completes from the first key, where its text was selected after that key, the next one starting over, the wrong item being selected when typing into a table cell with a combo box.
 - DefaultFilterTableCellEditor bug fixed, ending an edit now sets what has been typed into a list spinner, a number spinner not committing on valid edit, or an editable combo box, where the previous value was kept, text which is no number in a number spinner now keeping the edit going.
 - AbstractSpinnerBuilder bug fixed, an item spinner, and a list spinner based on something other than strings, now accepts what is typed, where it reverted to the previous value.
+- LogLevelPanel bug fixed, typing a level into the table now selects it, where the first letter was lost, DE selecting ERROR.
+- FilterTable.Builder.surrendersFocusOnKeystroke() removed.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
@@ -42,6 +44,9 @@ Codion Change Log
 - EntityTableCellEditors bug fixed, the items of a foreign key combo box are now available as the first edit of its column begins, where they were still being refreshed when the key beginning it was typed, that key being lost and the wrong item possibly selected.
 - EntitySearchField.pending() added.
 - EntityTableCellEditors bug fixed, text typed into a table cell with a search field is now searched for before the edit ends, where the edit ended with the previous value.
+- EntityTablePanel.Config.surrendersFocusOnKeystroke() removed.
+### is.codion.tools.loadtest.ui
+- ScenarioPanel bug fixed, typing a weight into the table now sets it, where the first digit was lost.
 
 ## 0.18.99
 ### is.codion.common.model

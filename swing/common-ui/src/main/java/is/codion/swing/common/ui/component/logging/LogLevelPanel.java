@@ -115,7 +115,6 @@ public final class LogLevelPanel extends JPanel {
 														.buildValue())
 										.build())
 						.cellEditable(LogLevelPanel::cellEditable)
-						.surrendersFocusOnKeystroke(true)
 						.build();
 		filterField = Components.stringField()
 						.link(tableModel.filters().<String>get(LogLevelColumn.LOGGER).operands().equal())

@@ -66,7 +66,6 @@ final class ScenarioPanel<T> extends JPanel {
 		FilterTable<RandomItem<Scenario<T>>, String> table = FilterTable.builder()
 						.model(scenarioTableModel)
 						.columns(this::configureColumn)
-						.surrendersFocusOnKeystroke(true)
 						.cellEditor(ScenarioColumns.ENABLED, FilterTableCellEditor.builder()
 										.component(checkBox()::buildValue)
 										.clickCountToStart(1)

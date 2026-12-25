@@ -1406,7 +1406,6 @@ public class FilterTableTest {
 
 		FilterTable<Row, Integer> table = FilterTable.builder()
 						.model(model)
-						.surrendersFocusOnKeystroke(true)
 						.build();
 
 		model.items().refresh();
