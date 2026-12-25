@@ -1112,9 +1112,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		/**
 		 * Resets the entity to its defaults, as {@link #defaults()} does but without {@link #changing()}, the detail editors
 		 * reset silently, see {@link #notifyReset(boolean)}.
-		 * <p>A detail editor which a load finds empty gets the default values without the persisted ones, which carry
-		 * over to a new entity, not to the missing detail of an existing master, which they would make present, so that
-		 * loading the master would leave it modified.
+		 * <p>A detail editor which a load finds empty, or whose detail an update deletes, gets the default values without
+		 * the persisted ones, which carry over to a new entity, not to the missing detail of an existing master, which
+		 * they would make present, so that loading or updating the master would leave it modified.
 		 * @param notifyChanged true to notify {@link #changed()}, false for {@link #replaced()}
 		 * @param persisted true to include the persisted values, false for the default values only
 		 */
@@ -1347,12 +1347,19 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public EditorTask<Entity> delete() {
+			return delete(() -> AbstractEntityEditor.this.entity.resetDefaults(true, true));
+		}
+
+		/**
+		 * @param reset resets the editor once the entity it holds has been deleted
+		 */
+		private EditorTask<Entity> delete(Runnable reset) {
 			verifyDelete();
 			Entity entity = entity().get().copy().mutable();
 			entity.revert();// in case of a modified primary key
 			persistEvents.beforeDelete(entity);
 
-			return detail.editors.isEmpty() ? new DeleteEditor(entity) : new DeleteDetail(entity);
+			return detail.editors.isEmpty() ? new DeleteEditor(entity, reset) : new DeleteDetail(entity, reset);
 		}
 
 		@Override
@@ -1570,7 +1577,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 						tasks.add(detailEditor.editor.tasks(connection).update());
 					}
 					else if (detailEditor.delete) {
-						tasks.add(detailEditor.editor.tasks(connection).delete());
+						tasks.add(detailTasks(detailEditor).delete(() -> detailEditor.resetEmpty(true)));
 					}
 				}
 			}
@@ -1611,11 +1618,13 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private final class DeleteDetail implements EditorTask<Entity> {
 
 			private final Entity entity;
+			private final Runnable reset;
 			private final Held held = new Held();
 			private final Collection<EditorTask<Entity>> tasks = new ArrayList<>(detail.editors.size());
 
-			private DeleteDetail(Entity entity) {
+			private DeleteDetail(Entity entity, Runnable reset) {
 				this.entity = entity;
+				this.reset = reset;
 				for (DetailEditor detailEditor : detail.editors.values()) {
 					if (detailEditor.editor.entity().exists().is()) {
 						tasks.add(detailEditor.editor.tasks(connection).delete());
@@ -1639,7 +1648,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 					}
 					detail.forEach(Result::handle);
 					if (held.current()) {
-						AbstractEntityEditor.this.entity.resetDefaults(true, true);
+						reset.run();
 					}
 					persistEvents.afterDelete(entity);
 
@@ -1706,10 +1715,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private final class DeleteEditor implements EditorTask<Entity> {
 
 			private final Entity entity;
+			private final Runnable reset;
 			private final Held held = new Held();
 
-			private DeleteEditor(Entity entity) {
+			private DeleteEditor(Entity entity, Runnable reset) {
 				this.entity = entity;
+				this.reset = reset;
 			}
 
 			@Override
@@ -1718,7 +1729,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				persistence.get().delete(entity, connection);
 				return () -> {
 					if (held.current()) {
-						AbstractEntityEditor.this.entity.resetDefaults(true, true);
+						reset.run();
 					}
 					persistEvents.afterDelete(entity);
 
@@ -2673,16 +2684,24 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			updatable.update(insert || update || delete);
 		}
 
+		/**
+		 * Resets the detail editor, the master existing but having no detail, one not found by a load or deleted by an update.
+		 * @see EditorLink.Builder#clearEmpty(boolean)
+		 */
+		private void resetEmpty(boolean notifyChanged) {
+			if (link.clearEmpty) {
+				editor.entity.resetCleared(notifyChanged);
+			}
+			else {
+				editor.entity.resetDefaults(notifyChanged, false);
+			}
+		}
+
 		private EditorTask<Entity> populate(Entity master, @Nullable Entity detail, EntityConnection connection, boolean replace) {
 			if (detail == null) {
 				return () -> () -> {
 					//as a detail found, changed on the set path, replaced on the replace path
-					if (link.clearEmpty) {
-						editor.entity.resetCleared(!replace);
-					}
-					else {
-						editor.entity.resetDefaults(!replace, false);
-					}
+					resetEmpty(!replace);
 
 					return master;
 				};

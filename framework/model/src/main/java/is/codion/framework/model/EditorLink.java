@@ -285,7 +285,7 @@ public sealed interface EditorLink permits DefaultEditorLink, ForeignKeyEditorLi
 
 		/**
 		 * Specifies whether to clear all values instead of setting the default values, the persisted ones excluded,
-		 * when the detail editor is emptied on load, when no detail entity exists.
+		 * when the detail editor is emptied, no detail entity being found on load, or it having been deleted on update.
 		 * @param clearEmpty specifies whether to clear the values when the editor is emptied
 		 * @return this builder
 		 */

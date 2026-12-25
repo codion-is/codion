@@ -2182,6 +2182,62 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void detailDeletedOnUpdate() throws EntityValidationException {
+		// the detail editor was reset as after any delete, to its default and persisted values, clearEmpty() ignored, the
+		// detail present again by those, the master modified straight after the update, the next one inserting the detail
+		CONNECTION.startTransaction();
+		try {
+			insertExtra(10, "ten");
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(extraEditor)
+							.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+							.present(extra -> extra.present(DepartmentExtra.DESCRIPTION))
+							.clearEmpty(true)
+							.build());
+			EditorValue<String> description = extraEditor.value(DepartmentExtra.DESCRIPTION);
+			description.defaultValue().set(() -> "default");
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			description.clear();
+			assertTrue(departmentEditor.entity().modified().is());
+			update(departmentEditor);
+			assertEquals(0, CONNECTION.select(DepartmentExtra.DEPARTMENT.equalTo(10)).size());
+			assertFalse(extraEditor.entity().exists().is());
+			assertNull(description.get());
+			assertFalse(departmentEditor.entity().modified().is());
+			// a new master, the detail getting its default value
+			departmentEditor.entity().defaults();
+			assertEquals("default", description.get());
+
+			// without clearEmpty(), the default values but not the persisted ones, as when no detail is found on load
+			departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor employeeEditor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(employeeEditor)
+							.foreignKey(Employee.DEPARTMENT_FK)
+							.present(EMPLOYEE_PRESENT)
+							.build());
+			departmentEditor.value(Department.ID).set(57);
+			departmentEditor.value(Department.NAME).set("Master");
+			employeeEditor.value(Employee.NAME).set("Emp");
+			employeeEditor.value(Employee.SALARY).set(2000d);
+			insert(departmentEditor);
+			employeeEditor.value(Employee.NAME).defaultValue().set(() -> "Default");
+			employeeEditor.value(Employee.SALARY).persist().set(true);
+			employeeEditor.value(Employee.NAME).clear();
+			update(departmentEditor);
+			assertFalse(employeeEditor.entity().exists().is());
+			assertEquals("Default", employeeEditor.value(Employee.NAME).get());
+			assertNull(employeeEditor.value(Employee.SALARY).get());
+			assertFalse(departmentEditor.entity().modified().is());
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void detailEditorUpdateMasterUnmodifiedDetailModified() throws EntityValidationException {
 		CONNECTION.startTransaction();
 		try {
