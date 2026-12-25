@@ -33,6 +33,7 @@ import is.codion.swing.common.ui.component.table.FilterTable.CenterOnScroll;
 import is.codion.swing.common.ui.component.table.FilterTable.Filters;
 import is.codion.swing.common.ui.component.table.FilterTableSearchModel.RowColumn;
 import is.codion.swing.common.ui.component.text.NumberField;
+import is.codion.swing.common.ui.component.value.AbstractComponentValue;
 import is.codion.swing.common.ui.control.Controls;
 import is.codion.swing.common.ui.control.ToggleControl;
 import is.codion.swing.common.ui.key.KeyEvents;
@@ -41,6 +42,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -53,9 +56,12 @@ import javax.swing.UIManager;
 import javax.swing.table.JTableHeader;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.ComponentOrientation;
+import java.awt.DefaultKeyboardFocusManager;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -1578,6 +1584,93 @@ public class FilterTableTest {
 	}
 
 	@Test
+	void typingReachesTheInputOfAnEditorComponent() throws Exception {
+		// in a window not shown, displayable and showing as far as the focus traversal policy is concerned
+		JTextField textField = new JTextField() {
+			@Override
+			public boolean isDisplayable() {
+				return true;
+			}
+		};
+		textField.setFocusable(true);
+		JPanel panel = new JPanel(new BorderLayout()) {
+			@Override
+			public boolean isDisplayable() {
+				return getParent() != null;
+			}
+
+			@Override
+			public boolean isShowing() {
+				return true;
+			}
+		};
+		panel.add(textField);
+		EditedRow row = new EditedRow(0, "a");
+		FilterTable<EditedRow, Integer> table = FilterTable.builder()
+						.model(editedModel(singletonList(row)))
+						.cellEditor(0, FilterTableCellEditor.builder()
+										.component(() -> new PanelValue(panel, textField))
+										.build())
+						.build();
+		table.changeSelection(0, 0, false, false);
+		new JFrame().add(table);
+		KeyboardFocusManager focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
+			@Override
+			public Component getFocusOwner() {
+				return table;
+			}
+		});
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				// the first key begins the edit, the table keeping the focus and handing the keys to the panel
+				type(table, KeyEvent.VK_B, 'b');
+				assertTrue(table.isEditing());
+				assertEquals("ab", textField.getText());
+				type(table, KeyEvent.VK_C, 'c');
+				type(table, KeyEvent.VK_D, 'd');
+				assertEquals("abcd", textField.getText());
+				type(table, KeyEvent.VK_BACK_SPACE, '\b');
+				assertEquals("abc", textField.getText());
+				assertTrue(table.getCellEditor().stopCellEditing());
+				assertEquals("abc", row.name);
+			});
+		}
+		finally {
+			KeyboardFocusManager.setCurrentKeyboardFocusManager(focusManager);
+		}
+	}
+
+	private static void type(FilterTable<?, ?> table, int keyCode, char character) {
+		table.processKeyBinding(KeyStroke.getKeyStroke(keyCode, 0),
+						new KeyEvent(table, KeyEvent.KEY_PRESSED, 0, 0, keyCode, character),
+						JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, true);
+		table.processKeyBinding(KeyStroke.getKeyStroke(character),
+						new KeyEvent(table, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, character),
+						JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, false);
+	}
+
+	private static final class PanelValue extends AbstractComponentValue<JPanel, String> {
+
+		private final JTextField textField;
+
+		private PanelValue(JPanel panel, JTextField textField) {
+			super(panel);
+			this.textField = textField;
+		}
+
+		@Override
+		protected String getComponentValue() {
+			return textField.getText();
+		}
+
+		@Override
+		protected void setComponentValue(String value) {
+			textField.setText(value);
+		}
+	}
+
+	@Test
 	void editCancelledWhenItsRowMoves() {
 		// the rows changed under an edit in progress, the edit of b, at index 1, cancelled when another row or none is
 		// left at the index, where it was set in whichever row was there
@@ -1608,7 +1701,28 @@ public class FilterTableTest {
 	private static List<String> editDuringChange(Consumer<SwingFilterTableModel<EditedRow, Integer>> change) {
 		List<EditedRow> rows = asList(new EditedRow(0, "a"), new EditedRow(1, "b"), new EditedRow(2, "c"),
 						new EditedRow(3, "d"), new EditedRow(4, "e"));
-		SwingFilterTableModel<EditedRow, Integer> model = SwingFilterTableModel.builder()
+		SwingFilterTableModel<EditedRow, Integer> model = editedModel(rows);
+		FilterTable<EditedRow, Integer> table = FilterTable.builder()
+						.model(model)
+						.build();
+		table.editCellAt(1, 0);
+		((FilterTableCellEditor<?, String>) table.getCellEditor()).componentValue().set("EDITED");
+
+		change.accept(model);
+
+		if (table.isEditing()) {
+			assertEquals(1, model.items().included().get(table.getEditingRow()).id);
+			assertTrue(table.getCellEditor().stopCellEditing());
+		}
+
+		return model.items().get().stream()
+						.sorted(Comparator.comparing(row -> row.id))
+						.map(row -> row.name)
+						.collect(toList());
+	}
+
+	private static SwingFilterTableModel<EditedRow, Integer> editedModel(List<EditedRow> rows) {
+		return SwingFilterTableModel.builder()
 						.columns(new TableColumns<EditedRow, Integer>() {
 							@Override
 							public List<Integer> identifiers() {
@@ -1639,23 +1753,6 @@ public class FilterTableTest {
 						})
 						.refresh(true)
 						.build();
-		FilterTable<EditedRow, Integer> table = FilterTable.builder()
-						.model(model)
-						.build();
-		table.editCellAt(1, 0);
-		((FilterTableCellEditor<?, String>) table.getCellEditor()).componentValue().set("EDITED");
-
-		change.accept(model);
-
-		if (table.isEditing()) {
-			assertEquals(1, model.items().included().get(table.getEditingRow()).id);
-			assertTrue(table.getCellEditor().stopCellEditing());
-		}
-
-		return model.items().get().stream()
-						.sorted(Comparator.comparing(row -> row.id))
-						.map(row -> row.name)
-						.collect(toList());
 	}
 
 	private static final class EditedRow {

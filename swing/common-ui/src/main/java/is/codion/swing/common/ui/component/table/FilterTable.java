@@ -75,6 +75,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
+import javax.swing.LayoutFocusTraversalPolicy;
 import javax.swing.ListSelectionModel;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
@@ -87,8 +88,10 @@ import javax.swing.table.TableColumnModel;
 import javax.swing.table.TableModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.FocusTraversalPolicy;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -387,6 +390,7 @@ public final class FilterTable<R, C> extends JTable {
 	private static final String SINGLE_SELECTION = "single_selection";
 	private static final String AUTO_RESIZE = "auto_resize";
 	private static final String TABLE_CELL_EDITOR = "tableCellEditor";
+	private static final FocusTraversalPolicy EDITOR_FOCUS_TRAVERSAL_POLICY = new LayoutFocusTraversalPolicy();
 	private static final List<Item<Integer>> AUTO_RESIZE_MODES = asList(
 					item(AUTO_RESIZE_OFF, MESSAGES.getString("resize_off")),
 					item(AUTO_RESIZE_NEXT_COLUMN, MESSAGES.getString("resize_next_column")),
@@ -650,7 +654,26 @@ public final class FilterTable<R, C> extends JTable {
 			}
 		}
 
-		return super.processKeyBinding(keyStroke, event, condition, pressed);
+		if (super.processKeyBinding(keyStroke, event, condition, pressed)) {
+			return true;
+		}
+
+		return condition == WHEN_ANCESTOR_OF_FOCUSED_COMPONENT && isEditing() && isFocusOwner() && processInputKeyBinding(keyStroke, event);
+	}
+
+	/**
+	 * While keeping the focus during an edit, a {@link JTable} hands each key to the editor component, which does nothing
+	 * with it when containing the one receiving the input, as a spinner or an input panel does, losing what is typed.
+	 */
+	private boolean processInputKeyBinding(KeyStroke keyStroke, KeyEvent event) {
+		Component input = EDITOR_FOCUS_TRAVERSAL_POLICY.getDefaultComponent((Container) getEditorComponent());
+		if (!(input instanceof JComponent) || input == getEditorComponent()) {
+			return false;
+		}
+		Object key = ((JComponent) input).getInputMap(WHEN_FOCUSED).get(keyStroke);
+		Action action = key == null ? null : ((JComponent) input).getActionMap().get(key);
+
+		return action != null && SwingUtilities.notifyAction(action, keyStroke, event, input, event.getModifiers());
 	}
 
 	@Override
