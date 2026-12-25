@@ -10,6 +10,7 @@ Codion Change Log
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
 ### is.codion.common.model
 - SingleSelection.empty() added.
+- FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.

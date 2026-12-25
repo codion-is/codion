@@ -50,35 +50,15 @@ public final class FilterTableModelDemo {
 	// end::person[]
 
 	// tag::personColumns[]
-	// Implement TableColumns, which specifies the column identifiers,
-	// the column type and how to extract column values from row objects
-	public static final class PersonColumns implements TableColumns<Person, String> {
-
-		private static final List<String> COLUMNS = List.of(NAME, AGE);
-
-		@Override
-		public List<String> identifiers() {
-			return COLUMNS;
-		}
-
-		@Override
-		public Class<?> type(String column) {
-			return switch (column) {
-				case NAME -> String.class;
-				case AGE -> Integer.class;
-				default -> throw new IllegalArgumentException();
-			};
-		}
-
-		@Override
-		public Object value(Person person, String column) {
-			return switch (column) {
-				case NAME -> person.name();
-				case AGE -> person.age();
-				default -> throw new IllegalArgumentException();
-			};
-		}
-	}
+	// Specify the table columns, their identifiers and types and how
+	// to extract the column values from row objects. Implement the
+	// TableColumns interface for further control, over how a column
+	// is formatted or compared for example.
+	public static final TableColumns<Person, String> PERSON_COLUMNS =
+					TableColumns.builder()
+									.column(NAME, String.class, Person::name)
+									.column(AGE, Integer.class, Person::age)
+									.build();
 	// end::personColumns[]
 
 	// tag::personEditor[]
@@ -120,11 +100,11 @@ public final class FilterTableModelDemo {
 						new Person("Andy", 33),
 						new Person("Joan", 37));
 
-		// Build the table model, providing the TableColumns
-		// implementation along with the item supplier and row editor.
+		// Build the table model, providing the columns
+		// along with the item supplier and row editor.
 		SwingFilterTableModel<Person, String> tableModel =
 						SwingFilterTableModel.builder()
-										.columns(new PersonColumns())
+										.columns(PERSON_COLUMNS)
 										.items(items)
 										.rowEditor(PersonEditor::new)
 										// Populate the model right away

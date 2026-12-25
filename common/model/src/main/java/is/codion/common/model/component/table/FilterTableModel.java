@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -251,6 +252,7 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 	 * their class and how to extract their value from a row instance.
 	 * @param <R> the row type
 	 * @param <C> the column identifier type
+	 * @see #builder()
 	 */
 	interface TableColumns<R, C> {
 
@@ -370,7 +372,7 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 		 * for {@link Comparable} types, and an empty Optional for others.
 		 * @param identifier the column identifier
 		 * @return the filter for the given column, an empty Optional if the column is not filterable
-		 * @see Builder#filters(Consumer)
+		 * @see FilterTableModel.Builder#filters(Consumer)
 		 */
 		default Optional<ConditionModel.Builder<?>> filter(C identifier) {
 			Class<?> type = type(requireNonNull(identifier));
@@ -381,6 +383,86 @@ public interface FilterTableModel<R, C> extends FilterModel<R> {
 			}
 
 			return Optional.empty();
+		}
+
+		/**
+		 * Specifies the columns one at a time, each by its identifier, type, caption and value. Implement {@link TableColumns}
+		 * directly for further control, over how a column is formatted or compared for example.
+		 * {@snippet class = "is.codion.manual.javadoc.TableColumnsSnippets" region = "builder":
+		 * TableColumns<Person, String> columns = TableColumns.builder() // @start region=builder
+		 *         .column(NAME, String.class, Person::name)
+		 *         .column(AGE, Integer.class, "Age in years", Person::age)
+		 *         .build(); // @end}
+		 * @return a {@link Builder.ColumnStep}
+		 */
+		static Builder.ColumnStep builder() {
+			return DefaultTableColumns.DefaultBuilder.COLUMN;
+		}
+
+		/**
+		 * Builds a {@link TableColumns} instance, with the columns in the order they are added.
+		 * @param <R> the row type
+		 * @param <C> the column identifier type
+		 */
+		interface Builder<R, C> {
+
+			/**
+			 * Adds the first column, which determines the row and identifier types. The row type is inferred from a method
+			 * reference, while a lambda must specify it, {@code (Person person) -> person.name()}.
+			 */
+			interface ColumnStep {
+
+				/**
+				 * @param identifier the column identifier, its string representation being the caption
+				 * @param type the column type
+				 * @param value extracts the column value from a row
+				 * @param <R> the row type
+				 * @param <C> the column identifier type
+				 * @param <T> the column value type
+				 * @return a {@link Builder}
+				 */
+				<R, C, T> Builder<R, C> column(C identifier, Class<T> type, Function<R, ? extends @Nullable T> value);
+
+				/**
+				 * @param identifier the column identifier
+				 * @param type the column type
+				 * @param caption the column caption
+				 * @param value extracts the column value from a row
+				 * @param <R> the row type
+				 * @param <C> the column identifier type
+				 * @param <T> the column value type
+				 * @return a {@link Builder}
+				 */
+				<R, C, T> Builder<R, C> column(C identifier, Class<T> type, String caption, Function<R, ? extends @Nullable T> value);
+			}
+
+			/**
+			 * Adds a column
+			 * @param identifier the column identifier, its string representation being the caption
+			 * @param type the column type
+			 * @param value extracts the column value from a row
+			 * @param <T> the column value type
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case a column with the given identifier has already been added
+			 */
+			<T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value);
+
+			/**
+			 * Adds a column
+			 * @param identifier the column identifier
+			 * @param type the column type
+			 * @param caption the column caption
+			 * @param value extracts the column value from a row
+			 * @param <T> the column value type
+			 * @return this builder instance
+			 * @throws IllegalArgumentException in case a column with the given identifier has already been added
+			 */
+			<T> Builder<R, C> column(C identifier, Class<T> type, String caption, Function<? super R, ? extends @Nullable T> value);
+
+			/**
+			 * @return a new {@link TableColumns} instance
+			 */
+			TableColumns<R, C> build();
 		}
 	}
 
