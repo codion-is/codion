@@ -23,17 +23,22 @@ import is.codion.swing.common.ui.dialog.DefaultProgressWorkerDialogBuilder.Input
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import java.awt.Container;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 
 import static java.util.Arrays.asList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -137,6 +142,39 @@ public final class DefaultProgressWorkerDialogBuilderTest {
 							.cancel();
 		});
 		SwingUtilities.invokeAndWait(() -> assertEquals(0, layeredPane[0].getComponentsInLayer(BLOCKING_LAYER).length));
+	}
+
+	@Test
+	void executedAgain() throws Exception {
+		List<JDialog> dialogs = new ArrayList<>();
+		List<Exception> exceptions = new ArrayList<>();
+		Semaphore handled = new Semaphore(0);
+		Task task = () -> {
+			throw new IllegalStateException("task");
+		};
+		// the dialog never shown
+		ProgressWorkerDialogBuilder<?, ?> builder = new DefaultProgressWorkerDialogBuilder<>(task)
+						.cancellable(true)
+						.delay(60_000, 0)
+						.onBuild(dialogs::add)
+						.onException(exceptions::add)
+						.onException(exception -> handled.release());
+		for (int i = 1; i <= 2; i++) {
+			int executed = i;
+			SwingUtilities.invokeAndWait(builder::execute);
+			assertTrue(handled.tryAcquire(10, SECONDS));
+			SwingUtilities.invokeAndWait(() -> {
+				assertEquals(executed, dialogs.size());
+				assertEquals(executed, exceptions.size());
+				assertEquals(1, buttons(dialogs.get(executed - 1).getContentPane()));
+			});
+		}
+	}
+
+	private static int buttons(Container container) {
+		return Arrays.stream(container.getComponents())
+						.mapToInt(component -> component instanceof JButton ? 1 : buttons((Container) component))
+						.sum();
 	}
 
 	private static void type(JTextField field, char character) {

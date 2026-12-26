@@ -61,8 +61,10 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	static final ProgressWorkerDialogBuilder.BuilderFactory BUILDER_FACTORY = new DefaultBuilderFactory();
 
 	private final Worker worker = worker();
-	private final Worker.Builder<T, V> workerBuilder;
-	private final ProgressDialog.Builder progressDialogBuilder = new ProgressDialog.DefaultBuilder();
+	// Applied to new builders each time the task is executed
+	private final Supplier<Worker.Builder<T, V>> workerBuilder;
+	private final List<Consumer<Worker.Builder<T, V>>> workerOptions = new ArrayList<>();
+	private final List<Consumer<ProgressDialog.Builder>> dialogOptions = new ArrayList<>();
 
 	private final Consumer<Exception> displayExceptionInDialog = new DisplayExceptionInDialog();
 	private final List<Consumer<Exception>> onException = new ArrayList<>(singleton(displayExceptionInDialog));
@@ -71,27 +73,27 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private boolean cancellable = false;
 
 	DefaultProgressWorkerDialogBuilder(Task task) {
-		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
+		this.workerBuilder = () -> (Worker.Builder<T, V>) worker.task(task);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ResultTask<T> task) {
-		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
+		this.workerBuilder = () -> (Worker.Builder<T, V>) worker.task(task);
 	}
 
 	// a progress task starts determinate, at the default maximum, until it sets its own
 	DefaultProgressWorkerDialogBuilder(ProgressTask<V> task) {
-		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
-		this.progressDialogBuilder.maximum(Progress.DEFAULT_MAXIMUM);
+		this.workerBuilder = () -> (Worker.Builder<T, V>) worker.task(task);
+		this.dialogOptions.add(builder -> builder.maximum(Progress.DEFAULT_MAXIMUM));
 	}
 
 	DefaultProgressWorkerDialogBuilder(ProgressResultTask<T, V> task) {
-		this.workerBuilder = worker.task(task);
-		this.progressDialogBuilder.maximum(Progress.DEFAULT_MAXIMUM);
+		this.workerBuilder = () -> worker.task(task);
+		this.dialogOptions.add(builder -> builder.maximum(Progress.DEFAULT_MAXIMUM));
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> stringPainted(boolean stringPainted) {
-		progressDialogBuilder.stringPainted(stringPainted);
+		dialogOptions.add(builder -> builder.stringPainted(stringPainted));
 		return this;
 	}
 
@@ -103,49 +105,49 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> interruptible(boolean interruptible) {
-		workerBuilder.interruptible(interruptible);
+		workerOptions.add(builder -> builder.interruptible(interruptible));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> border(@Nullable Border border) {
-		progressDialogBuilder.border(border);
+		dialogOptions.add(builder -> builder.border(border));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> northComponent(@Nullable JComponent northComponent) {
-		progressDialogBuilder.northComponent(northComponent);
+		dialogOptions.add(builder -> builder.northComponent(northComponent));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> westComponent(@Nullable JComponent westComponent) {
-		progressDialogBuilder.westComponent(westComponent);
+		dialogOptions.add(builder -> builder.westComponent(westComponent));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> eastComponent(@Nullable JComponent eastComponent) {
-		progressDialogBuilder.eastComponent(eastComponent);
+		dialogOptions.add(builder -> builder.eastComponent(eastComponent));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> control(Supplier<? extends Control> control) {
-		progressDialogBuilder.control(control);
-		return this;
+		return control(requireNonNull(control).get());
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> control(Control control) {
-		progressDialogBuilder.control(control);
+		requireNonNull(control);
+		dialogOptions.add(builder -> builder.control(control));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> progressBarSize(@Nullable Dimension progressBarSize) {
-		progressDialogBuilder.progressBarSize(progressBarSize);
+		dialogOptions.add(builder -> builder.progressBarSize(progressBarSize));
 		return this;
 	}
 
@@ -164,25 +166,29 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onWorking(Consumer<Boolean> onWorking) {
-		this.workerBuilder.onWorking(onWorking);
+		requireNonNull(onWorking);
+		workerOptions.add(builder -> builder.onWorking(onWorking));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onPublish(Consumer<List<V>> onPublish) {
-		this.workerBuilder.onPublish(onPublish);
+		requireNonNull(onPublish);
+		workerOptions.add(builder -> builder.onPublish(onPublish));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onSuccess(Runnable onSuccess) {
-		this.workerBuilder.onSuccess(onSuccess);
+		requireNonNull(onSuccess);
+		workerOptions.add(builder -> builder.onSuccess(onSuccess));
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onResult(Consumer<? super T> onResult) {
-		this.workerBuilder.onResult(onResult);
+		requireNonNull(onResult);
+		workerOptions.add(builder -> builder.onResult(onResult));
 		return this;
 	}
 
@@ -190,8 +196,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	public ProgressWorkerDialogBuilder<T, V> onSuccess(String title, String message) {
 		requireNonNull(title);
 		requireNonNull(message);
-		this.workerBuilder.onSuccess(() -> showMessageDialog(owner, message, title, INFORMATION_MESSAGE));
-		return this;
+		return onSuccess(() -> showMessageDialog(owner, message, title, INFORMATION_MESSAGE));
 	}
 
 	@Override
@@ -209,29 +214,15 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public Worker execute() {
-		onBuildConsumers.forEach(progressDialogBuilder::onBuild);
-		onException.forEach(workerBuilder::onException);
 		// the cancel enabled while the task's progress is cancellable
 		State cancelEnabled = State.state(true);
-		if (cancellable) {
-			progressDialogBuilder.control(Control.builder()
-							.command(worker::cancel)
-							.caption(Messages.cancel())
-							.mnemonic(Messages.cancelMnemonic())
-							.enabled(cancelEnabled));
-		}
-
-		ProgressDialog progressDialog = progressDialogBuilder
-						.owner(owner)
-						.locationRelativeTo(locationRelativeTo)
-						.title(title)
-						.icon(icon)
-						.build();
-
+		ProgressDialog progressDialog = progressDialog(cancelEnabled);
 		DisplayDialog dialog = new DisplayDialog(progressDialog, owner == null ? null : new InputBlocker(owner));
 
-		workerBuilder
-						.onStarted(dialog::show)
+		Worker.Builder<T, V> builder = workerBuilder.get();
+		workerOptions.forEach(option -> option.accept(builder));
+		onException.forEach(builder::onException);
+		builder.onStarted(dialog::show)
 						.onProgress(progress -> {
 							display(progress, progressDialog);
 							cancelEnabled.set(progress.cancellable());
@@ -242,6 +233,26 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 		dialog.block();
 
 		return worker;
+	}
+
+	private ProgressDialog progressDialog(State cancelEnabled) {
+		ProgressDialog.Builder builder = new ProgressDialog.DefaultBuilder();
+		dialogOptions.forEach(option -> option.accept(builder));
+		onBuildConsumers.forEach(builder::onBuild);
+		if (cancellable) {
+			builder.control(Control.builder()
+							.command(worker::cancel)
+							.caption(Messages.cancel())
+							.mnemonic(Messages.cancelMnemonic())
+							.enabled(cancelEnabled));
+		}
+
+		return builder
+						.owner(owner)
+						.locationRelativeTo(locationRelativeTo)
+						.title(title)
+						.icon(icon)
+						.build();
 	}
 
 	/**
