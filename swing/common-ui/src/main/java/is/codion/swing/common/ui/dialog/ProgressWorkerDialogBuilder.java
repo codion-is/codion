@@ -55,7 +55,7 @@ import static is.codion.common.utilities.Configuration.integerValue;
  * <li>If shown, the dialog remains visible for at least {@link ProgressWorkerDialogBuilder#HIDE_DELAY} milliseconds (default: 350ms)
  * </ul>
  * <p>A dialog with an {@link #owner(java.awt.Window) owner} is modal, and blocks input from when the operation
- * starts, before it shows: keys application wide, as its modality does, and the mouse within the owner.
+ * is executed, before it shows: keys application wide, as its modality does, and the mouse within the owner.
  * These delays can be customized via {@link #delay(int, int)} or the system properties.
  * @param <T> the type of result the task produces.
  * @param <V> the type of intermediate result the task produces.

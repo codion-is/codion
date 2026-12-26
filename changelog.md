@@ -39,6 +39,7 @@ Codion Change Log
 - FilterTable.Builder.surrendersFocusOnKeystroke() removed.
 - ProgressWorkerDialogBuilder.build() removed.
 - ImagePane bug fixed, decoding() is no longer active once an image reader has thrown a CancelException while decoding in the background, where it stayed active until the next image was set.
+- DefaultProgressWorkerDialogBuilder bug fixed, input is now blocked as soon as the task is executed, where it was once it started, a key pressed twice in quick succession otherwise possibly executing it twice.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

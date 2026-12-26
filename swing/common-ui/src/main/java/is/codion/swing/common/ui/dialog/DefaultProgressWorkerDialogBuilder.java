@@ -230,7 +230,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		DisplayDialog dialog = new DisplayDialog(progressDialog, owner == null ? null : new InputBlocker(owner));
 
-		return workerBuilder
+		workerBuilder
 						.onStarted(dialog::show)
 						.onProgress(progress -> {
 							display(progress, progressDialog);
@@ -238,6 +238,10 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 						})
 						.onDone(dialog::hide)
 						.execute();
+		// before the task starts, which it does behind any input queued already
+		dialog.block();
+
+		return worker;
 	}
 
 	/**
@@ -260,10 +264,13 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 			this.inputBlocker = inputBlocker;
 		}
 
-		private void show() {
+		private void block() {
 			if (inputBlocker != null) {
 				inputBlocker.block();
 			}
+		}
+
+		private void show() {
 			show = delayedAction(() -> {
 				//the modality takes over, setVisible() blocking the windows before any further event is dispatched
 				unblock();
@@ -300,7 +307,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	}
 
 	/**
-	 * Blocks input from when the task starts until its dialog shows, the modality of the dialog then taking over, or
+	 * Blocks input from when the task is executed until its dialog shows, the modality of the dialog then taking over, or
 	 * until the task finishes, so that a modal dialog is modal from the start, the delay governing only when it shows.
 	 * Input before then would otherwise reach the owner, a key typed into a form whose content the task then replaces,
 	 * or a click moving it on to another row. Keys are discarded application wide, as the modality of the dialog does.

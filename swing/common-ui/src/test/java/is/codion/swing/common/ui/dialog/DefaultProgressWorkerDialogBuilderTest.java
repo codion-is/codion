@@ -18,6 +18,7 @@
  */
 package is.codion.swing.common.ui.dialog;
 
+import is.codion.common.model.worker.Worker.Task;
 import is.codion.swing.common.ui.dialog.DefaultProgressWorkerDialogBuilder.InputBlocker;
 
 import org.junit.jupiter.api.Test;
@@ -32,8 +33,10 @@ import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 import static java.util.Arrays.asList;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class DefaultProgressWorkerDialogBuilderTest {
@@ -96,6 +99,44 @@ public final class DefaultProgressWorkerDialogBuilderTest {
 				frame.dispose();
 			}
 		});
+	}
+
+	@Test
+	void inputBlockedOnceExecuted() throws Exception {
+		// a second key press, queued before the task started, executed it again
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch done = new CountDownLatch(1);
+		JLayeredPane[] layeredPane = new JLayeredPane[1];
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				// never made visible, nor the dialog
+				JFrame frame = new JFrame();
+				layeredPane[0] = frame.getLayeredPane();
+				Task task = release::await;
+				new DefaultProgressWorkerDialogBuilder<>(task)
+								.owner(frame)
+								.delay(60_000, 0)
+								.onSuccess(done::countDown)
+								.execute();
+				assertEquals(1, layeredPane[0].getComponentsInLayer(BLOCKING_LAYER).length);
+			});
+			SwingUtilities.invokeAndWait(() -> assertEquals(1, layeredPane[0].getComponentsInLayer(BLOCKING_LAYER).length));
+		}
+		finally {
+			release.countDown();
+		}
+		assertTrue(done.await(10, SECONDS));
+		SwingUtilities.invokeAndWait(() -> assertEquals(0, layeredPane[0].getComponentsInLayer(BLOCKING_LAYER).length));
+		// cancelled before it started
+		SwingUtilities.invokeAndWait(() -> {
+			Task task = () -> {};
+			new DefaultProgressWorkerDialogBuilder<>(task)
+							.owner(SwingUtilities.getWindowAncestor(layeredPane[0]))
+							.delay(60_000, 0)
+							.execute()
+							.cancel();
+		});
+		SwingUtilities.invokeAndWait(() -> assertEquals(0, layeredPane[0].getComponentsInLayer(BLOCKING_LAYER).length));
 	}
 
 	private static void type(JTextField field, char character) {
