@@ -19,7 +19,8 @@
 package is.codion.swing.common.ui.component.image;
 
 import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
+import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
+import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -70,6 +71,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.common.utilities.Configuration.booleanValue;
 import static is.codion.common.utilities.Configuration.enumValue;
 import static java.nio.file.Files.readAllBytes;
@@ -1190,10 +1192,9 @@ public final class ImagePane extends JPanel {
 		private boolean settingImageFromBytes = false;
 		// the zoom level before the image changed, the zoom value being created after this one
 		private double previousZoom = 0;
-		// the latest decode asked for, running or waiting for the one running to end, null once done or superseded,
-		// confined to the event dispatch thread, as is whether a decode is running, the latest or one superseded
+		private final ProgressWorker decoder = progressWorker();
+		// the latest decode asked for, null once done or superseded, confined to the event dispatch thread
 		private @Nullable Decode decode;
-		private boolean decodeRunning = false;
 		// the callback given with bytes being set, taken by the decode they result in
 		private @Nullable Consumer<BufferedImage> pendingOnImage;
 
@@ -1346,26 +1347,13 @@ public final class ImagePane extends JPanel {
 			if (bufferedImage != null) {
 				setFromBytes(null);
 			}
-			if (!decodeRunning) {
-				// otherwise started when the one running ends, unless superseded by then
-				start(request);
-			}
+			decoder.task(request).execute();
 		}
 
-		private void start(Decode request) {
-			decodeRunning = true;
-			ProgressWorker.builder()
-							.task(request)
-							.execute();
-		}
-
-		// Flags the decode under way, if any, as superseded, aborting it if running, its result discarded either way
+		// Cancels the decode under way, if any, aborting it if running, its result discarded either way
 		private void supersede() {
-			Decode current = decode;
-			if (current != null) {
-				current.superseded = true;
-				decode = null;
-			}
+			decoder.cancel();
+			decode = null;
 		}
 
 		private void failed(Exception exception) {
@@ -1402,15 +1390,12 @@ public final class ImagePane extends JPanel {
 		}
 
 		/**
-		 * Decodes image bytes in the background, its image set unless superseded by the time it is done. A token, the
-		 * latest decode asked for being the only one applied, aborting a superseded one an economy only.
+		 * Decodes image bytes in the background, its image set unless superseded by the time it is done.
 		 */
-		private final class Decode implements ResultTaskHandler<@Nullable BufferedImage> {
+		private final class Decode implements ProgressResultTaskHandler<@Nullable BufferedImage, Void> {
 
 			private final byte[] bytes;
 
-			// set on the event dispatch thread, read on the decoding thread, which aborts once it is set
-			private volatile boolean superseded = false;
 			// confined to the event dispatch thread
 			private @Nullable Consumer<BufferedImage> onImage;
 
@@ -1420,34 +1405,20 @@ public final class ImagePane extends JPanel {
 			}
 
 			@Override
-			public @Nullable BufferedImage execute() throws IOException {
-				// superseded while waiting for the one before to end, in which case there is nothing to decode
-				return superseded ? null : ImageDecoder.decode(bytes, orient, () -> superseded);
-			}
-
-			@Override
-			public void onDone() {
-				decodeRunning = false;
-				Decode latest = decode;
-				if (latest != null && latest != this) {
-					start(latest);
-				}
+			public @Nullable BufferedImage execute(ProgressReporter<Void> progress) throws IOException {
+				return ImageDecoder.decode(bytes, orient, progress::cancelled);
 			}
 
 			@Override
 			public void onResult(@Nullable BufferedImage image) {
-				if (decode == this) {
-					decode = null;
-					decoded(image, onImage);
-				}
+				decode = null;
+				decoded(image, onImage);
 			}
 
 			@Override
 			public void onException(Exception exception) {
-				if (decode == this) {
-					decode = null;
-					failed(exception);
-				}
+				decode = null;
+				failed(exception);
 			}
 
 			// the same bytes set again while this decodes them

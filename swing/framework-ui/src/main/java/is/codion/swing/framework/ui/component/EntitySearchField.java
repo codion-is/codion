@@ -96,6 +96,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.common.utilities.Configuration.enumValue;
 import static is.codion.common.utilities.Configuration.integerValue;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -210,15 +211,14 @@ public final class EntitySearchField extends HintTextField {
 	private final State pending = State.builder()
 					.listener(this::updateColors)
 					.build();
-	private final State searching = State.state();
-	private final ObservableState searchEnabled = State.and(pending, searching.not());
+	private final ProgressWorker search = progressWorker();
+	private final ObservableState searchEnabled = State.and(pending, search.active().not());
 	private final Consumer<Boolean> searchIndicator;
 	private final int searchRefreshProgressBarDelay;
 	private final Function<EntitySearchField, Selector> selector;
 	private final ControlMap controlMap;
 
 	private @Nullable SettingsPanel settingsPanel;
-	private @Nullable ProgressWorker<List<Entity>, ?> searchWorker;
 	private @Nullable Control searchControl;
 	private @Nullable Consumer<Collection<Entity>> collector;
 
@@ -249,7 +249,7 @@ public final class EntitySearchField extends HintTextField {
 		selectionToolTip = builder.selectionToolTip;
 		searchIndicator = createSearchIndicator(builder.searchIndicator);
 		searchRefreshProgressBarDelay = builder.searchProgressBarDelay;
-		searching.addConsumer(searchIndicator);
+		search.active().addConsumer(searchIndicator);
 		selector = builder.selector;
 		formatter = builder.formatter;
 		setComponentPopupMenu(createPopupMenu());
@@ -534,13 +534,7 @@ public final class EntitySearchField extends HintTextField {
 			model.selection().clear();
 		}
 		else {
-			cancelCurrentSearch();
-			SearchTask searchTask = new SearchTask(promptUser);
-			searchWorker = ProgressWorker.builder()
-							.task(searchTask)
-							.execute();
-			//assigned after execute() so onDone can identity-guard the cleanup against a superseded worker
-			searchTask.worker = searchWorker;
+			search.task(new SearchTask(promptUser)).execute();
 		}
 	}
 
@@ -573,8 +567,6 @@ public final class EntitySearchField extends HintTextField {
 
 		private final boolean promptUser;
 
-		private @Nullable ProgressWorker<List<Entity>, ?> worker;
-
 		private SearchTask(boolean promptUser) {
 			this.promptUser = promptUser;
 		}
@@ -582,20 +574,6 @@ public final class EntitySearchField extends HintTextField {
 		@Override
 		public List<Entity> execute() {
 			return model.search().perform();
-		}
-
-		@Override
-		public void onStarted() {
-			searching.set(true);
-		}
-
-		@Override
-		public void onDone() {
-			//a cancelled worker's onDone still runs, guard against clobbering a newer worker's state
-			if (searchWorker == worker) {
-				searchWorker = null;
-				searching.set(false);
-			}
 		}
 
 		@Override
@@ -623,15 +601,6 @@ public final class EntitySearchField extends HintTextField {
 			else {
 				selector.apply(EntitySearchField.this).select(searchResult);
 			}
-		}
-	}
-
-	private void cancelCurrentSearch() {
-		ProgressWorker<?, ?> currentWorker = searchWorker;
-		if (currentWorker != null) {
-			// left to finish, its result discarded, as interrupting a thread using a database connection can destroy the
-			// connection, and does not stop the statement otherwise
-			currentWorker.cancel();
 		}
 	}
 
@@ -1047,7 +1016,7 @@ public final class EntitySearchField extends HintTextField {
 
 		@Override
 		public void keyTyped(KeyEvent e) {
-			if (searching.is()) {
+			if (search.active().is()) {
 				e.consume();
 			}
 		}
@@ -1064,9 +1033,9 @@ public final class EntitySearchField extends HintTextField {
 				e.consume();
 				onSelectionChanged();
 			}
-			else if (searching.is()) {
+			else if (search.active().is()) {
 				e.consume();
-				cancelCurrentSearch();
+				search.cancel();
 			}
 		}
 	}

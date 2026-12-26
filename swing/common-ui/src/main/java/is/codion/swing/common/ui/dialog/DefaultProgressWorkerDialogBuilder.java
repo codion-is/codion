@@ -44,10 +44,10 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.swing.common.model.action.DelayedAction.delayedAction;
 import static java.lang.System.currentTimeMillis;
 import static java.util.Collections.singleton;
@@ -60,6 +60,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	static final ProgressWorkerDialogBuilder.BuilderFactory BUILDER_FACTORY = new DefaultBuilderFactory();
 
+	private final ProgressWorker worker = progressWorker();
 	private final ProgressWorker.Builder<T, V> progressWorkerBuilder;
 	private final ProgressDialog.Builder progressDialogBuilder = new ProgressDialog.DefaultBuilder();
 
@@ -70,21 +71,21 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private boolean cancellable = false;
 
 	DefaultProgressWorkerDialogBuilder(Task task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
+		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ResultTask<T> task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
+		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
 	}
 
 	// a progress task starts determinate, at the default maximum, until it sets its own
 	DefaultProgressWorkerDialogBuilder(ProgressTask<V> task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
+		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
 		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ProgressResultTask<T, V> task) {
-		this.progressWorkerBuilder = ProgressWorker.builder().task(task);
+		this.progressWorkerBuilder = worker.task(task);
 		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
 	}
 
@@ -207,23 +208,14 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	}
 
 	@Override
-	public ProgressWorker<T, V> execute() {
-		ProgressWorker<T, V> worker = build();
-		worker.execute();
-
-		return worker;
-	}
-
-	@Override
-	public ProgressWorker<T, V> build() {
+	public ProgressWorker execute() {
 		onBuildConsumers.forEach(progressDialogBuilder::onBuild);
 		onException.forEach(progressWorkerBuilder::onException);
-		// the cancel enabled while the task's progress is cancellable, the worker it cancels built below
+		// the cancel enabled while the task's progress is cancellable
 		State cancelEnabled = State.state(true);
-		AtomicReference<ProgressWorker<T, V>> worker = new AtomicReference<>();
 		if (cancellable) {
 			progressDialogBuilder.control(Control.builder()
-							.command(() -> cancel(worker.get()))
+							.command(worker::cancel)
 							.caption(Messages.cancel())
 							.mnemonic(Messages.cancelMnemonic())
 							.enabled(cancelEnabled));
@@ -238,22 +230,14 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		DisplayDialog dialog = new DisplayDialog(progressDialog, owner == null ? null : new InputBlocker(owner));
 
-		worker.set(progressWorkerBuilder
+		return progressWorkerBuilder
 						.onStarted(dialog::show)
 						.onProgress(progress -> {
 							display(progress, progressDialog);
 							cancelEnabled.set(progress.cancellable());
 						})
 						.onDone(dialog::hide)
-						.build());
-
-		return worker.get();
-	}
-
-	private static void cancel(@Nullable ProgressWorker<?, ?> worker) {
-		if (worker != null) {
-			worker.cancel();
-		}
+						.execute();
 	}
 
 	/**

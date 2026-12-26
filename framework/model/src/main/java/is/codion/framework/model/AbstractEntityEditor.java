@@ -20,7 +20,6 @@ package is.codion.framework.model;
 
 import is.codion.common.model.component.combobox.FilterComboBoxModel;
 import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
 import is.codion.common.reactive.event.Event;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.Observable;
@@ -88,6 +87,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.common.reactive.event.Event.event;
 import static is.codion.common.reactive.signal.Signal.signal;
 import static is.codion.common.reactive.state.State.state;
@@ -130,8 +130,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	private final DefaultEditorValues values = new DefaultEditorValues();
 	private final State async = state(ASYNC.getOrThrow());
 
-	private @Nullable ProgressWorker<Result<Entity>, ?> worker;
-	private @Nullable EditorTask<Entity> currentTask;
+	private final ProgressWorker loading = progressWorker();
 
 	private final Map<Attribute<?>, EditorValue<?>> editorValues = new HashMap<>();
 	private final Map<Attribute<?>, State> persistValues = new HashMap<>();
@@ -392,11 +391,11 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 * Executes the given task, asynchronously via a {@link ProgressWorker} when {@link #async()} is enabled and
 	 * a dispatch context is bound, the UI thread on UI platforms (see {@link Dispatcher#bound()}), otherwise
 	 * synchronously on the calling thread.
-	 * <p>An in-flight task is superseded when a new one is executed, its result dropped unhandled. The task must
-	 * therefore commit nothing, and the framework passes only the detail loads behind
-	 * {@link EditorEntity#set(Entity)}, {@link EditorEntity#replace(Entity)} and {@link EditorEntity#refresh()},
-	 * where dropping a result discards a stale load and nothing else. A persisting task superseded here would
-	 * leave the work done and nothing notified, see {@link EditorTask}.
+	 * <p>An in-flight task is superseded when a new one is executed, its result dropped unhandled, the new one performed
+	 * once it has ended, see {@link ProgressWorker}. The task must therefore commit nothing, and the framework passes only
+	 * the detail loads behind {@link EditorEntity#set(Entity)}, {@link EditorEntity#replace(Entity)} and
+	 * {@link EditorEntity#refresh()}, where dropping a result discards a stale load and nothing else. A persisting task
+	 * superseded here would leave the work done and nothing notified, see {@link EditorTask}.
 	 * <p>A detail load which fails does so when its result is handled, clearing the detail editors, so that they do not show
 	 * the details of the previous active entity, and rethrowing the exception. An override need only perform the task,
 	 * and handle the result on the UI thread, unless superseded, see {@link #supersede()}.
@@ -404,14 +403,13 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 */
 	protected void execute(EditorTask<Entity> task) {
 		requireNonNull(task);
-		cancelCurrentWorker();
-		currentTask = task;
 		if (async().is() && Dispatcher.instance().bound()) {
-			worker = ProgressWorker.builder()
-							.task(new ExecutionTask(task))
+			loading.task(task::perform)
+							.onResult(Result::handle)
 							.execute();
 		}
 		else {
+			loading.cancel();
 			task.perform().handle();
 		}
 	}
@@ -422,49 +420,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 * afterwards and clobber it.
 	 */
 	protected void supersede() {
-		// a synchronous reset (set/replace/defaults/clear) is about to be applied; drop any in-flight
-		// worker so its result is discarded (currentTask == null) instead of clobbering the reset
-		cancelCurrentWorker();
-		currentTask = null;
-	}
-
-	private void cancelCurrentWorker() {
-		ProgressWorker<Result<Entity>, ?> currentWorker = worker;
-		if (currentWorker != null && !currentWorker.done()) {
-			// left to finish, its result discarded, as interrupting a thread using a database connection can destroy the
-			// connection, and does not stop the statement otherwise
-			currentWorker.cancel();
-		}
-	}
-
-	private final class ExecutionTask implements ResultTaskHandler<Result<Entity>> {
-
-		private final EditorTask<Entity> task;
-
-		private ExecutionTask(EditorTask<Entity> task) {
-			this.task = task;
-		}
-
-		@Override
-		public Result<Entity> execute() throws Exception {
-			return task.perform();
-		}
-
-		@Override
-		public void onResult(Result<Entity> result) {
-			//a superseded task's result is dropped unhandled, which execute() explains is safe here
-			if (currentTask == task) {
-				currentTask = null;
-				result.handle();
-			}
-		}
-
-		@Override
-		public void onDone() {
-			if (currentTask == task) {
-				worker = null;
-			}
-		}
+		loading.cancel();
 	}
 
 	private <T> DefaultEditorValue<T> editorValue(Attribute<T> attribute) {

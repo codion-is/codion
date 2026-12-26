@@ -18,7 +18,6 @@
  */
 package is.codion.tools.swing.robot;
 
-import is.codion.common.model.worker.ProgressWorker;
 import is.codion.tools.swing.robot.Controller.FocusLostException;
 
 import org.slf4j.Logger;
@@ -29,6 +28,7 @@ import java.awt.Window;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment;
 import static java.util.Objects.requireNonNull;
 
@@ -57,7 +57,7 @@ final class DefaultAutomation implements Automation {
 	@Override
 	public void run(Consumer<Automation> script) {
 		requireNonNull(script);
-		ProgressWorker.builder()
+		progressWorker()
 						.task(() -> script.accept(this))
 						.onDone(this::close)
 						.onException(DefaultAutomation::handleException)

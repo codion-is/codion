@@ -30,7 +30,7 @@ import java.util.List;
 final class ProgressWorkerSnippets {
 
   void usage() {
-    ProgressWorker.builder() // @start region=usage
+    ProgressWorker.progressWorker() // @start region=usage
             .task(this::performTask)
             .onStarted(this::displayDialog)
             .onDone(this::closeDialog)
@@ -64,6 +64,25 @@ final class ProgressWorkerSnippets {
     progress.message("Installing");
     progress.maximum(0); // @end
   }
+
+  private final ProgressWorker search = ProgressWorker.progressWorker(); // @start region=latest
+
+  void search(String text) {
+    search.task(() -> matching(text))
+            .onResult(this::display)
+            .execute();
+  }
+
+  void clear() {
+    search.cancel();
+    display(List.of());
+  } // @end
+
+  private static List<String> matching(String text) {
+    return List.of(text);
+  }
+
+  private void display(List<String> result) {}
 
   private void setBusy(boolean busy) {}
 

@@ -59,7 +59,7 @@ final class ProgressWorkerDemo {
 			// Perform the task
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						.onException(exception ->
 										Dialogs.exception()
@@ -68,6 +68,29 @@ final class ProgressWorkerDemo {
 						.execute();
 		// end::taskWorker[]
 	}
+
+	// tag::latestTask[]
+	// Performs one search at a time, the latest one being the only one which counts
+	private final ProgressWorker search = ProgressWorker.progressWorker();
+
+	private void search(String text) {
+		// Cancels the search being performed, if any, its result then not displayed
+		search.task(() -> matching(text))
+						.onResult(this::display)
+						.execute();
+	}
+
+	private void clear() {
+		search.cancel();
+		display(List.of());
+	}
+	// end::latestTask[]
+
+	private static List<String> matching(String text) {
+		return List.of(text);
+	}
+
+	private void display(List<String> result) {}
 
 	private static void taskHandler() {
 		// tag::taskHandler[]
@@ -91,7 +114,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						// Called after the handler's onException: display the error (UI-level)
 						.onException(exception -> Dialogs.exception()
@@ -109,7 +132,7 @@ final class ProgressWorkerDemo {
 			return "Result";
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						.onResult(result ->
 										showMessageDialog(applicationFrame, result))
@@ -147,7 +170,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						// Called after the handler's onResult: display the result (UI-level)
 						.onResult(result -> showMessageDialog(applicationFrame, result))
@@ -170,7 +193,7 @@ final class ProgressWorkerDemo {
 			progress.publish("Intermediate result");
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						.onProgress(progress ->
 										progress.message().ifPresent(message ->
@@ -221,7 +244,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task)
 						// Called after the handler's onException: display the error (UI-level)
 						.onException(exception -> Dialogs.exception()
@@ -304,7 +327,7 @@ final class ProgressWorkerDemo {
 		}
 
 		void performImport(List<String> items) {
-			ProgressWorker.builder()
+			ProgressWorker.progressWorker()
 							.task(model.importTask(items))
 							// UI-level: display the result to the user
 							.onResult(count ->
@@ -325,7 +348,7 @@ final class ProgressWorkerDemo {
 		// Displays a progress bar in a dialog while running.
 		var task = new DemoProgressResultTask();
 
-		ProgressWorker.builder()
+		ProgressWorker.progressWorker()
 						.task(task.prepare(142))
 						.execute();
 		// end::progressResultWorker[]

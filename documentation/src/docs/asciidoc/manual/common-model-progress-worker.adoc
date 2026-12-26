@@ -5,7 +5,14 @@
 
 {url-javadoc}{common-model}/is/codion/common/model/worker/ProgressWorker.html[ProgressWorker] provides a fluent API for constructing background task workers for a variety of task types.
 
-NOTE: ProgressWorker instances can **not** be reused. Tasks, on the other hand, can be made stateful and reusable if required.
+A worker performs one task at a time, of which only the latest counts. Executing one cancels the one before, its result then not being handled, whether it was still running or not. So a worker is kept for a task performed again and again, such as a search:
+
+[source,java,indent=0]
+----
+include::{dir-source}/is/codion/manual/common/model/worker/ProgressWorkerDemo.java[tags=latestTask]
+----
+
+NOTE: A task which must have its result handled, one changing something for example, is given a worker of its own, as in the examples below, each calling `ProgressWorker.progressWorker()`.
 
 == {url-javadoc}{common-model}/is/codion/common/model/worker/ProgressWorker.Task.html[Task]
 

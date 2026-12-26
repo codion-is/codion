@@ -18,7 +18,6 @@
  */
 package is.codion.swing.framework.model;
 
-import is.codion.common.model.worker.ProgressWorker;
 import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
@@ -34,6 +33,7 @@ import javax.swing.event.TableModelListener;
 import java.util.Collection;
 import java.util.function.Consumer;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.framework.db.EntityConnection.Select.where;
 import static is.codion.framework.domain.entity.condition.Condition.keys;
 import static java.util.Collections.emptyList;
@@ -169,7 +169,7 @@ public class SwingEntityTableModel extends AbstractEntityTableModel<SwingEntityE
 		if (!requireNonNull(keys).isEmpty()) {
 			RefreshTask task = new RefreshTask(keys);
 			if (isEventDispatchThread()) {
-				ProgressWorker.builder()
+				progressWorker()
 								.task(task)
 								.execute();
 			}

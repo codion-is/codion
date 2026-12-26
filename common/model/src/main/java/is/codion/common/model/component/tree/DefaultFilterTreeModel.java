@@ -58,6 +58,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import static is.codion.common.model.component.tree.NodePath.nodePath;
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.common.reactive.value.Value.Notify.SET;
 import static is.codion.common.utilities.Nulls.rejectNulls;
 import static java.util.Collections.*;
@@ -1158,7 +1159,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			if (asynchronous()) {
 				tasks.put(node.path, task);
 				updateActive();
-				task.worker = ProgressWorker.builder()
+				task.worker = progressWorker()
 								.task(task)
 								.execute();
 			}
@@ -1183,7 +1184,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			LeafTask task = new LeafTask(unmodifiableList(new ArrayList<>(paths)), sequence);
 			leafTasks.add(task);
 			updateActive();
-			task.worker = ProgressWorker.builder()
+			task.worker = progressWorker()
 							.task(task)
 							.execute();
 		}
@@ -1351,7 +1352,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private final boolean refresh;
 		private final long sequence;
 
-		private @Nullable ProgressWorker<?, ?> worker;
+		private @Nullable ProgressWorker worker;
 		private volatile boolean cancelled = false;
 
 		private LoadTask(NodePath<T> path, Set<NodePath<T>> loadedBelow, boolean refresh, long sequence) {
@@ -1411,7 +1412,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private final List<NodePath<T>> paths;
 		private final long sequence;
 
-		private @Nullable ProgressWorker<?, ?> worker;
+		private @Nullable ProgressWorker worker;
 
 		private LeafTask(List<NodePath<T>> paths, long sequence) {
 			this.paths = paths;

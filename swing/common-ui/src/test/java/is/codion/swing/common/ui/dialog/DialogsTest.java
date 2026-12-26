@@ -40,11 +40,7 @@ import java.awt.event.KeyEvent;
 import java.util.Collections;
 
 import static is.codion.swing.common.ui.control.Control.command;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 public final class DialogsTest {
 
@@ -85,8 +81,7 @@ public final class DialogsTest {
 						.onWorking(working -> {})
 						.stringPainted(true)
 						.cancellable(true)
-						.interruptible(true)
-						.build();
+						.interruptible(true);
 	}
 
 	@Test

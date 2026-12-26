@@ -18,6 +18,8 @@ Codion Change Log
 - FilterModel.Refresher bug fixed, an asynchronous refresh is no longer active once its fetch has thrown a CancelException, where it stayed active until the next refresh.
 - FilterModel.Refresher.restart() added, for fetching again when what the refresh under way is based on has changed since it was fetched.
 - ProgressWorker.cancel(boolean) replaced by cancel(), ProgressWorker.Builder.interruptible() added, whether a cancel interrupts the task's thread now decided for the task, no by default, rather than by whoever cancels it.
+- ProgressWorker now reusable, performing one task at a time, the latest, executing one cancelling the one before, its result not handled, and waiting for it to end, those between not performed, so that one keeping the result of the latest task only no longer has to keep track of it; progressWorker() replaces builder(), each worker its own, active() added, build(), execute(), get(), done(), cancelled(), BuilderFactory and the type parameters removed.
+- ProgressWorker, a task now always starts once the event executing it has ended, where it started at once without onStarted or onWorking handlers, and no thread waits for it to, one being left waiting for good when the dispatch context was gone, a browser tab closed for example.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.
@@ -28,6 +30,7 @@ Codion Change Log
 - AbstractSpinnerBuilder bug fixed, an item spinner, and a list spinner based on something other than strings, now accepts what is typed, where it reverted to the previous value.
 - LogLevelPanel bug fixed, typing a level into the table now selects it, where the first letter was lost, DE selecting ERROR.
 - FilterTable.Builder.surrendersFocusOnKeystroke() removed.
+- ProgressWorkerDialogBuilder.build() removed.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
@@ -55,6 +58,7 @@ Codion Change Log
 - AbstractEntityTableModel bug fixed, an insert, update or delete made while the table is being refreshed is no longer undone in the table once refreshed, an update reverting to the previous values, in the editor as well.
 - DefaultEntityComboBoxModel bug fixed, an insert, update or delete made while the model is being refreshed is no longer undone in the model once refreshed.
 - AbstractEntityEditor bug fixed, a detail load which fails now clears the detail editors when executed by an editor overriding execute(), as when a listener throws an exception while the details are being set asynchronously, where they kept the details of the previous entity.
+- AbstractEntityEditor, details are now loaded one at a time, a superseded load left to finish and those between not performed, where each was, queueing up on the connection as the selection moved.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

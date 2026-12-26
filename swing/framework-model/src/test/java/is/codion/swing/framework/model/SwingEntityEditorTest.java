@@ -256,10 +256,13 @@ public final class SwingEntityEditorTest {
 		invokeLater(() -> master.entity().set(department(1)));
 		assertTrue(blocked.await(5, SECONDS));
 		invokeLater(() -> master.entity().set(department(2)));
-		assertTrue(secondApplied.await(5, SECONDS));
+		flushEventQueue();
+		// performed once the one superseded has ended
+		assertEquals(1, secondApplied.getCount());
 		release.countDown();
 		assertTrue(finished.await(5, SECONDS));
 		assertFalse(interrupted.get());
+		assertTrue(secondApplied.await(5, SECONDS));
 		flushEventQueue();
 		assertEquals(2, master.entity().get().get(Department.ID));
 	}

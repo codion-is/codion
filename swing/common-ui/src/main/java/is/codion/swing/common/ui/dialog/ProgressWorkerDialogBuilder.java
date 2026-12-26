@@ -269,13 +269,8 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	ProgressWorkerDialogBuilder<T, V> onException(String exceptionTitle);
 
 	/**
-	 * Builds and executes a new {@link ProgressWorker} based on this builder
-	 * @return a {@link ProgressWorker} based on this builder
+	 * Executes the task, displaying the dialog while it is being performed
+	 * @return the {@link ProgressWorker} performing the task
 	 */
-	ProgressWorker<T, V> execute();
-
-	/**
-	 * @return a {@link ProgressWorker} based on this builder
-	 */
-	ProgressWorker<T, V> build();
+	ProgressWorker execute();
 }

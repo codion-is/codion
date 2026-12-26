@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static java.util.Collections.synchronizedList;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -228,6 +229,48 @@ public final class RefreshDelayTest {
 		assertEquals(singletonList(singletonList("prepared 1, fetch 2")), results);
 		assertEquals(2, fetches.get());
 		assertEquals(List.of(true, false), active);
+	}
+
+	@Test
+	void restartRefreshStartedByActiveListener() throws Exception {
+		CountDownLatch blocked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CountDownLatch refreshed = new CountDownLatch(2);
+		AtomicInteger fetches = new AtomicInteger();
+		List<Collection<String>> results = synchronizedList(new ArrayList<>());
+		Refresher<String> refresher = Refresher.<String>builder()
+						.items(() -> {
+							int fetch = fetches.incrementAndGet();
+							if (fetch == 2) {
+								blocked.countDown();
+								try {
+									release.await(10, SECONDS);
+								}
+								catch (InterruptedException e) {
+									Thread.currentThread().interrupt();
+								}
+							}
+
+							return singletonList("fetch " + fetch);
+						})
+						.onResult(items -> {
+							results.add(items);
+							refreshed.countDown();
+						})
+						.build();
+		//the next one started before the result of the first is delivered
+		AtomicBoolean next = new AtomicBoolean(true);
+		refresher.active().addConsumer(active -> {
+			if (!active && next.getAndSet(false)) {
+				refresher.refresh();
+			}
+		});
+		SwingUtilities.invokeAndWait(refresher::refresh);
+		assertTrue(blocked.await(10, SECONDS));
+		SwingUtilities.invokeAndWait(refresher::restart);
+		release.countDown();
+		assertTrue(refreshed.await(10, SECONDS));
+		assertEquals(asList(singletonList("fetch 1"), singletonList("fetch 3")), results);
 	}
 
 	@Test

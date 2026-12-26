@@ -19,7 +19,6 @@
 package is.codion.swing.framework.ui;
 
 import is.codion.common.i18n.Messages;
-import is.codion.common.model.worker.ProgressWorker;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.resource.MessageBundle;
@@ -51,6 +50,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 
+import static is.codion.common.model.worker.ProgressWorker.progressWorker;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
 import static is.codion.swing.common.ui.border.Borders.emptyBorder;
 import static is.codion.swing.common.ui.component.Components.borderLayoutPanel;
@@ -144,7 +144,7 @@ final class EditAttributePanel<T> extends JPanel {
 			return;
 		}
 		updating.set(true);
-		ProgressWorker.builder()
+		progressWorker()
 						.task(task::perform)
 						.onStarted(this::showProgress)
 						.onResult(this::onResult)
