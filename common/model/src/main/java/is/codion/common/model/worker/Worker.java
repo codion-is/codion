@@ -803,18 +803,23 @@ public final class Worker {
 		private Execution(DefaultBuilder<T, V> builder) {
 			this.worker = builder.worker;
 			this.task = builder.task;
-			this.onStarted = builder.onStarted();
-			this.onDone = builder.onDone();
-			this.onWorking = builder.onWorking();
-			this.onSuccess = builder.onSuccess();
-			this.onResult = builder.onResult();
-			this.onProgress = builder.onProgress();
-			this.onPublish = builder.onPublish();
-			this.onException = builder.onException();
-			this.onCancelled = builder.onCancelled();
+			this.onStarted = copy(builder.onStarted);
+			this.onDone = copy(builder.onDone);
+			this.onWorking = copy(builder.onWorking);
+			this.onSuccess = copy(builder.onSuccess);
+			this.onResult = copy(builder.onResult);
+			this.onProgress = copy(builder.onProgress);
+			this.onPublish = copy(builder.onPublish);
+			this.onException = copy(builder.onException);
+			this.onCancelled = copy(builder.onCancelled);
 			this.dispatcher = builder.dispatcher();
 			this.dispatchExecutor = dispatcher.executor();
 			this.interruptible = builder.interruptible;
+		}
+
+		// The builder may have further handlers added and be executed again
+		private static <H> List<H> copy(@Nullable List<H> handlers) {
+			return handlers == null ? emptyList() : new ArrayList<>(handlers);
 		}
 
 		private boolean cancel() {
@@ -1177,42 +1182,6 @@ public final class Worker {
 
 		private Dispatcher dispatcher() {
 			return dispatcher == null ? Dispatcher.instance() : dispatcher;
-		}
-
-		private List<Runnable> onStarted() {
-			return onStarted == null ? emptyList() : onStarted;
-		}
-
-		private List<Runnable> onDone() {
-			return onDone == null ? emptyList() : onDone;
-		}
-
-		private List<Consumer<Boolean>> onWorking() {
-			return onWorking == null ? emptyList() : onWorking;
-		}
-
-		private List<Runnable> onSuccess() {
-			return onSuccess == null ? emptyList() : onSuccess;
-		}
-
-		private List<Consumer<? super T>> onResult() {
-			return onResult == null ? emptyList() : onResult;
-		}
-
-		private List<Consumer<Progress>> onProgress() {
-			return onProgress == null ? emptyList() : onProgress;
-		}
-
-		private List<Consumer<List<V>>> onPublish() {
-			return onPublish == null ? emptyList() : onPublish;
-		}
-
-		private List<Consumer<Exception>> onException() {
-			return onException == null ? emptyList() : onException;
-		}
-
-		private List<Runnable> onCancelled() {
-			return onCancelled == null ? emptyList() : onCancelled;
 		}
 
 		private static <B> List<B> initialize(@Nullable List<B> list) {

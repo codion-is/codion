@@ -1289,6 +1289,30 @@ public final class WorkerTest {
 	}
 
 	@Test
+	void builderExecutedAgain() throws Throwable {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			ResultTask<String> task = () -> "result";
+			Worker.Builder<String, ?> builder = worker()
+							.task(task)
+							.dispatcher(dispatcher)
+							.onResult(calls::add);
+			awaitInactive(dispatcher.call(() -> {
+				Worker worker = builder.execute();
+				// not called for the one just executed
+				builder.onResult(result -> calls.add("added " + result));
+
+				return worker;
+			}));
+			dispatcher.flush();
+			assertEquals(singletonList("result"), calls);
+			awaitInactive(dispatcher.execute(builder));
+			dispatcher.flush();
+			assertEquals(asList("result", "result", "added result"), calls);
+		}
+	}
+
+	@Test
 	void latestExecutedAsNotCancellableEnds() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			Worker latest = worker();
