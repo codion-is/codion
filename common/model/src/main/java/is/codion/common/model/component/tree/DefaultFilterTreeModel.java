@@ -1278,7 +1278,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 				LeafTask task = leafIterator.next();
 				if (task.worker != null && task.paths.stream().allMatch(path::contains)) {
 					leafIterator.remove();
-					task.worker.cancel(false);
+					task.worker.cancel();
 				}
 			}
 		}
@@ -1370,7 +1370,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		// using a database connection can destroy the connection, and does not stop the statement otherwise
 		private void cancel() {
 			cancelled = true;
-			requireNonNull(worker).cancel(false);
+			requireNonNull(worker).cancel();
 		}
 
 		@Override

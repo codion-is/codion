@@ -327,18 +327,28 @@ public final class SwingEntityEditorTest {
 		invokeLater(() -> master.entity().set(department(2)));
 		assertTrue(loadingFirst.await(5, SECONDS));
 		List<@Nullable String> names = synchronizedList(new ArrayList<>());
-		CountDownLatch cleared = new CountDownLatch(1);
-		onEdt(() -> {
-			detail.entity().replaced().addListener(() -> {
-				names.add(detail.value(Employee.NAME).get());
-				cleared.countDown();
-			});
-			master.entity().set(department(3));
+		List<Throwable> rethrown = synchronizedList(new ArrayList<>());
+		CountDownLatch cancelled = new CountDownLatch(1);
+		Thread.UncaughtExceptionHandler handler = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((thread, exception) -> {
+			rethrown.add(exception);
+			cancelled.countDown();
 		});
-		release.countDown();
-		// cancelling itself, it clears it, as one which fails does
-		assertTrue(cleared.await(5, SECONDS));
-		flushEventQueue();
+		try {
+			onEdt(() -> {
+				detail.entity().replaced().addListener(() -> names.add(detail.value(Employee.NAME).get()));
+				master.entity().set(department(3));
+			});
+			release.countDown();
+			// cancelling itself, it clears it, as one which fails does, rethrown on the EDT
+			assertTrue(cancelled.await(5, SECONDS));
+			flushEventQueue();
+		}
+		finally {
+			Thread.setDefaultUncaughtExceptionHandler(handler);
+		}
+		assertEquals(1, rethrown.size());
+		assertInstanceOf(CancelException.class, rethrown.get(0));
 		onEdt(() -> {
 			assertEquals(singletonList(null), names);
 			assertEquals(3, master.entity().get().get(Department.ID));

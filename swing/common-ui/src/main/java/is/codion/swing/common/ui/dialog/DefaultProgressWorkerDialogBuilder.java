@@ -68,7 +68,6 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private int showDelay = SHOW_DELAY.getOrThrow();
 	private int hideDelay = HIDE_DELAY.getOrThrow();
 	private boolean cancellable = false;
-	private boolean interruptible = false;
 
 	DefaultProgressWorkerDialogBuilder(Task task) {
 		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) ProgressWorker.builder().task(task);
@@ -103,7 +102,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> interruptible(boolean interruptible) {
-		this.interruptible = interruptible;
+		progressWorkerBuilder.interruptible(interruptible);
 		return this;
 	}
 
@@ -251,9 +250,9 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 		return worker.get();
 	}
 
-	private void cancel(@Nullable ProgressWorker<T, V> worker) {
+	private static void cancel(@Nullable ProgressWorker<?, ?> worker) {
 		if (worker != null) {
-			worker.cancel(interruptible);
+			worker.cancel();
 		}
 	}
 

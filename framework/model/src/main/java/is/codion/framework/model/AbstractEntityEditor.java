@@ -433,7 +433,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		if (currentWorker != null && !currentWorker.done()) {
 			// left to finish, its result discarded, as interrupting a thread using a database connection can destroy the
 			// connection, and does not stop the statement otherwise
-			currentWorker.cancel(false);
+			currentWorker.cancel();
 		}
 	}
 

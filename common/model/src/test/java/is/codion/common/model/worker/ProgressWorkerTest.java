@@ -147,6 +147,7 @@ public final class ProgressWorkerTest {
 
 		ProgressWorker<?, ?> worker = ProgressWorker.builder()
 						.task(task)
+						.interruptible(true)
 						.onDone(() -> onDoneCalled.set(true))
 						.onCancelled(() -> {
 							onCancelledCalled.set(true);
@@ -159,7 +160,7 @@ public final class ProgressWorkerTest {
 		assertTrue(taskStartedLatch.await(5, TimeUnit.SECONDS));
 
 		// Cancel the worker
-		worker.cancel(true);
+		worker.cancel();
 
 		// Wait for cancellation to be processed
 		assertTrue(cancelledLatch.await(5, TimeUnit.SECONDS));
@@ -222,6 +223,7 @@ public final class ProgressWorkerTest {
 								startedLatch.countDown();
 								Thread.sleep(5000);
 							})
+							.interruptible(true)
 							.dispatcher(dispatcher)
 							.onDone(() -> calls.add("done"))
 							.onException(exception -> calls.add("exception"))
@@ -230,7 +232,7 @@ public final class ProgressWorkerTest {
 								cancelledLatch.countDown();
 							}));
 			assertTrue(startedLatch.await(5, SECONDS));
-			worker.cancel(true);
+			worker.cancel();
 			assertTrue(cancelledLatch.await(5, SECONDS));
 			dispatcher.flush();
 			assertEquals(asList("done", "cancelled"), calls);
@@ -308,7 +310,7 @@ public final class ProgressWorkerTest {
 							cancelledLatch.countDown();
 						})
 						.build();
-		cancelled.cancel(true);
+		cancelled.cancel();
 		cancelled.execute();
 		assertTrue(cancelledLatch.await(10, TimeUnit.SECONDS));
 		assertEquals(asList("cancelled"), calls);
@@ -769,9 +771,30 @@ public final class ProgressWorkerTest {
 						.task(task)
 						.execute();
 		assertTrue(started.await(5, SECONDS));
-		assertTrue(worker.cancel(false));
+		assertTrue(worker.cancel());
 		assertTrue(noticed.await(5, SECONDS));
 		assertFalse(interrupted.get());
+	}
+
+	@Test
+	void interruptible() throws Exception {
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		ProgressWorker<?, ?> worker = ProgressWorker.builder()
+						.task(() -> {
+							started.countDown();
+							try {
+								new CountDownLatch(1).await(5, SECONDS);
+							}
+							catch (InterruptedException e) {
+								interrupted.countDown();
+							}
+						})
+						.interruptible(true)
+						.execute();
+		assertTrue(started.await(5, SECONDS));
+		assertTrue(worker.cancel());
+		assertTrue(interrupted.await(5, SECONDS));
 	}
 
 	private static void assertProgress(Progress progress, int value, int maximum, String message) {
@@ -806,13 +829,14 @@ public final class ProgressWorkerTest {
 			};
 			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
 							.task(task)
+							.interruptible(true)
 							.dispatcher(dispatcher)
 							.onDone(() -> calls.add("done"))
 							.onCancelled(() -> calls.add("cancelled"))
 							.onProgress(progress -> calls.add("progress"))
 							.onPublish(chunks -> calls.add("publish")));
 			assertTrue(startedLatch.await(5, SECONDS));
-			worker.cancel(true);
+			worker.cancel();
 			cancelledLatch.countDown();
 			assertTrue(reportedLatch.await(5, SECONDS));
 			dispatcher.flush();
@@ -868,7 +892,7 @@ public final class ProgressWorkerTest {
 						.onCancelled(() -> calls.add("cancelled"))
 						.execute();
 		assertTrue(starting.await(5, SECONDS));
-		assertTrue(worker.cancel(false));
+		assertTrue(worker.cancel());
 		cancelled.countDown();
 		for (int i = 0; i < 2; i++) {
 			Runnable next = dispatched.poll(5, SECONDS);
@@ -907,11 +931,11 @@ public final class ProgressWorkerTest {
 					Thread.sleep(1);
 				}
 				assertFalse(worker.cancelled());
-				assertTrue(worker.cancel(false));
+				assertTrue(worker.cancel());
 				assertTrue(worker.cancelled());
 				assertTrue(worker.done());
 				assertThrows(CancellationException.class, worker::get);
-				assertFalse(worker.cancel(false));
+				assertFalse(worker.cancel());
 				assertTrue(calls.isEmpty());
 
 				return null;
@@ -944,11 +968,11 @@ public final class ProgressWorkerTest {
 							.dispatcher(dispatcher)
 							.onDone(() -> {
 								if (onDone) {
-									calls.add("done " + worker.get().cancel(false));
+									calls.add("done " + worker.get().cancel());
 								}
 							})
 							.onResult(calls::add)
-							.onResult(result -> calls.add("result " + worker.get().cancel(false)))
+							.onResult(result -> calls.add("result " + worker.get().cancel()))
 							.onSuccess(() -> {
 								calls.add("success");
 								handled.countDown();
@@ -987,6 +1011,7 @@ public final class ProgressWorkerTest {
 			};
 			ProgressWorker<?, ?> worker = dispatcher.execute(ProgressWorker.builder()
 							.task(task)
+							.interruptible(true)
 							.dispatcher(dispatcher)
 							.onResult(result -> {
 								calls.add(result);
@@ -994,7 +1019,7 @@ public final class ProgressWorkerTest {
 							})
 							.onCancelled(() -> calls.add("cancelled")));
 			assertFalse(declared.take());
-			assertFalse(worker.cancel(true));
+			assertFalse(worker.cancel());
 			assertFalse(worker.cancelled());
 			proceed.add(true);
 			assertTrue(declared.take());
@@ -1005,7 +1030,7 @@ public final class ProgressWorkerTest {
 				Thread.sleep(1);
 			}
 			// refused once completed as well, whether its result has been handled or not
-			assertFalse(worker.cancel(true));
+			assertFalse(worker.cancel());
 			assertTrue(handled.await(5, SECONDS));
 			dispatcher.flush();
 			assertEquals(singletonList("result"), calls);
@@ -1028,7 +1053,7 @@ public final class ProgressWorkerTest {
 							.dispatcher(dispatcher)
 							.onCancelled(cancelled::countDown));
 			assertTrue(declared.await(5, SECONDS));
-			assertTrue(worker.cancel(false));
+			assertTrue(worker.cancel());
 			assertTrue(cancelled.await(5, SECONDS));
 		}
 	}
@@ -1055,7 +1080,7 @@ public final class ProgressWorkerTest {
 							.onSuccess(() -> calls.add("success"))
 							.onCancelled(() -> calls.add("cancelled")));
 			assertTrue(started.await(5, SECONDS));
-			assertTrue(worker.cancel(false));
+			assertTrue(worker.cancel());
 			cancelled.countDown();
 			assertTrue(noticed.await(5, SECONDS));
 			assertTrue(worker.cancelled());

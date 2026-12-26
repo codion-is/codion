@@ -149,7 +149,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	/**
 	 * Whether a cancel interrupts the task's thread, for a task blocked waiting, on a network say, to notice it at once.
 	 * Not for a task whose database connection an interrupt harms, nor for one in a transaction on an HTTP connection,
-	 * which can not roll it back once interrupted, see {@link ProgressWorker#cancel(boolean)}.
+	 * which can not roll it back once interrupted, see {@link ProgressWorker.Builder#interruptible(boolean)}.
 	 * @param interruptible true if a cancel interrupts the task's thread, false by default
 	 * @return this Builder instance
 	 * @see #cancellable(boolean)

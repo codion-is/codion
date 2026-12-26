@@ -56,7 +56,7 @@ import static java.util.Objects.requireNonNull;
  * those directly to the {@code onProgress} and {@code onPublish} handlers for the {@link Dispatcher}.</p>
  * <p>The {@code onStarted} handlers are guaranteed to be called using the {@link Dispatcher} before the background task executes,
  * and the {@code onDone} handlers after the background task completes or, when cancelled, as soon as it is cancelled,
- * while it may still be running (see {@link #cancel(boolean)}).
+ * while it may still be running (see {@link #cancel()}).
  * <p>All handler types support multiple handlers, which are called in the order they were added.
  * <p>A handler throwing an exception neither prevents the remaining handlers from being called nor changes the outcome.
  * Once all handlers have been called, the first exception thrown by a handler is rethrown on the dispatch thread,
@@ -114,6 +114,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	private final List<Consumer<Exception>> onException;
 	private final List<Runnable> onCancelled;
 	private final Dispatcher dispatcher;
+	private final boolean interruptible;
 
 	private final AtomicBoolean executed = new AtomicBoolean();
 	private final AtomicReference<Status> status = new AtomicReference<>(Status.CANCELLABLE);
@@ -139,6 +140,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		this.onException = builder.onException();
 		this.onCancelled = builder.onCancelled();
 		this.dispatcher = builder.dispatcher == null ? Dispatcher.instance() : builder.dispatcher;
+		this.interruptible = builder.interruptible;
 	}
 
 	/**
@@ -177,22 +179,17 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 	 * been called is not run, nor are they called.
 	 * <p>A task which has changed something may be reported as cancelled although it completed, unless it refuses to be
 	 * cancelled from then on, see {@link ProgressReporter#cancellable(boolean)}.
-	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps.
-	 * Interrupting a thread using a database connection does not stop the statement it is running, and can destroy
-	 * the connection, see {@code LocalEntityConnection}, so pass true only for a task known not to use one. Nor for a
-	 * task in a transaction on an HTTP connection, which can not roll it back once interrupted, the request refused, the
-	 * server rolling it back at the connection's next request, or at its idle timeout where none comes, its locks held
-	 * until then.
-	 * @param mayInterruptIfRunning true if the thread executing the task should be interrupted
+	 * <p>A progress task notices a cancel by {@link ProgressReporter#cancelled()}, checked between its steps. The thread
+	 * running the task is only interrupted if the task is {@link Builder#interruptible(boolean) interruptible}.
 	 * @return true if the task was cancelled, false if its outcome has been handled, or is being handled,
 	 * if it is not cancellable, or if it had been cancelled already
 	 */
-	public boolean cancel(boolean mayInterruptIfRunning) {
+	public boolean cancel() {
 		if (!status.compareAndSet(Status.CANCELLABLE, Status.CANCELLED)) {
 			return false;
 		}
 		// does nothing if the task has completed, finished() being about to be called
-		future.cancel(mayInterruptIfRunning);
+		future.cancel(interruptible);
 
 		return true;
 	}
@@ -303,7 +300,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		}
 		catch (ExecutionException e) {
 			Throwable cause = e.getCause();
-			// the worker threads are only interrupted by cancel(true)
+			// the worker threads are only interrupted by cancel(), when interruptible
 			if (cause instanceof CancelException || cause instanceof InterruptedException) {
 				return () -> exceptions.run(onCancelled);
 			}
@@ -506,7 +503,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		/**
 		 * Called using the {@link Dispatcher} if the background task was cancelled
-		 * via {@link ProgressWorker#cancel(boolean)} or if it threw a {@link CancelException}
+		 * via {@link ProgressWorker#cancel()} or if it threw a {@link CancelException}
 		 * or an {@link InterruptedException}.
 		 */
 		default void onCancelled() {}
@@ -631,7 +628,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		/**
 		 * Whether the task may be cancelled now, false for a stage it must finish once begun,
-		 * {@link ProgressWorker#cancel(boolean)} then being refused, a progress dialog offering a cancel enabling it accordingly.
+		 * {@link ProgressWorker#cancel()} then being refused, a progress dialog offering a cancel enabling it accordingly.
 		 * A task cancelled before this is called remains so, checking {@link #cancelled()} right after it tells.
 		 * <p>The outcome of a task completing without being cancellable is always handled.
 		 * @param cancellable true if the task may be cancelled now
@@ -645,8 +642,8 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		void publish(V... chunks);
 
 		/**
-		 * Whether the task has been cancelled, for it to check between its steps and stop, {@link ProgressWorker#cancel(boolean)}
-		 * interrupting the task's thread only when asked to.
+		 * Whether the task has been cancelled, for it to check between its steps and stop, {@link ProgressWorker#cancel()}
+		 * interrupting the task's thread only when {@link Builder#interruptible(boolean) interruptible}.
 		 * @return true if the task has been cancelled
 		 */
 		boolean cancelled();
@@ -764,12 +761,25 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 
 		/**
 		 * Adds a handler called using the {@link Dispatcher} if the background task is cancelled
-		 * via {@link ProgressWorker#cancel(boolean)} or if it throws a {@link CancelException}
+		 * via {@link ProgressWorker#cancel()} or if it throws a {@link CancelException}
 		 * or an {@link InterruptedException}.
 		 * @param onCancelled the handler to add
 		 * @return this builder instance
 		 */
 		Builder<T, V> onCancelled(Runnable onCancelled);
+
+		/**
+		 * Whether cancelling the worker interrupts the thread running the task, for a task which is blocked waiting, or which
+		 * checks for it, to stop at once.
+		 * <p>Not for a task using a database connection, interrupting one does not stop the statement it is running, and can
+		 * destroy the connection, see {@code LocalEntityConnection}. Nor for a task in a transaction on an HTTP connection,
+		 * which can not roll it back once interrupted, the request refused, the server rolling it back at the connection's next
+		 * request, or at its idle timeout where none comes, its locks held until then.
+		 * @param interruptible true if the task may be interrupted, false by default
+		 * @return this builder instance
+		 * @see ProgressWorker#cancel()
+		 */
+		Builder<T, V> interruptible(boolean interruptible);
 
 		/**
 		 * Overrides the {@link Dispatcher} used to run the handlers, {@link Dispatcher#instance()} by default.
@@ -1000,6 +1010,7 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		private @Nullable List<Consumer<Exception>> onException;
 		private @Nullable List<Runnable> onCancelled;
 		private @Nullable Dispatcher dispatcher;
+		private boolean interruptible = false;
 
 		private DefaultBuilder(Task task) {
 			this.task = requireNonNull(task);
@@ -1077,6 +1088,12 @@ public final class ProgressWorker<T extends @Nullable Object, V> {
 		public Builder<T, V> onCancelled(Runnable onCancelled) {
 			this.onCancelled = initialize(this.onCancelled);
 			this.onCancelled.add(requireNonNull(onCancelled));
+			return this;
+		}
+
+		@Override
+		public Builder<T, V> interruptible(boolean interruptible) {
+			this.interruptible = interruptible;
 			return this;
 		}
 

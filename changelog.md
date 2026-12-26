@@ -17,6 +17,7 @@ Codion Change Log
 - ProgressReporter.cancellable(false) now refuses a cancel, where it only informed the progress dialog.
 - FilterModel.Refresher bug fixed, an asynchronous refresh is no longer active once its fetch has thrown a CancelException, where it stayed active until the next refresh.
 - FilterModel.Refresher.restart() added, for fetching again when what the refresh under way is based on has changed since it was fetched.
+- ProgressWorker.cancel(boolean) replaced by cancel(), ProgressWorker.Builder.interruptible() added, whether a cancel interrupts the task's thread now decided for the task, no by default, rather than by whoever cancels it.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.

@@ -631,7 +631,7 @@ public final class EntitySearchField extends HintTextField {
 		if (currentWorker != null) {
 			// left to finish, its result discarded, as interrupting a thread using a database connection can destroy the
 			// connection, and does not stop the statement otherwise
-			currentWorker.cancel(false);
+			currentWorker.cancel();
 		}
 	}
 
