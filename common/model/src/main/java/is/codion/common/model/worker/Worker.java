@@ -79,7 +79,8 @@ import static java.util.Objects.requireNonNull;
  * those directly to the {@code onProgress} and {@code onPublish} handlers for the {@link Dispatcher}.</p>
  * <p>The {@code onStarted} handlers are guaranteed to be called using the {@link Dispatcher} before the background task executes,
  * and the {@code onDone} handlers after the background task completes or, when cancelled, as soon as it is cancelled,
- * while it may still be running (see {@link #cancel()}).
+ * while it may still be running (see {@link #cancel()}). This includes a task cancelled by the next one being executed,
+ * the worker then still being {@link #active() active}.
  * <p>All handler types support multiple handlers, which are called in the order they were added.
  * <p>A handler throwing an exception neither prevents the remaining handlers from being called nor changes the outcome,
  * apart from one thrown before the task starts, by an {@code onWorking} or {@code onStarted} handler, which fails the task
@@ -235,7 +236,8 @@ public final class Worker {
 
 	/**
 	 * Attempts to cancel the task being performed, if any, discarding its outcome, whether a result or an exception.
-	 * <p>This is possible until the outcome is handled, so also once the task has completed.
+	 * <p>This is possible until the {@code onDone} handlers are called, so also once the task has completed. From then on its
+	 * outcome is handled, also when one of its handlers executes the next task.
 	 * <p>The {@code onDone} and {@code onCancelled} handlers are called as soon as the task is cancelled,
 	 * while it may still be running, until it notices the interruption or completes. Any progress it reports or chunks it
 	 * publishes once cancelled are dropped. A task cancelled before its {@code onStarted} and {@code onWorking} handlers have
@@ -762,7 +764,7 @@ public final class Worker {
 	private interface WorkerTask {}
 
 	/**
-	 * Whether the task can be cancelled, until it either has been or its outcome is handled, whichever comes first
+	 * Whether the task can be cancelled, until it either has been or its onDone handlers are called, whichever comes first
 	 */
 	private enum Status {
 		CANCELLABLE, NOT_CANCELLABLE, CANCELLED, HANDLED
@@ -869,19 +871,15 @@ public final class Worker {
 
 		private void finished() {
 			HandlerExceptions exceptions = new HandlerExceptions();
-			Runnable outcome = outcome(exceptions);
+			// settled before any handler is called, so that none can change it, by executing the next task for example
+			Runnable outcome = handle() ? outcome(exceptions) : () -> exceptions.run(onCancelled);
 			exceptions.run(onDone);
 			if (working) {
 				working = false;
 				exceptions.accept(onWorking, false);
 			}
 			exceptions.run(singletonList(() -> worker.done(this)));
-			if (handle()) {
-				outcome.run();
-			}
-			else {
-				exceptions.run(onCancelled);
-			}
+			outcome.run();
 			exceptions.rethrow();
 		}
 
@@ -893,7 +891,6 @@ public final class Worker {
 		}
 
 		/**
-		 * Determines the outcome before any handler is called, so that a handler exception can not change it.
 		 * @return the outcome handlers to run
 		 */
 		private Runnable outcome(HandlerExceptions exceptions) {

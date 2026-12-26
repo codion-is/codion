@@ -45,6 +45,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static is.codion.common.model.worker.Worker.worker;
@@ -951,44 +952,59 @@ public final class WorkerTest {
 
 	@Test
 	void cancelledByHandler() throws Exception {
-		// not too late until the outcome is handled
-		assertEquals(asList("done true", "cancelled"), cancelledByHandler(true));
-		assertEquals(asList("result", "result false", "success"), cancelledByHandler(false));
-	}
-
-	private static List<String> cancelledByHandler(boolean onDone) throws Exception {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = synchronizedList(new ArrayList<>());
-			AtomicReference<Worker> worker = new AtomicReference<>();
-			CountDownLatch built = new CountDownLatch(1);
+			Worker worker = worker();
 			CountDownLatch handled = new CountDownLatch(1);
-			ResultTask<String> task = () -> {
-				built.await();
-
-				return "result";
-			};
-			worker.set(dispatcher.execute(worker()
-							.task(task)
+			ResultTask<String> task = () -> "result";
+			// too late once the first one is called
+			dispatcher.execute(worker.task(task)
 							.dispatcher(dispatcher)
-							.onDone(() -> {
-								if (onDone) {
-									calls.add("done " + worker.get().cancel());
-								}
-							})
-							.onResult(calls::add)
-							.onResult(result -> calls.add("result " + worker.get().cancel()))
-							.onSuccess(() -> {
-								calls.add("success");
-								handled.countDown();
-							})
-							.onCancelled(() -> {
-								calls.add("cancelled");
-								handled.countDown();
-							})));
-			built.countDown();
+							.onDone(() -> calls.add("done " + worker.cancel()))
+							.onResult(result -> calls.add(result + " " + worker.cancel()))
+							.onCancelled(() -> calls.add("cancelled"))
+							.onSuccess(handled::countDown));
 			assertTrue(handled.await(5, SECONDS));
+			assertEquals(asList("done false", "result false"), calls);
+			assertFalse(worker.active().is());
+		}
+	}
 
-			return calls;
+	@Test
+	void latestExecutedByHandler() throws Exception {
+		// the outcome of the one before handled, whichever handler executes the next
+		assertLatestExecutedByHandler((builder, next) -> builder.onDone(next));
+		assertLatestExecutedByHandler((builder, next) -> builder.onWorking(working -> {
+			if (!working) {
+				next.run();
+			}
+		}));
+		assertLatestExecutedByHandler((builder, next) -> builder.onResult(result -> next.run()));
+		assertLatestExecutedByHandler((builder, next) -> builder.onSuccess(next));
+	}
+
+	private static void assertLatestExecutedByHandler(BiConsumer<Worker.Builder<String, ?>, Runnable> executedBy) throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			Worker latest = worker();
+			CountDownLatch handled = new CountDownLatch(1);
+			ResultTask<String> first = () -> "first";
+			ResultTask<String> next = () -> "next";
+			Worker.Builder<String, ?> builder = latest.task(first)
+							.dispatcher(dispatcher)
+							.onResult(calls::add)
+							.onCancelled(() -> calls.add("first cancelled"));
+			executedBy.accept(builder, () -> latest.task(next)
+							.dispatcher(dispatcher)
+							.onResult(result -> {
+								calls.add(result);
+								handled.countDown();
+							})
+							.execute());
+			dispatcher.execute(builder);
+			assertTrue(handled.await(5, SECONDS));
+			assertEquals(asList("first", "next"), calls);
+			assertFalse(latest.active().is());
 		}
 	}
 
