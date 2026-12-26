@@ -630,7 +630,7 @@ public final class WorkerTest {
 			awaitInactive(worker);
 			dispatcher.flush();
 			assertEquals(6, reported.size());
-			assertProgress(reported.get(0), 0, Worker.DEFAULT_MAXIMUM, "Downloading");
+			assertProgress(reported.get(0), 0, Progress.DEFAULT_MAXIMUM, "Downloading");
 			assertProgress(reported.get(1), 0, 10, "Downloading");
 			assertProgress(reported.get(2), 5, 10, "Downloading");
 			assertProgress(reported.get(3), 5, 10, "Installing");

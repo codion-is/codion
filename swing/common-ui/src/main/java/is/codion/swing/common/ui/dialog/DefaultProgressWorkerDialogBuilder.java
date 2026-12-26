@@ -81,12 +81,12 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	// a progress task starts determinate, at the default maximum, until it sets its own
 	DefaultProgressWorkerDialogBuilder(ProgressTask<V> task) {
 		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
-		this.progressDialogBuilder.maximum(Worker.DEFAULT_MAXIMUM);
+		this.progressDialogBuilder.maximum(Progress.DEFAULT_MAXIMUM);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ProgressResultTask<T, V> task) {
 		this.workerBuilder = worker.task(task);
-		this.progressDialogBuilder.maximum(Worker.DEFAULT_MAXIMUM);
+		this.progressDialogBuilder.maximum(Progress.DEFAULT_MAXIMUM);
 	}
 
 	@Override

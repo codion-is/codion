@@ -116,7 +116,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 		 * @param task the task to run, if it implements {@link ProgressTaskHandler} its handler methods are wired automatically
 		 * @param <V> the worker intermediate result type
 		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
-		 * {@link Worker#DEFAULT_MAXIMUM} until the task sets its own maximum
+		 * {@link Worker.Progress#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<V> ProgressWorkerDialogBuilder<?, V> task(ProgressTask<V> task);
 
@@ -125,7 +125,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 		 * @param <T> the worker result type
 		 * @param <V> the worker intermediate result type
 		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
-		 * {@link Worker#DEFAULT_MAXIMUM} until the task sets its own maximum
+		 * {@link Worker.Progress#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<T extends @Nullable Object, V> ProgressWorkerDialogBuilder<T, V> task(ProgressResultTask<T, V> task);
 	}

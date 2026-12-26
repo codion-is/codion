@@ -115,12 +115,6 @@ import static java.util.Objects.requireNonNull;
  */
 public final class Worker {
 
-	/**
-	 * The maximum a progress task starts with, 100, until it sets its own.
-	 * @see ProgressReporter#maximum(int)
-	 */
-	public static final int DEFAULT_MAXIMUM = 100;
-
 	private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(new DaemonThreadFactory());
 
 	private final Lock lock = new Lock() {};
@@ -540,7 +534,7 @@ public final class Worker {
 	/**
 	 * A task's progress, its maximum, a message and whether it may be cancelled, for a progress task to report,
 	 * intermediate results for it to publish, and whether it has been cancelled.
-	 * <p>A task starts determinate, at {@link #DEFAULT_MAXIMUM}, without a message, cancellable. Each change reaches the
+	 * <p>A task starts determinate, at {@link Progress#DEFAULT_MAXIMUM}, without a message, cancellable. Each change reaches the
 	 * {@code onProgress} handlers as a {@link Progress}, the whole of it as it is, so a task may move through stages,
 	 * one it counts, checking for a cancel between its steps, followed by an indeterminate one, which it must finish once
 	 * begun:
@@ -609,6 +603,12 @@ public final class Worker {
 	 * A task's progress as it reported it last, see {@link ProgressReporter}.
 	 */
 	public interface Progress {
+
+		/**
+		 * The maximum a progress task starts with, 100, until it sets its own.
+		 * @see ProgressReporter#maximum(int)
+		 */
+		int DEFAULT_MAXIMUM = 100;
 
 		/**
 		 * @return the progress, 0 - {@link #maximum()}
@@ -940,7 +940,7 @@ public final class Worker {
 
 		private final class TaskProgressReporter implements ProgressReporter<V> {
 
-			private DefaultProgress current = new DefaultProgress(0, DEFAULT_MAXIMUM, null, true);
+			private DefaultProgress current = new DefaultProgress(0, Progress.DEFAULT_MAXIMUM, null, true);
 
 			@Override
 			public void report(int progress) {
