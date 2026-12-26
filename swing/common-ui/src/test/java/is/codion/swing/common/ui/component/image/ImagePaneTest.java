@@ -18,6 +18,7 @@
  */
 package is.codion.swing.common.ui.component.image;
 
+import is.codion.common.model.CancelException;
 import is.codion.swing.common.ui.component.image.ImagePane.ZoomDevice;
 import is.codion.swing.common.ui.component.value.ComponentValue;
 
@@ -25,6 +26,13 @@ import org.junit.jupiter.api.Test;
 
 import javax.imageio.IIOException;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
+import javax.imageio.stream.ImageInputStream;
 import javax.swing.CellRendererPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -39,12 +47,16 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyIterator;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +65,8 @@ public final class ImagePaneTest {
 	private static final String TEST_IMAGE_PATH = "../../documentation/src/docs/asciidoc/images/chinook-client.png";
 	// a JPEG's start, which no JPEG reader can decode
 	private static final byte[] CORRUPT = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+	// read by CancellingReaderSpi only, once registered
+	private static final byte[] CANCELLING = {'C', 'A', 'N', 'C', 'E', 'L'};
 
 	@Test
 	void imageBytes() throws IOException {
@@ -354,6 +368,32 @@ public final class ImagePaneTest {
 		assertEquals(handled, observed);
 		assertNull(image.get());
 		assertArrayEquals(CORRUPT, bytes.get());
+	}
+
+	@Test
+	void asyncCancelledByReader() throws Exception {
+		ImageReaderSpi cancelling = new CancellingReaderSpi();
+		IIORegistry.getDefaultInstance().registerServiceProvider(cancelling, ImageReaderSpi.class);
+		try {
+			List<Exception> handled = new ArrayList<>();
+			ComponentValue<ImagePane, byte[]> bytesValue = ImagePane.builder()
+							.image(image(Color.RED, 5, 5))
+							.onException(handled::add)
+							.buildValue();
+			ImagePane pane = bytesValue.component();
+			CountDownLatch decoded = decoded(pane);
+			SwingUtilities.invokeAndWait(() -> bytesValue.set(CANCELLING));
+			// a decode cancelled by its reader is no longer under way
+			assertTrue(decoded.await(10, SECONDS));
+			AtomicReference<BufferedImage> image = new AtomicReference<>();
+			SwingUtilities.invokeAndWait(() -> image.set(pane.image().get()));
+			// no image, and not a failure
+			assertNull(image.get());
+			assertTrue(handled.isEmpty());
+		}
+		finally {
+			IIORegistry.getDefaultInstance().deregisterServiceProvider(cancelling, ImageReaderSpi.class);
+		}
 	}
 
 	@Test
@@ -797,6 +837,74 @@ public final class ImagePaneTest {
 		});
 
 		return decoded;
+	}
+
+	// Reads bytes starting with CANCELLING, its reader throwing a CancelException
+	private static final class CancellingReaderSpi extends ImageReaderSpi {
+
+		private CancellingReaderSpi() {
+			inputTypes = new Class<?>[] {ImageInputStream.class};
+		}
+
+		@Override
+		public boolean canDecodeInput(Object source) throws IOException {
+			byte[] start = new byte[CANCELLING.length];
+
+			return source instanceof ImageInputStream &&
+							((ImageInputStream) source).read(start) == start.length && Arrays.equals(start, CANCELLING);
+		}
+
+		@Override
+		public ImageReader createReaderInstance(Object extension) {
+			return new CancellingReader(this);
+		}
+
+		@Override
+		public String getDescription(Locale locale) {
+			return "Cancelling";
+		}
+	}
+
+	private static final class CancellingReader extends ImageReader {
+
+		private CancellingReader(ImageReaderSpi provider) {
+			super(provider);
+		}
+
+		@Override
+		public BufferedImage read(int imageIndex, ImageReadParam param) {
+			throw new CancelException();
+		}
+
+		@Override
+		public int getNumImages(boolean allowSearch) {
+			return 1;
+		}
+
+		@Override
+		public int getWidth(int imageIndex) {
+			return 1;
+		}
+
+		@Override
+		public int getHeight(int imageIndex) {
+			return 1;
+		}
+
+		@Override
+		public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex) {
+			return emptyIterator();
+		}
+
+		@Override
+		public IIOMetadata getStreamMetadata() {
+			return null;
+		}
+
+		@Override
+		public IIOMetadata getImageMetadata(int imageIndex) {
+			return null;
+		}
 	}
 
 	private static String size(BufferedImage image) {

@@ -361,8 +361,8 @@ public final class ImagePane extends JPanel {
 	}
 
 	/**
-	 * <p>Active from the moment image bytes are set until their image is set, or their decode fails, staying active
-	 * across a burst of them rather than flickering, as when arrowing through rows bound to an image column.
+	 * <p>Active from the moment image bytes are set until their image is set, or their decode fails or is cancelled,
+	 * staying active across a burst of them rather than flickering, as when arrowing through rows bound to an image column.
 	 * <p>Changes are notified on the event dispatch thread when decoding asynchronously, otherwise on the calling thread.
 	 * @return an observable indicating that image bytes are being decoded
 	 */
@@ -1419,6 +1419,16 @@ public final class ImagePane extends JPanel {
 			public void onException(Exception exception) {
 				decode = null;
 				failed(exception);
+			}
+
+			// called for a superseded decode as well, which is then no longer the one under way
+			@Override
+			public void onCancelled() {
+				if (decode == this) {
+					// cancelled by the reader, a CancelException thrown
+					decode = null;
+					decoding.set(false);
+				}
 			}
 
 			// the same bytes set again while this decodes them
