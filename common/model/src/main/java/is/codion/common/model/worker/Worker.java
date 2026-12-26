@@ -81,7 +81,9 @@ import static java.util.Objects.requireNonNull;
  * and the {@code onDone} handlers after the background task completes or, when cancelled, as soon as it is cancelled,
  * while it may still be running (see {@link #cancel()}).
  * <p>All handler types support multiple handlers, which are called in the order they were added.
- * <p>A handler throwing an exception neither prevents the remaining handlers from being called nor changes the outcome.
+ * <p>A handler throwing an exception neither prevents the remaining handlers from being called nor changes the outcome,
+ * apart from one thrown before the task starts, by an {@code onWorking} or {@code onStarted} handler, which fails the task
+ * without it being performed.
  * Once all handlers have been called, the first exception thrown by a handler is rethrown on the dispatch thread,
  * with any others added as suppressed. An exception thrown by the task without any {@code onException} handler
  * is rethrown the same way, taking precedence over any handler exceptions.
@@ -792,7 +794,7 @@ public final class Worker {
 
 		private volatile boolean superseded = false;
 		private volatile boolean working = false;// set and read by the handlers only, which are all run by the dispatch executor
-		private @Nullable Throwable startedException;// set before the task is performed
+		private final HandlerExceptions startedExceptions = new HandlerExceptions();// collected before the task is performed
 		private final FutureTask<T> future = new FutureTask<>(this::doInBackground) {
 			@Override
 			protected void done() {
@@ -843,12 +845,7 @@ public final class Worker {
 		}
 
 		private T doInBackground() throws Exception {
-			if (startedException instanceof Error) {
-				throw (Error) startedException;
-			}
-			if (startedException != null) {
-				throw Exceptions.runtime(startedException);
-			}
+			startedExceptions.rethrow();
 			if (cancelled()) {
 				throw new CancellationException();
 			}
@@ -932,14 +929,9 @@ public final class Worker {
 		// An exception thrown by a handler fails the task, which is not performed
 		private void started() {
 			if (!cancelled()) {
-				try {
-					working = true;
-					onWorking.forEach(handler -> handler.accept(true));
-					onStarted.forEach(Runnable::run);
-				}
-				catch (Throwable e) {
-					startedException = e;
-				}
+				working = true;
+				startedExceptions.accept(onWorking, true);
+				startedExceptions.run(onStarted);
 			}
 		}
 

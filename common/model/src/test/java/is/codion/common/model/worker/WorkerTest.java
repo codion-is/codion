@@ -611,6 +611,42 @@ public final class WorkerTest {
 	}
 
 	@Test
+	void startHandlersThrow() throws Exception {
+		try (TestDispatcher dispatcher = new TestDispatcher()) {
+			List<String> calls = synchronizedList(new ArrayList<>());
+			AtomicReference<Exception> failure = new AtomicReference<>();
+			CountDownLatch exceptionLatch = new CountDownLatch(1);
+			// the first one fails the task, which is not run, the remaining ones called regardless
+			dispatcher.execute(worker()
+							.task(() -> {
+								calls.add("task");
+							})
+							.dispatcher(dispatcher)
+							.onWorking(working -> {
+								if (working) {
+									throw new IllegalStateException("onWorking");
+								}
+							})
+							.onWorking(working -> calls.add("working " + working))
+							.onStarted(() -> {
+								throw new IllegalStateException("onStarted");
+							})
+							.onStarted(() -> calls.add("started"))
+							.onDone(() -> calls.add("done"))
+							.onException(exception -> {
+								failure.set(exception);
+								exceptionLatch.countDown();
+							}));
+			assertTrue(exceptionLatch.await(5, SECONDS));
+			dispatcher.flush();
+			assertEquals(asList("working true", "started", "done", "working false"), calls);
+			assertEquals("onWorking", failure.get().getMessage());
+			assertEquals("onStarted", failure.get().getSuppressed()[0].getMessage());
+			assertTrue(dispatcher.uncaught.isEmpty());
+		}
+	}
+
+	@Test
 	void progressStages() throws Exception {
 		// each change reaching the handlers as the whole of the progress, a new maximum starting from 0, 0 indeterminate
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
