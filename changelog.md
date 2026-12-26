@@ -22,6 +22,7 @@ Codion Change Log
 - ProgressWorker, a task now always starts once the event executing it has ended, where it started at once without onStarted or onWorking handlers, and no thread waits for it to, one being left waiting for good when the dispatch context was gone, a browser tab closed for example.
 - ProgressWorker renamed Worker.
 - FilterModel.Refresher.delay() and FilterModel.REFRESH_DELAY removed.
+- DefaultFilterTreeModel bug fixed, a load superseded as it begins, by a listener notified of the loader being active, is now cancelled, where it was performed as well, its result discarded.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.

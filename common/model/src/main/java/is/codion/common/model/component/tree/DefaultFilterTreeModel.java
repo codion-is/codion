@@ -25,6 +25,8 @@ import is.codion.common.model.filter.FilterModel.IncludePredicate;
 import is.codion.common.model.filter.SortOrder;
 import is.codion.common.model.selection.MultiSelection;
 import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
 import is.codion.common.model.worker.Worker.ResultTaskHandler;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
@@ -1157,11 +1159,12 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			cancel(node.path);
 			LoadTask task = new LoadTask(node.path, loadedBelow(node), refresh, ++sequence);
 			if (asynchronous()) {
-				tasks.put(node.path, task);
-				updateActive();
+				//executed first, so that it can be cancelled by a listener notified by updateActive()
 				task.worker = worker()
 								.task(task)
 								.execute();
+				tasks.put(node.path, task);
+				updateActive();
 			}
 			else {
 				loadSynchronously(task);
@@ -1182,11 +1185,11 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		 */
 		private void leaves(List<NodePath<T>> paths, long sequence) {
 			LeafTask task = new LeafTask(unmodifiableList(new ArrayList<>(paths)), sequence);
-			leafTasks.add(task);
-			updateActive();
 			task.worker = worker()
 							.task(task)
 							.execute();
+			leafTasks.add(task);
+			updateActive();
 		}
 
 		private void loadSynchronously(LoadTask task) {
@@ -1250,8 +1253,6 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		}
 
 		/**
-		 * Cancels the loads in progress at or below the given path, the caller being the one to call
-		 * {@link #updateActive()}, once the load replacing them, if any, has been started.
 		 * @param path the path
 		 * @return true if a load at or above the given path is in progress, which may change the children of the node
 		 */
@@ -1265,13 +1266,18 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			return false;
 		}
 
+		/**
+		 * Cancels the loads in progress at or below the given path, the caller being the one to call
+		 * {@link #updateActive()}, once the load replacing them, if any, has been started.
+		 * @param path the path
+		 */
 		private void cancel(NodePath<T> path) {
 			Iterator<LoadTask> iterator = tasks.values().iterator();
 			while (iterator.hasNext()) {
 				LoadTask task = iterator.next();
 				if (task.worker != null && path.contains(task.path)) {
 					iterator.remove();
-					task.cancel();
+					task.worker.cancel();
 				}
 			}
 			Iterator<LeafTask> leafIterator = leafTasks.iterator();
@@ -1297,7 +1303,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 				LoadTask task = iterator.next();
 				if (task.worker != null && task.path.contains(path)) {
 					iterator.remove();
-					task.cancel();
+					task.worker.cancel();
 					overtaken.add(task);
 				}
 			}
@@ -1345,7 +1351,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		}
 	}
 
-	private final class LoadTask implements ResultTaskHandler<Fetched<T>> {
+	private final class LoadTask implements ProgressResultTaskHandler<Fetched<T>, Void> {
 
 		private final NodePath<T> path;
 		private final Set<NodePath<T>> loadedBelow;
@@ -1353,7 +1359,6 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private final long sequence;
 
 		private @Nullable Worker worker;
-		private volatile boolean cancelled = false;
 
 		private LoadTask(NodePath<T> path, Set<NodePath<T>> loadedBelow, boolean refresh, long sequence) {
 			this.path = path;
@@ -1363,35 +1368,24 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		}
 
 		@Override
-		public Fetched<T> execute() throws Exception {
-			return fetch(path, loadedBelow, refresh, () -> cancelled);
-		}
-
-		// Stops it before its next fetch, the one under way left to finish, its result discarded, as interrupting a thread
-		// using a database connection can destroy the connection, and does not stop the statement otherwise
-		private void cancel() {
-			cancelled = true;
-			requireNonNull(worker).cancel();
+		public Fetched<T> execute(ProgressReporter<Void> progress) throws Exception {
+			return fetch(path, loadedBelow, refresh, progress::cancelled);
 		}
 
 		@Override
 		public void onResult(Fetched<T> result) {
-			if (loader.tasks.get(path) == this) {
-				loader.finished(this);
-				try {
-					apply(result, sequence);
-				}
-				finally {
-					loader.updateActive();
-				}
+			loader.finished(this);
+			try {
+				apply(result, sequence);
+			}
+			finally {
+				loader.updateActive();
 			}
 		}
 
 		@Override
 		public void onException(Exception exception) {
-			if (loader.tasks.get(path) == this) {
-				loader.failed(this, exception);
-			}
+			loader.failed(this, exception);
 		}
 
 		@Override

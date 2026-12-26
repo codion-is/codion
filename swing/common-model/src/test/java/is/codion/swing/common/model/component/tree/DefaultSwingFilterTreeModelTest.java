@@ -1075,6 +1075,30 @@ final class DefaultSwingFilterTreeModelTest {
 	}
 
 	@Test
+	void asyncLoadedAgainOnceActive() throws Exception {
+		AtomicInteger fetches = new AtomicInteger();
+		AtomicReference<SwingFilterTreeModel<String>> reference = new AtomicReference<>();
+		SwingUtilities.invokeAndWait(() -> reference.set(SwingFilterTreeModel.builder()
+						.roots(() -> {
+							fetches.incrementAndGet();
+
+							return fetch("");
+						})
+						.children(path -> fetch(path.item()))
+						.build()));
+		SwingFilterTreeModel<String> model = reference.get();
+		//superseding the load as it begins
+		model.nodes().loader().active().addConsumer(active -> {
+			if (active) {
+				model.nodes().refresh();
+			}
+		});
+		awaitIdle(model, model.nodes()::refresh);
+		SwingUtilities.invokeAndWait(() -> assertEquals(asList(path("a"), path("b")), model.visible().get()));
+		assertEquals(1, fetches.get());
+	}
+
+	@Test
 	void asyncFailed() throws Exception {
 		AtomicBoolean fail = new AtomicBoolean(true);
 		CountDownLatch failed = new CountDownLatch(1);
