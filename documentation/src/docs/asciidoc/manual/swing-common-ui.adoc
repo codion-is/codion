@@ -12,7 +12,7 @@ What it adds:
 * <<_value, Value>> and <<_state, State>>, observable values and boolean states, a model consisting of those, with no reference to Swing.
 * <<_input_components, Component builders>>, for the standard input components and a few additional ones, linking a component to a *Value* in a single call, no listeners involved.
 * <<_control, Control>>, an action enabled by a *State*, a <<_state_composition, combination>> of states if need be, used for buttons, menus, toolbars and key bindings alike.
-* <<_progressworker, ProgressWorker>>, for performing a task in a background thread, handling the result on the Event Dispatch Thread.
+* <<_worker, Worker>>, for performing a task in a background thread, handling the result on the Event Dispatch Thread.
 * {url-javadoc}{swing-common-ui}/is/codion/swing/common/ui/component/table/FilterTable.html[FilterTable], a table with sorting, filtering, searching and selection, based on a typed row and column model.
 * <<_dialogs, Dialogs>>, for input, selection, progress, exceptions and more.
 * Keyboard navigation throughout, with configurable {url-javadoc}{swing-common-ui}/is/codion/swing/common/ui/key/KeyEvents.html[key bindings].

@@ -7,7 +7,7 @@ include::{basedir}/manual/common-db.adoc[leveloffset=+1]
 
 include::{basedir}/manual/common-model.adoc[leveloffset=+1]
 
-include::{basedir}/manual/common-model-progress-worker.adoc[leveloffset=+1]
+include::{basedir}/manual/common-model-worker.adoc[leveloffset=+1]
 
 include::{basedir}/manual/swing-common-model.adoc[leveloffset=+1]
 

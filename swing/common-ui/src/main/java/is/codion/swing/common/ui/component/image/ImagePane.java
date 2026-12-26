@@ -18,9 +18,9 @@
  */
 package is.codion.swing.common.ui.component.image;
 
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -71,7 +71,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.common.utilities.Configuration.booleanValue;
 import static is.codion.common.utilities.Configuration.enumValue;
 import static java.nio.file.Files.readAllBytes;
@@ -1192,7 +1192,7 @@ public final class ImagePane extends JPanel {
 		private boolean settingImageFromBytes = false;
 		// the zoom level before the image changed, the zoom value being created after this one
 		private double previousZoom = 0;
-		private final ProgressWorker decoder = progressWorker();
+		private final Worker decoder = worker();
 		// the latest decode asked for, null once done or superseded, confined to the event dispatch thread
 		private @Nullable Decode decode;
 		// the callback given with bytes being set, taken by the decode they result in

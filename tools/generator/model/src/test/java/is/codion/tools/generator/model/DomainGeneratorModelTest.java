@@ -19,7 +19,7 @@
 package is.codion.tools.generator.model;
 
 import is.codion.common.db.database.Database;
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressReporter;
 import is.codion.common.utilities.user.User;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
 import is.codion.tools.generator.model.DomainGeneratorModel.EntityColumns;

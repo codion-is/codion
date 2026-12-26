@@ -250,6 +250,6 @@ include::{dir-source}/is/codion/manual/common/reactive/ReactiveDemo.java[tags=we
 
 Listener management — adding and removing — is thread-safe on all reactive classes.
 Mutation and notification are *not*: *set()*, *run()* and *accept()* are designed to be called from a single thread, the UI thread in a typical application.
-A background thread with a result for a value hands it to the UI thread first — in Swing via *SwingUtilities.invokeLater* or, better, a *ProgressWorker* whose *onResult* already runs there.
+A background thread with a result for a value hands it to the UI thread first — in Swing via *SwingUtilities.invokeLater* or, better, a *Worker* whose *onResult* already runs there.
 
 Listeners are notified synchronously, in the order they were added, and an exception thrown by a listener prevents the remaining ones from being notified — listeners performing risky work handle their own exceptions.

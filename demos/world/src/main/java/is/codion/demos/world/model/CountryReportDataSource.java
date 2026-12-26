@@ -18,7 +18,7 @@
  */
 package is.codion.demos.world.model;
 
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressReporter;
 import is.codion.demos.world.domain.api.World.City;
 import is.codion.demos.world.domain.api.World.Country;
 import is.codion.framework.db.EntityConnection;

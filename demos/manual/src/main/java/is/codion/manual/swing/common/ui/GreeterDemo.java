@@ -33,7 +33,7 @@ import com.formdev.flatlaf.FlatDarculaLaf;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.swing.common.ui.border.Borders.emptyBorder;
 import static is.codion.swing.common.ui.component.Components.*;
 import static javax.swing.BorderFactory.createEtchedBorder;
@@ -75,7 +75,7 @@ public final class GreeterDemo {
 		// An action, enabled only while the model is ready,
 		// performing its work off the Event Dispatch Thread
 		Control greet = Control.builder()
-						.command(() -> progressWorker()
+						.command(() -> worker()
 										.task(model::createGreeting)
 										.onWorking(model.working::set)
 										.onResult(model.greeting::set)

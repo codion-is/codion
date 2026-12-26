@@ -19,12 +19,12 @@
 package is.codion.common.model.worker;
 
 import is.codion.common.model.CancelException;
-import is.codion.common.model.worker.ProgressWorker.Progress;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
-import is.codion.common.model.worker.ProgressWorker.ProgressTask;
-import is.codion.common.model.worker.ProgressWorker.ResultTask;
-import is.codion.common.model.worker.ProgressWorker.Task;
-import is.codion.common.model.worker.ProgressWorker.TaskHandler;
+import is.codion.common.model.worker.Worker.Progress;
+import is.codion.common.model.worker.Worker.ProgressResultTask;
+import is.codion.common.model.worker.Worker.ProgressTask;
+import is.codion.common.model.worker.Worker.ResultTask;
+import is.codion.common.model.worker.Worker.Task;
+import is.codion.common.model.worker.Worker.TaskHandler;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.dispatch.Dispatcher;
 
@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
 import static java.util.Collections.singletonList;
@@ -55,7 +55,7 @@ import static java.util.Collections.synchronizedList;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
-public final class ProgressWorkerTest {
+public final class WorkerTest {
 
 	@Test
 	void test() throws Exception {
@@ -71,7 +71,7 @@ public final class ProgressWorkerTest {
 
 			return 42;
 		};
-		awaitInactive(progressWorker()
+		awaitInactive(worker()
 						.task(task)
 						.onStarted(() -> stateChanges.add(0))
 						.onProgress(progress -> progressValue.set(progress.value()))
@@ -96,7 +96,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerException() throws Exception {
+	void exception() throws Exception {
 		AtomicBoolean onStartedCalled = new AtomicBoolean();
 		AtomicBoolean onDoneCalled = new AtomicBoolean();
 		AtomicBoolean onExceptionCalled = new AtomicBoolean();
@@ -110,7 +110,7 @@ public final class ProgressWorkerTest {
 			throw testException;
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onStarted(() -> onStartedCalled.set(true))
 						.onDone(() -> onDoneCalled.set(true))
@@ -130,7 +130,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerCancellation() throws Exception {
+	void cancellation() throws Exception {
 		CountDownLatch taskStartedLatch = new CountDownLatch(1);
 		CountDownLatch cancelledLatch = new CountDownLatch(1);
 
@@ -144,7 +144,7 @@ public final class ProgressWorkerTest {
 			Thread.sleep(1000);
 		};
 
-		ProgressWorker worker = progressWorker()
+		Worker worker = worker()
 						.task(task)
 						.interruptible(true)
 						.onDone(() -> onDoneCalled.set(true))
@@ -171,7 +171,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerCancelException() throws Exception {
+	void cancelException() throws Exception {
 		CountDownLatch latch = new CountDownLatch(1);
 		AtomicBoolean onCancelledCalled = new AtomicBoolean();
 
@@ -180,7 +180,7 @@ public final class ProgressWorkerTest {
 			throw new CancelException();
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onCancelled(() -> {
 							onCancelledCalled.set(true);
@@ -193,13 +193,13 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerInterruption() throws Exception {
+	void interruption() throws Exception {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = synchronizedList(new ArrayList<>());
 
 			// a task throwing InterruptedException, without having been cancelled, is cancelled
 			CountDownLatch interruptedLatch = new CountDownLatch(1);
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> {
 								throw new InterruptedException();
 							})
@@ -217,7 +217,7 @@ public final class ProgressWorkerTest {
 			calls.clear();
 			CountDownLatch startedLatch = new CountDownLatch(1);
 			CountDownLatch cancelledLatch = new CountDownLatch(1);
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(() -> {
 								startedLatch.countDown();
 								Thread.sleep(5000);
@@ -240,11 +240,11 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerWorking() throws Exception {
+	void working() throws Exception {
 		// true before started, false after done, before the result is handled
 		List<String> calls = synchronizedList(new ArrayList<>());
 		CountDownLatch latch = new CountDownLatch(1);
-		progressWorker()
+		worker()
 						.task(() -> "result")
 						.onStarted(() -> calls.add("started"))
 						.onWorking(working -> calls.add("working " + working))
@@ -260,7 +260,7 @@ public final class ProgressWorkerTest {
 		// without an onStarted handler, and with an exception
 		calls.clear();
 		CountDownLatch exceptionLatch = new CountDownLatch(1);
-		progressWorker()
+		worker()
 						.task(() -> {
 							throw new IllegalStateException("failed");
 						})
@@ -276,8 +276,8 @@ public final class ProgressWorkerTest {
 		// a handler based task
 		calls.clear();
 		CountDownLatch handlerLatch = new CountDownLatch(1);
-		progressWorker()
-						.task(new ProgressWorker.ResultTaskHandler<String>() {
+		worker()
+						.task(new Worker.ResultTaskHandler<String>() {
 							@Override
 							public String execute() {
 								return "handled";
@@ -300,7 +300,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerMultipleCallbacks() throws Exception {
+	void multipleCallbacks() throws Exception {
 		Value<Integer> progressValue = Value.nullable();
 		List<String> publishedMessages = new ArrayList<>();
 		CountDownLatch latch = new CountDownLatch(1);
@@ -324,7 +324,7 @@ public final class ProgressWorkerTest {
 			return "Task completed";
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onProgress(progress -> progressValue.set(progress.value()))
 						.onPublish(publishedMessages::addAll)
@@ -341,7 +341,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerResultTask() throws Exception {
+	void resultTask() throws Exception {
 		CountDownLatch latch = new CountDownLatch(1);
 		AtomicReference<String> resultRef = new AtomicReference<>();
 
@@ -350,7 +350,7 @@ public final class ProgressWorkerTest {
 			return "Result from task";
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onResult(result -> {
 							resultRef.set(result);
@@ -363,7 +363,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerVoidTask() throws Exception {
+	void voidTask() throws Exception {
 		CountDownLatch latch = new CountDownLatch(1);
 		AtomicBoolean taskExecuted = new AtomicBoolean();
 
@@ -372,7 +372,7 @@ public final class ProgressWorkerTest {
 			taskExecuted.set(true);
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onDone(latch::countDown)
 						.execute();
@@ -382,7 +382,7 @@ public final class ProgressWorkerTest {
 	}
 
 	@Test
-	void progressWorkerProgressTask() throws Exception {
+	void progressTask() throws Exception {
 		List<Integer> progressReports = new ArrayList<>();
 		CountDownLatch latch = new CountDownLatch(1);
 
@@ -394,7 +394,7 @@ public final class ProgressWorkerTest {
 			}
 		};
 
-		progressWorker()
+		worker()
 						.task(task)
 						.onProgress(progress -> progressReports.add(progress.value()))
 						.onDone(latch::countDown)
@@ -415,7 +415,7 @@ public final class ProgressWorkerTest {
 
 			// the default does not rethrow before the builder handler
 			CountDownLatch builderLatch = new CountDownLatch(1);
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(notOverriding)
 							.dispatcher(dispatcher)
 							.onException(exception -> {
@@ -430,7 +430,7 @@ public final class ProgressWorkerTest {
 			// an override calling the default does not handle it either, as R8 adds one to an implementation not declaring it
 			calls.clear();
 			CountDownLatch forwardingLatch = new CountDownLatch(1);
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(new TaskHandler() {
 								@Override
 								public void execute() {
@@ -455,7 +455,7 @@ public final class ProgressWorkerTest {
 			// an override is called before the builder handler
 			calls.clear();
 			CountDownLatch overridingLatch = new CountDownLatch(1);
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(new TaskHandler() {
 								@Override
 								public void execute() {
@@ -478,7 +478,7 @@ public final class ProgressWorkerTest {
 			assertTrue(dispatcher.uncaught.isEmpty());
 
 			// without any onException handler, the exception is rethrown on the dispatch thread
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(notOverriding)
 							.dispatcher(dispatcher));
 			assertEquals("failed", dispatcher.nextUncaught().getMessage());
@@ -491,7 +491,7 @@ public final class ProgressWorkerTest {
 			List<String> calls = synchronizedList(new ArrayList<>());
 
 			// a throwing onDone handler prevents neither the remaining handlers nor onWorking(false)
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> "result")
 							.dispatcher(dispatcher)
 							.onWorking(working -> calls.add("working " + working))
@@ -512,7 +512,7 @@ public final class ProgressWorkerTest {
 			List<String> calls = synchronizedList(new ArrayList<>());
 
 			// a handler exception does not change the outcome
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> "result")
 							.dispatcher(dispatcher)
 							.onResult(result -> {
@@ -531,7 +531,7 @@ public final class ProgressWorkerTest {
 			List<String> calls = synchronizedList(new ArrayList<>());
 
 			// the first handler exception is rethrown, the others suppressed
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> {
 								throw new IllegalStateException("task");
 							})
@@ -550,7 +550,7 @@ public final class ProgressWorkerTest {
 
 			// handlers rethrowing the same exception
 			RuntimeException taskException = new IllegalStateException("task");
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> {
 								throw taskException;
 							})
@@ -566,7 +566,7 @@ public final class ProgressWorkerTest {
 			assertEquals(0, uncaught.getSuppressed().length);
 
 			// an unhandled task exception takes precedence over handler exceptions
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> {
 								throw new IllegalStateException("task");
 							})
@@ -589,7 +589,7 @@ public final class ProgressWorkerTest {
 			List<String> calls = synchronizedList(new ArrayList<>());
 			CountDownLatch exceptionLatch = new CountDownLatch(1);
 			// an Error thrown by an onStarted handler fails the task, which is not run
-			dispatcher.execute(progressWorker()
+			dispatcher.execute(worker()
 							.task(() -> {
 								calls.add("task");
 							})
@@ -623,14 +623,14 @@ public final class ProgressWorkerTest {
 				progress.maximum(0);
 				progress.cancellable(false);
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.dispatcher(dispatcher)
 							.onProgress(reported::add));
 			awaitInactive(worker);
 			dispatcher.flush();
 			assertEquals(6, reported.size());
-			assertProgress(reported.get(0), 0, ProgressWorker.DEFAULT_MAXIMUM, "Downloading");
+			assertProgress(reported.get(0), 0, Worker.DEFAULT_MAXIMUM, "Downloading");
 			assertProgress(reported.get(1), 0, 10, "Downloading");
 			assertProgress(reported.get(2), 5, 10, "Downloading");
 			assertProgress(reported.get(3), 5, 10, "Installing");
@@ -663,7 +663,7 @@ public final class ProgressWorkerTest {
 				}
 				reporting.join();
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.dispatcher(dispatcher)
 							.onProgress(reported::add));
@@ -687,7 +687,7 @@ public final class ProgressWorkerTest {
 	void negativeMaximum() throws Exception {
 		ProgressTask<String> task = progress -> progress.maximum(-1);
 		CompletableFuture<Exception> exception = new CompletableFuture<>();
-		progressWorker()
+		worker()
 						.task(task)
 						.onException(exception::complete)
 						.execute();
@@ -711,7 +711,7 @@ public final class ProgressWorkerTest {
 				noticed.countDown();
 			}
 		};
-		ProgressWorker worker = progressWorker()
+		Worker worker = worker()
 						.task(task)
 						.execute();
 		assertTrue(started.await(5, SECONDS));
@@ -724,7 +724,7 @@ public final class ProgressWorkerTest {
 	void interruptible() throws Exception {
 		CountDownLatch started = new CountDownLatch(1);
 		CountDownLatch interrupted = new CountDownLatch(1);
-		ProgressWorker worker = progressWorker()
+		Worker worker = worker()
 						.task(() -> {
 							started.countDown();
 							try {
@@ -771,7 +771,7 @@ public final class ProgressWorkerTest {
 				progress.publish("chunk");
 				reportedLatch.countDown();
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.interruptible(true)
 							.dispatcher(dispatcher)
@@ -794,7 +794,7 @@ public final class ProgressWorkerTest {
 		QueueDispatcher dispatcher = new QueueDispatcher();
 		CountDownLatch performed = new CountDownLatch(1);
 		Task task = performed::countDown;
-		ProgressWorker worker = progressWorker()
+		Worker worker = worker()
 						.task(task)
 						.dispatcher(dispatcher)
 						.onWorking(working -> calls.add("working " + working))
@@ -814,7 +814,7 @@ public final class ProgressWorkerTest {
 		// that of a closed browser tab for example, what is dispatched then never run
 		List<String> calls = new ArrayList<>();
 		QueueDispatcher dispatcher = new QueueDispatcher();
-		ProgressWorker worker = progressWorker();
+		Worker worker = worker();
 		CountDownLatch started = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
 		ResultTask<String> first = () -> {
@@ -862,7 +862,7 @@ public final class ProgressWorkerTest {
 	private static boolean performing() {
 		return Thread.getAllStackTraces().values().stream()
 						.anyMatch(stackTrace -> stream(stackTrace)
-										.anyMatch(element -> element.getClassName().startsWith(ProgressWorker.class.getName() + "$Execution")));
+										.anyMatch(element -> element.getClassName().startsWith(Worker.class.getName() + "$Execution")));
 	}
 
 	@Test
@@ -886,7 +886,7 @@ public final class ProgressWorkerTest {
 
 				return task.execute();
 			};
-			ProgressWorker worker = dispatcher.call(() -> progressWorker()
+			Worker worker = dispatcher.call(() -> worker()
 								.task(proceeding)
 								.onDone(() -> calls.add("done"))
 								.onResult(calls::add)
@@ -923,7 +923,7 @@ public final class ProgressWorkerTest {
 	private static List<String> cancelledByHandler(boolean onDone) throws Exception {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
 			List<String> calls = synchronizedList(new ArrayList<>());
-			AtomicReference<ProgressWorker> worker = new AtomicReference<>();
+			AtomicReference<Worker> worker = new AtomicReference<>();
 			CountDownLatch built = new CountDownLatch(1);
 			CountDownLatch handled = new CountDownLatch(1);
 			ResultTask<String> task = () -> {
@@ -931,7 +931,7 @@ public final class ProgressWorkerTest {
 
 				return "result";
 			};
-			worker.set(dispatcher.execute(progressWorker()
+			worker.set(dispatcher.execute(worker()
 							.task(task)
 							.dispatcher(dispatcher)
 							.onDone(() -> {
@@ -977,7 +977,7 @@ public final class ProgressWorkerTest {
 
 				return "result";
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.interruptible(true)
 							.dispatcher(dispatcher)
@@ -1013,7 +1013,7 @@ public final class ProgressWorkerTest {
 				declared.countDown();
 				cancelled.await();
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.dispatcher(dispatcher)
 							.onCancelled(cancelled::countDown));
@@ -1039,7 +1039,7 @@ public final class ProgressWorkerTest {
 					noticed.countDown();
 				}
 			};
-			ProgressWorker worker = dispatcher.execute(progressWorker()
+			Worker worker = dispatcher.execute(worker()
 							.task(task)
 							.dispatcher(dispatcher)
 							.onSuccess(() -> calls.add("success"))
@@ -1057,7 +1057,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latest() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			latest.active().addConsumer(active -> calls.add("active " + active));
 			CountDownLatch started = new CountDownLatch(1);
@@ -1097,7 +1097,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestDuringTheSameEvent() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<Integer> performed = synchronizedList(new ArrayList<>());
 			List<Integer> results = synchronizedList(new ArrayList<>());
 			CountDownLatch handled = new CountDownLatch(1);
@@ -1132,7 +1132,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestCancelled() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			// nothing to cancel
 			latest.cancel();
@@ -1164,7 +1164,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestCancelledFromAnotherThread() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			latest.active().addConsumer(active -> calls.add("active " + active + ", " + dispatcher.bound()));
 			CountDownLatch started = new CountDownLatch(1);
@@ -1217,7 +1217,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestNotCancellable() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			CountDownLatch declared = new CountDownLatch(1);
 			CountDownLatch release = new CountDownLatch(1);
@@ -1258,7 +1258,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestCancellableAgain() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			CountDownLatch declared = new CountDownLatch(1);
 			CountDownLatch superseded = new CountDownLatch(1);
@@ -1291,7 +1291,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void latestExecutedAsNotCancellableEnds() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			List<String> calls = synchronizedList(new ArrayList<>());
 			CountDownLatch declared = new CountDownLatch(1);
 			CountDownLatch release = new CountDownLatch(1);
@@ -1334,7 +1334,7 @@ public final class ProgressWorkerTest {
 	@Test
 	void activeListenerThrows() throws Throwable {
 		try (TestDispatcher dispatcher = new TestDispatcher()) {
-			ProgressWorker latest = progressWorker();
+			Worker latest = worker();
 			latest.active().addListener(() -> {
 				throw new IllegalStateException("active " + latest.active().is());
 			});
@@ -1353,14 +1353,14 @@ public final class ProgressWorkerTest {
 		}
 	}
 
-	private static void awaitInactive(ProgressWorker worker) throws InterruptedException {
+	private static void awaitInactive(Worker worker) throws InterruptedException {
 		while (worker.active().is()) {
 			Thread.sleep(1);
 		}
 	}
 
-	private static ProgressWorker latest(ProgressWorker latest, TestDispatcher dispatcher, ResultTask<String> task,
-																						 Consumer<String> onResult) throws Throwable {
+	private static Worker latest(Worker latest, TestDispatcher dispatcher, ResultTask<String> task,
+															 Consumer<String> onResult) throws Throwable {
 		return dispatcher.call(() -> latest.task(task)
 						.dispatcher(dispatcher)
 						.onResult(onResult)
@@ -1435,8 +1435,8 @@ public final class ProgressWorkerTest {
 		/**
 		 * Executes the worker on the dispatch thread, where a dispatch context is bound
 		 */
-		private ProgressWorker execute(ProgressWorker.Builder<?, ?> builder) throws Exception {
-			Callable<ProgressWorker> execute = builder::execute;
+		private Worker execute(Worker.Builder<?, ?> builder) throws Exception {
+			Callable<Worker> execute = builder::execute;
 
 			return executor.submit(execute).get();
 		}

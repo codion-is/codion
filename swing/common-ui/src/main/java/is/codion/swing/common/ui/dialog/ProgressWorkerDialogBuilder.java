@@ -18,15 +18,15 @@
  */
 package is.codion.swing.common.ui.dialog;
 
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.ProgressTask;
-import is.codion.common.model.worker.ProgressWorker.ProgressTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.ResultTask;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.Task;
-import is.codion.common.model.worker.ProgressWorker.TaskHandler;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.ProgressResultTask;
+import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
+import is.codion.common.model.worker.Worker.ProgressTask;
+import is.codion.common.model.worker.Worker.ProgressTaskHandler;
+import is.codion.common.model.worker.Worker.ResultTask;
+import is.codion.common.model.worker.Worker.ResultTaskHandler;
+import is.codion.common.model.worker.Worker.Task;
+import is.codion.common.model.worker.Worker.TaskHandler;
 import is.codion.common.utilities.property.PropertyValue;
 import is.codion.swing.common.ui.control.Control;
 
@@ -42,10 +42,10 @@ import java.util.function.Supplier;
 import static is.codion.common.utilities.Configuration.integerValue;
 
 /**
- * A builder for a {@link ProgressWorker} implementation which displays a progress bar in a modal dialog
- * while background work is being performed.
+ * A builder for a {@link Worker} task which displays a progress bar in a modal dialog
+ * while it is being performed.
  * The progress bar is indeterminate for a task without progress, and follows a progress task's
- * {@link ProgressWorker.Progress}: determinate from 0 to its maximum, indeterminate while its maximum is 0,
+ * {@link Worker.Progress}: determinate from 0 to its maximum, indeterminate while its maximum is 0,
  * its message on the bar where {@link #stringPainted(boolean) painted}.
  * <p>
  * By default, the progress dialog uses a delayed show/hide mechanism to prevent flickering
@@ -57,9 +57,9 @@ import static is.codion.common.utilities.Configuration.integerValue;
  * <p>A dialog with an {@link #owner(java.awt.Window) owner} is modal, and blocks input from when the operation
  * starts, before it shows: keys application wide, as its modality does, and the mouse within the owner.
  * These delays can be customized via {@link #delay(int, int)} or the system properties.
- * @param <T> the type of result this {@link ProgressWorker} produces.
- * @param <V> the type of intermediate result this {@link ProgressWorker} produces.
- * @see ProgressResultTask#execute(ProgressWorker.ProgressReporter) to indicate work progress
+ * @param <T> the type of result the task produces.
+ * @param <V> the type of intermediate result the task produces.
+ * @see ProgressResultTask#execute(Worker.ProgressReporter) to indicate work progress
  * @see #delay(int, int)
  */
 public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> extends DialogBuilder<ProgressWorkerDialogBuilder<T, V>> {
@@ -95,7 +95,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	 * <p>If the task also implements the corresponding handler interface, its handler methods
 	 * are automatically wired first. Additional handlers can then be added via the returned builder,
 	 * and are called after the handler interface methods, in the order they were added.
-	 * @see ProgressWorker.Handler
+	 * @see Worker.Handler
 	 */
 	interface BuilderFactory {
 
@@ -116,7 +116,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 		 * @param task the task to run, if it implements {@link ProgressTaskHandler} its handler methods are wired automatically
 		 * @param <V> the worker intermediate result type
 		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
-		 * {@link ProgressWorker#DEFAULT_MAXIMUM} until the task sets its own maximum
+		 * {@link Worker#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<V> ProgressWorkerDialogBuilder<?, V> task(ProgressTask<V> task);
 
@@ -125,7 +125,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 		 * @param <T> the worker result type
 		 * @param <V> the worker intermediate result type
 		 * @return a new {@link ProgressWorkerDialogBuilder} instance, its progress bar determinate at
-		 * {@link ProgressWorker#DEFAULT_MAXIMUM} until the task sets its own maximum
+		 * {@link Worker#DEFAULT_MAXIMUM} until the task sets its own maximum
 		 */
 		<T extends @Nullable Object, V> ProgressWorkerDialogBuilder<T, V> task(ProgressResultTask<T, V> task);
 	}
@@ -138,8 +138,8 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 
 	/**
 	 * Offers a cancel, a button cancelling the worker, enabled while the task's progress is cancellable, see
-	 * {@link ProgressWorker.ProgressReporter#cancellable(boolean)}. The task notices it by
-	 * {@link ProgressWorker.ProgressReporter#cancelled()}, or by its thread being interrupted, see
+	 * {@link Worker.ProgressReporter#cancellable(boolean)}. The task notices it by
+	 * {@link Worker.ProgressReporter#cancelled()}, or by its thread being interrupted, see
 	 * {@link #interruptible(boolean)}.
 	 * @param cancellable true if the dialog offers a cancel, false by default
 	 * @return this Builder instance
@@ -149,7 +149,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	/**
 	 * Whether a cancel interrupts the task's thread, for a task blocked waiting, on a network say, to notice it at once.
 	 * Not for a task whose database connection an interrupt harms, nor for one in a transaction on an HTTP connection,
-	 * which can not roll it back once interrupted, see {@link ProgressWorker.Builder#interruptible(boolean)}.
+	 * which can not roll it back once interrupted, see {@link Worker.Builder#interruptible(boolean)}.
 	 * @param interruptible true if a cancel interrupts the task's thread, false by default
 	 * @return this Builder instance
 	 * @see #cancellable(boolean)
@@ -218,7 +218,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 	 * indicating that work is being performed: {@code onWorking(working::set)}.
 	 * @param onWorking the handler to add
 	 * @return this builder instance
-	 * @see ProgressWorker.Builder#onWorking(Consumer)
+	 * @see Worker.Builder#onWorking(Consumer)
 	 */
 	ProgressWorkerDialogBuilder<T, V> onWorking(Consumer<Boolean> onWorking);
 
@@ -270,7 +270,7 @@ public interface ProgressWorkerDialogBuilder<T extends @Nullable Object, V> exte
 
 	/**
 	 * Executes the task, displaying the dialog while it is being performed
-	 * @return the {@link ProgressWorker} performing the task
+	 * @return the {@link Worker} performing the task
 	 */
-	ProgressWorker execute();
+	Worker execute();
 }

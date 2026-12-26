@@ -19,7 +19,7 @@
 package is.codion.swing.framework.ui;
 
 import is.codion.common.model.component.tree.NodePath;
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressReporter;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.local.LocalEntityConnection;

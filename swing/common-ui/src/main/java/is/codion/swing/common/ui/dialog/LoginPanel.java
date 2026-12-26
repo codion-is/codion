@@ -19,7 +19,7 @@
 package is.codion.swing.common.ui.dialog;
 
 import is.codion.common.i18n.Messages;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
+import is.codion.common.model.worker.Worker.ResultTaskHandler;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.user.User;
@@ -47,7 +47,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.util.function.Consumer;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.common.reactive.state.State.present;
 import static is.codion.swing.common.model.action.DelayedAction.delayedAction;
 import static is.codion.swing.common.ui.component.Components.*;
@@ -165,7 +165,7 @@ final class LoginPanel extends JPanel {
 	}
 
 	private void onOkPressed() {
-		progressWorker()
+		worker()
 						.task(new LoginTask())
 						.execute();
 	}

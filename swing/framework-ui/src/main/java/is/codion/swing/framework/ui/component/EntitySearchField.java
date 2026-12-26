@@ -19,8 +19,8 @@
 package is.codion.swing.framework.ui.component;
 
 import is.codion.common.i18n.Messages;
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.ResultTaskHandler;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
 import is.codion.common.utilities.item.Item;
@@ -96,7 +96,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.common.utilities.Configuration.enumValue;
 import static is.codion.common.utilities.Configuration.integerValue;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
@@ -211,7 +211,7 @@ public final class EntitySearchField extends HintTextField {
 	private final State pending = State.builder()
 					.listener(this::updateColors)
 					.build();
-	private final ProgressWorker search = progressWorker();
+	private final Worker search = worker();
 	private final ObservableState searchEnabled = State.and(pending, search.active().not());
 	private final Consumer<Boolean> searchIndicator;
 	private final int searchRefreshProgressBarDelay;

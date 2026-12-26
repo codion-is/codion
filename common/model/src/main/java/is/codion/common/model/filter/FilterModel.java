@@ -22,6 +22,7 @@ import is.codion.common.model.filter.FilterModel.IncludedItems.ItemsListener;
 import is.codion.common.model.selection.MultiSelection;
 import is.codion.common.model.selection.MultiSelection.IndexedItems;
 import is.codion.common.model.selection.SingleSelection;
+import is.codion.common.model.worker.Worker;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.state.ObservableState;
@@ -681,7 +682,7 @@ public interface FilterModel<T> {
 			 * is called on a background thread when refreshing asynchronously, one call at a time, see
 			 * {@link Refresher#refresh()}. A refresh superseded by another one has its result discarded, but it is not
 			 * interrupted, as that can destroy a database connection, see
-			 * {@link is.codion.common.model.worker.ProgressWorker.Builder#interruptible(boolean)}. So the supplier runs to completion, and
+			 * {@link Worker.Builder#interruptible(boolean)}. So the supplier runs to completion, and
 			 * so does whatever it is waiting on - a query, a request to a remote backend - and the refresh superseding it
 			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh. Give the
 			 * refresher a {@link Refresher#delay()} where a superseded refresh should not start in the first place.

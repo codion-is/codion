@@ -9,7 +9,7 @@
 * <<manual/manual.adoc#_reactive_classes, Reactive State Management>> Core with <<manual/manual.adoc#_value, Value>>, <<manual/manual.adoc#_state, State>>, <<manual/manual.adoc#_event, Event and Signal>>
 * <<manual/manual.adoc#_state_composition, Composable Boolean Logic>> for UI State
 * Observable and Thread-Safe <<manual/manual.adoc#_valuecollection, Value Collections>>
-* Declarative Asynchronous Task Execution with <<manual/manual.adoc#_progressworker, ProgressWorker>>
+* Declarative Asynchronous Task Execution with <<manual/manual.adoc#_worker, Worker>>
 * Fluent, Declarative Swing UI <<manual/manual.adoc#_input_components, Component Builders>>
 * Reactive Action & Control Management with <<manual/manual.adoc#_control, Control>> and <<manual/manual.adoc#_controls, Controls>>
 * Pluggable Look and Feel Engine with https://github.com/JFormDesigner/FlatLaf/[Flat Look and Feel] Integration

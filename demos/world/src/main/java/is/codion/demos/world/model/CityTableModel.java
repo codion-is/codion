@@ -18,8 +18,8 @@
  */
 package is.codion.demos.world.model;
 
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
+import is.codion.common.model.worker.Worker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;

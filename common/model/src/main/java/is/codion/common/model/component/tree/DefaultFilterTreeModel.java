@@ -24,8 +24,8 @@ import is.codion.common.model.filter.FilterModel;
 import is.codion.common.model.filter.FilterModel.IncludePredicate;
 import is.codion.common.model.filter.SortOrder;
 import is.codion.common.model.selection.MultiSelection;
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.ResultTaskHandler;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -58,7 +58,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import static is.codion.common.model.component.tree.NodePath.nodePath;
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.common.reactive.value.Value.Notify.SET;
 import static is.codion.common.utilities.Nulls.rejectNulls;
 import static java.util.Collections.*;
@@ -1159,7 +1159,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			if (asynchronous()) {
 				tasks.put(node.path, task);
 				updateActive();
-				task.worker = progressWorker()
+				task.worker = worker()
 								.task(task)
 								.execute();
 			}
@@ -1184,7 +1184,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			LeafTask task = new LeafTask(unmodifiableList(new ArrayList<>(paths)), sequence);
 			leafTasks.add(task);
 			updateActive();
-			task.worker = progressWorker()
+			task.worker = worker()
 							.task(task)
 							.execute();
 		}
@@ -1352,7 +1352,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private final boolean refresh;
 		private final long sequence;
 
-		private @Nullable ProgressWorker worker;
+		private @Nullable Worker worker;
 		private volatile boolean cancelled = false;
 
 		private LoadTask(NodePath<T> path, Set<NodePath<T>> loadedBelow, boolean refresh, long sequence) {
@@ -1412,7 +1412,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private final List<NodePath<T>> paths;
 		private final long sequence;
 
-		private @Nullable ProgressWorker worker;
+		private @Nullable Worker worker;
 
 		private LeafTask(List<NodePath<T>> paths, long sequence) {
 			this.paths = paths;

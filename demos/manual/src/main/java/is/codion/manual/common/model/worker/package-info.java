@@ -17,6 +17,6 @@
  * Copyright (c) 2026, Björn Darri Sigurðsson.
  */
 /**
- * Snippets for {@link is.codion.common.model.worker}, included by manual/common-model-progress-worker.adoc.
+ * Snippets for {@link is.codion.common.model.worker}, included by manual/common-model-worker.adoc.
  */
 package is.codion.manual.common.model.worker;

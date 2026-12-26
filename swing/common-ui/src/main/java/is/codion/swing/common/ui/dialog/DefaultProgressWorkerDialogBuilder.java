@@ -19,12 +19,12 @@
 package is.codion.swing.common.ui.dialog;
 
 import is.codion.common.i18n.Messages;
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.Progress;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTask;
-import is.codion.common.model.worker.ProgressWorker.ProgressTask;
-import is.codion.common.model.worker.ProgressWorker.ResultTask;
-import is.codion.common.model.worker.ProgressWorker.Task;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.Progress;
+import is.codion.common.model.worker.Worker.ProgressResultTask;
+import is.codion.common.model.worker.Worker.ProgressTask;
+import is.codion.common.model.worker.Worker.ResultTask;
+import is.codion.common.model.worker.Worker.Task;
 import is.codion.common.reactive.state.State;
 import is.codion.swing.common.model.action.DelayedAction;
 import is.codion.swing.common.ui.control.Control;
@@ -47,7 +47,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static is.codion.swing.common.model.action.DelayedAction.delayedAction;
 import static java.lang.System.currentTimeMillis;
 import static java.util.Collections.singleton;
@@ -60,8 +60,8 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	static final ProgressWorkerDialogBuilder.BuilderFactory BUILDER_FACTORY = new DefaultBuilderFactory();
 
-	private final ProgressWorker worker = progressWorker();
-	private final ProgressWorker.Builder<T, V> progressWorkerBuilder;
+	private final Worker worker = worker();
+	private final Worker.Builder<T, V> workerBuilder;
 	private final ProgressDialog.Builder progressDialogBuilder = new ProgressDialog.DefaultBuilder();
 
 	private final Consumer<Exception> displayExceptionInDialog = new DisplayExceptionInDialog();
@@ -71,22 +71,22 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	private boolean cancellable = false;
 
 	DefaultProgressWorkerDialogBuilder(Task task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
+		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ResultTask<T> task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
+		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
 	}
 
 	// a progress task starts determinate, at the default maximum, until it sets its own
 	DefaultProgressWorkerDialogBuilder(ProgressTask<V> task) {
-		this.progressWorkerBuilder = (ProgressWorker.Builder<T, V>) worker.task(task);
-		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
+		this.workerBuilder = (Worker.Builder<T, V>) worker.task(task);
+		this.progressDialogBuilder.maximum(Worker.DEFAULT_MAXIMUM);
 	}
 
 	DefaultProgressWorkerDialogBuilder(ProgressResultTask<T, V> task) {
-		this.progressWorkerBuilder = worker.task(task);
-		this.progressDialogBuilder.maximum(ProgressWorker.DEFAULT_MAXIMUM);
+		this.workerBuilder = worker.task(task);
+		this.progressDialogBuilder.maximum(Worker.DEFAULT_MAXIMUM);
 	}
 
 	@Override
@@ -103,7 +103,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> interruptible(boolean interruptible) {
-		progressWorkerBuilder.interruptible(interruptible);
+		workerBuilder.interruptible(interruptible);
 		return this;
 	}
 
@@ -164,25 +164,25 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onWorking(Consumer<Boolean> onWorking) {
-		this.progressWorkerBuilder.onWorking(onWorking);
+		this.workerBuilder.onWorking(onWorking);
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onPublish(Consumer<List<V>> onPublish) {
-		this.progressWorkerBuilder.onPublish(onPublish);
+		this.workerBuilder.onPublish(onPublish);
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onSuccess(Runnable onSuccess) {
-		this.progressWorkerBuilder.onSuccess(onSuccess);
+		this.workerBuilder.onSuccess(onSuccess);
 		return this;
 	}
 
 	@Override
 	public ProgressWorkerDialogBuilder<T, V> onResult(Consumer<? super T> onResult) {
-		this.progressWorkerBuilder.onResult(onResult);
+		this.workerBuilder.onResult(onResult);
 		return this;
 	}
 
@@ -190,7 +190,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	public ProgressWorkerDialogBuilder<T, V> onSuccess(String title, String message) {
 		requireNonNull(title);
 		requireNonNull(message);
-		this.progressWorkerBuilder.onSuccess(() -> showMessageDialog(owner, message, title, INFORMATION_MESSAGE));
+		this.workerBuilder.onSuccess(() -> showMessageDialog(owner, message, title, INFORMATION_MESSAGE));
 		return this;
 	}
 
@@ -208,9 +208,9 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	}
 
 	@Override
-	public ProgressWorker execute() {
+	public Worker execute() {
 		onBuildConsumers.forEach(progressDialogBuilder::onBuild);
-		onException.forEach(progressWorkerBuilder::onException);
+		onException.forEach(workerBuilder::onException);
 		// the cancel enabled while the task's progress is cancellable
 		State cancelEnabled = State.state(true);
 		if (cancellable) {
@@ -230,7 +230,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 
 		DisplayDialog dialog = new DisplayDialog(progressDialog, owner == null ? null : new InputBlocker(owner));
 
-		return progressWorkerBuilder
+		return workerBuilder
 						.onStarted(dialog::show)
 						.onProgress(progress -> {
 							display(progress, progressDialog);
@@ -243,7 +243,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	/**
 	 * Shows the dialog once {@link #SHOW_DELAY} has passed, so a task that finishes before then never
 	 * shows one, and keeps it up for {@link #HIDE_DELAY} once it has, so one that appears does not
-	 * flash past. Both run on the dispatch thread, {@link ProgressWorker} calling this from
+	 * flash past. Both run on the dispatch thread, {@link Worker} calling this from
 	 * {@code onStarted} and {@code onDone}.
 	 * <p>A dialog with an owner, being modal, blocks input from the start, see {@link InputBlocker}.
 	 */

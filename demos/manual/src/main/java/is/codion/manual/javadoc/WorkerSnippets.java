@@ -18,19 +18,19 @@
  */
 package is.codion.manual.javadoc;
 
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.Progress;
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.Progress;
+import is.codion.common.model.worker.Worker.ProgressReporter;
 
 import java.util.List;
 
 /**
- * The {@link ProgressWorker} javadoc snippets, each the region of the same name.
+ * The {@link Worker} javadoc snippets, each the region of the same name.
  */
-final class ProgressWorkerSnippets {
+final class WorkerSnippets {
 
   void usage() {
-    ProgressWorker.progressWorker() // @start region=usage
+    Worker.worker() // @start region=usage
             .task(this::performTask)
             .onStarted(this::displayDialog)
             .onDone(this::closeDialog)
@@ -65,7 +65,7 @@ final class ProgressWorkerSnippets {
     progress.maximum(0); // @end
   }
 
-  private final ProgressWorker search = ProgressWorker.progressWorker(); // @start region=latest
+  private final Worker search = Worker.worker(); // @start region=latest
 
   void search(String text) {
     search.task(() -> matching(text))

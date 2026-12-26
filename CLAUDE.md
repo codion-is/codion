@@ -44,7 +44,7 @@ Codion is a full-stack Java rich client desktop CRUD application framework based
 common/
   utilities/       Configuration and PropertyValue, Operator, User, text and formatting utilities
   reactive/        Sensor, Observer, Observable, Value, State, Event, Signal
-  model/           UI-agnostic condition, filter, selection and table models, ProgressWorker
+  model/           UI-agnostic condition, filter, selection and table models, Worker
   db/              Database (dialect and JDBC plumbing), connection pools, database exceptions
   rmi/             Remote server and client base
   i18n/            Shared messages

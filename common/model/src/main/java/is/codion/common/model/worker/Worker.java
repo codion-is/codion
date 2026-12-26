@@ -54,8 +54,8 @@ import static java.util.Objects.requireNonNull;
  * <p>A worker performs one task at a time, of which only the latest counts: executing one cancels the one before, whose
  * result is then not handled, whether it was still running or not. So one worker is kept for a task performed again and
  * again, such as a search or a refresh:
- * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "latest":
- * private final ProgressWorker search = ProgressWorker.progressWorker(); // @start region=latest
+ * {@snippet class = "is.codion.manual.javadoc.WorkerSnippets" region = "latest":
+ * private final Worker search = Worker.worker(); // @start region=latest
  *
  * void search(String text) {
  *   search.task(() -> matching(text))
@@ -68,7 +68,7 @@ import static java.util.Objects.requireNonNull;
  *   display(List.of());
  * } // @end}
  * <p>Tasks which must each have their result handled, ones changing something among them, are each given a worker of their
- * own, as when using {@link #progressWorker()} each time.
+ * own, as when using {@link #worker()} each time.
  * <p>A cancelled task is left to finish, unless it is {@link Builder#interruptible(boolean) interruptible}, the latest one
  * waiting for it, and those between are not performed at all. So several of them do not queue up on a database connection.
  * One which is {@link ProgressReporter#cancellable(boolean) not cancellable} finishes, its result handled, before the next
@@ -97,8 +97,8 @@ import static java.util.Objects.requireNonNull;
  * {@code onDone} &rarr; {@code onResult(T)} (result-producing tasks only) &rarr; {@code onSuccess},
  * a success being reported once the result has been handled.
  * <p>Builder based usage example:
- * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "usage":
- * ProgressWorker.progressWorker() // @start region=usage
+ * {@snippet class = "is.codion.manual.javadoc.WorkerSnippets" region = "usage":
+ * Worker.worker() // @start region=usage
  *         .task(this::performTask)
  *         .onStarted(this::displayDialog)
  *         .onDone(this::closeDialog)
@@ -110,10 +110,10 @@ import static java.util.Objects.requireNonNull;
  *         .onCancelled(this::displayCancelledMessage)
  *         .onException(this::displayException)
  *         .execute(); // @end}
- * @see #progressWorker()
+ * @see #worker()
  * @see Handler
  */
-public final class ProgressWorker {
+public final class Worker {
 
 	/**
 	 * The maximum a progress task starts with, 100, until it sets its own.
@@ -133,13 +133,13 @@ public final class ProgressWorker {
 	// Whether one is being performed, a cancelled one included, which stops later than it is done
 	private boolean performing = false;
 
-	private ProgressWorker() {}
+	private Worker() {}
 
 	/**
-	 * @return a new {@link ProgressWorker}
+	 * @return a new {@link Worker}
 	 */
-	public static ProgressWorker progressWorker() {
-		return new ProgressWorker();
+	public static Worker worker() {
+		return new Worker();
 	}
 
 	/**
@@ -403,12 +403,12 @@ public final class ProgressWorker {
 	}
 
 	/**
-	 * <p>Provides default handler methods for the {@link ProgressWorker} lifecycle.
+	 * <p>Provides default handler methods for the {@link Worker} lifecycle.
 	 * <p>All handler methods are called using the {@link Dispatcher}.
 	 * <p>Combined with a task interface (via {@link TaskHandler}, {@link ResultTaskHandler}, etc.),
 	 * this allows a single class to encapsulate both the background task and its handlers.
 	 * Handler methods from this interface are automatically wired when the task is passed to
-	 * {@link ProgressWorker#task(Task)}, and called first. Any handlers added via the {@link Builder}
+	 * {@link Worker#task(Task)}, and called first. Any handlers added via the {@link Builder}
 	 * are called after, in the order they were added.
 	 * @see TaskHandler
 	 * @see ResultTaskHandler
@@ -458,7 +458,7 @@ public final class ProgressWorker {
 
 		/**
 		 * Called using the {@link Dispatcher} if the background task was cancelled
-		 * via {@link ProgressWorker#cancel()} or if it threw a {@link CancelException}
+		 * via {@link Worker#cancel()} or if it threw a {@link CancelException}
 		 * or an {@link InterruptedException}.
 		 */
 		default void onCancelled() {}
@@ -466,7 +466,7 @@ public final class ProgressWorker {
 
 	/**
 	 * A {@link Task} combined with {@link Handler}, for encapsulating a background task and its handlers in a single class.
-	 * @see ProgressWorker#task(Task)
+	 * @see Worker#task(Task)
 	 */
 	@FunctionalInterface
 	public interface TaskHandler extends Task, Handler {}
@@ -475,7 +475,7 @@ public final class ProgressWorker {
 	 * A {@link ResultTask} combined with {@link Handler}, for encapsulating a result-producing background task
 	 * and its handlers in a single class.
 	 * @param <T> the task result type
-	 * @see ProgressWorker#task(ResultTask)
+	 * @see Worker#task(ResultTask)
 	 */
 	@FunctionalInterface
 	public interface ResultTaskHandler<T extends @Nullable Object> extends ResultTask<T>, Handler {
@@ -514,7 +514,7 @@ public final class ProgressWorker {
 	 * A {@link ProgressTask} combined with {@link ProgressHandler}, for encapsulating a progress-aware
 	 * background task and its handlers in a single class.
 	 * @param <V> the intermediate result type
-	 * @see ProgressWorker#task(ProgressTask)
+	 * @see Worker#task(ProgressTask)
 	 */
 	@FunctionalInterface
 	public interface ProgressTaskHandler<V> extends ProgressTask<V>, ProgressHandler<V> {}
@@ -524,7 +524,7 @@ public final class ProgressWorker {
 	 * result-producing background task and its handlers in a single class.
 	 * @param <T> the task result type
 	 * @param <V> the intermediate result type
-	 * @see ProgressWorker#task(ProgressResultTask)
+	 * @see Worker#task(ProgressResultTask)
 	 */
 	@FunctionalInterface
 	public interface ProgressResultTaskHandler<T extends @Nullable Object, V> extends ProgressResultTask<T, V>, ProgressHandler<V> {
@@ -544,7 +544,7 @@ public final class ProgressWorker {
 	 * {@code onProgress} handlers as a {@link Progress}, the whole of it as it is, so a task may move through stages,
 	 * one it counts, checking for a cancel between its steps, followed by an indeterminate one, which it must finish once
 	 * begun:
-	 * {@snippet class = "is.codion.manual.javadoc.ProgressWorkerSnippets" region = "stages":
+	 * {@snippet class = "is.codion.manual.javadoc.WorkerSnippets" region = "stages":
 	 * progress.message("Downloading"); // @start region=stages
 	 * progress.maximum(size);
 	 * for (int downloaded = 0; downloaded < size; downloaded++) {
@@ -583,7 +583,7 @@ public final class ProgressWorker {
 
 		/**
 		 * Whether the task may be cancelled now, false for a stage it must finish once begun,
-		 * {@link ProgressWorker#cancel()} then being refused, a progress dialog offering a cancel enabling it accordingly.
+		 * {@link Worker#cancel()} then being refused, a progress dialog offering a cancel enabling it accordingly.
 		 * A task cancelled before this is called remains so, checking {@link #cancelled()} right after it tells.
 		 * <p>The outcome of a task completing without being cancellable is always handled. One superseded by the next one
 		 * while not cancellable is cancelled once it is again.
@@ -598,7 +598,7 @@ public final class ProgressWorker {
 		void publish(V... chunks);
 
 		/**
-		 * Whether the task has been cancelled, for it to check between its steps and stop, {@link ProgressWorker#cancel()}
+		 * Whether the task has been cancelled, for it to check between its steps and stop, {@link Worker#cancel()}
 		 * interrupting the task's thread only when {@link Builder#interruptible(boolean) interruptible}.
 		 * @return true if the task has been cancelled
 		 */
@@ -717,7 +717,7 @@ public final class ProgressWorker {
 
 		/**
 		 * Adds a handler called using the {@link Dispatcher} if the background task is cancelled
-		 * via {@link ProgressWorker#cancel()} or if it throws a {@link CancelException}
+		 * via {@link Worker#cancel()} or if it throws a {@link CancelException}
 		 * or an {@link InterruptedException}.
 		 * @param onCancelled the handler to add
 		 * @return this builder instance
@@ -733,7 +733,7 @@ public final class ProgressWorker {
 		 * request, or at its idle timeout where none comes, its locks held until then.
 		 * @param interruptible true if the task may be interrupted, false by default
 		 * @return this builder instance
-		 * @see ProgressWorker#cancel()
+		 * @see Worker#cancel()
 		 */
 		Builder<T, V> interruptible(boolean interruptible);
 
@@ -754,7 +754,7 @@ public final class ProgressWorker {
 		 * @return the worker performing the task
 		 * @throws IllegalStateException if no dispatch context is bound (except when using {@link Dispatcher#SYNCHRONOUS})
 		 */
-		ProgressWorker execute();
+		Worker execute();
 	}
 
 	private interface WorkerTask {}
@@ -773,7 +773,7 @@ public final class ProgressWorker {
 	 */
 	private static final class Execution<T extends @Nullable Object, V> {
 
-		private final ProgressWorker worker;
+		private final Worker worker;
 		private final WorkerTask task;
 		private final List<Runnable> onStarted;
 		private final List<Runnable> onDone;
@@ -1055,7 +1055,7 @@ public final class ProgressWorker {
 
 	private static final class DefaultBuilder<T extends @Nullable Object, V> implements Builder<T, V> {
 
-		private final ProgressWorker worker;
+		private final Worker worker;
 		private final WorkerTask task;
 
 		private @Nullable List<Runnable> onStarted;
@@ -1070,22 +1070,22 @@ public final class ProgressWorker {
 		private @Nullable Dispatcher dispatcher;
 		private boolean interruptible = false;
 
-		private DefaultBuilder(ProgressWorker worker, Task task) {
+		private DefaultBuilder(Worker worker, Task task) {
 			this.worker = worker;
 			this.task = requireNonNull(task);
 		}
 
-		private DefaultBuilder(ProgressWorker worker, ProgressTask<V> progressTask) {
+		private DefaultBuilder(Worker worker, ProgressTask<V> progressTask) {
 			this.worker = worker;
 			this.task = requireNonNull(progressTask);
 		}
 
-		private DefaultBuilder(ProgressWorker worker, ResultTask<T> resultTask) {
+		private DefaultBuilder(Worker worker, ResultTask<T> resultTask) {
 			this.worker = worker;
 			this.task = requireNonNull(resultTask);
 		}
 
-		private DefaultBuilder(ProgressWorker worker, ProgressResultTask<T, V> progressResultTask) {
+		private DefaultBuilder(Worker worker, ProgressResultTask<T, V> progressResultTask) {
 			this.worker = worker;
 			this.task = requireNonNull(progressResultTask);
 		}
@@ -1166,9 +1166,9 @@ public final class ProgressWorker {
 		}
 
 		@Override
-		public ProgressWorker execute() {
+		public Worker execute() {
 			if (dispatcher() != Dispatcher.SYNCHRONOUS && !dispatcher().bound()) {
-				throw new IllegalStateException("ProgressWorker.execute() must be called where a dispatch context is bound");
+				throw new IllegalStateException("Worker.execute() must be called where a dispatch context is bound");
 			}
 			worker.execute(new Execution<>(this));
 
@@ -1321,7 +1321,7 @@ public final class ProgressWorker {
 
 		@Override
 		public Thread newThread(Runnable runnable) {
-			Thread thread = new Thread(runnable, "ProgressWorker-" + counter.incrementAndGet());
+			Thread thread = new Thread(runnable, "Worker-" + counter.incrementAndGet());
 			thread.setDaemon(true);
 
 			return thread;

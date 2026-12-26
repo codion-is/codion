@@ -20,7 +20,7 @@ package is.codion.common.model.filter;
 
 import is.codion.common.model.filter.FilterModel.ItemSource;
 import is.codion.common.model.filter.FilterModel.Refresher;
-import is.codion.common.model.worker.ProgressWorker;
+import is.codion.common.model.worker.Worker;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -39,12 +39,12 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import static is.codion.common.model.worker.ProgressWorker.progressWorker;
+import static is.codion.common.model.worker.Worker.worker;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 /**
- * The default {@link Refresher} implementation, performing an async refresh via {@link ProgressWorker} when
+ * The default {@link Refresher} implementation, performing an async refresh via {@link Worker} when
  * {@link #async()} is enabled and the refresh is triggered where a dispatch context is bound, the UI thread on
  * UI platforms (see {@link Dispatcher#bound()}), otherwise a synchronous refresh on the calling thread.
  * <p>One asynchronous fetch runs at a time. A superseded fetch is left to finish, as interrupting a thread using a
@@ -67,7 +67,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 
 	private final Signal<Collection<T>> resultSignal = Signal.signal();
 	private final Signal<Exception> exceptionSignal = Signal.signal();
-	private final ProgressWorker fetch = progressWorker();
+	private final Worker fetch = worker();
 	// Waiting out the delay, or refreshing synchronously
 	private final State busy = State.state();
 	private final ObservableState active = State.or(fetch.active(), busy);
@@ -252,7 +252,7 @@ final class DefaultRefresher<T> implements Refresher<T> {
 		@Override
 		public void run() {
 			//on the scheduler thread, which hands the start back to the dispatch context, where
-			//ProgressWorker.execute() requires to be called
+			//Worker.execute() requires to be called
 			executor.execute(this::start);
 		}
 

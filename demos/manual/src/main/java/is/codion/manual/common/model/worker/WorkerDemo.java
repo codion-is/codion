@@ -19,13 +19,13 @@
 package is.codion.manual.common.model.worker;
 
 import is.codion.common.model.CancelException;
-import is.codion.common.model.worker.ProgressWorker;
-import is.codion.common.model.worker.ProgressWorker.Progress;
-import is.codion.common.model.worker.ProgressWorker.ProgressReporter;
-import is.codion.common.model.worker.ProgressWorker.ProgressResultTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.ProgressTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.ResultTaskHandler;
-import is.codion.common.model.worker.ProgressWorker.TaskHandler;
+import is.codion.common.model.worker.Worker;
+import is.codion.common.model.worker.Worker.Progress;
+import is.codion.common.model.worker.Worker.ProgressReporter;
+import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
+import is.codion.common.model.worker.Worker.ProgressTaskHandler;
+import is.codion.common.model.worker.Worker.ResultTaskHandler;
+import is.codion.common.model.worker.Worker.TaskHandler;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.dialog.Dialogs;
 import is.codion.swing.common.ui.key.KeyEvents;
@@ -44,22 +44,22 @@ import static is.codion.swing.common.ui.component.Components.*;
 import static java.awt.event.KeyEvent.VK_ESCAPE;
 import static javax.swing.JOptionPane.showMessageDialog;
 
-final class ProgressWorkerDemo {
+final class WorkerDemo {
 
 	private static final Logger LOG = Logger.getLogger("none");
 
 	private static JFrame applicationFrame;
 
-	private ProgressWorkerDemo() {}
+	private WorkerDemo() {}
 
 	private static void task() {
 		// tag::taskWorker[]
 		// A non-progress aware task, producing no result
-		ProgressWorker.Task task = () -> {
+		Worker.Task task = () -> {
 			// Perform the task
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						.onException(exception ->
 										Dialogs.exception()
@@ -71,7 +71,7 @@ final class ProgressWorkerDemo {
 
 	// tag::latestTask[]
 	// Performs one search at a time, the latest one being the only one which counts
-	private final ProgressWorker search = ProgressWorker.progressWorker();
+	private final Worker search = Worker.worker();
 
 	private void search(String text) {
 		// Cancels the search being performed, if any, its result then not displayed
@@ -100,7 +100,7 @@ final class ProgressWorkerDemo {
 		// This enables a layered approach where the handler interface
 		// handles model-level concerns (logging, state updates) while
 		// builder handlers handle UI-level concerns (displaying dialogs).
-		ProgressWorker.TaskHandler task = new TaskHandler() {
+		Worker.TaskHandler task = new TaskHandler() {
 
 			@Override
 			public void execute() throws Exception {
@@ -114,7 +114,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						// Called after the handler's onException: display the error (UI-level)
 						.onException(exception -> Dialogs.exception()
@@ -127,12 +127,12 @@ final class ProgressWorkerDemo {
 	private static void resultTask() {
 		// tag::resultTaskWorker[]
 		// A non-progress aware task, producing a result
-		ProgressWorker.ResultTask<String> task = () -> {
+		Worker.ResultTask<String> task = () -> {
 			// Perform the task
 			return "Result";
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						.onResult(result ->
 										showMessageDialog(applicationFrame, result))
@@ -170,7 +170,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						// Called after the handler's onResult: display the result (UI-level)
 						.onResult(result -> showMessageDialog(applicationFrame, result))
@@ -185,7 +185,7 @@ final class ProgressWorkerDemo {
 	private static void progressTask() {
 		// tag::progressTaskWorker[]
 		// A progress aware task, producing no result
-		ProgressWorker.ProgressTask<String> task = progress -> {
+		Worker.ProgressTask<String> task = progress -> {
 			// Perform the task
 			progress.message("Working");
 			progress.report(42);
@@ -193,7 +193,7 @@ final class ProgressWorkerDemo {
 			progress.publish("Intermediate result");
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						.onProgress(progress ->
 										progress.message().ifPresent(message ->
@@ -244,7 +244,7 @@ final class ProgressWorkerDemo {
 			}
 		};
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task)
 						// Called after the handler's onException: display the error (UI-level)
 						.onException(exception -> Dialogs.exception()
@@ -327,7 +327,7 @@ final class ProgressWorkerDemo {
 		}
 
 		void performImport(List<String> items) {
-			ProgressWorker.progressWorker()
+			Worker.worker()
 							.task(model.importTask(items))
 							// UI-level: display the result to the user
 							.onResult(count ->
@@ -348,7 +348,7 @@ final class ProgressWorkerDemo {
 		// Displays a progress bar in a dialog while running.
 		var task = new DemoProgressResultTask();
 
-		ProgressWorker.progressWorker()
+		Worker.worker()
 						.task(task.prepare(142))
 						.execute();
 		// end::progressResultWorker[]

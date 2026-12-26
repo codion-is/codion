@@ -213,10 +213,11 @@ EntityPanel customerPanel = new EntityPanel(customerModel,
 
 ### Async Task Handling
 
-ProgressWorker provides elegant async execution:
+Worker provides elegant async execution:
 
 ```java
-ProgressWorker.builder(task)
+Worker.worker()
+    .task(task)
     .onStarted(this::taskStarted)
     .onProgress(this::updateProgress)
     .onResult(this::taskCompleted)
@@ -435,7 +436,7 @@ Codion delegates authentication and authorization to the underlying database by 
 5. **Test at the Right Level** - Unit test domains, integration test with H2, use load testing for performance.
 6. **Foreign Key Design** - Define relationships properly with appropriate reference depth.
 7. **Validate Early** - Use domain validators to catch errors before they hit the database.
-8. **Async Operations** - Use ProgressWorker for long-running tasks to keep UI responsive.
+8. **Async Operations** - Use Worker for long-running tasks to keep UI responsive.
 
 ## Framework Capabilities Summary
 

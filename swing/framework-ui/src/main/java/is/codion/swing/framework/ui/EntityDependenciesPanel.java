@@ -18,7 +18,7 @@
  */
 package is.codion.swing.framework.ui;
 
-import is.codion.common.model.worker.ProgressWorker.ResultTask;
+import is.codion.common.model.worker.Worker.ResultTask;
 import is.codion.common.utilities.resource.MessageBundle;
 import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entity;
