@@ -25,23 +25,17 @@ import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
 import is.codion.common.reactive.state.State;
-import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.dispatch.Dispatcher;
 import is.codion.common.utilities.exceptions.Exceptions;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import static is.codion.common.model.worker.Worker.worker;
 import static java.util.Objects.requireNonNull;
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 /**
  * The default {@link Refresher} implementation, performing an async refresh via {@link Worker} when
@@ -54,41 +48,23 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
  */
 final class DefaultRefresher<T> implements Refresher<T> {
 
-	//One thread for the whole JVM, it only hands the start back to a dispatch context, never blocking.
-	//Its thread starts on the first delayed refresh, not here - an application leaving delay() at zero,
-	//which is the default, never starts it, so do not prestart the core thread.
-	private static final ScheduledExecutorService SCHEDULER =
-					Executors.newSingleThreadScheduledExecutor(runnable -> {
-						Thread thread = new Thread(runnable, "RefreshScheduler");
-						thread.setDaemon(true);
-
-						return thread;
-					});
-
 	private final Signal<Collection<T>> resultSignal = Signal.signal();
 	private final Signal<Exception> exceptionSignal = Signal.signal();
 	private final Worker fetch = worker();
-	// Waiting out the delay, or refreshing synchronously
+	// Refreshing synchronously
 	private final State busy = State.state();
 	private final ObservableState active = State.or(fetch.active(), busy);
 	private final @Nullable ItemSource<T> source;
 	private final State async;
-	private final Value<Integer> delay;
 	private final @Nullable Consumer<Collection<T>> onResult;
 	private final Consumer<Exception> onException;
 
-	private @Nullable ScheduledRefresh scheduledRefresh;
 	// Starts the latest asynchronous refresh again, called only while it is active
 	private Runnable restart = () -> {};
 
 	private DefaultRefresher(DefaultBuilder<T> builder) {
 		this.source = builder.source;
 		this.async = State.state(FilterModel.ASYNC.getOrThrow());
-		this.delay = Value.builder()
-						.nonNull(0)
-						.value(FilterModel.REFRESH_DELAY.getOrThrow())
-						.validator(new DelayValidator())
-						.build();
 		this.onResult = builder.onResult;
 		this.onException = builder.onException == null ? new RethrowExceptionHandler() : builder.onException;
 	}
@@ -96,11 +72,6 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	@Override
 	public State async() {
 		return async;
-	}
-
-	@Override
-	public Value<Integer> delay() {
-		return delay;
 	}
 
 	@Override
@@ -160,37 +131,17 @@ final class DefaultRefresher<T> implements Refresher<T> {
 	}
 
 	private void refreshAsync(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
-		int delayMillis = delay.getOrThrow();
-		if (delayMillis == 0) {
-			cancelScheduledRefresh();
-			startRefresh(items, onResult);
-		}
-		else {
-			//a refresh is under way from the moment it is asked for, waiting is part of it
-			busy.set(true);
-			cancelScheduledRefresh();
-			fetch.cancel();
-			//the executor is resolved here, on the dispatch context this was called from, so that an
-			//implementation binding one per request or session resolves the right one
-			scheduledRefresh = new ScheduledRefresh(items, onResult, Dispatcher.instance().executor());
-			scheduledRefresh.schedule(delayMillis);
-		}
-	}
-
-	private void startRefresh(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
-		restart = () -> startRefresh(items, onResult);
+		restart = () -> refreshAsync(items, onResult);
 		fetch.task(items::get)
 						.onResult(result -> onRefreshResult(result, onResult))
 						.onException(this::onRefreshException)
 						.execute();
-		busy.set(false);
 	}
 
 	private void refreshSync(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult) {
-		//a synchronous refresh supersedes like any other: a fetch in flight or one waiting out
-		//delay() is cancelled rather than left to fetch and deliver after this one has
+		//a synchronous refresh supersedes like any other: a fetch in flight is cancelled
+		//rather than left to deliver after this one has
 		busy.set(true);
-		cancelScheduledRefresh();
 		fetch.cancel();
 		Collection<T> result;
 		try {
@@ -220,70 +171,6 @@ final class DefaultRefresher<T> implements Refresher<T> {
 			onResult.accept(result);
 		}
 		resultSignal.accept(result);
-	}
-
-	private void cancelScheduledRefresh() {
-		ScheduledRefresh scheduled = scheduledRefresh;
-		if (scheduled != null) {
-			scheduledRefresh = null;
-			scheduled.cancel();
-		}
-	}
-
-	/**
-	 * A refresh waiting out {@link #delay()}, replaced by each one arriving while it waits, so that a burst
-	 * results in a single fetch once they stop.
-	 */
-	private final class ScheduledRefresh implements Runnable {
-
-		private final Supplier<Collection<T>> items;
-		private final @Nullable Consumer<Collection<T>> onResult;
-		private final Executor executor;
-
-		private @Nullable ScheduledFuture<?> future;
-
-		private ScheduledRefresh(Supplier<Collection<T>> items, @Nullable Consumer<Collection<T>> onResult,
-														 Executor executor) {
-			this.items = items;
-			this.onResult = onResult;
-			this.executor = executor;
-		}
-
-		@Override
-		public void run() {
-			//on the scheduler thread, which hands the start back to the dispatch context, where
-			//Worker.execute() requires to be called
-			executor.execute(this::start);
-		}
-
-		private void schedule(int delayMillis) {
-			future = SCHEDULER.schedule(this, delayMillis, MILLISECONDS);
-		}
-
-		private void cancel() {
-			ScheduledFuture<?> scheduledFuture = future;
-			if (scheduledFuture != null) {
-				scheduledFuture.cancel(false);
-			}
-		}
-
-		private void start() {
-			//cancel() may have arrived too late to stop this one, so the identity check has the final say
-			if (scheduledRefresh == this) {
-				scheduledRefresh = null;
-				startRefresh(items, onResult);
-			}
-		}
-	}
-
-	private static final class DelayValidator implements Value.Validator<Integer> {
-
-		@Override
-		public void validate(@Nullable Integer delay) {
-			if (delay != null && delay < 0) {
-				throw new IllegalArgumentException("Refresh delay can not be negative: " + delay);
-			}
-		}
 	}
 
 	private static final class RethrowExceptionHandler implements Consumer<Exception> {

@@ -437,7 +437,7 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 	}
 
 	@Test
-	void refreshWhenModifiedWithDelay() throws Exception {
+	void refreshWhenModifiedDuringTheSameEvent() throws Exception {
 		SwingEntityTableModel tableModel = createTableModel(Employee.TYPE, connection());
 		EntityConnection connection = tableModel.connection();
 		ConditionModel<String> nameCondition = tableModel.query().conditions().get(Employee.NAME);
@@ -451,7 +451,6 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 			}
 		};
 		SwingUtilities.invokeAndWait(() -> {
-			tableModel.items().refresher().delay().set(500);
 			tableModel.query().source().set(query -> {
 				String name = nameCondition.operands().equal().get();
 				prepared.add(name);
@@ -462,12 +461,12 @@ public final class SwingEntityTableModelTest extends AbstractEntityTableModelTes
 					return connection.select(query);
 				};
 			});
-			// A refresh waiting out the delay is under way, each one replacing the one waiting
+			// Under way from the moment it is asked for, starting once this event has ended, each one replacing the one before
 			select.accept("SCOTT");
 			assertFalse(modified.is());
 			select.accept("JONES");
 			assertFalse(modified.is());
-			// changed and changed back while the last one waits, no refresh called for
+			// changed and changed back before the last one starts, no refresh called for
 			nameCondition.set().equalTo("ADAMS");
 			assertTrue(modified.is());
 			select.accept("JONES");

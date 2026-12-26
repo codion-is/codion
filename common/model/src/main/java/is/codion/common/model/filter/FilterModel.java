@@ -42,7 +42,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static is.codion.common.utilities.Configuration.booleanValue;
-import static is.codion.common.utilities.Configuration.integerValue;
 
 /**
  * Specifies a data model that can be filtered to exclude some or all of the items it contains.
@@ -59,17 +58,6 @@ public interface FilterModel<T> {
 	 * @see Refresher#async()
 	 */
 	PropertyValue<Boolean> ASYNC = booleanValue(FilterModel.class.getName() + ".async", true);
-
-	/**
-	 * Specifies the number of milliseconds an asynchronous refresh waits before it starts, during which a
-	 * further refresh replaces it, so that a burst of them results in a single fetch once they stop.
-	 * <ul>
-	 * <li>Value type: Integer
-	 * <li>Default value: 0
-	 * </ul>
-	 * @see Refresher#delay()
-	 */
-	PropertyValue<Integer> REFRESH_DELAY = integerValue(FilterModel.class.getName() + ".refreshDelay", 0);
 
 	/**
 	 * @return the model items
@@ -530,7 +518,7 @@ public interface FilterModel<T> {
 	 * <p>A plain {@link Supplier}, see {@link Refresher.Builder#items(Supplier)}, reads what it reads when the fetch runs.
 	 * An {@link ItemSource} is for a fetch which is to be based on things as they were when the refresh was asked for,
 	 * or on several things read at one moment: a fetch may run some time after it was asked for, a refresh under way
-	 * or a {@link Refresher#delay()} holding it up.
+	 * holding it up.
 	 * @param <T> the type of items
 	 */
 	interface ItemSource<T> {
@@ -560,22 +548,9 @@ public interface FilterModel<T> {
 		State async();
 
 		/**
-		 * <p>Controls how long an asynchronous refresh waits before it starts, in milliseconds, zero by default.
-		 * <p>A refresh arriving during the wait replaces the one waiting, so a burst of them results in a single
-		 * fetch, once they stop. Without it a burst results in two, see {@link #refresh()}: the first, whose result
-		 * is discarded, and the last, once the first has ended.
-		 * <p>Read when the refresh is requested, so changing it leaves one already waiting alone. Ignored by a
-		 * synchronous refresh, which exists to be immediate and predictable.
-		 * @return the {@link Value} controlling the refresh delay in milliseconds
-		 * @see #REFRESH_DELAY
-		 */
-		Value<Integer> delay();
-
-		/**
 		 * <p>Changes to this state are triggered on the UI thread when refreshed asynchronously,
 		 * otherwise on the calling thread (see {@link #refresh()}).
-		 * <p>Active from the moment a refresh is requested, so it covers the {@link #delay()} wait as well as
-		 * the fetch, and stays active across a burst rather than flickering between them.
+		 * <p>Active from the moment a refresh is requested, and stays active across a burst rather than flickering between them.
 		 * @return an observable indicating that a refresh is in progress
 		 */
 		ObservableState active();
@@ -596,8 +571,8 @@ public interface FilterModel<T> {
 		 * <p>Refreshes the data. Async refresh is performed when it is enabled ({@link #async()}) and this method is called
 		 * where a dispatch context is bound, the UI thread on UI platforms.
 		 * <p>An {@link ItemSource} is prepared here, on the calling thread, before this method returns, whether the fetch
-		 * is then performed in the background or not and whether or not it waits out a {@link #delay()}: what the fetch is
-		 * based on may be changed once this method returns, without affecting it. A prepare which throws is a failed refresh,
+		 * is then performed in the background or not: what the fetch is based on may be changed once this method returns,
+		 * without affecting it. A prepare which throws is a failed refresh,
 		 * {@link #exception()} being notified and the exception handler called, see {@link Builder#onException(Consumer)},
 		 * a refresh already under way carrying on.
 		 * <p>One asynchronous fetch runs at a time. A refresh asked for during one starts when that one ends, replacing
@@ -620,8 +595,8 @@ public interface FilterModel<T> {
 		 * <p>Refreshes the data. Async refresh is performed when it is enabled ({@link #async()}) and this method is called
 		 * where a dispatch context is bound, the UI thread on UI platforms.
 		 * <p>An {@link ItemSource} is prepared here, on the calling thread, before this method returns, whether the fetch
-		 * is then performed in the background or not and whether or not it waits out a {@link #delay()}: what the fetch is
-		 * based on may be changed once this method returns, without affecting it. A prepare which throws is a failed refresh,
+		 * is then performed in the background or not: what the fetch is based on may be changed once this method returns,
+		 * without affecting it. A prepare which throws is a failed refresh,
 		 * {@link #exception()} being notified and the exception handler called, see {@link Builder#onException(Consumer)},
 		 * a refresh already under way carrying on.
 		 * <p>One asynchronous fetch runs at a time. A refresh asked for during one starts when that one ends, replacing
@@ -684,8 +659,7 @@ public interface FilterModel<T> {
 			 * interrupted, as that can destroy a database connection, see
 			 * {@link Worker.Builder#interruptible(boolean)}. So the supplier runs to completion, and
 			 * so does whatever it is waiting on - a query, a request to a remote backend - and the refresh superseding it
-			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh. Give the
-			 * refresher a {@link Refresher#delay()} where a superseded refresh should not start in the first place.
+			 * starts once it has. A supplier which never returns holds up every later asynchronous refresh.
 			 * <p>An exception from preparing is handled as one from the supplier, see {@link #onException(Consumer)}.
 			 * <p>A supplier throwing a {@link is.codion.common.model.CancelException} cancels the refresh when refreshing
 			 * asynchronously, which then ends without any callbacks. A synchronous one fails as with any other exception.

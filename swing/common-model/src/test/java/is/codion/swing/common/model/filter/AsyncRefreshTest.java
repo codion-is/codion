@@ -43,40 +43,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * here, where SwingDispatcher is on the classpath - common-model's own tests resolve
  * Dispatcher.SYNCHRONOUS and take the synchronous path.
  */
-public final class RefreshDelayTest {
-
-	@Test
-	void burstResultsInOneFetch() throws Exception {
-		AtomicInteger fetches = new AtomicInteger();
-		CountDownLatch refreshed = new CountDownLatch(1);
-		AtomicReference<Collection<String>> result = new AtomicReference<>();
-		Refresher<String> refresher = Refresher.<String>builder()
-						.items(() -> {
-							fetches.incrementAndGet();
-
-							return singletonList("a");
-						})
-						.onResult(items -> {
-							result.set(items);
-							refreshed.countDown();
-						})
-						.build();
-		refresher.delay().set(100);
-
-		SwingUtilities.invokeAndWait(() -> {
-			//ten refreshes well inside the window, each replacing the one waiting
-			for (int i = 0; i < 10; i++) {
-				refresher.refresh();
-			}
-			//under way from the moment the first was asked for, not only once fetching
-			assertTrue(refresher.active().is());
-		});
-
-		assertTrue(refreshed.await(10, SECONDS));
-		assertEquals(singletonList("a"), result.get());
-		assertEquals(1, fetches.get());
-		SwingUtilities.invokeAndWait(() -> assertFalse(refresher.active().is()));
-	}
+public final class AsyncRefreshTest {
 
 	@Test
 	void oneFetchAtATime() throws Exception {
@@ -435,90 +402,8 @@ public final class RefreshDelayTest {
 	}
 
 	@Test
-	void refreshWithoutDelayIsUnchanged() throws Exception {
-		AtomicInteger fetches = new AtomicInteger();
-		CountDownLatch refreshed = new CountDownLatch(1);
-		Refresher<String> refresher = Refresher.<String>builder()
-						.items(() -> {
-							fetches.incrementAndGet();
-
-							return List.of("a");
-						})
-						.onResult(items -> refreshed.countDown())
-						.build();
-		assertEquals(0, refresher.delay().getOrThrow());
-
-		//no wait, so active only goes on once the worker starts, as it always has
-		SwingUtilities.invokeAndWait(refresher::refresh);
-
-		assertTrue(refreshed.await(10, SECONDS));
-		assertEquals(1, fetches.get());
-	}
-
-	@Test
-	void aScheduledRefreshCancelledTooLateDoesNotStart() throws Exception {
-		//cancelling the schedule is the optimisation, the identity check is the correctness: a scheduled
-		//refresh the scheduler already picked up hands its start to the dispatch context, where it may
-		//arrive behind a refresh that replaced it. Forced here by holding the dispatch thread past the
-		//wait, so the start is queued before the second refresh replaces the first
-		AtomicInteger fetches = new AtomicInteger();
-		CountDownLatch refreshed = new CountDownLatch(1);
-		Refresher<String> refresher = Refresher.<String>builder()
-						.items(() -> {
-							fetches.incrementAndGet();
-
-							return singletonList("a");
-						})
-						.onResult(items -> refreshed.countDown())
-						.build();
-		refresher.delay().set(1);
-
-		SwingUtilities.invokeAndWait(() -> {
-			refresher.refresh();
-			try {
-				Thread.sleep(100);//the scheduler fires and queues its start behind this
-			}
-			catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-			refresher.refresh();//replaces it, too late to cancel
-		});
-
-		assertTrue(refreshed.await(10, SECONDS));
-		SwingUtilities.invokeAndWait(() -> {});//drain anything still queued
-		assertEquals(1, fetches.get());
-	}
-
-	@Test
-	void syncRefreshSupersedesAWaitingOne() throws Exception {
-		AtomicInteger fetches = new AtomicInteger();
-		AtomicInteger delayedCallbacks = new AtomicInteger();
-		Refresher<String> refresher = Refresher.<String>builder()
-						.items(() -> {
-							fetches.incrementAndGet();
-
-							return singletonList("a");
-						})
-						.build();
-		refresher.delay().set(500);
-
-		SwingUtilities.invokeAndWait(() -> refresher.refresh(items -> delayedCallbacks.incrementAndGet()));
-		//no dispatch context bound on this thread, so this refresh is synchronous - and it supersedes
-		//the one waiting, rather than leaving it to fetch and deliver after it
-		refresher.refresh();
-		assertEquals(1, fetches.get());
-
-		Thread.sleep(1_000);//long past the wait
-		SwingUtilities.invokeAndWait(() -> {});//drain anything that should not be there
-		assertEquals(1, fetches.get());
-		assertEquals(0, delayedCallbacks.get());
-		SwingUtilities.invokeAndWait(() -> assertFalse(refresher.active().is()));
-	}
-
-	@Test
 	void syncRefreshSupersedesAFetchInFlight() throws Exception {
-		//the no-delay half: the asynchronous fetch is already under way when the synchronous one runs,
-		//so cancelling the schedule can not help - the task identity has the final say
+		//the asynchronous fetch is already under way when the synchronous one runs
 		CountDownLatch fetching = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
 		AtomicBoolean firstFetch = new AtomicBoolean(true);
@@ -557,8 +442,6 @@ public final class RefreshDelayTest {
 		Refresher<String> refresher = Refresher.<String>builder()
 						.items(() -> singletonList("a"))
 						.build();
-		refresher.delay().set(100);
-
 		SwingUtilities.invokeAndWait(() -> {
 			refresher.refresh(items -> firstCallbacks.incrementAndGet());
 			refresher.refresh(items -> {
