@@ -67,7 +67,12 @@ public final class ProgressDialog extends JDialog {
 		setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 		progressBar = createProgressBar(builder);
 		initializeUI(builder);
-		setLocationRelativeTo(builder.locationRelativeTo == null ? builder.owner : builder.locationRelativeTo);
+		if (builder.location != null) {
+			setLocation(builder.location);
+		}
+		else {
+			setLocationRelativeTo(builder.locationRelativeTo == null ? builder.owner : builder.locationRelativeTo);
+		}
 		builder.keyEventBuilders.forEach(new DefaultComponentDialogBuilder.EnableKeyEvent(this));
 		builder.windowFocusListeners.forEach(new DefaultComponentDialogBuilder.AddWindowFocusListener(this));
 	}

@@ -236,9 +236,8 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	}
 
 	private ProgressDialog progressDialog(State cancelEnabled) {
-		ProgressDialog.Builder builder = new ProgressDialog.DefaultBuilder();
+		ProgressDialog.Builder builder = configure(new ProgressDialog.DefaultBuilder());
 		dialogOptions.forEach(option -> option.accept(builder));
-		onBuildConsumers.forEach(builder::onBuild);
 		if (cancellable) {
 			builder.control(Control.builder()
 							.command(worker::cancel)
@@ -247,12 +246,7 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 							.enabled(cancelEnabled));
 		}
 
-		return builder
-						.owner(owner)
-						.locationRelativeTo(locationRelativeTo)
-						.title(title)
-						.icon(icon)
-						.build();
+		return builder.build();
 	}
 
 	/**

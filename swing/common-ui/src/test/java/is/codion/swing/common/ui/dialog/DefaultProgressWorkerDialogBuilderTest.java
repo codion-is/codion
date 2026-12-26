@@ -19,21 +19,28 @@
 package is.codion.swing.common.ui.dialog;
 
 import is.codion.common.model.worker.Worker.Task;
+import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.dialog.DefaultProgressWorkerDialogBuilder.InputBlocker;
+import is.codion.swing.common.ui.key.KeyEvents;
 
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import java.awt.Container;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
+import java.awt.Point;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowFocusListener;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -169,6 +176,35 @@ public final class DefaultProgressWorkerDialogBuilderTest {
 				assertEquals(1, buttons(dialogs.get(executed - 1).getContentPane()));
 			});
 		}
+	}
+
+	@Test
+	void dialogOptions() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			List<JDialog> dialogs = new ArrayList<>();
+			WindowFocusListener focusListener = new WindowAdapter() {};
+			Task task = () -> {};
+			// never shown
+			new DefaultProgressWorkerDialogBuilder<>(task)
+							.title("title")
+							.location(new Point(42, 24))
+							.undecorated(true)
+							.windowFocusListener(focusListener)
+							.keyEvent(KeyEvents.builder()
+											.keyCode(KeyEvent.VK_F5)
+											.condition(JComponent.WHEN_IN_FOCUSED_WINDOW)
+											.action(Control.command(() -> {})))
+							.delay(60_000, 0)
+							.onBuild(dialogs::add)
+							.execute();
+			assertEquals(1, dialogs.size());
+			JDialog dialog = dialogs.get(0);
+			assertEquals("title", dialog.getTitle());
+			assertEquals(new Point(42, 24), dialog.getLocation());
+			assertTrue(dialog.isUndecorated());
+			assertTrue(asList(dialog.getWindowFocusListeners()).contains(focusListener));
+			assertNotNull(dialog.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0)));
+		});
 	}
 
 	private static int buttons(Container container) {
