@@ -415,6 +415,44 @@ public final class EntityEditPanelTest {
 	}
 
 	@Test
+	void validationFailure() {
+		List<EntityValidationException> handled = new ArrayList<>();
+		SwingEntityEditModel editModel = new SwingEntityEditModel(Employee.TYPE, CONNECTION);
+		EntityEditPanel editPanel = new EntityEditPanel(editModel, config -> config.confirmUpdate(false)) {
+			@Override
+			protected void initializeUI() {}
+
+			@Override
+			protected void onValidationException(EntityValidationException exception) {
+				handled.add(exception);
+			}
+		};
+		// no name
+		editPanel.insert();
+		editPanel.commands().insert().execute();
+		assertEquals(2, handled.size());
+		editModel.editor().entity().set(CONNECTION.selectSingle(Employee.NAME.equalTo("ALLEN")));
+		editModel.editor().value(Employee.NAME).clear();
+		editPanel.update();
+		editPanel.commands().update().confirm(false).execute();
+		assertEquals(4, handled.size());
+
+		// refused by a listener
+		UncheckedEntityValidationException refusal = new UncheckedEntityValidationException("Refused");
+		editModel.editor().events().before().update().addListener(() -> {
+			throw refusal;
+		});
+		editModel.editor().value(Employee.NAME).set("Allen");
+		editPanel.update();
+		assertEquals(refusal.getCause(), handled.get(4));
+
+		// still thrown, no failure of validation
+		editModel.editor().entity().revert();
+		assertThrows(IllegalStateException.class, editPanel::update);
+		assertEquals(5, handled.size());
+	}
+
+	@Test
 	void mergeModified() throws EntityValidationException {
 		CONNECTION.startTransaction();
 		try {

@@ -19,7 +19,6 @@
 package is.codion.demos.chinook.ui;
 
 import is.codion.demos.chinook.domain.api.Chinook.Preferences;
-import is.codion.framework.domain.entity.exception.EntityValidationException;
 import is.codion.swing.framework.model.SwingEntityEditModel;
 import is.codion.swing.framework.ui.EntityEditPanel;
 
@@ -55,14 +54,9 @@ public final class PreferencesEditPanel extends EntityEditPanel {
 		// Only when we're editing an existing record
 		if (editor().entity().exists().is() && // and newsletter is the only modified attribute
 						editor().entity().modified().attributes().get().equals(singleton(Preferences.NEWSLETTER))) {
-			try {
-				commands().update()
-								.confirm(false)
-								.execute();
-			}
-			catch (EntityValidationException e) {
-				onValidationException(e);
-			}
+			commands().update()
+							.confirm(false)
+							.execute();
 		}
 	}
 }

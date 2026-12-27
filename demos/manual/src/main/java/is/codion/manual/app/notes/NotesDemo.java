@@ -32,7 +32,6 @@ import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
-import is.codion.framework.domain.entity.exception.EntityValidationException;
 import is.codion.plugin.flatlaf.intellij.FlatLookAndFeelIntelliJThemes;
 import is.codion.plugin.flatlaf.intellij.themes.material.MaterialDarker;
 import is.codion.plugin.flatlaf.themes.FlatLookAndFeelThemes;
@@ -159,7 +158,7 @@ public final class NotesDemo {
 			add(new JButton(control(CLEAR).get()), BorderLayout.EAST);
 		}
 
-		private void insertDeleteOrUpdate() throws EntityValidationException {
+		private void insertDeleteOrUpdate() {
 			SwingEntityEditor editor = editor();
 			if (editor.entity().exists().not().is() && editor.value(Note.NOTE).present().is()) {
 				// A new note with a non-null text

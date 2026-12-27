@@ -19,7 +19,6 @@
 package is.codion.demos.world.ui;
 
 import is.codion.demos.world.domain.api.World.CountryLanguage;
-import is.codion.framework.domain.entity.exception.EntityValidationException;
 import is.codion.swing.framework.model.SwingEntityEditModel;
 import is.codion.swing.framework.ui.EntityEditPanel;
 
@@ -68,14 +67,9 @@ final class CountryLanguageEditPanel extends EntityEditPanel {
 		// Only when we're editing an existing record
 		if (editor().entity().exists().is() && // and is official is the only modified attribute
 						editor().entity().modified().attributes().is(singleton(CountryLanguage.IS_OFFICIAL))) {
-			try {
-				commands().update()
-								.confirm(false)
-								.execute();
-			}
-			catch (EntityValidationException e) {
-				onValidationException(e);
-			}
+			commands().update()
+							.confirm(false)
+							.execute();
 		}
 	}
 }

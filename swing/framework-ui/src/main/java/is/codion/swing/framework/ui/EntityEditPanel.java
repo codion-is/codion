@@ -417,11 +417,11 @@ public abstract class EntityEditPanel extends JPanel {
 	 * <p>Performs insert on the active entity.
 	 * <p>If insert confirmation is enabled, confirmation is requested first using
 	 * the {@link Confirmer} specified via {@link Config#insertConfirmer(Confirmer)}.
-	 * @throws EntityValidationException in case of validation failure
+	 * <p>A validation failure is handled by {@link #onValidationException(EntityValidationException)}.
 	 * @see Config#confirmInsert(boolean)
 	 * @see Config#insertConfirmer(Confirmer)
 	 */
-	public final void insert() throws EntityValidationException {
+	public final void insert() {
 		commands.insert().execute();
 	}
 
@@ -440,12 +440,12 @@ public abstract class EntityEditPanel extends JPanel {
 	 * <p>Performs update on the active entity.
 	 * <p>If update confirmation is enabled, confirmation is requested first using
 	 * the {@link Confirmer} specified via {@link Config#updateConfirmer(Confirmer)}.
-	 * @throws EntityValidationException in case of validation failure
+	 * <p>A validation failure is handled by {@link #onValidationException(EntityValidationException)}.
 	 * @throws IllegalStateException in case the active entity is unmodified (thrown synchronously)
 	 * @see Config#confirmUpdate(boolean)
 	 * @see Config#updateConfirmer(Confirmer)
 	 */
-	public final void update() throws EntityValidationException {
+	public final void update() {
 		commands.update().execute();
 	}
 
@@ -1667,15 +1667,12 @@ public abstract class EntityEditPanel extends JPanel {
 	}
 
 	/**
-	 * Performs insert.
+	 * Performs insert, a validation failure handled by {@link EntityEditPanel#onValidationException(EntityValidationException)}.
 	 */
 	public interface InsertCommand extends Command {
 
-		/**
-		 * @throws EntityValidationException in case of validation failure
-		 */
 		@Override
-		void execute() throws EntityValidationException;
+		void execute();
 
 		/**
 		 * Builds an async insert command
@@ -1716,9 +1713,8 @@ public abstract class EntityEditPanel extends JPanel {
 
 			/**
 			 * Builds and executes this command
-			 * @throws EntityValidationException in case of validation failure
 			 */
-			void execute() throws EntityValidationException;
+			void execute();
 
 			/**
 			 * @return the command
@@ -1728,15 +1724,12 @@ public abstract class EntityEditPanel extends JPanel {
 	}
 
 	/**
-	 * Performs update.
+	 * Performs update, a validation failure handled by {@link EntityEditPanel#onValidationException(EntityValidationException)}.
 	 */
 	public interface UpdateCommand extends Command {
 
-		/**
-		 * @throws EntityValidationException in case of validation failure
-		 */
 		@Override
-		void execute() throws EntityValidationException;
+		void execute();
 
 		/**
 		 * Builds an async update command
@@ -1769,9 +1762,8 @@ public abstract class EntityEditPanel extends JPanel {
 
 			/**
 			 * Builds and executes this command
-			 * @throws EntityValidationException in case of validation failure
 			 */
-			void execute() throws EntityValidationException;
+			void execute();
 
 			/**
 			 * @return the command
@@ -2119,16 +2111,20 @@ public abstract class EntityEditPanel extends JPanel {
 		}
 
 		@Override
-		public void execute() throws EntityValidationException {
+		public void execute() {
 			if (!confirm || editPanel.confirmInsert(singleton(editPanel.editor().entity().get()))) {
-				EditorTask<Entity> task = editPanel.editor().tasks().insert();
-				Dialogs.progressWorker()
-								.task(task::perform)
-								.title(MESSAGES.getString("inserting"))
-								.owner(editPanel)
-								.onResult(this::handleResult)
-								.onException(editPanel::handleException)
-								.execute();
+				try {
+					Dialogs.progressWorker()
+									.task(editPanel.editor().tasks().insert()::perform)
+									.title(MESSAGES.getString("inserting"))
+									.owner(editPanel)
+									.onResult(this::handleResult)
+									.onException(editPanel::handleException)
+									.execute();
+				}
+				catch (EntityValidationException | UncheckedEntityValidationException e) {
+					editPanel.handleException(e);
+				}
 			}
 		}
 
@@ -2191,7 +2187,7 @@ public abstract class EntityEditPanel extends JPanel {
 			}
 
 			@Override
-			public void execute() throws EntityValidationException {
+			public void execute() {
 				build().execute();
 			}
 
@@ -2217,16 +2213,20 @@ public abstract class EntityEditPanel extends JPanel {
 		}
 
 		@Override
-		public void execute() throws EntityValidationException {
+		public void execute() {
 			if (!confirm || editPanel.confirmUpdate(singleton(editPanel.editor().entity().get()))) {
-				EditorTask<Entity> task = editPanel.editor().tasks().update();
-				Dialogs.progressWorker()
-								.task(task::perform)
-								.title(MESSAGES.getString("updating"))
-								.owner(editPanel)
-								.onResult(this::handleResult)
-								.onException(editPanel::handleException)
-								.execute();
+				try {
+					Dialogs.progressWorker()
+									.task(editPanel.editor().tasks().update()::perform)
+									.title(MESSAGES.getString("updating"))
+									.owner(editPanel)
+									.onResult(this::handleResult)
+									.onException(editPanel::handleException)
+									.execute();
+				}
+				catch (EntityValidationException | UncheckedEntityValidationException e) {
+					editPanel.handleException(e);
+				}
 			}
 		}
 
@@ -2276,7 +2276,7 @@ public abstract class EntityEditPanel extends JPanel {
 			}
 
 			@Override
-			public void execute() throws EntityValidationException {
+			public void execute() {
 				build().execute();
 			}
 

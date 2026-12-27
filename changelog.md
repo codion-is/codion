@@ -100,6 +100,7 @@ Codion Change Log
 - EntityMergePanel bug fixed, the columns are now wide enough for their values, up to a maximum, where a date and time, for example, was cut off.
 - EntityEditPanel bug fixed, Use theirs, when an update fails, the entity modified by someone else, now updates the row in the table as well, where the next edit could be refused for the same reason.
 - EntityEditPanel, EditAttributePanel and EntityTablePanel, an UncheckedEntityValidationException is now handled as an invalid entity is, its message displayed, where an exception dialog was displayed and an error logged.
+- EntityEditPanel.insert(), update() and their commands now handle a validation failure, as they do any other, where they threw an EntityValidationException.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model
