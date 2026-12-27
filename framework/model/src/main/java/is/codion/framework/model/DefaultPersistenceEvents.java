@@ -66,7 +66,7 @@ final class DefaultPersistenceEvents implements PersistenceEvents {
 	}
 
 	private void validate(Collection<Entity> entities) {
-		for (Entity entity : requireNonNull(entities)) {
+		for (Entity entity : entities) {
 			if (!entity.type().equals(entityType)) {
 				throw new IllegalArgumentException("Invalid entity type for edit notification: " + entity.type() + ", expected " + entityType);
 			}
@@ -77,9 +77,11 @@ final class DefaultPersistenceEvents implements PersistenceEvents {
 
 		@Override
 		public void accept(Collection<Entity> inserted) {
-			validate(inserted);
-			notifyListeners(inserted);
-			persisted.accept(inserted);
+			if (!requireNonNull(inserted).isEmpty()) {
+				validate(inserted);
+				notifyListeners(inserted);
+				persisted.accept(inserted);
+			}
 		}
 	}
 
@@ -87,10 +89,12 @@ final class DefaultPersistenceEvents implements PersistenceEvents {
 
 		@Override
 		public void accept(Map<Entity, Entity> updated) {
-			validate(requireNonNull(updated).keySet());
-			validate(updated.values());
-			notifyListeners(updated);
-			persisted.accept(updated.values());
+			if (!requireNonNull(updated).isEmpty()) {
+				validate(updated.keySet());
+				validate(updated.values());
+				notifyListeners(updated);
+				persisted.accept(updated.values());
+			}
 		}
 	}
 
@@ -98,9 +102,11 @@ final class DefaultPersistenceEvents implements PersistenceEvents {
 
 		@Override
 		public void accept(Collection<Entity> deleted) {
-			validate(deleted);
-			notifyListeners(deleted);
-			persisted.accept(deleted);
+			if (!requireNonNull(deleted).isEmpty()) {
+				validate(deleted);
+				notifyListeners(deleted);
+				persisted.accept(deleted);
+			}
 		}
 	}
 }

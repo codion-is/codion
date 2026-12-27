@@ -87,7 +87,7 @@ public interface PersistenceEvents {
 	interface Inserted extends Observer<Collection<Entity>>, Consumer<Collection<Entity>> {
 
 		/**
-		 * Notifies that the given entities have been inserted.
+		 * Notifies that the given entities have been inserted, no one being notified in case there are none.
 		 * @param inserted the inserted entities
 		 * @throws IllegalArgumentException in case any of the entities is of the incorrect type
 		 */
@@ -100,7 +100,7 @@ public interface PersistenceEvents {
 	interface Updated extends Observer<Map<Entity, Entity>>, Consumer<Map<Entity, Entity>> {
 
 		/**
-		 * Notifies that the given entities have been updated.
+		 * Notifies that the given entities have been updated, no one being notified in case there are none.
 		 * @param updated the entities as submitted for update, their original values the ones before it, mapped to their updated state
 		 * @throws IllegalArgumentException in case any of the entities is of the incorrect type
 		 */
@@ -113,7 +113,7 @@ public interface PersistenceEvents {
 	interface Deleted extends Observer<Collection<Entity>>, Consumer<Collection<Entity>> {
 
 		/**
-		 * Notifies that the given entities have been deleted.
+		 * Notifies that the given entities have been deleted, no one being notified in case there are none.
 		 * @param deleted the deleted entities
 		 * @throws IllegalArgumentException in case any of the entities is of the incorrect type
 		 */

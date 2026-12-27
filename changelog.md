@@ -88,6 +88,7 @@ Codion Change Log
 - AbstractEntityEditor, details are now loaded one at a time, a superseded load left to finish and those between not performed, where each was, queueing up on the connection as the selection moved.
 - AbstractEntityTableModel bug fixed, refreshing the entity in the editor now updates the selected row as well, where it kept the previous values, putting them back into the editor once selected again.
 - EntityPersistence may now refuse an operation by throwing an UncheckedEntityValidationException, EntityEditor.insert() and update() throwing the EntityValidationException it wraps.
+- DefaultPersistenceEvents, inserted(), updated(), deleted() and persisted() no longer notified when there are no entities.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
