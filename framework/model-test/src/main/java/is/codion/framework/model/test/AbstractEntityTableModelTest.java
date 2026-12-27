@@ -390,13 +390,14 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 			connection.update(changed);
 			AtomicInteger notified = new AtomicInteger();
 			tableModel.items().included().addListener(notified::incrementAndGet);
-			editor.entity().refresh();
+			// performed here, entity().refresh() possibly doing so on another thread
+			editor.tasks().refresh().perform().handle();
 			assertEquals(REFRESHED, editor.value(Employee.NAME).get());
 			assertEquals(REFRESHED, tableModel.items().included().get(0).get(Employee.NAME));
 			assertEquals(1, tableModel.selection().count());
 			assertEquals(1, notified.get());
 			// nothing changed since
-			editor.entity().refresh();
+			editor.tasks().refresh().perform().handle();
 			assertEquals(1, notified.get());
 			// the row no longer puts the previous values back into the editor
 			tableModel.selection().index().set(1);
