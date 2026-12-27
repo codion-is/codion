@@ -71,6 +71,10 @@ public interface ControlMap {
 	ControlMap copy();
 
 	/**
+	 * Returns a new {@link ControlMap} based on the {@code public static final} {@link ControlKey} fields of the given class,
+	 * others are not included.
+	 * <p>Note that the class itself must be public, and in case it is in a named module, its package must be exported
+	 * to the {@code is.codion.swing.common.ui} module.
 	 * @param controlKeysClass the class containing the control keys
 	 * @return a new {@link ControlMap} initialized with control keys found in the given class
 	 */

@@ -161,8 +161,11 @@ public final class ControlMapTest {
 		ControlMap controlMap = ControlMap.controlMap(ControlMapTest.class);
 		ControlKey<CommandControl> unknown = CommandControl.key("unknown");
 
-		assertThrows(IllegalArgumentException.class, () -> controlMap.control(unknown));
-		assertThrows(IllegalArgumentException.class, () -> controlMap.keyStroke(unknown));
+		// The message names the class the control keys are from
+		String controlKeysClass = ControlMapTest.class.getName();
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> controlMap.control(unknown)).getMessage().contains(controlKeysClass));
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> controlMap.keyStroke(unknown)).getMessage().contains(controlKeysClass));
+		assertTrue(assertThrows(IllegalArgumentException.class, () -> controlMap.copy().control(unknown)).getMessage().contains(controlKeysClass));
 	}
 
 	@Test

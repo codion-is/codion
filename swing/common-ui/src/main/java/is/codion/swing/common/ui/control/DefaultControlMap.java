@@ -36,28 +36,26 @@ import static is.codion.swing.common.ui.control.DefaultControlsKey.noKeyStroke;
 import static java.lang.reflect.Modifier.*;
 import static java.util.Collections.unmodifiableCollection;
 import static java.util.Objects.requireNonNull;
-import static java.util.stream.Collectors.toList;
 
 final class DefaultControlMap implements ControlMap {
 
+	private final Class<?> controlKeysClass;
 	private final Map<ControlKey<?>, Value<Control>> controls = new LinkedHashMap<>();
 	private final Map<ControlKey<?>, Value<KeyStroke>> keyStrokes = new LinkedHashMap<>();
 
 	DefaultControlMap(Class<?> controlKeysClass) {
-		this(Stream.of(controlKeysClass.getFields())
+		this.controlKeysClass = controlKeysClass;
+		Stream.of(controlKeysClass.getFields())
 						.filter(DefaultControlMap::publicStaticFinalControlKey)
 						.map(DefaultControlMap::controlKey)
-						.collect(toList()));
-	}
-
-	private DefaultControlMap(Collection<ControlKey<?>> controlKeys) {
-		controlKeys.forEach(controlKey -> {
-			controls.put(controlKey, Value.nullable());
-			keyStrokes.put(controlKey, keyStrokeValue(controlKey, controlKey.defaultKeystroke().get()));
-		});
+						.forEach(controlKey -> {
+							controls.put(controlKey, Value.nullable());
+							keyStrokes.put(controlKey, keyStrokeValue(controlKey, controlKey.defaultKeystroke().get()));
+						});
 	}
 
 	private DefaultControlMap(DefaultControlMap controlMap) {
+		controlKeysClass = controlMap.controlKeysClass;
 		controlMap.controls.forEach((controlKey, controlValue) ->
 						controls.put(controlKey, Value.nullable(controlValue.get())));
 		controlMap.keyStrokes.forEach((controlKey, keyStrokeValue) ->
@@ -73,7 +71,7 @@ final class DefaultControlMap implements ControlMap {
 	public <T extends Control> Value<T> control(ControlKey<T> controlKey) {
 		Value<Control> value = controls.get(requireNonNull(controlKey));
 		if (value == null) {
-			throw new IllegalArgumentException("Unknown controlKey: " + controlKey);
+			throw unknownControlKey(controlKey);
 		}
 
 		return (Value<T>) value;
@@ -88,7 +86,7 @@ final class DefaultControlMap implements ControlMap {
 	public Value<KeyStroke> keyStroke(ControlKey<?> controlKey) {
 		Value<KeyStroke> keyStroke = keyStrokes.get(requireNonNull(controlKey));
 		if (keyStroke == null) {
-			throw new IllegalArgumentException("Unknown controlKey: " + controlKey);
+			throw unknownControlKey(controlKey);
 		}
 
 		return keyStroke;
@@ -110,6 +108,11 @@ final class DefaultControlMap implements ControlMap {
 	@Override
 	public ControlMap copy() {
 		return new DefaultControlMap(this);
+	}
+
+	private IllegalArgumentException unknownControlKey(ControlKey<?> controlKey) {
+		return new IllegalArgumentException("Unknown controlKey: " + controlKey +
+						", not among the public static final fields of " + controlKeysClass.getName());
 	}
 
 	private static Value<KeyStroke> keyStrokeValue(ControlKey<?> controlKey, @Nullable KeyStroke keyStroke) {
