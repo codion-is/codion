@@ -34,7 +34,9 @@ import org.jspecify.annotations.Nullable;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -81,6 +83,8 @@ public final class EntityMergePanel extends JPanel {
 		private ControlKeys() {}
 	}
 
+	private static final int MAXIMUM_COLUMN_WIDTH = 250;
+
 	private final EntityMerge merge;
 	private final FilterTable<AttributeMerge<?>, MergeColumn> table;
 
@@ -106,7 +110,9 @@ public final class EntityMergePanel extends JPanel {
 										.toolTip(Objects::toString))
 						.visibleRows(Math.max(1, Math.min(merge.attributes().size(), 12)))
 						.autoResizeMode(AUTO_RESIZE_ALL_COLUMNS)
+						.fitColumnHeaders(true)
 						.build();
+		fitColumnValues();
 		merge.attributes().forEach(attribute -> attribute.side().addListener(table::repaint));
 		table.addMouseListener(new TakeOnClick());
 		// left to the dialog, its default action, rather than moving to the next row
@@ -183,6 +189,21 @@ public final class EntityMergePanel extends JPanel {
 		 * @return a new {@link EntityMergePanel}
 		 */
 		EntityMergePanel build();
+	}
+
+	// Up to a maximum, in bold, as the value taken is shown, wider than the others
+	private void fitColumnValues() {
+		Font bold = table.getFont().deriveFont(Font.BOLD);
+		for (int column = 0; column < table.getColumnCount(); column++) {
+			TableColumn tableColumn = table.getColumnModel().getColumn(column);
+			int width = tableColumn.getPreferredWidth();
+			for (int row = 0; row < table.getRowCount(); row++) {
+				Component component = table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+				component.setFont(bold);
+				width = Math.max(width, component.getPreferredSize().width + table.getIntercellSpacing().width);
+			}
+			tableColumn.setPreferredWidth(Math.min(width, MAXIMUM_COLUMN_WIDTH));
+		}
 	}
 
 	private void bindKey(ControlKey<CommandControl> controlKey, Side side) {

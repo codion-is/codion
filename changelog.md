@@ -91,6 +91,7 @@ Codion Change Log
 - EntityTableCellEditors bug fixed, text typed into a table cell with a search field is now searched for before the edit ends, where the edit ended with the previous value.
 - EntityTablePanel.Config.surrendersFocusOnKeystroke() removed.
 - EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
+- EntityMergePanel bug fixed, the columns are now wide enough for their values, up to a maximum, where a date and time, for example, was cut off.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model

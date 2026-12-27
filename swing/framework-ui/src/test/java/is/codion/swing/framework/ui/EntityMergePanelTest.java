@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.Action;
 import javax.swing.JComponent;
+import java.awt.Component;
 import java.util.List;
 import java.util.ResourceBundle;
 
@@ -40,6 +41,7 @@ import static is.codion.swing.common.ui.key.KeyEvents.keyStroke;
 import static java.awt.event.KeyEvent.VK_LEFT;
 import static java.awt.event.KeyEvent.VK_RIGHT;
 import static java.util.Arrays.asList;
+import static java.util.Collections.nCopies;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class EntityMergePanelTest {
@@ -123,6 +125,34 @@ public final class EntityMergePanelTest {
 		// name, salary and commission, changed by mine, theirs and both
 		assertEquals(asList("This device", "The server", MESSAGES.getString("both")), column(table, 1));
 		assertEquals(asList("ALLEN", "1600", "300"), column(table, 2));
+	}
+
+	@Test
+	void columnWidths() {
+		Entity allen = allen();
+		Entity mine = allen.copy().mutable();
+		mine.set(Employee.NAME, "A name wider than its header");
+		Entity theirs = allen.copy().mutable();
+		theirs.set(Employee.NAME, String.join(" ", nCopies(20, "A name too wide")));
+		theirs.save();
+		EntityMergePanel panel = EntityMergePanel.builder()
+						.merge(EntityMerge.builder()
+										.mine(mine)
+										.theirs(theirs)
+										.build())
+						.build();
+		FilterTable<AttributeMerge<?>, MergeColumn> table = panel.table();
+		// the values fit, taken as well, so in bold
+		int mineWidth = table.getColumnModel().getColumn(1).getPreferredWidth();
+		panel.merge().attributes().get(0).side().set(Side.MINE);
+		Component component = table.prepareRenderer(table.getCellRenderer(0, 1), 0, 1);
+		assertTrue(component.getFont().isBold());
+		assertTrue(component.getPreferredSize().width <= mineWidth);
+		// up to a maximum
+		int theirsWidth = table.getColumnModel().getColumn(2).getPreferredWidth();
+		assertTrue(table.prepareRenderer(table.getCellRenderer(0, 2), 0, 2).getPreferredSize().width > theirsWidth);
+		// and the panel all of them
+		assertTrue(panel.getPreferredSize().width >= table.getColumnModel().getColumn(0).getPreferredWidth() + mineWidth + theirsWidth);
 	}
 
 	private static List<Object> column(FilterTable<AttributeMerge<?>, MergeColumn> table, int column) {
