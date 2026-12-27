@@ -39,6 +39,7 @@ final class PostgreSQLDatabase extends AbstractDatabase {
 
 	private static final String INVALID_PASSWORD = "28P01";
 	private static final String FOREIGN_KEY_VIOLATION = "23503";
+	private static final String EXCLUSION_VIOLATION = "23P01";
 	private static final String QUERY_CANCELED = "57014";
 	private static final String LOCK_NOT_AVAILABLE = "55P03";
 	private static final String DEADLOCK_DETECTED = "40P01";
@@ -127,6 +128,8 @@ final class PostgreSQLDatabase extends AbstractDatabase {
 		switch (sqlState) {
 			case FOREIGN_KEY_VIOLATION:
 				return foreignKeyViolation(exception);
+			case EXCLUSION_VIOLATION:
+				return ErrorType.EXCLUSION_CONSTRAINT;
 			case INVALID_PASSWORD:
 				return ErrorType.AUTHENTICATION;
 			case QUERY_CANCELED:
@@ -164,6 +167,8 @@ final class PostgreSQLDatabase extends AbstractDatabase {
 				//update or delete on table "parent" violates foreign key constraint "child_fk" on table "child"
 			case CHECK_CONSTRAINT:
 				//new row for relation "table_name" violates check constraint "table_name_ck"
+			case EXCLUSION_CONSTRAINT:
+				//conflicting key value violates exclusion constraint "table_name_excl"
 				return between(message, CONSTRAINT, "\"");
 			case TABLE_NOT_FOUND:
 				//relation "table_name" does not exist

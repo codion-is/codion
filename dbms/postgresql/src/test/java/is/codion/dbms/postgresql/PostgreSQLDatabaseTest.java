@@ -21,6 +21,7 @@ package is.codion.dbms.postgresql;
 import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
+import is.codion.common.db.exception.ErrorType;
 import is.codion.common.db.exception.QueryTimeoutException;
 import is.codion.common.db.exception.ReferentialIntegrityException;
 import is.codion.common.db.exception.UniqueConstraintException;
@@ -142,6 +143,15 @@ public class PostgreSQLDatabaseTest {
 						new SQLException("ERROR: new row for relation \"parent\" violates check constraint \"parent_ck\"\n"
 										+ "  Detail: Failing row contains (1, a, A, -1.00).", "23514"), UPDATE).getMessage());
 		assertEquals(message("check_constraint"), database.exception(new SQLException("check", "23514"), UPDATE).getMessage());
+
+		// by a unique constraint or a primary key without overlaps as well
+		SQLException exclusion = new SQLException("ERROR: conflicting key value violates exclusion constraint \"booking_excl\"\n"
+						+ "  Detail: Key (room, during)=(1, [\"2026-01-02 00:00:00\",\"2026-01-04 00:00:00\"))"
+						+ " conflicts with existing key (room, during)=(1, [\"2026-01-01 00:00:00\",\"2026-01-03 00:00:00\")).", "23P01");
+		assertEquals(ErrorType.EXCLUSION_CONSTRAINT, database.exception(exclusion, INSERT).errorType().orElseThrow());
+		assertEquals(message("exclusion_constraint") + ": booking_excl", database.exception(exclusion, INSERT).getMessage());
+		assertEquals(message("exclusion_constraint"), database.exception(new SQLException("exclusion", "23P01"), UPDATE).getMessage());
+
 		assertEquals(message("value_too_large"), database.exception(new SQLException("too long", "22001"), UPDATE).getMessage());
 		assertEquals(message("value_too_large"), database.exception(new SQLException("numeric field overflow", "22003"), UPDATE).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(new SQLException("permission denied", "42501"), SELECT).getMessage());

@@ -1888,6 +1888,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			case CHILD_EXISTS:
 			case NULL_VALUE:
 			case CHECK_CONSTRAINT:
+			case EXCLUSION_CONSTRAINT:
 			case VALUE_TOO_LARGE:
 				return Level.DEBUG;
 			case ROW_LOCKED:

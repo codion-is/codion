@@ -27,6 +27,8 @@ Codion Change Log
 - Worker.Builder bug fixed, a handler added once the task has been executed, for executing it again, is no longer called for the one already executed.
 - Worker bug fixed, an onWorking or onStarted handler throwing an exception, which fails the task, no longer prevents the remaining ones from being called, one otherwise called when done without having been called when started.
 - Worker.cancel() now cancels a task until its onDone handlers are called, where it did until its outcome was handled, so that the outcome is no longer discarded when an onDone or onWorking handler executes the next task.
+### is.codion.common.db
+- ErrorType.EXCLUSION_CONSTRAINT added, a row conflicting with an existing one according to an exclusion constraint on PostgreSQL, overlapping it for example, where the message was the one from the database.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.

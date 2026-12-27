@@ -3057,7 +3057,8 @@ public class DefaultLocalEntityConnectionTest {
 	void failureLevel() {
 		// what a database refuses, an outcome
 		for (ErrorType errorType : asList(ErrorType.UNIQUE_CONSTRAINT, ErrorType.REFERENTIAL_INTEGRITY, ErrorType.PARENT_MISSING,
-						ErrorType.CHILD_EXISTS, ErrorType.NULL_VALUE, ErrorType.CHECK_CONSTRAINT, ErrorType.VALUE_TOO_LARGE)) {
+						ErrorType.CHILD_EXISTS, ErrorType.NULL_VALUE, ErrorType.CHECK_CONSTRAINT, ErrorType.EXCLUSION_CONSTRAINT,
+						ErrorType.VALUE_TOO_LARGE)) {
 			assertEquals(Level.DEBUG, DefaultLocalEntityConnection.failureLevel(errorType), errorType.name());
 		}
 		// a matter of load

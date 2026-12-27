@@ -51,6 +51,10 @@ public enum ErrorType {
 	 */
 	CHECK_CONSTRAINT,
 	/**
+	 * An exclusion constraint was violated, the row conflicting with an existing one, by overlapping it for example
+	 */
+	EXCLUSION_CONSTRAINT,
+	/**
 	 * A value is too long or too large for its column
 	 */
 	VALUE_TOO_LARGE,
