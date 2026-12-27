@@ -20,6 +20,7 @@ package is.codion.swing.common.ui.dialog;
 
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.value.Value;
+import is.codion.swing.common.ui.UIManagerDefaults;
 import is.codion.swing.common.ui.ancestor.Ancestor;
 import is.codion.swing.common.ui.key.KeyEvents;
 
@@ -44,6 +45,10 @@ import static java.util.Objects.requireNonNull;
  * @param <B> the builder type
  */
 public abstract class AbstractDialogBuilder<B extends DialogBuilder<B>> implements DialogBuilder<B> {
+
+	static {
+		UIManagerDefaults.initialize();
+	}
 
 	protected final List<KeyEvents.Builder> keyEventBuilders = new ArrayList<>(1);
 	protected final List<Consumer<JDialog>> onBuildConsumers = new ArrayList<>(1);

@@ -38,7 +38,6 @@ import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.i18n.FrameworkMessages;
 import is.codion.framework.model.EntityApplicationModel;
-import is.codion.swing.common.ui.UIManagerDefaults;
 import is.codion.swing.common.ui.Utilities;
 import is.codion.swing.common.ui.ancestor.Ancestor;
 import is.codion.swing.common.ui.component.Components;
@@ -362,8 +361,6 @@ public class EntityApplicationPanel<M extends SwingEntityApplicationModel> exten
 		entityPanels.forEach(this::configureEntityPanel);
 		setupTracing();
 		createControls();
-		//initialize button captions, not in a static initializer since applications may set the locale in main()
-		UIManagerDefaults.initialize();
 	}
 
 	/**

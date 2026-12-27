@@ -24,7 +24,6 @@ import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.user.User;
 import is.codion.swing.common.model.action.DelayedAction;
-import is.codion.swing.common.ui.UIManagerDefaults;
 import is.codion.swing.common.ui.ancestor.Ancestor;
 import is.codion.swing.common.ui.component.panel.BorderLayoutPanelBuilder;
 import is.codion.swing.common.ui.component.panel.PanelBuilder;
@@ -61,11 +60,6 @@ import static javax.swing.SwingConstants.CENTER;
  * A JPanel for retrieving login information.
  */
 final class LoginPanel extends JPanel {
-
-	static {
-		//initialize button captions
-		UIManagerDefaults.initialize();
-	}
 
 	private static final String PASSWORD_CARD = "password";
 	private static final String PROGRESS_CARD = "progress";

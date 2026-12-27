@@ -318,17 +318,17 @@ is/codion/swing/common/ui/SwingMessages_is_IS.properties
 |FileChooser.directoryOpenButtonText|Open|Opna
 |FileChooser.directoryOpenButtonToolTipText|Open selected directory|Opna valda möppu
 |FileChooser.fileDescriptionText|Generic File|Almenn Skrá
-|FileChooser.fileNameLabelMnemonic|0|0
-|FileChooser.fileNameLabelText|File:|Skrá:
-|FileChooser.filesOfTypeLabelMnemonic|0|0
-|FileChooser.filesOfTypeLabelText|File Format:|Skráarsnið:
+|FileChooser.fileNameLabelMnemonic|78|0
+|FileChooser.fileNameLabelText|File Name:|Skrá:
+|FileChooser.filesOfTypeLabelMnemonic|84|0
+|FileChooser.filesOfTypeLabelText|Files of Type:|Skráarsnið:
 |FileChooser.helpButtonMnemonic|72|0
 |FileChooser.helpButtonText|Help|Hjálp
 |FileChooser.helpButtonToolTipText|FileChooser help|Birta hjálp
 |FileChooser.homeFolderToolTipText|Home|Heim
 |FileChooser.listViewButtonToolTipText|List|Listi
-|FileChooser.lookInLabelMnemonic|0|0
-|FileChooser.lookInLabelText|Look in|Leita í
+|FileChooser.lookInLabelMnemonic|73|0
+|FileChooser.lookInLabelText|Look In:|Leita í
 |FileChooser.newFolderButtonText|New Folder|Ný Mappa
 |FileChooser.newFolderErrorSeparator|:|:
 |FileChooser.newFolderErrorText|Error creating new folder|Villa við að búa til nýja möppu
@@ -356,8 +356,14 @@ Slóðin fannst ekki.
 |FileChooser.updateButtonMnemonic|85|0
 |FileChooser.updateButtonText|Update|Uppfæra
 |FileChooser.updateButtonToolTipText|Update directory listing|Uppfæra skráalista
+|OptionPane.cancelButtonText|Cancel|Hætta við
 |OptionPane.inputDialogTitle|Input|Inntak
 |OptionPane.messageDialogTitle|Message|Skilaboð
+|OptionPane.noButtonMnemonic|78|78
+|OptionPane.noButtonText|No|Nei
+|OptionPane.okButtonText|OK|Í lagi
+|OptionPane.yesButtonMnemonic|89|74
+|OptionPane.yesButtonText|Yes|Já
 |===
 
 === is/codion/swing/common/ui/component/calendar/CalendarPanel.java

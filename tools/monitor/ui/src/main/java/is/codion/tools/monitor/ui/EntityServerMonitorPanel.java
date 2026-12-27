@@ -26,7 +26,6 @@ import is.codion.common.rmi.server.ServerConfiguration;
 import is.codion.common.utilities.scheduler.TaskScheduler;
 import is.codion.common.utilities.user.User;
 import is.codion.plugin.flatlaf.themes.FlatLookAndFeelThemes;
-import is.codion.swing.common.ui.UIManagerDefaults;
 import is.codion.swing.common.ui.ancestor.Ancestor;
 import is.codion.swing.common.ui.component.Components;
 import is.codion.swing.common.ui.component.tabbedpane.TabbedPaneBuilder;
@@ -305,7 +304,6 @@ public final class EntityServerMonitorPanel extends JPanel {
 	}
 
 	public static void main(String[] arguments) {
-		UIManagerDefaults.initialize();
 		SwingUtilities.invokeLater(() -> {
 			try {
 				FlatLookAndFeelThemes.addAll();

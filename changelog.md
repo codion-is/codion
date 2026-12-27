@@ -43,6 +43,10 @@ Codion Change Log
 - DefaultProgressWorkerDialogBuilder bug fixed, may now be executed again, where doing so showed another dialog for each previous execution, with a Cancel button for each, and handled an exception as many times.
 - DefaultProgressWorkerDialogBuilder bug fixed, location(), undecorated(), keyEvent() and windowFocusListener() are now passed on to the dialog.
 - ProgressDialog.Builder bug fixed, location() no longer ignored.
+- UIManagerDefaults bug fixed, Swing's own texts are now only replaced where there is a translation, where English ones replaced the German, Japanese and Chinese ones Swing comes with.
+- UIManagerDefaults bug fixed, the option pane mnemonics are now translated along with the button texts, Yes otherwise answering to Alt+Y in Icelandic.
+- UIManagerDefaults now initialized by the component and dialog builders, each text looked up when first used, so that an application no longer has to initialize it, nor set the default locale before it is.
+- UIManagerDefaults bug fixed, what the application has already set in the UIManager is no longer replaced.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

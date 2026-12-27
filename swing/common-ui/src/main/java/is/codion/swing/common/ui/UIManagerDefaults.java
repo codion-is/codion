@@ -18,88 +18,48 @@
  */
 package is.codion.swing.common.ui;
 
-import is.codion.common.i18n.Messages;
+import org.jspecify.annotations.Nullable;
 
+import javax.swing.UIDefaults;
+import javax.swing.UIDefaults.LazyValue;
 import javax.swing.UIManager;
 import java.awt.Insets;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import static java.util.ResourceBundle.getBundle;
 
 /**
- * A utility class for initializing default UIManager values, default ok, cancel button captions and such.
+ * Translates the texts of Swing's own components, such as {@link javax.swing.JOptionPane} and {@link javax.swing.JFileChooser}.
+ * <p>
+ * Each text is looked up when first used, according to the default locale at that time. One without a translation
+ * is left to the look and feel, which comes with a few languages of its own. One the application has already set,
+ * using {@link UIManager#put(Object, Object)}, is not replaced.
  */
 public final class UIManagerDefaults {
 
+	// Swing's own texts, only used to recognize the ones without a translation
+	private static final ResourceBundle ENGLISH = getBundle(SwingMessages.class.getName(), Locale.ROOT);
+
 	static {
-		UIManager.put("OptionPane.yesButtonText", Messages.yes());
-		UIManager.put("OptionPane.noButtonText", Messages.no());
-		UIManager.put("OptionPane.cancelButtonText", Messages.cancel());
-		UIManager.put("OptionPane.okButtonText", Messages.ok());
-		UIManager.put("OptionPane.inputDialogTitle", SwingMessages.get("OptionPane.inputDialogTitle"));
-		UIManager.put("OptionPane.messageDialogTitle", SwingMessages.get("OptionPane.messageDialogTitle"));
-
-		UIManager.put("FileChooser.newFolderErrorText", SwingMessages.get("FileChooser.newFolderErrorText"));
-		UIManager.put("FileChooser.newFolderErrorSeparator", SwingMessages.get("FileChooser.newFolderErrorSeparator"));
-
-		UIManager.put("FileChooser.newFolderParentDoesntExistTitleText", SwingMessages.get("FileChooser.newFolderParentDoesntExistTitleText"));
-		UIManager.put("FileChooser.newFolderParentDoesntExistText", SwingMessages.get("FileChooser.newFolderParentDoesntExistText"));
-
-		UIManager.put("FileChooser.fileDescriptionText", SwingMessages.get("FileChooser.fileDescriptionText"));
-		UIManager.put("FileChooser.directoryDescriptionText", SwingMessages.get("FileChooser.directoryDescriptionText"));
-
-		UIManager.put("FileChooser.saveButtonText", SwingMessages.get("FileChooser.saveButtonText"));
-		UIManager.put("FileChooser.openButtonText", SwingMessages.get("FileChooser.openButtonText"));
-		UIManager.put("FileChooser.saveDialogTitleText", SwingMessages.get("FileChooser.saveDialogTitleText"));
-		UIManager.put("FileChooser.openDialogTitleText", SwingMessages.get("FileChooser.openDialogTitleText"));
-		UIManager.put("FileChooser.cancelButtonText", SwingMessages.get("FileChooser.cancelButtonText"));
-		UIManager.put("FileChooser.updateButtonText", SwingMessages.get("FileChooser.updateButtonText"));
-		UIManager.put("FileChooser.helpButtonText", SwingMessages.get("FileChooser.helpButtonText"));
-		UIManager.put("FileChooser.directoryOpenButtonText", SwingMessages.get("FileChooser.directoryOpenButtonText"));
-
-		UIManager.put("FileChooser.saveButtonMnemonic", SwingMessages.get("FileChooser.saveButtonMnemonic").charAt(0));
-		UIManager.put("FileChooser.openButtonMnemonic", SwingMessages.get("FileChooser.openButtonMnemonic").charAt(0));
-		UIManager.put("FileChooser.cancelButtonMnemonic", SwingMessages.get("FileChooser.cancelButtonMnemonic").charAt(0));
-		UIManager.put("FileChooser.updateButtonMnemonic", SwingMessages.get("FileChooser.updateButtonMnemonic").charAt(0));
-		UIManager.put("FileChooser.helpButtonMnemonic", SwingMessages.get("FileChooser.helpButtonMnemonic").charAt(0));
-		UIManager.put("FileChooser.directoryOpenButtonMnemonic", SwingMessages.get("FileChooser.directoryOpenButtonMnemonic").charAt(0));
-
-		UIManager.put("FileChooser.saveButtonToolTipText", SwingMessages.get("FileChooser.saveButtonToolTipText"));
-		UIManager.put("FileChooser.openButtonToolTipText", SwingMessages.get("FileChooser.openButtonToolTipText"));
-		UIManager.put("FileChooser.cancelButtonToolTipText", SwingMessages.get("FileChooser.cancelButtonToolTipText"));
-		UIManager.put("FileChooser.updateButtonToolTipText", SwingMessages.get("FileChooser.updateButtonToolTipText"));
-		UIManager.put("FileChooser.helpButtonToolTipText", SwingMessages.get("FileChooser.helpButtonToolTipText"));
-		UIManager.put("FileChooser.directoryOpenButtonToolTipText", SwingMessages.get("FileChooser.directoryOpenButtonToolTipText"));
-
-		UIManager.put("FileChooser.acceptAllFileFilterText", SwingMessages.get("FileChooser.acceptAllFileFilterText"));
-		UIManager.put("FileChooser.byDateText", SwingMessages.get("FileChooser.byDateText"));
-		UIManager.put("FileChooser.byNameText", SwingMessages.get("FileChooser.byNameText"));
-		UIManager.put("FileChooser.chooseButtonText", SwingMessages.get("FileChooser.chooseButtonText"));
-		UIManager.put("FileChooser.createButtonText", SwingMessages.get("FileChooser.createButtonText"));
-		UIManager.put("FileChooser.desktopName", SwingMessages.get("FileChooser.desktopName"));
-		UIManager.put("FileChooser.fileNameLabelMnemonic", SwingMessages.get("FileChooser.fileNameLabelMnemonic"));
-		UIManager.put("FileChooser.fileNameLabelText", SwingMessages.get("FileChooser.fileNameLabelText"));
-		UIManager.put("FileChooser.filesOfTypeLabelMnemonic", SwingMessages.get("FileChooser.filesOfTypeLabelMnemonic"));
-		UIManager.put("FileChooser.filesOfTypeLabelText", SwingMessages.get("FileChooser.filesOfTypeLabelText"));
-		UIManager.put("FileChooser.lookInLabelText", SwingMessages.get("FileChooser.lookInLabelText"));
-		UIManager.put("FileChooser.lookInLabelMnemonic", SwingMessages.get("FileChooser.lookInLabelMnemonic"));
-		UIManager.put("FileChooser.newFolderButtonText", SwingMessages.get("FileChooser.newFolderButtonText"));
-		UIManager.put("FileChooser.newFolderExistsErrorText", SwingMessages.get("FileChooser.newFolderExistsErrorText"));
-		UIManager.put("FileChooser.newFolderPromptText", SwingMessages.get("FileChooser.newFolderPromptText"));
-		UIManager.put("FileChooser.newFolderTitleText", SwingMessages.get("FileChooser.newFolderTitleText"));
-		UIManager.put("FileChooser.saveTitleText", SwingMessages.get("FileChooser.saveTitleText"));
-		UIManager.put("FileChooser.openTitleText", SwingMessages.get("FileChooser.openTitleText"));
-		UIManager.put("FileChooser.upFolderToolTipText", SwingMessages.get("FileChooser.upFolderToolTipText"));
-		UIManager.put("FileChooser.homeFolderToolTipText", SwingMessages.get("FileChooser.homeFolderToolTipText"));
-		UIManager.put("FileChooser.newFolderToolTipText", SwingMessages.get("FileChooser.newFolderToolTipText"));
-		UIManager.put("FileChooser.listViewButtonToolTipText", SwingMessages.get("FileChooser.listViewButtonToolTipText"));
-		UIManager.put("FileChooser.detailsViewButtonToolTipText", SwingMessages.get("FileChooser.detailsViewButtonToolTipText"));
-
+		// Those set by the application are left as they are
+		UIDefaults uiDefaults = UIManager.getDefaults();
+		ENGLISH.keySet().forEach(key -> uiDefaults.putIfAbsent(key, (LazyValue) defaults -> translated(key)));
 		//otherwise, a hierarchy of tabbed panes looks crappy
-		UIManager.put("TabbedPane.contentBorderInsets", new Insets(2, 0, 0, 0));
+		uiDefaults.putIfAbsent("TabbedPane.contentBorderInsets", new Insets(2, 0, 0, 0));
 	}
 
 	private UIManagerDefaults() {}
 
 	/**
-	 * A convenience method for triggering a loading of this class, which sets the UIManager defaults
+	 * Initializes the {@link UIManager} defaults, on the first call only. Called when the first component or dialog builder is created,
+	 * so this is only required for using Swing's own components before that.
 	 */
 	public static void initialize() {/*Just for loading the class*/}
+
+	private static @Nullable String translated(String key) {
+		String text = SwingMessages.get(key);
+
+		return text.equals(ENGLISH.getString(key)) ? null : text;
+	}
 }

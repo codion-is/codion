@@ -20,6 +20,7 @@ package is.codion.swing.common.ui.component.builder;
 
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.state.ObservableState;
+import is.codion.swing.common.ui.UIManagerDefaults;
 import is.codion.swing.common.ui.Utilities;
 import is.codion.swing.common.ui.component.Sizes;
 import is.codion.swing.common.ui.component.button.MenuBuilder;
@@ -66,6 +67,10 @@ import static java.util.Objects.requireNonNull;
 
 public abstract class AbstractComponentBuilder<C extends JComponent, B extends ComponentBuilder<C, B>>
 				implements ComponentBuilder<C, B> {
+
+	static {
+		UIManagerDefaults.initialize();
+	}
 
 	private final List<Consumer<? super C>> buildConsumers = new ArrayList<>(1);
 	private final List<KeyEvents.Builder> keyEventBuilders = new ArrayList<>(1);
