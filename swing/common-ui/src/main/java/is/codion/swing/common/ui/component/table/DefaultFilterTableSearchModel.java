@@ -19,6 +19,7 @@
 package is.codion.swing.common.ui.component.table;
 
 import is.codion.common.reactive.observable.AbstractObservable;
+import is.codion.common.reactive.observable.ChangeObserver;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
@@ -274,6 +275,11 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 			@Override
 			public Observer<RowColumn> observer() {
 				return result.observer();
+			}
+
+			@Override
+			public ChangeObserver<RowColumn> changed() {
+				return result.changed();
 			}
 		}
 	}

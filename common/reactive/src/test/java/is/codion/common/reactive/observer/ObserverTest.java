@@ -19,6 +19,7 @@
 package is.codion.common.reactive.observer;
 
 import is.codion.common.reactive.internal.Listeners;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.signal.Signal;
@@ -247,19 +248,18 @@ public final class ObserverTest {
 
 	@Test
 	void changedUnsubscribedOnceWeakListenersCollected() {
-		//the default changed(), its current() listened to weakly and collected, unsubscribed at the next change
+		//changed(), its current() listened to weakly and collected, unsubscribed at the next change
 		Value<Integer> value = Value.nullable(0);
 		AtomicInteger reads = new AtomicInteger();
-		Observable<Integer> observable = new Observable<>() {
+		Observable<Integer> observable = new AbstractObservable<>() {
+			{
+				value.addListener(() -> notifyListeners(value.get()));
+			}
+
 			@Override
 			public Integer get() {
 				reads.incrementAndGet();
 				return value.get();
-			}
-
-			@Override
-			public Observer<Integer> observer() {
-				return value.observer();
 			}
 		};
 		AtomicInteger heard = new AtomicInteger();

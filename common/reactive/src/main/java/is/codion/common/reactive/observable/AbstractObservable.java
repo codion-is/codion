@@ -30,7 +30,6 @@ import org.jspecify.annotations.Nullable;
  * it with the one before.
  * <p>A listener or consumer changing the value again supersedes the notification in progress, which ends once the
  * nested one has run, the listeners and consumers after it hearing the new value alone.
- * <p>{@link #changed()} returns the same instance on each call.
  * @param <T> the value type
  * @see Observable
  */

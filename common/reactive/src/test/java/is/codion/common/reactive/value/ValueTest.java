@@ -18,6 +18,7 @@
  */
 package is.codion.common.reactive.value;
 
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.ChangeObserver;
 import is.codion.common.reactive.observable.Observable;
@@ -164,28 +165,24 @@ public class ValueTest {
 
 	@Test
 	void changedSubscribesWhileListened() {
-		//an observable using the default changed(), a new instance per call, counting the reads a subscribed one makes
+		//counting the reads the change observer makes while subscribed
 		Value<Integer> value = Value.nullable(0);
 		AtomicInteger reads = new AtomicInteger();
-		Observable<Integer> observable = new Observable<>() {
+		Observable<Integer> observable = new AbstractObservable<>() {
+			{
+				value.addListener(() -> notifyListeners(value.get()));
+			}
+
 			@Override
 			public Integer get() {
 				reads.incrementAndGet();
 				return value.get();
 			}
-
-			@Override
-			public Observer<Integer> observer() {
-				return value.observer();
-			}
 		};
-		for (int i = 0; i < 10; i++) {
-			observable.changed();
-		}
+		ChangeObserver<Integer> changed = observable.changed();
 		value.set(1);
 		assertEquals(0, reads.get());
 		//subscribed while listened to, through the observer itself, previous() or current()
-		ChangeObserver<Integer> changed = observable.changed();
 		List<String> notified = new ArrayList<>();
 		Consumer<Change<Integer>> change = c -> notified.add(c.previous() + "->" + c.current());
 		Consumer<Integer> previous = p -> notified.add("previous " + p);
@@ -939,6 +936,11 @@ public class ValueTest {
 		@Override
 		public Observer<T> observer() {
 			return delegate.observer();
+		}
+
+		@Override
+		public ChangeObserver<T> changed() {
+			return delegate.changed();
 		}
 
 		@Override

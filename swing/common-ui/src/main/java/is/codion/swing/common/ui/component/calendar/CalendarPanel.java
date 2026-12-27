@@ -18,6 +18,7 @@
  */
 package is.codion.swing.common.ui.component.calendar;
 
+import is.codion.common.reactive.observable.ChangeObserver;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
@@ -529,6 +530,11 @@ public final class CalendarPanel extends JPanel {
 		public Observer<LocalDate> observer() {
 			return value.observer();
 		}
+
+		@Override
+		public ChangeObserver<LocalDate> changed() {
+			return value.changed();
+		}
 	}
 
 	private final class DefaultCalendarDateTime implements CalendarDateTime {
@@ -558,6 +564,11 @@ public final class CalendarPanel extends JPanel {
 		@Override
 		public Observer<LocalDateTime> observer() {
 			return value.observer();
+		}
+
+		@Override
+		public ChangeObserver<LocalDateTime> changed() {
+			return value.changed();
 		}
 	}
 
@@ -590,6 +601,11 @@ public final class CalendarPanel extends JPanel {
 			return value.observer();
 		}
 
+		@Override
+		public ChangeObserver<ZonedDateTime> changed() {
+			return value.changed();
+		}
+
 		private void setYearMonthDayHourMinuteZoned(ZonedDateTime zonedDateTime) {
 			setDateTime(zonedDateTime.toLocalDate(), zonedDateTime.getHour(), zonedDateTime.getMinute(), zonedDateTime.getZone());
 		}
@@ -611,6 +627,11 @@ public final class CalendarPanel extends JPanel {
 		@Override
 		public Observer<OffsetDateTime> observer() {
 			return value.observer();
+		}
+
+		@Override
+		public ChangeObserver<OffsetDateTime> changed() {
+			return value.changed();
 		}
 	}
 

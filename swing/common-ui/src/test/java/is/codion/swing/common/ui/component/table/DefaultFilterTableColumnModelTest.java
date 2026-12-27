@@ -244,6 +244,8 @@ public class DefaultFilterTableColumnModelTest {
 		assertFalse(selection.present().is());
 		assertFalse(selection.anchor().present().is());
 		assertFalse(selection.lead().present().is());
+		assertSame(selection.anchor().changed(), selection.anchor().changed());
+		assertSame(selection.lead().changed(), selection.lead().changed());
 
 		selection.setSelectionInterval(1, 2);
 		assertTrue(selection.present().is());

@@ -688,6 +688,7 @@ public class FilterTableTest {
 		assertEquals(singletonList(new DefaultRowColumn(1, 0)), changes.get(0).current());
 		assertEquals(singletonList(new DefaultRowColumn(1, 0)), changes.get(1).previous());
 		assertEquals(singletonList(new DefaultRowColumn(2, 0)), changes.get(1).current());
+		assertSame(searchModel.results().current().changed(), searchModel.results().current().changed());
 	}
 
 	@Test

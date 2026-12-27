@@ -9,6 +9,7 @@ Codion Change Log
 ### is.codion.common.reactive
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
 - AbstractObservable added, a base implementation of Observable for one holding its own value.
+- Observable.changed() no longer has a default implementation, which returned a new instance on each call, a listener added via one not removed via another.
 ### is.codion.common.model
 - SingleSelection.empty() added.
 - FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.
@@ -58,6 +59,7 @@ Codion Change Log
 - DefaultProgressWorkerDialogBuilder bug fixed, the mouse is now blocked in every window until the dialog shows, where it was in its owner only, a modal dialog in front of it, for example, still taking clicks.
 - FilterTableColumnModel.hidden() and FilterTableSearchModel.results() bug fixed, changed() now notifies, where it never did, get() returning a view of the current contents, always equal to itself.
 - FilterTableColumnModel.visible() bug fixed, a listener or consumer changing the visible columns again now supersedes the notification in progress, as for Value, where those after it heard the columns replaced last.
+- CalendarPanel, FilterTableColumnModel.ColumnSelection.anchor() and lead(), and FilterTableSearchModel.Results.current() bug fixed, changed() now returns the same instance on each call, where a listener added via one could not be removed via another.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

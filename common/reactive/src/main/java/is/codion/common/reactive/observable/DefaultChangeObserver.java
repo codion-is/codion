@@ -32,9 +32,8 @@ import static java.util.Objects.deepEquals;
 
 /**
  * Subscribes to the observable only while this observer, {@link #previous()} or {@link #current()} has listeners or
- * consumers, subscribing on the first and unsubscribing on the last, as a conditional does. Since the subscription is
- * what keeps it reachable, an instance never listened to, or whose listeners and consumers are all removed, is left
- * to be collected, rather than accumulating on the observable, {@link Observable#changed()} creating one per call.
+ * consumers, subscribing on the first and unsubscribing on the last, as a conditional does, so that the values are
+ * neither read nor compared while nobody is listening.
  * @param <T> the value type
  */
 final class DefaultChangeObserver<T> extends AbstractObserver<Change<T>>

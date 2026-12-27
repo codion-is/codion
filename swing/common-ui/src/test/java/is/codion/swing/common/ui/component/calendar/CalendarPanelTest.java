@@ -44,6 +44,7 @@ import java.util.function.Consumer;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 public final class CalendarPanelTest {
 
@@ -82,6 +83,11 @@ public final class CalendarPanelTest {
 
 		panel.date().removeConsumer(dateConsumer);
 		panel.dateTime().removeConsumer(dateTimeConsumer);
+
+		assertSame(panel.date().changed(), panel.date().changed());
+		assertSame(panel.dateTime().changed(), panel.dateTime().changed());
+		assertSame(panel.zonedDateTime().changed(), panel.zonedDateTime().changed());
+		assertSame(panel.offsetDateTime().changed(), panel.offsetDateTime().changed());
 	}
 
 	@Test

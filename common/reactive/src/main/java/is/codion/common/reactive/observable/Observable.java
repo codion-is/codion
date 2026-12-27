@@ -33,7 +33,8 @@ import static java.util.Objects.requireNonNull;
  * <p>There are two ways to implement this interface:
  * <ul>
  *   <li>Extend {@link AbstractObservable} - for one holding its own value</li>
- *   <li>Implement {@link #get()} and {@link #observer()} to return those of another observable - for a view of it</li>
+ *   <li>Implement {@link #get()}, {@link #observer()} and {@link #changed()} to return those of another observable -
+ *   for a view of it</li>
  * </ul>
  * <p><b>Thread Safety:</b> Listener management is thread-safe,
  * value access thread-safety is implementation dependent.
@@ -137,21 +138,14 @@ public interface Observable<T> extends Observer<T> {
 	}
 
 	/**
-	 * The default implementation returns a new {@link ChangeObserver} instance on each call,
-	 * but subclasses are free to return the same instance.
-	 * <p>Note that when a new instance is returned per call, a listener added through one
-	 * {@code changed()} instance can only be removed through that same instance; retain it
-	 * if the listener must later be removed.
-	 * <p>The instance subscribes to this observable only while it, its {@link ChangeObserver#previous()} or its
-	 * {@link ChangeObserver#current()} has listeners or consumers, so one never listened to costs nothing, and
-	 * one whose listeners and consumers are all removed is left to be collected. One whose weak listeners and
-	 * consumers have all been collected unsubscribes at the next change.
+	 * Returns the observer notified when this observable has changed, the same instance on each call.
+	 * <p>It subscribes to this observable only while it, its {@link ChangeObserver#previous()} or its
+	 * {@link ChangeObserver#current()} has listeners or consumers. One whose weak listeners and consumers have all been
+	 * collected unsubscribes at the next change.
 	 * <p>The observer is notified when this observable notifies a value differing from the one before, by
 	 * {@link Objects#deepEquals(Object, Object)}. An equal value, a refreshed instance for example, isn't reported,
 	 * but replaces the one before as the {@link Change#previous()} of the next change.
-	 * @return a {@link ChangeObserver} instance notified when this observable has changed
+	 * @return the {@link ChangeObserver} instance notified when this observable has changed
 	 */
-	default ChangeObserver<T> changed() {
-		return new DefaultChangeObserver<>(this);
-	}
+	ChangeObserver<T> changed();
 }
