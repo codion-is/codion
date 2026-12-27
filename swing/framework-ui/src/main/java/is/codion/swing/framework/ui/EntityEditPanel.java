@@ -994,8 +994,8 @@ public abstract class EntityEditPanel extends JPanel {
 										.build())
 						.action(Control.builder()
 										.command(() -> {
-											editor().entity().replace(merge.theirs());
 											dispose.run();
+											commands.refresh().execute();// refreshed rather than replaced, so that a table updates the row as well
 										})
 										.caption(MESSAGES.getString("use_theirs"))
 										.mnemonic(MESSAGES.getString("use_theirs_mnemonic").charAt(0))

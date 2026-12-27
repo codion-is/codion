@@ -83,6 +83,7 @@ Codion Change Log
 - DefaultEntityComboBoxModel bug fixed, an insert, update or delete made while the model is being refreshed is no longer undone in the model once refreshed.
 - AbstractEntityEditor bug fixed, a detail load which fails now clears the detail editors when executed by an editor overriding execute(), as when a listener throws an exception while the details are being set asynchronously, where they kept the details of the previous entity.
 - AbstractEntityEditor, details are now loaded one at a time, a superseded load left to finish and those between not performed, where each was, queueing up on the connection as the selection moved.
+- AbstractEntityTableModel bug fixed, refreshing the entity in the editor now updates the selected row as well, where it kept the previous values, putting them back into the editor once selected again.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
@@ -92,6 +93,7 @@ Codion Change Log
 - EntityTablePanel.Config.surrendersFocusOnKeystroke() removed.
 - EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
 - EntityMergePanel bug fixed, the columns are now wide enough for their values, up to a maximum, where a date and time, for example, was cut off.
+- EntityEditPanel bug fixed, Use theirs, when an update fails, the entity modified by someone else, now updates the row in the table as well, where the next edit could be refused for the same reason.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model

@@ -374,6 +374,45 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 	}
 
 	@Test
+	public void selectedRowUpdatedOnEditorRefresh() {
+		T tableModel = createTableModel(Employee.TYPE, connection());
+		tableModel.items().refresh();
+		R editor = tableModel.editModel().editor();
+		tableModel.selection().index().set(0);
+		Entity selected = tableModel.selection().item().get();
+
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			// Update the selected row behind the model's back
+			Entity changed = selected.copy().mutable();
+			changed.set(Employee.NAME, REFRESHED);
+			connection.update(changed);
+			AtomicInteger notified = new AtomicInteger();
+			tableModel.items().included().addListener(notified::incrementAndGet);
+			editor.entity().refresh();
+			assertEquals(REFRESHED, editor.value(Employee.NAME).get());
+			assertEquals(REFRESHED, tableModel.items().included().get(0).get(Employee.NAME));
+			assertEquals(1, tableModel.selection().count());
+			assertEquals(1, notified.get());
+			// nothing changed since
+			editor.entity().refresh();
+			assertEquals(1, notified.get());
+			// the row no longer puts the previous values back into the editor
+			tableModel.selection().index().set(1);
+			tableModel.selection().index().set(0);
+			assertEquals(REFRESHED, editor.value(Employee.NAME).get());
+			assertEquals(1, notified.get());
+			// another entity than the one selected
+			editor.entity().set(tableModel.items().included().get(1));
+			assertEquals(1, notified.get());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
 	public void newEntityClearsSelectionKeepingEditor() {
 		// the selection reflects what the editor holds, a new entity has no row,
 		// and the cleared selection leaves the editor holding it

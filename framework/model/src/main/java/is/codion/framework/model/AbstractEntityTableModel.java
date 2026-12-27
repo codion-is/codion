@@ -388,11 +388,28 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	/**
 	 * Syncs the selection with the editor, the selection reflecting what the editor holds: an entity which doesn't
 	 * exist, a defaulted, cleared or new one, has no row, so the selection is cleared.
+	 * <p>Syncs the selected row as well, an entity refreshed holding fresher values than its row, which would otherwise
+	 * put the previous ones back into the editor once selected again. One edited while its details were being loaded,
+	 * which notifies as well, is left as is.
 	 */
 	private void onEntityChanged() {
-		if (!editModel.editor().entity().exists().is()) {
+		EditorEntity editorEntity = editModel.editor().entity();
+		if (!editorEntity.exists().is()) {
 			selection().clear();
 		}
+		else if (!editorEntity.modified().is()) {
+			Entity entity = editorEntity.get();
+			Entity selected = selection().item().get();
+			if (entity.equals(selected) && !entity.valuesEqual(selected, attributes(selected))) {
+				replace(singleton(entity.copy().mutable()));
+			}
+		}
+	}
+
+	private static Collection<Attribute<?>> attributes(Entity entity) {
+		return entity.entrySet().stream()
+						.map(Map.Entry::getKey)
+						.collect(toList());
 	}
 
 	/**

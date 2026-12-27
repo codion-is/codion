@@ -28,6 +28,7 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.model.EntityEditor.ComponentModels;
+import is.codion.framework.model.EntityEditor.EditorTask;
 import is.codion.framework.model.test.AbstractEntityTableModelTest;
 import is.codion.framework.model.test.TestDomain.Department;
 import is.codion.framework.model.test.TestDomain.Detail;
@@ -35,12 +36,15 @@ import is.codion.framework.model.test.TestDomain.Employee;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
 
 import static is.codion.common.model.preferences.JsonPreferences.jsonPreferences;
 import static is.codion.framework.domain.entity.condition.Condition.keys;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -83,6 +87,37 @@ public final class DefaultEntityTableModelTest extends
 		TestEntityTableModel target = createTableModel(Employee.TYPE, connection());
 		target.restore(preferences);
 		assertEquals("hello", target.editModel().note.getOrThrow());
+	}
+
+	@Test
+	void selectedRowKeptWhenEditedWhileDetailsLoad() {
+		// the details are loaded in the background, the editor notifying once they are
+		List<EditorTask<Entity>> loading = new ArrayList<>();
+		TestEntityEditModel departmentModel = new TestEntityEditModel(new TestEntityEditor(Department.TYPE, connection()) {
+			@Override
+			protected void execute(EditorTask<Entity> task) {
+				loading.add(task);
+			}
+		});
+		departmentModel.editor().detail().add(EditorLink.builder()
+						.editor(new TestEntityEditor(Employee.TYPE, connection()))
+						.foreignKey(Employee.DEPARTMENT_FK)
+						.build());
+		TestEntityTableModel tableModel = createTableModel(departmentModel);
+		tableModel.items().refresh();
+		// without employees, a detail editor taking one at most
+		tableModel.select(singletonList(tableModel.entities().primaryKey(Department.TYPE, 40)));
+		assertEquals(1, loading.size());
+
+		// edited, and the row fetched again meanwhile, modified by someone else
+		departmentModel.editor().value(Department.LOCATION).set("edited");
+		Entity fresher = tableModel.selection().item().get().copy().mutable();
+		fresher.set(Department.NAME, "fresher");
+		fresher.save();
+		tableModel.replace(singletonList(fresher));
+		loading.get(0).perform().handle();
+		assertEquals("edited", departmentModel.editor().value(Department.LOCATION).get());
+		assertEquals("fresher", tableModel.selection().item().get().get(Department.NAME));
 	}
 
 	@Override
@@ -178,7 +213,11 @@ public final class DefaultEntityTableModelTest extends
 		final Value<String> note = Value.nullable();
 
 		public TestEntityEditModel(EntityType entityType, EntityConnection connection) {
-			super(new TestEntityEditor(entityType, connection));
+			this(new TestEntityEditor(entityType, connection));
+		}
+
+		private TestEntityEditModel(TestEntityEditor editor) {
+			super(editor);
 		}
 
 		@Override
@@ -192,7 +231,7 @@ public final class DefaultEntityTableModelTest extends
 		}
 	}
 
-	public static final class TestEntityEditor extends AbstractEntityEditor<TestEntityEditor> {
+	public static class TestEntityEditor extends AbstractEntityEditor<TestEntityEditor> {
 
 		public TestEntityEditor(EntityType entityType, EntityConnection connection) {
 			this(entityType, connection, new TestComponentModels() {});
