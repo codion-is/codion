@@ -51,11 +51,16 @@ module is.codion.demos.chinook {
 	...
 
 	provides is.codion.common.utilities.resource.Resources
-            with is.codion.demos.chinook.domain.impl.ChinookResources;
+            with is.codion.demos.chinook.i18n.ChinookResources;
 }
 ----
 
 See <<{dir-tutorials}/chinook/chinook.adoc#_chinook_tutorial, Chinook demo>>.
+
+== Swing's own texts
+
+The texts of Swing's own components, the buttons of a *JOptionPane* and the file and color choosers for example, are translated to Icelandic by {url-javadoc}{swing-common-ui}/is/codion/swing/common/ui/UIManagerDefaults.html[UIManagerDefaults], and left to the look and feel in other languages, Swing coming with German, Japanese and Chinese.
+Add another language by overriding them as above, the base bundle name being that of the class, *is.codion.swing.common.ui.UIManagerDefaults*, or set a single text with *UIManager.put()*.
 
 == i18n Property Values
 
