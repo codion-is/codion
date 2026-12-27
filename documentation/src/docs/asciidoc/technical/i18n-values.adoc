@@ -421,6 +421,14 @@ Slóðin fannst ekki.
 |OptionPane.titleText|Select an Option|Veldu
 |OptionPane.yesButtonMnemonic|89|74
 |OptionPane.yesButtonText|Yes|Já
+|PrintingDialog.abortButtonMnemonic|65|72
+|PrintingDialog.abortButtonText|Abort|Hætta við
+|PrintingDialog.abortButtonToolTipText|Abort Printing|Hætta við prentun
+|PrintingDialog.contentAbortingText|Printing aborting...|Hætti við prentun...
+|PrintingDialog.contentInitialText|Printing in progress...|Prentun í gangi...
+|PrintingDialog.contentProgressText|Printed page {0}...|Síða {0} prentuð...
+|PrintingDialog.titleAbortingText|Printing (Aborting)|Prentun (hætti við)
+|PrintingDialog.titleProgressText|Printing|Prentun
 |ProgressMonitor.progressText|Progress...|Framvinda...
 |SplitPaneDivider.collapseBottomToolTipText|Collapse Bottom Pane|Fella neðri hluta
 |SplitPaneDivider.collapseLeftToolTipText|Collapse Left Pane|Fella vinstri hluta
