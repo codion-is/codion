@@ -183,7 +183,8 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 	boolean optimisticLocking();
 
 	/**
-	 * @return the default order by clause to use when querying entities of this type, an empty Optional if none is available
+	 * Returns the order by clause query and search models use by default, see {@link Builder#orderBy(OrderBy)}.
+	 * @return the default order by clause for this entity type, an empty Optional if none is available
 	 */
 	Optional<OrderBy> orderBy();
 
@@ -458,8 +459,11 @@ public sealed interface EntityDefinition permits DefaultEntityDefinition {
 		Builder optimisticLocking(boolean optimisticLocking);
 
 		/**
-		 * Sets the order by clause for this entity type.
-		 * @param orderBy the order by clause
+		 * Sets the default order by clause for this entity type, the one used by {@code EntityQueryModel}, and thereby
+		 * by table models, and by {@code EntitySearchModel}, unless another one is specified there.
+		 * <p>Note that it is not used by {@code EntityConnection}, entities selected without specifying an order by clause
+		 * are in no particular order, nor by combo box models, which by default sort using the {@link #comparator(Comparator) comparator}.
+		 * @param orderBy the default order by clause
 		 * @return this {@link Builder} instance
 		 * @throws IllegalArgumentException in case the order by clause is based on a column which is not a column of this entity
 		 */
