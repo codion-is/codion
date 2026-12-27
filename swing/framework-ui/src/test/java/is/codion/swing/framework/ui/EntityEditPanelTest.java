@@ -30,6 +30,7 @@ import is.codion.framework.domain.entity.exception.UncheckedEntityValidationExce
 import is.codion.framework.model.EditorLink;
 import is.codion.framework.model.EntityMerge;
 import is.codion.framework.model.EntityMerge.AttributeMerge;
+import is.codion.framework.model.EntityPersistence;
 import is.codion.swing.common.ui.control.CommandControl;
 import is.codion.swing.common.ui.control.Control;
 import is.codion.swing.common.ui.control.ControlKey;
@@ -51,8 +52,10 @@ import javax.swing.SwingUtilities;
 import java.awt.event.ActionEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.prefs.Preferences;
 
@@ -65,6 +68,7 @@ import static java.awt.event.KeyEvent.VK_P;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -450,6 +454,41 @@ public final class EntityEditPanelTest {
 		editModel.editor().entity().revert();
 		assertThrows(IllegalStateException.class, editPanel::update);
 		assertEquals(5, handled.size());
+	}
+
+	@Test
+	void onInsertClear() throws Exception {
+		// what onInsert() sets was cleared
+		assertOnInsertClear(true, null);
+		assertOnInsertClear(false, "Inserted");
+	}
+
+	private static void assertOnInsertClear(boolean clear, String name) throws Exception {
+		CountDownLatch inserted = new CountDownLatch(1);
+		SwingEntityEditModel editModel = new SwingEntityEditModel(Department.TYPE, CONNECTION);
+		editModel.editor().persistence().set(new EntityPersistence() {
+			@Override
+			public Collection<Entity> insert(Collection<Entity> entities, EntityConnection connection) {
+				return entities;
+			}
+		});
+		SwingUtilities.invokeAndWait(() -> {
+			EntityEditPanel editPanel = new ConfigEditPanel(editModel, config -> {});
+			editModel.editor().value(Department.ID).set(42);
+			editModel.editor().value(Department.NAME).set("Inserted");
+			editPanel.commands().insert()
+							.clear(clear)
+							.requestFocus(false)
+							.onInsert(department -> {
+								assertEquals("Inserted", department.get(Department.NAME));
+								assertEquals(name, editModel.editor().value(Department.NAME).get());
+								editModel.editor().value(Department.ID).set(43);
+							})
+							.onInsert(inserted::countDown)
+							.execute();
+		});
+		assertTrue(inserted.await(10, SECONDS));
+		SwingUtilities.invokeAndWait(() -> assertEquals(43, editModel.editor().value(Department.ID).get()));
 	}
 
 	@Test

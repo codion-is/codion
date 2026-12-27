@@ -1700,13 +1700,13 @@ public abstract class EntityEditPanel extends JPanel {
 			Builder clear(boolean clear);
 
 			/**
-			 * @param onInsert called after a successful insert
+			 * @param onInsert called after a successful insert, and after the panel is cleared, in case it is
 			 * @return this builder instance
 			 */
 			Builder onInsert(Runnable onInsert);
 
 			/**
-			 * @param onInsert called after a successful insert
+			 * @param onInsert called after a successful insert, and after the panel is cleared, in case it is
 			 * @return this builder instance
 			 */
 			Builder onInsert(Consumer<Entity> onInsert);
@@ -2130,10 +2130,10 @@ public abstract class EntityEditPanel extends JPanel {
 
 		private void handleResult(Result<Entity> result) {
 			Entity inserted = result.handle();
-			onInsert.forEach(consumer -> consumer.accept(inserted));
 			if (clear) {
 				editPanel.editor().entity().defaults();
 			}
+			onInsert.forEach(consumer -> consumer.accept(inserted));
 			if (requestFocus) {
 				editPanel.inputFocus.afterInsert().request();
 			}
