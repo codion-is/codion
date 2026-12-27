@@ -18,6 +18,7 @@
  */
 package is.codion.swing.common.ui.component.table;
 
+import is.codion.common.reactive.observable.Change;
 import is.codion.swing.common.ui.component.table.FilterTableColumn.DefaultFilterTableColumnBuilder;
 import is.codion.swing.common.ui.component.table.FilterTableColumnModel.ColumnSelection;
 
@@ -26,12 +27,13 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static java.util.Arrays.asList;
-import static java.util.Collections.singletonList;
+import static java.util.Collections.*;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -201,6 +203,17 @@ public class DefaultFilterTableColumnModelTest {
 
 		columnModel.visible().set(0, 1, 2, 3);
 		assertTrue(hidden.isEmpty());
+
+		//the columns hidden before the change, not a view of those hidden now
+		List<Change<Collection<Integer>>> changes = new ArrayList<>();
+		columnModel.hidden().changed().addConsumer(changes::add);
+		columnModel.visible(1).set(false);
+		columnModel.visible(3).set(false);
+		assertEquals(2, changes.size());
+		assertEquals(emptySet(), changes.get(0).previous());
+		assertEquals(singleton(1), changes.get(0).current());
+		assertEquals(singleton(1), changes.get(1).previous());
+		assertEquals(new HashSet<>(asList(1, 3)), changes.get(1).current());
 	}
 
 	@Test

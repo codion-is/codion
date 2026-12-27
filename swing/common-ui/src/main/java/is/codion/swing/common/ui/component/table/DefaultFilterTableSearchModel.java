@@ -142,13 +142,13 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 
 	private final class DefaultResults implements Results {
 
-		private final List<RowColumn> searchResults = new ArrayList<>();
 		// for contains(), asked for each cell painted
 		private final Set<RowColumn> searchResultSet = new HashSet<>();
 		private final Signal<List<RowColumn>> resultsChanged = Signal.signal();
 		private final DefaultCurrentResult current = new DefaultCurrentResult();
 		private final DefaultSelectResult select = new DefaultSelectResult();
 
+		private List<RowColumn> searchResults = emptyList();
 		private int searchResultIndex = -1;
 
 		@Override
@@ -182,7 +182,7 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 
 		@Override
 		public List<RowColumn> get() {
-			return unmodifiableList(searchResults);
+			return searchResults;
 		}
 
 		@Override
@@ -209,8 +209,7 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 		}
 
 		private void set(List<RowColumn> results) {
-			searchResults.clear();
-			searchResults.addAll(results);
+			searchResults = unmodifiableList(results);
 			searchResultSet.clear();
 			searchResultSet.addAll(results);
 			searchResultIndex = -1;

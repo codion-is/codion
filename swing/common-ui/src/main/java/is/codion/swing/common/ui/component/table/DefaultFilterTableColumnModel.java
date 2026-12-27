@@ -40,6 +40,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -433,7 +434,7 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 
 		@Override
 		public Collection<C> get() {
-			return unmodifiableSet(hiddenColumnMap.keySet());
+			return unmodifiableSet(new LinkedHashSet<>(hiddenColumnMap.keySet()));
 		}
 
 		@Override

@@ -22,6 +22,7 @@ import is.codion.common.model.component.table.FilterTableModel.TableColumns;
 import is.codion.common.model.component.table.FilterTableSort;
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.filter.SortOrder;
+import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.swing.common.model.component.list.FilterListSelection;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
@@ -676,6 +677,17 @@ public class FilterTableTest {
 		searchModel.searchString().set("x");
 		assertEquals(2, notifications.get());
 		assertFalse(searchModel.results().contains(1, 0));
+
+		//the results before the change, not a view of the current ones
+		List<Change<List<RowColumn>>> changes = new ArrayList<>();
+		searchModel.results().changed().addConsumer(changes::add);
+		searchModel.searchString().set("b");
+		searchModel.searchString().set("c");
+		assertEquals(2, changes.size());
+		assertEquals(emptyList(), changes.get(0).previous());
+		assertEquals(singletonList(new DefaultRowColumn(1, 0)), changes.get(0).current());
+		assertEquals(singletonList(new DefaultRowColumn(1, 0)), changes.get(1).previous());
+		assertEquals(singletonList(new DefaultRowColumn(2, 0)), changes.get(1).current());
 	}
 
 	@Test

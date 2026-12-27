@@ -54,6 +54,7 @@ Codion Change Log
 - UIManagerDefaults, the dialog shown while printing, by JTable.print() for example, translated to Icelandic.
 - ControlMap.control() and keyStroke(), the message for an unknown control key now names the class the control keys are from.
 - DefaultProgressWorkerDialogBuilder bug fixed, the mouse is now blocked in every window until the dialog shows, where it was in its owner only, a modal dialog in front of it, for example, still taking clicks.
+- FilterTableColumnModel.hidden() and FilterTableSearchModel.results() bug fixed, changed() now notifies, where it never did, get() returning a view of the current contents, always equal to itself.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
