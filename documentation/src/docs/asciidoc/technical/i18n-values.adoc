@@ -303,6 +303,35 @@ is/codion/swing/common/ui/SwingMessages_is_IS.properties
 |===
 |key|default|is_IS
 
+|ColorChooser.cancelText|Cancel|Hætta við
+|ColorChooser.cmykAlphaText|Alpha|Alfa
+|ColorChooser.cmykBlackText|Black|Svartur
+|ColorChooser.cmykCyanText|Cyan|Blágrænn
+|ColorChooser.cmykMagentaText|Magenta|Blárauður
+|ColorChooser.cmykYellowText|Yellow|Gulur
+|ColorChooser.hslHueText|Hue|Litblær
+|ColorChooser.hslLightnessText|Lightness|Ljósleiki
+|ColorChooser.hslSaturationText|Saturation|Mettun
+|ColorChooser.hslTransparencyText|Transparency|Gegnsæi
+|ColorChooser.hsvHueText|Hue|Litblær
+|ColorChooser.hsvSaturationText|Saturation|Mettun
+|ColorChooser.hsvTransparencyText|Transparency|Gegnsæi
+|ColorChooser.hsvValueText|Value|Gildi
+|ColorChooser.okText|OK|Í lagi
+|ColorChooser.previewText|Preview|Forskoðun
+|ColorChooser.resetMnemonic|82|69
+|ColorChooser.resetText|Reset|Endurstilla
+|ColorChooser.rgbAlphaText|Alpha|Alfa
+|ColorChooser.rgbBlueText|Blue|Blár
+|ColorChooser.rgbGreenText|Green|Grænn
+|ColorChooser.rgbHexCodeMnemonic|67|75
+|ColorChooser.rgbHexCodeText|Color Code|Litakóði
+|ColorChooser.rgbRedText|Red|Rauður
+|ColorChooser.sampleText|Sample Text  Sample Text|Sýnistexti  Sýnistexti
+|ColorChooser.swatchesDisplayedMnemonicIndex|0|4
+|ColorChooser.swatchesMnemonic|83|83
+|ColorChooser.swatchesNameText|Swatches|Litaspjald
+|ColorChooser.swatchesRecentText|Recent:|Nýlegt:
 |FileChooser.acceptAllFileFilterText|All Files|Allar Skrár
 |FileChooser.byDateText|Date Modified|Dagsetningu
 |FileChooser.byNameText|Name|Nafn
@@ -310,25 +339,42 @@ is/codion/swing/common/ui/SwingMessages_is_IS.properties
 |FileChooser.cancelButtonText|Cancel|Hætta við
 |FileChooser.cancelButtonToolTipText|Abort file chooser dialog|Hætta við að velja skrá
 |FileChooser.chooseButtonText|Choose|Velja
+|FileChooser.chooseButtonToolTipText|Choose selected file|Velja valda skrá
 |FileChooser.createButtonText|Create|Búa til
 |FileChooser.desktopName|Desktop|Skjáborð
-|FileChooser.detailsViewButtonToolTipText|Details|Ýtarlegt
+|FileChooser.detailsViewActionLabelText|Details|Ítarlegt
+|FileChooser.detailsViewButtonAccessibleName|Details|Ítarlegt
+|FileChooser.detailsViewButtonToolTipText|Details|Ítarlegt
 |FileChooser.directoryDescriptionText|Directory|Mappa
 |FileChooser.directoryOpenButtonMnemonic|0|0
 |FileChooser.directoryOpenButtonText|Open|Opna
 |FileChooser.directoryOpenButtonToolTipText|Open selected directory|Opna valda möppu
+|FileChooser.fileAttrHeaderText|Attributes|Eigindi
+|FileChooser.fileDateHeaderText|Modified|Breytt
 |FileChooser.fileDescriptionText|Generic File|Almenn Skrá
-|FileChooser.fileNameLabelMnemonic|78|0
+|FileChooser.fileNameHeaderText|Name|Nafn
+|FileChooser.fileNameLabelMnemonic|78|83
 |FileChooser.fileNameLabelText|File Name:|Skrá:
-|FileChooser.filesOfTypeLabelMnemonic|84|0
+|FileChooser.fileSizeHeaderText|Size|Stærð
+|FileChooser.fileTypeHeaderText|Type|Tegund
+|FileChooser.filesDetailsAccessibleName|Files Details|Ítarlegur skráalisti
+|FileChooser.filesListAccessibleName|Files List|Skráalisti
+|FileChooser.filesOfTypeLabelMnemonic|84|75
 |FileChooser.filesOfTypeLabelText|Files of Type:|Skráarsnið:
+|FileChooser.folderNameLabelMnemonic|78|78
+|FileChooser.folderNameLabelText|Folder name:|Nafn möppu:
 |FileChooser.helpButtonMnemonic|72|0
 |FileChooser.helpButtonText|Help|Hjálp
 |FileChooser.helpButtonToolTipText|FileChooser help|Birta hjálp
+|FileChooser.homeFolderAccessibleName|Home|Heim
 |FileChooser.homeFolderToolTipText|Home|Heim
+|FileChooser.listViewActionLabelText|List|Listi
+|FileChooser.listViewButtonAccessibleName|List|Listi
 |FileChooser.listViewButtonToolTipText|List|Listi
-|FileChooser.lookInLabelMnemonic|73|0
-|FileChooser.lookInLabelText|Look In:|Leita í
+|FileChooser.lookInLabelMnemonic|73|73
+|FileChooser.lookInLabelText|Look In:|Leita í:
+|FileChooser.newFolderAccessibleName|New Folder|Ný mappa
+|FileChooser.newFolderActionLabelText|New Folder|Ný mappa
 |FileChooser.newFolderButtonText|New Folder|Ný Mappa
 |FileChooser.newFolderErrorSeparator|:|:
 |FileChooser.newFolderErrorText|Error creating new folder|Villa við að búa til nýja möppu
@@ -338,7 +384,7 @@ is/codion/swing/common/ui/SwingMessages_is_IS.properties
 The system cannot find the path specified.|Tókst ekki að búa til möppuna.
 
 Slóðin fannst ekki.
-|FileChooser.newFolderParentDoesntExistTitleText|Unable to create folder|Tókst ekki að búa til nýa möppu
+|FileChooser.newFolderParentDoesntExistTitleText|Unable to create folder|Tókst ekki að búa til nýja möppu
 |FileChooser.newFolderPromptText|Name of new folder:|Nafn nýrrar möppu:
 |FileChooser.newFolderTitleText|New Folder|Ný mappa
 |FileChooser.newFolderToolTipText|Create New Folder|Búa til nýja möppu
@@ -347,23 +393,44 @@ Slóðin fannst ekki.
 |FileChooser.openButtonToolTipText|Open selected file|Opna valda skrá
 |FileChooser.openDialogTitleText|Open|Opna
 |FileChooser.openTitleText|Open|Opna
+|FileChooser.refreshActionLabelText|Refresh|Uppfæra
+|FileChooser.renameErrorFileExistsText|Cannot rename {0}: A file with the name you specified already exists. Specify a different file name.|Tókst ekki að endurnefna {0}: Skrá með þessu nafni er þegar til. Veldu annað nafn.
+|FileChooser.renameErrorText|Cannot rename {0}|Tókst ekki að endurnefna {0}
+|FileChooser.renameErrorTitleText|Error Renaming File or Folder|Villa við að endurnefna skrá eða möppu
 |FileChooser.saveButtonMnemonic|0|0
 |FileChooser.saveButtonText|Save|Vista
 |FileChooser.saveButtonToolTipText|Save selected file|Vista valda skrá
+|FileChooser.saveDialogFileNameLabelText|Save As:|Vista sem:
 |FileChooser.saveDialogTitleText|Save|Vista
+|FileChooser.saveInLabelText|Save In:|Vista í:
 |FileChooser.saveTitleText|Save|Vista
+|FileChooser.upFolderAccessibleName|Up|Upp
 |FileChooser.upFolderToolTipText|Up One Level|Upp um eitt stig
 |FileChooser.updateButtonMnemonic|85|0
 |FileChooser.updateButtonText|Update|Uppfæra
 |FileChooser.updateButtonToolTipText|Update directory listing|Uppfæra skráalista
+|FileChooser.viewMenuButtonAccessibleName|View Menu|Skoða
+|FileChooser.viewMenuButtonToolTipText|View Menu|Skoða
+|FileChooser.viewMenuLabelText|View|Skoða
 |OptionPane.cancelButtonText|Cancel|Hætta við
 |OptionPane.inputDialogTitle|Input|Inntak
 |OptionPane.messageDialogTitle|Message|Skilaboð
 |OptionPane.noButtonMnemonic|78|78
 |OptionPane.noButtonText|No|Nei
 |OptionPane.okButtonText|OK|Í lagi
+|OptionPane.titleText|Select an Option|Veldu
 |OptionPane.yesButtonMnemonic|89|74
 |OptionPane.yesButtonText|Yes|Já
+|ProgressMonitor.progressText|Progress...|Framvinda...
+|SplitPaneDivider.collapseBottomToolTipText|Collapse Bottom Pane|Fella neðri hluta
+|SplitPaneDivider.collapseLeftToolTipText|Collapse Left Pane|Fella vinstri hluta
+|SplitPaneDivider.collapseRightToolTipText|Collapse Right Pane|Fella hægri hluta
+|SplitPaneDivider.collapseTopToolTipText|Collapse Top Pane|Fella efri hluta
+|SplitPaneDivider.expandBottomToolTipText|Expand Bottom Pane|Opna neðri hluta
+|SplitPaneDivider.expandLeftToolTipText|Expand Left Pane|Opna vinstri hluta
+|SplitPaneDivider.expandRightToolTipText|Expand Right Pane|Opna hægri hluta
+|SplitPaneDivider.expandTopToolTipText|Expand Top Pane|Opna efri hluta
+|TabbedPane.moreTabsButtonToolTipText|Show Hidden Tabs|Sýna falda flipa
 |===
 
 === is/codion/swing/common/ui/component/calendar/CalendarPanel.java

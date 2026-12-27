@@ -67,7 +67,8 @@ public final class UIManagerDefaultsTest {
 							.filter(key -> key.endsWith(MNEMONIC))
 							.forEach(key -> {
 								int mnemonic = Integer.parseInt(messages.getProperty(key));
-								String text = messages.getProperty(key.replace(MNEMONIC, "Text"));
+								String prefix = key.replace(MNEMONIC, "");
+								String text = messages.getProperty(prefix + "Text", messages.getProperty(prefix + "NameText"));
 								assertTrue(mnemonic == 0 || text.toUpperCase().indexOf(mnemonic) >= 0, key);
 							});
 		}
