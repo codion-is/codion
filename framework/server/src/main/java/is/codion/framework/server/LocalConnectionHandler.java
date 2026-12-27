@@ -149,6 +149,8 @@ final class LocalConnectionHandler implements InvocationHandler {
 			returnConnection();
 			logExit(methodName, exception);
 			ServerMetrics.INSTANCE.record(methodName, nanoTime() - startNanoseconds);
+			//idle from now on, the call may have taken longer than the idle timeout
+			lastAccessTime = currentTimeMillis();
 			active.set(false);
 		}
 	}

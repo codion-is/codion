@@ -80,7 +80,11 @@ public final class TestDomain extends DomainModel {
 						.caption("Department")
 						.build());
 
-		add(Department.PROC, (connection, parameter) -> {});
+		add(Department.PROC, (connection, parameter) -> {
+			if (parameter instanceof Runnable) {
+				((Runnable) parameter).run();
+			}
+		});
 	}
 
 	public interface Employee {

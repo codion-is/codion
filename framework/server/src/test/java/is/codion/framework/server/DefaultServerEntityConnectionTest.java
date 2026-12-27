@@ -28,6 +28,7 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.rmi.ServerEntityConnection;
 import is.codion.framework.domain.Domain;
 import is.codion.framework.domain.entity.condition.Condition;
+import is.codion.framework.server.TestDomain.Department;
 import is.codion.framework.server.TestDomain.Employee;
 
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,37 @@ public class DefaultServerEntityConnectionTest {
 		}
 		finally {
 			connection.close();
+		}
+	}
+
+	@Test
+	void timedOut() throws Exception {
+		//idle since the last call ended, not since it started, one taking longer than the
+		//idle timeout otherwise leaving the connection to be disconnected as soon as it is done
+		RemoteSession session = RemoteSession.builder()
+						.request(ConnectionRequest.builder()
+										.user(UNIT_TEST_USER)
+										.clientType("DefaultServerEntityConnectionTestClient")
+										.build())
+						.build();
+		DefaultServerEntityConnection connection = new DefaultServerEntityConnection(DOMAIN, Database.instance(), session, 1242);
+		try {
+			connection.execute(Department.PROC, (Runnable) () -> sleep(600));
+			assertFalse(connection.timedOut(300));
+			sleep(400);
+			assertTrue(connection.timedOut(300));
+		}
+		finally {
+			connection.close();
+		}
+	}
+
+	private static void sleep(int milliseconds) {
+		try {
+			Thread.sleep(milliseconds);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
 		}
 	}
 
