@@ -19,6 +19,7 @@
 package is.codion.common.model.component.combobox;
 
 import is.codion.common.model.selection.SingleSelection;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.sensor.Sensor;
 import is.codion.common.reactive.signal.Signal;
@@ -559,11 +560,10 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			}
 		}
 
-		private final class DefaultIncludedItems implements IncludedItems<T> {
+		private final class DefaultIncludedItems extends AbstractObservable<List<T>> implements IncludedItems<T> {
 
 			private final IncludePredicate<T> predicate = new DefaultIncludePredicate<>();
 			private final List<@Nullable T> items = new ArrayList<>();
-			private final Signal<List<T>> changed = Signal.signal();
 			private final Signal<Collection<T>> added = Signal.signal();
 
 			@Override
@@ -583,11 +583,6 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 
 					return unmodifiableList(new ArrayList<>(items.subList(1, items.size())));
 				}
-			}
-
-			@Override
-			public Observer<List<T>> observer() {
-				return changed.observer();
 			}
 
 			@Override
@@ -691,13 +686,12 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 			}
 
 			private void notifyChanges() {
-				changed.accept(get());
+				notifyListeners(get());
 			}
 		}
 
-		private final class DefaultExcludedItems implements ExcludedItems<T> {
+		private final class DefaultExcludedItems extends AbstractObservable<Collection<T>> implements ExcludedItems<T> {
 
-			private final Signal<Collection<T>> changed = Signal.signal();
 			private final Set<T> items = new LinkedHashSet<>();
 
 			@Override
@@ -721,13 +715,8 @@ final class DefaultFilterComboBoxModel<T> implements FilterComboBoxModel<T> {
 				}
 			}
 
-			@Override
-			public Observer<Collection<T>> observer() {
-				return changed.observer();
-			}
-
 			private void notifyChanges() {
-				changed.accept(get());
+				notifyListeners(get());
 			}
 		}
 	}

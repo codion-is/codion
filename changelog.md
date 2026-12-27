@@ -8,6 +8,7 @@ Codion Change Log
 - H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
 ### is.codion.common.reactive
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
+- AbstractObservable added, a base implementation of Observable for one holding its own value.
 ### is.codion.common.model
 - SingleSelection.empty() added.
 - FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.
@@ -27,6 +28,7 @@ Codion Change Log
 - Worker.Builder bug fixed, a handler added once the task has been executed, for executing it again, is no longer called for the one already executed.
 - Worker bug fixed, an onWorking or onStarted handler throwing an exception, which fails the task, no longer prevents the remaining ones from being called, one otherwise called when done without having been called when started.
 - Worker.cancel() now cancels a task until its onDone handlers are called, where it did until its outcome was handled, so that the outcome is no longer discarded when an onDone or onWorking handler executes the next task.
+- FilterModel.IncludedItems, FilterModel.ExcludedItems and FilterTreeModel.VisibleNodes bug fixed, a listener or consumer changing them again now supersedes the notification in progress, as for Value, those after it hearing the current items alone, where the items replaced were the last ones they heard.
 ### is.codion.common.db
 - ErrorType.EXCLUSION_CONSTRAINT added, a row conflicting with an existing one according to an exclusion constraint on PostgreSQL, overlapping it for example, where the message was the one from the database.
 ### is.codion.swing.common.ui
@@ -55,6 +57,7 @@ Codion Change Log
 - ControlMap.control() and keyStroke(), the message for an unknown control key now names the class the control keys are from.
 - DefaultProgressWorkerDialogBuilder bug fixed, the mouse is now blocked in every window until the dialog shows, where it was in its owner only, a modal dialog in front of it, for example, still taking clicks.
 - FilterTableColumnModel.hidden() and FilterTableSearchModel.results() bug fixed, changed() now notifies, where it never did, get() returning a view of the current contents, always equal to itself.
+- FilterTableColumnModel.visible() bug fixed, a listener or consumer changing the visible columns again now supersedes the notification in progress, as for Value, where those after it heard the columns replaced last.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.
@@ -91,6 +94,7 @@ Codion Change Log
 - AbstractEntityTableModel bug fixed, refreshing the entity in the editor now updates the selected row as well, where it kept the previous values, putting them back into the editor once selected again.
 - EntityPersistence may now refuse an operation by throwing an UncheckedEntityValidationException, EntityEditor.insert() and update() throwing the EntityValidationException it wraps.
 - DefaultPersistenceEvents, inserted(), updated(), deleted() and persisted() no longer notified when there are no entities.
+- EntityEditor.EditorEntity bug fixed, a listener or consumer setting another entity now supersedes the notification in progress, as for Value, where those after it heard the entity replaced last.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

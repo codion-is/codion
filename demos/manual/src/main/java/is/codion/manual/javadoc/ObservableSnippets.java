@@ -18,9 +18,8 @@
  */
 package is.codion.manual.javadoc;
 
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observable.Observable;
-import is.codion.common.reactive.observer.Observer;
-import is.codion.common.reactive.signal.Signal;
 
 /**
  * The {@link Observable} javadoc snippets, each the region of the same name.
@@ -28,36 +27,23 @@ import is.codion.common.reactive.signal.Signal;
 final class ObservableSnippets {
 
   void usage() {
-    class Person { // @start region=usage
-      private final Signal<String> nameChanged = Signal.signal();
+    class Counter extends AbstractObservable<Integer> { // @start region=usage
+      private int count = 0;
 
-      private String name;
-
-      public String getName() {
-        return name;
+      @Override
+      public Integer get() {
+        return count;
       }
 
-      public void setName(String name) {
-        this.name = name;
-        nameChanged.accept(name);
+      public void increment() {
+        count++;
+        notifyListeners(count);
       }
     }
 
-    Person person = new Person();
+    Counter counter = new Counter();
 
-    Observable<String> observableName = new Observable<>() {
-      @Override
-      public String get() {
-        return person.getName();
-      }
-
-      @Override
-      public Observer<String> observer() {
-        return person.nameChanged.observer();
-      }
-    };
-
-    observableName.addConsumer(newName ->
-            System.out.println("Name changed to " + newName)); // @end
+    counter.addConsumer(count ->
+            System.out.println("Count is now " + count)); // @end
   }
 }

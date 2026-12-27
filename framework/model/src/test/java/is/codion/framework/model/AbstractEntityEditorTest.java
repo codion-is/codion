@@ -225,6 +225,20 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void nestedEntityChange() {
+		// a listener setting another entity, those after it hearing the entity held alone
+		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
+		Entity blake = CONNECTION.selectSingle(Employee.NAME.equalTo("BLAKE"));
+		editor.entity().when(king::equals).addListener(() -> editor.entity().set(blake));
+		List<Entity> notified = new ArrayList<>();
+		editor.entity().addConsumer(notified::add);
+		editor.entity().set(king);
+		assertEquals(singletonList(blake), notified);
+		assertEquals(blake, editor.entity().get());
+	}
+
+	@Test
 	void modifiedAttributesExcludeForeignKeyColumns() {
 		Entity king = CONNECTION.selectSingle(Employee.NAME.equalTo("KING"));
 		Entity research = CONNECTION.selectSingle(Department.ID.equalTo(20));

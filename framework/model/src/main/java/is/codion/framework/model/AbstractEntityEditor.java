@@ -21,6 +21,7 @@ package is.codion.framework.model;
 import is.codion.common.model.component.combobox.FilterComboBoxModel;
 import is.codion.common.model.worker.Worker;
 import is.codion.common.reactive.event.Event;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.observer.Observer;
@@ -690,10 +691,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 	}
 
-	private final class DefaultEditorEntity implements EditorEntity {
+	private final class DefaultEditorEntity extends AbstractObservable<Entity> implements EditorEntity {
 
 		private final Event changing = event();
-		private final Signal<Entity> changed = signal();
 		private final Signal<Entity> replaced = signal();
 		private final EditorState primaryKeyPresent = new EditorState();
 		private final EditorState valid = new EditorState();
@@ -744,11 +744,6 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		@Override
-		public Observer<Entity> observer() {
-			return changed.observer();
-		}
-
-		@Override
 		public void set(Entity entity) {
 			Entity validated = validateType(entity).immutable();
 			changing.run();
@@ -765,7 +760,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			else {
 				// nothing to load; supersede any in-flight load and fire changed
 				supersede();
-				changed.accept(validated);
+				notifyListeners(validated);
 			}
 		}
 
@@ -827,7 +822,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			supersede();
 			resetDetails(detailEntity -> detailEntity.resetDefaults(false, true));
 			setEntity(defaultEntity(true));
-			changed.accept(get());
+			notifyListeners(get());
 		}
 
 		@Override
@@ -837,7 +832,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			supersede();
 			resetDetails(detailEntity -> detailEntity.resetCleared(false));
 			clearEntity();
-			changed.accept(get());
+			notifyListeners(get());
 		}
 
 		@Override
@@ -1102,7 +1097,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		 * <p>A detail editor which a load finds empty, or whose detail an update deletes, gets the default values without
 		 * the persisted ones, which carry over to a new entity, not to the missing detail of an existing master, which
 		 * they would make present, so that loading or updating the master would leave it modified.
-		 * @param notifyChanged true to notify {@link #changed()}, false for {@link #replaced()}
+		 * @param notifyChanged true to notify {@link #observer()}, false for {@link #replaced()}
 		 * @param persisted true to include the persisted values, false for the default values only
 		 */
 		private void resetDefaults(boolean notifyChanged, boolean persisted) {
@@ -1115,18 +1110,26 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		/**
 		 * A delete, which can not be cancelled, and a detail editor which a load finds empty on the set path notify
-		 * {@link #changed()}, as a detail found does, not preceded by {@link #changing()}. A detail editor reset as part of
+		 * {@link #observer()}, as a detail found does, not preceded by {@link #changing()}. A detail editor reset as part of
 		 * its master's {@link #defaults()} or {@link #clear()}, or which a load finds empty on the replace path, or which a
 		 * load fails, notifies {@link #replaced()}. Either with the entity held, never null.
-		 * @param notifyChanged true to notify {@link #changed()}, false for {@link #replaced()}
+		 * @param notifyChanged true to notify {@link #observer()}, false for {@link #replaced()}
 		 */
 		private void notifyReset(boolean notifyChanged) {
 			if (notifyChanged) {
-				changed.accept(get());
+				notifyListeners(get());
 			}
 			else {
 				replaced.accept(get());
 			}
+		}
+
+		/**
+		 * Notifies {@link #observer()}, for the tasks, out of reach of {@link #notifyListeners(Object)}.
+		 * @param entity the entity held
+		 */
+		private void notifyChanged(Entity entity) {
+			notifyListeners(entity);
 		}
 
 		/**
@@ -1158,7 +1161,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		/**
 		 * Clears the entity, as {@link #clear()} does but without {@link #changing()}, the detail editors cleared silently,
 		 * see {@link #notifyReset(boolean)}.
-		 * @param notifyChanged true to notify {@link #changed()}, false for {@link #replaced()}
+		 * @param notifyChanged true to notify {@link #observer()}, false for {@link #replaced()}
 		 */
 		private void resetCleared(boolean notifyChanged) {
 			movedOn();
@@ -1969,7 +1972,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 					entity.detailsPending = false;
 					entity.populating = false;
 					entity.setEntity(completed);
-					entity.changed.accept(completed);
+					entity.notifyChanged(completed);
 
 					return completed;
 				};
@@ -2048,7 +2051,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 					details.forEach(Result::handle);
 					entity.populate(completed, lacking);
 					entity.detailsLoaded();
-					entity.changed.accept(completed);
+					entity.notifyChanged(completed);
 
 					return completed;
 				};

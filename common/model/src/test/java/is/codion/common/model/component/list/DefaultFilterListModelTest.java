@@ -24,6 +24,7 @@ import is.codion.common.utilities.Text;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -335,5 +336,29 @@ final class DefaultFilterListModelTest {
 		model.items().remove(ONE);
 		assertFalse(model.selection().present().is());
 		assertTrue(model.selection().items().get().isEmpty());
+	}
+
+	@Test
+	void nestedChange() {
+		//a listener changing the items again, those after it hearing the current ones alone
+		FilterListModel<String> model = FilterListModel.builder()
+						.items(asList(ONE, TWO, THREE))
+						.build();
+		model.items().refresh();
+		model.items().included().addListener(() -> model.items().remove(THREE));
+		List<List<String>> included = new ArrayList<>();
+		model.items().included().addConsumer(included::add);
+		model.items().remove(ONE);
+		assertEquals(singletonList(singletonList(TWO)), included);
+
+		FilterListModel<String> filtered = FilterListModel.builder()
+						.items(asList(ONE, TWO, THREE))
+						.build();
+		filtered.items().refresh();
+		filtered.items().excluded().addListener(() -> filtered.items().remove(THREE));
+		List<Collection<String>> excluded = new ArrayList<>();
+		filtered.items().excluded().addConsumer(excluded::add);
+		filtered.items().included().predicate().set(ONE::equals);
+		assertEquals(singletonList(singletonList(TWO)), excluded);
 	}
 }

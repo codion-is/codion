@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static is.codion.common.model.component.tree.NodePath.nodePath;
@@ -109,6 +110,20 @@ final class DefaultFilterTreeModelTest {
 		NodePath<String> aa = root.child("a").child("a");
 		assertEquals(2, aa.depth());
 		assertNotEquals(aa.parent(), aa);
+	}
+
+	@Test
+	void nestedChange() {
+		//a listener changing the nodes visible again, those after it hearing the current ones alone
+		FilterTreeModel<Item> model = model();
+		model.nodes().refresh();
+		Predicate<NodePath<Item>> second = path("b")::equals;
+		model.visible().addListener(() -> model.nodes().predicate().set(second));
+		List<List<NodePath<Item>>> visible = new ArrayList<>();
+		model.visible().addConsumer(visible::add);
+		model.nodes().predicate().set(path("a")::equals);
+		assertEquals(singletonList(paths("b")), visible);
+		assertEquals(paths("b"), model.visible().get());
 	}
 
 	@Test

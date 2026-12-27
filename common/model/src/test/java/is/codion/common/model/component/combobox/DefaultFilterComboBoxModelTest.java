@@ -893,6 +893,30 @@ public final class DefaultFilterComboBoxModelTest {
 		assertEquals(asList("a3", "a2"), model.items().included().get());
 	}
 
+	@Test
+	void nestedChange() {
+		//a listener changing the items again, those after it hearing the current ones alone
+		FilterComboBoxModel<String> model = FilterComboBoxModel.builder()
+						.items(asList("a", "b", "c"))
+						.build();
+		model.items().refresh();
+		model.items().included().addListener(() -> model.items().remove("c"));
+		List<List<String>> included = new ArrayList<>();
+		model.items().included().addConsumer(included::add);
+		model.items().remove("a");
+		assertEquals(singletonList(singletonList("b")), included);
+
+		FilterComboBoxModel<String> filtered = FilterComboBoxModel.builder()
+						.items(asList("a", "b", "c"))
+						.build();
+		filtered.items().refresh();
+		filtered.items().excluded().addListener(() -> filtered.items().remove("c"));
+		List<Collection<String>> excluded = new ArrayList<>();
+		filtered.items().excluded().addConsumer(excluded::add);
+		filtered.items().included().predicate().set("a"::equals);
+		assertEquals(singletonList(singletonList("b")), excluded);
+	}
+
 	@BeforeEach
 	void setUp() {
 		testModel = FilterComboBoxModel.builder()

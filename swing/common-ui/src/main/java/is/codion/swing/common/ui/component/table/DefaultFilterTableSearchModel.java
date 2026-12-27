@@ -18,8 +18,8 @@
  */
 package is.codion.swing.common.ui.component.table;
 
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observer.Observer;
-import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.State;
 import is.codion.common.reactive.value.Value;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
@@ -140,11 +140,10 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 		return new StringSearchCondition(searchText, caseSensitive);
 	}
 
-	private final class DefaultResults implements Results {
+	private final class DefaultResults extends AbstractObservable<List<RowColumn>> implements Results {
 
 		// for contains(), asked for each cell painted
 		private final Set<RowColumn> searchResultSet = new HashSet<>();
-		private final Signal<List<RowColumn>> resultsChanged = Signal.signal();
 		private final DefaultCurrentResult current = new DefaultCurrentResult();
 		private final DefaultSelectResult select = new DefaultSelectResult();
 
@@ -186,11 +185,6 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 		}
 
 		@Override
-		public Observer<List<RowColumn>> observer() {
-			return resultsChanged.observer();
-		}
-
-		@Override
 		public SelectResult select() {
 			return select;
 		}
@@ -214,7 +208,7 @@ final class DefaultFilterTableSearchModel<C> implements FilterTableSearchModel {
 			searchResultSet.addAll(results);
 			searchResultIndex = -1;
 			current.result.clear();
-			resultsChanged.accept(get());
+			notifyListeners(get());
 		}
 
 		private final class DefaultSelectResult implements SelectResult {

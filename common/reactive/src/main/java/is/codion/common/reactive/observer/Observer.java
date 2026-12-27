@@ -18,7 +18,6 @@
  */
 package is.codion.common.reactive.observer;
 
-import is.codion.common.reactive.observable.Observable;
 import is.codion.common.reactive.sensor.Sensor;
 
 import org.jspecify.annotations.Nullable;
@@ -34,7 +33,7 @@ import java.util.function.Predicate;
  * There are two ways to implement this interface:
  * <ul>
  *   <li>Extend {@link AbstractObserver} - provides concrete implementations where {@code observer()} returns {@code this}</li>
- *   <li>Implement {@code observer()} to return a delegate - useful for wrapper types (see {@link Observable} for an example)</li>
+ *   <li>Implement {@code observer()} to return a delegate - useful for wrapper types</li>
  * </ul>
  * <p>An exception thrown by a listener or consumer ends the notification, those after it not notified, and
  * propagates to whatever triggered it.

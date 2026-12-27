@@ -27,6 +27,7 @@ import is.codion.common.model.filter.FilterModel.Items;
 import is.codion.common.model.filter.FilterModel.Refresher;
 import is.codion.common.model.filter.FilterModel.Sort;
 import is.codion.common.model.selection.MultiSelection;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.value.AbstractValue;
@@ -536,11 +537,10 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		return items;
 	}
 
-	private final class DefaultIncludedItems implements IncludedItems<R> {
+	private final class DefaultIncludedItems extends AbstractObservable<List<R>> implements IncludedItems<R> {
 
 		private final List<Entry<R>> entries = new ArrayList<>();
 		private final IncludePredicate<R> predicate;
-		private final Signal<List<R>> changed = Signal.signal();
 		private final Signal<Collection<R>> added = Signal.signal();
 
 		private boolean pendingChanges = false;
@@ -560,11 +560,6 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 			synchronized (lock) {
 				return unmodifiableList(items(entries));
 			}
-		}
-
-		@Override
-		public Observer<List<R>> observer() {
-			return changed.observer();
 		}
 
 		@Override
@@ -748,14 +743,14 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 				pendingChanges = true;
 			}
 			else {
-				changed.accept(get());
+				notifyListeners(get());
 			}
 		}
 
 		private void notifyPending() {
 			if (pendingChanges) {
 				pendingChanges = false;
-				changed.accept(get());
+				notifyListeners(get());
 			}
 			if (pendingAdded != null) {
 				Collection<R> addedItems = pendingAdded;
@@ -784,9 +779,7 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 		}
 	}
 
-	private final class DefaultExcludedItems implements ExcludedItems<R> {
-
-		private final Signal<Collection<R>> changed = Signal.signal();
+	private final class DefaultExcludedItems extends AbstractObservable<Collection<R>> implements ExcludedItems<R> {
 
 		private boolean pendingChanges = false;
 
@@ -819,11 +812,6 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 			}
 		}
 
-		@Override
-		public Observer<Collection<R>> observer() {
-			return changed.observer();
-		}
-
 		/**
 		 * @param item the item
 		 * @return the first excluded entry holding the given item, null if none is found
@@ -843,14 +831,14 @@ final class DefaultFilterModelItems<R> implements Items<R> {
 				pendingChanges = true;
 			}
 			else {
-				changed.accept(get());
+				notifyListeners(get());
 			}
 		}
 
 		private void notifyPending() {
 			if (pendingChanges) {
 				pendingChanges = false;
-				changed.accept(get());
+				notifyListeners(get());
 			}
 		}
 	}

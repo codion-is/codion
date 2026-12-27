@@ -18,7 +18,7 @@
  */
 package is.codion.common.reactive.value;
 
-import is.codion.common.reactive.internal.Listeners;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.ChangeObserver;
 import is.codion.common.reactive.observable.Observable;
@@ -54,10 +54,10 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the value type
  * @see AbstractValue
  */
-abstract class BaseValue<T> extends AbstractObserver<T> implements Value<T>, Listeners.Superseding {
+abstract class BaseValue<T> extends AbstractObservable<T> implements Value<T> {
 
 	/**
-	 * Guards the creation of every value's lazily created parts, its observable, change observer and lock: a lock
+	 * Guards the creation of every value's lazily created parts, its observable and lock: a lock
 	 * no notification ever holds, unlike a value collection's own monitor, which its changes hold through their
 	 * notification, so that a first call on another thread does not wait for listeners. Creating a part is cheap and
 	 * happens once, so one lock serves them all.
@@ -68,7 +68,6 @@ abstract class BaseValue<T> extends AbstractObserver<T> implements Value<T>, Lis
 	private final @Nullable Notify notify;
 
 	private volatile @Nullable Locked locked;
-	private volatile @Nullable ChangeObserver<T> changeObserver;
 	private @Nullable Set<Validator<? super T>> validators;
 	private @Nullable Map<Value<T>, ValueLink<T>> linkedValues;
 	private @Nullable Map<Observable<T>, ObservableLink> linkedObservables;
@@ -160,22 +159,6 @@ abstract class BaseValue<T> extends AbstractObserver<T> implements Value<T>, Lis
 				if (result == null) {
 					result = createObservable();
 					observable = result;
-				}
-			}
-		}
-
-		return result;
-	}
-
-	@Override
-	public final ChangeObserver<T> changed() {
-		ChangeObserver<T> result = changeObserver;
-		if (result == null) {
-			synchronized (LAZY) {
-				result = changeObserver;
-				if (result == null) {
-					result = Value.super.changed();
-					changeObserver = result;
 				}
 			}
 		}

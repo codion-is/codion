@@ -18,6 +18,7 @@
  */
 package is.codion.swing.common.ui.component.table;
 
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -345,9 +346,7 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 		}
 	}
 
-	private final class DefaultVisibleColumns implements VisibleColumns<C> {
-
-		private final Signal<List<C>> signal = Signal.signal();
+	private final class DefaultVisibleColumns extends AbstractObservable<List<C>> implements VisibleColumns<C> {
 
 		private DefaultVisibleColumns() {
 			columnHidden.addListener(this::notifyChanged);
@@ -413,19 +412,12 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 			return unmodifiableList(tableColumns);
 		}
 
-		@Override
-		public Observer<List<C>> observer() {
-			return signal.observer();
-		}
-
 		private void notifyChanged() {
-			signal.accept(get());
+			notifyListeners(get());
 		}
 	}
 
-	private final class DefaultHiddenColumns implements HiddenColumns<C> {
-
-		private final Signal<Collection<C>> signal = Signal.signal();
+	private final class DefaultHiddenColumns extends AbstractObservable<Collection<C>> implements HiddenColumns<C> {
 
 		private DefaultHiddenColumns() {
 			columnHidden.addListener(this::notifyChanged);
@@ -438,17 +430,12 @@ final class DefaultFilterTableColumnModel<C> implements FilterTableColumnModel<C
 		}
 
 		@Override
-		public Observer<Collection<C>> observer() {
-			return signal.observer();
-		}
-
-		@Override
 		public Collection<FilterTableColumn<C>> columns() {
 			return unmodifiableList(new ArrayList<>(hiddenColumnMap.values()));
 		}
 
 		private void notifyChanged() {
-			signal.accept(get());
+			notifyListeners(get());
 		}
 	}
 

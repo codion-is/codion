@@ -30,40 +30,32 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * A wrapper for a value, providing a change observer.
+ * <p>There are two ways to implement this interface:
+ * <ul>
+ *   <li>Extend {@link AbstractObservable} - for one holding its own value</li>
+ *   <li>Implement {@link #get()} and {@link #observer()} to return those of another observable - for a view of it</li>
+ * </ul>
  * <p><b>Thread Safety:</b> Listener management is thread-safe,
  * value access thread-safety is implementation dependent.
  * {@snippet class = "is.codion.manual.javadoc.ObservableSnippets" region = "usage":
- * class Person { // @start region=usage
- *   private final Signal<String> nameChanged = Signal.signal();
+ * class Counter extends AbstractObservable<Integer> { // @start region=usage
+ *   private int count = 0;
  *
- *   private String name;
- *
- *   public String getName() {
- *     return name;
+ *   @Override
+ *   public Integer get() {
+ *     return count;
  *   }
  *
- *   public void setName(String name) {
- *     this.name = name;
- *     nameChanged.accept(name);
+ *   public void increment() {
+ *     count++;
+ *     notifyListeners(count);
  *   }
  * }
  *
- * Person person = new Person();
+ * Counter counter = new Counter();
  *
- * Observable<String> observableName = new Observable<>() {
- *   @Override
- *   public String get() {
- *     return person.getName();
- *   }
- *
- *   @Override
- *   public Observer<String> observer() {
- *     return person.nameChanged.observer();
- *   }
- * };
- *
- * observableName.addConsumer(newName ->
- *         System.out.println("Name changed to " + newName)); // @end}
+ * counter.addConsumer(count ->
+ *         System.out.println("Count is now " + count)); // @end}
  * @param <T> the value type
  */
 public interface Observable<T> extends Observer<T> {

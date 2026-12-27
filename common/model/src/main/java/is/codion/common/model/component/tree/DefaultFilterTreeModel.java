@@ -28,6 +28,7 @@ import is.codion.common.model.worker.Worker;
 import is.codion.common.model.worker.Worker.ProgressReporter;
 import is.codion.common.model.worker.Worker.ProgressResultTaskHandler;
 import is.codion.common.model.worker.Worker.ResultTaskHandler;
+import is.codion.common.reactive.observable.AbstractObservable;
 import is.codion.common.reactive.observer.Observer;
 import is.codion.common.reactive.signal.Signal;
 import is.codion.common.reactive.state.ObservableState;
@@ -1551,9 +1552,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		}
 	}
 
-	private final class DefaultVisibleNodes implements VisibleNodes<T> {
-
-		private final Signal<List<NodePath<T>>> changed = Signal.signal();
+	private final class DefaultVisibleNodes extends AbstractObservable<List<NodePath<T>>> implements VisibleNodes<T> {
 
 		private List<NodePath<T>> paths = emptyList();
 		private Map<NodePath<T>, Integer> indexes = emptyMap();
@@ -1579,11 +1578,6 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 			Integer index = indexes.get(requireNonNull(path));
 
 			return index == null ? -1 : index;
-		}
-
-		@Override
-		public Observer<List<NodePath<T>>> observer() {
-			return changed.observer();
 		}
 
 		private void update() {
@@ -1612,7 +1606,7 @@ final class DefaultFilterTreeModel<T> implements FilterTreeModel<T> {
 		private void notifyPending() {
 			if (pendingChanges) {
 				pendingChanges = false;
-				changed.accept(paths);
+				notifyListeners(paths);
 			}
 		}
 

@@ -18,7 +18,8 @@
  */
 /**
  * <p>{@link Observable}, a value observed via the {@link is.codion.common.reactive.observer.Observer} it extends, and
- * {@link Change}, a change of value, observed via {@link ChangeObserver}.
+ * {@link Change}, a change of value, observed via {@link ChangeObserver}. {@link AbstractObservable} is the base for one
+ * holding its own value.
  */
 @org.jspecify.annotations.NullMarked
 package is.codion.common.reactive.observable;

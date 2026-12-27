@@ -217,6 +217,24 @@ public class DefaultFilterTableColumnModelTest {
 	}
 
 	@Test
+	void nestedChange() {
+		//a listener hiding another column, those after it hearing the columns now visible, or hidden, alone
+		FilterTableColumnModel<Integer> columnModel = createThreeColumnModel();
+		columnModel.visible().addListener(() -> columnModel.visible(1).set(false));
+		List<List<Integer>> visible = new ArrayList<>();
+		columnModel.visible().addConsumer(visible::add);
+		columnModel.visible(0).set(false);
+		assertEquals(singletonList(singletonList(2)), visible);
+
+		FilterTableColumnModel<Integer> hiddenModel = createThreeColumnModel();
+		hiddenModel.hidden().addListener(() -> hiddenModel.visible(1).set(false));
+		List<Collection<Integer>> hidden = new ArrayList<>();
+		hiddenModel.hidden().addConsumer(hidden::add);
+		hiddenModel.visible(0).set(false);
+		assertEquals(singletonList(new HashSet<>(asList(0, 1))), hidden);
+	}
+
+	@Test
 	void selection() {
 		FilterTableColumnModel<String> columnModel = new DefaultFilterTableColumnModel<>(asList(
 						new DefaultFilterTableColumnBuilder<>("0", 0).build(),
@@ -410,6 +428,13 @@ public class DefaultFilterTableColumnModelTest {
 		assertThrows(ArrayIndexOutOfBoundsException.class, () -> columnModel.columnAt(3));
 		// It is still a column of this model though.
 		assertTrue(columnModel.contains("1"));
+	}
+
+	private static FilterTableColumnModel<Integer> createThreeColumnModel() {
+		return new DefaultFilterTableColumnModel<>(asList(
+						new DefaultFilterTableColumnBuilder<>(0, 0).build(),
+						new DefaultFilterTableColumnBuilder<>(1, 1).build(),
+						new DefaultFilterTableColumnBuilder<>(2, 2).build()));
 	}
 
 	private static FilterTableColumnModel<Integer> createTestModel() {
