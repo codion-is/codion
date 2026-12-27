@@ -27,6 +27,7 @@ import java.awt.Insets;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
 import static java.util.ResourceBundle.getBundle;
 
 /**
@@ -39,7 +40,7 @@ import static java.util.ResourceBundle.getBundle;
 public final class UIManagerDefaults {
 
 	// Swing's own texts, only used to recognize the ones without a translation
-	private static final ResourceBundle ENGLISH = getBundle(SwingMessages.class.getName(), Locale.ROOT);
+	private static final ResourceBundle ENGLISH = getBundle(UIManagerDefaults.class.getName(), Locale.ROOT);
 
 	static {
 		// Those set by the application are left as they are
@@ -58,7 +59,8 @@ public final class UIManagerDefaults {
 	public static void initialize() {/*Just for loading the class*/}
 
 	private static @Nullable String translated(String key) {
-		String text = SwingMessages.get(key);
+		// Not a constant, since the default locale may be set after this class is loaded
+		String text = messageBundle(UIManagerDefaults.class, getBundle(UIManagerDefaults.class.getName())).getString(key);
 
 		return text.equals(ENGLISH.getString(key)) ? null : text;
 	}

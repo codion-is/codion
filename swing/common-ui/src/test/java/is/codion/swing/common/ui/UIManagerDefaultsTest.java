@@ -27,7 +27,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.ResourceBundle;
 
+import static java.util.ResourceBundle.getBundle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,9 +40,10 @@ public final class UIManagerDefaultsTest {
 	@Test
 	void onlyTranslated() throws IOException {
 		Properties english = messages("");
+		ResourceBundle messages = getBundle(UIManagerDefaults.class.getName());
 		UIManagerDefaults.initialize();
 		english.stringPropertyNames().forEach(key -> {
-			String message = SwingMessages.get(key);
+			String message = messages.getString(key);
 			assertEquals(message.equals(english.getProperty(key)) ? UIManager.getLookAndFeelDefaults().get(key) : message, UIManager.get(key), key);
 		});
 	}
@@ -76,7 +79,7 @@ public final class UIManagerDefaultsTest {
 
 	private static Properties messages(String locale) throws IOException {
 		Properties properties = new Properties();
-		try (InputStream stream = SwingMessages.class.getResourceAsStream("SwingMessages" + locale + ".properties")) {
+		try (InputStream stream = UIManagerDefaults.class.getResourceAsStream("UIManagerDefaults" + locale + ".properties")) {
 			properties.load(stream);
 		}
 

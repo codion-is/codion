@@ -48,6 +48,7 @@ Codion Change Log
 - UIManagerDefaults now initialized by the component and dialog builders, each text looked up when first used, so that an application no longer has to initialize it, nor set the default locale before it is.
 - UIManagerDefaults bug fixed, what the application has already set in the UIManager is no longer replaced.
 - UIManagerDefaults, the Icelandic translation completed, the rest of the file chooser, along with its label mnemonics, the color chooser, the progress monitor and the split pane and tabbed pane tooltips of FlatLaf added.
+- SwingMessages removed, its messages now those of UIManagerDefaults.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

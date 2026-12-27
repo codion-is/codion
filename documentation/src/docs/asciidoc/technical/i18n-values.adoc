@@ -291,12 +291,12 @@ is/codion/framework/i18n/FrameworkMessages_is_IS.properties
 
 == codion-swing-common-ui
 
-=== is/codion/swing/common/ui/SwingMessages.java
+=== is/codion/swing/common/ui/UIManagerDefaults.java
 
 [source]
 ----
-is/codion/swing/common/ui/SwingMessages.properties
-is/codion/swing/common/ui/SwingMessages_is_IS.properties
+is/codion/swing/common/ui/UIManagerDefaults.properties
+is/codion/swing/common/ui/UIManagerDefaults_is_IS.properties
 ----
 
 [cols="1,1,1"]

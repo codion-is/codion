@@ -36,7 +36,6 @@ import is.codion.swing.common.model.action.DelayedAction;
 import is.codion.swing.common.model.component.combobox.SwingFilterComboBoxModel;
 import is.codion.swing.common.model.component.list.SwingFilterListModel;
 import is.codion.swing.common.model.component.text.DocumentAdapter;
-import is.codion.swing.common.ui.SwingMessages;
 import is.codion.swing.common.ui.ancestor.Ancestor;
 import is.codion.swing.common.ui.component.builder.AbstractComponentValueBuilder;
 import is.codion.swing.common.ui.component.builder.ComponentValueBuilder;
@@ -595,8 +594,7 @@ public final class EntitySearchField extends HintTextField {
 
 		private void promptUser(List<Entity> searchResult) {
 			if (searchResult.isEmpty()) {
-				JOptionPane.showMessageDialog(EntitySearchField.this, FrameworkMessages.noSearchResults(),
-								SwingMessages.get("OptionPane.messageDialogTitle"), JOptionPane.INFORMATION_MESSAGE);
+				JOptionPane.showMessageDialog(EntitySearchField.this, FrameworkMessages.noSearchResults());
 			}
 			else {
 				selector.apply(EntitySearchField.this).select(searchResult);
