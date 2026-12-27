@@ -114,6 +114,36 @@ public final class DefaultProgressWorkerDialogBuilderTest {
 	}
 
 	@Test
+	void mouseBlockedInEveryWindow() throws Exception {
+		// a modal dialog in front of the owner took clicks until the progress dialog showed
+		SwingUtilities.invokeAndWait(() -> {
+			// none of them made visible
+			JFrame owner = new JFrame();
+			JDialog showing = new JDialog(owner) {
+				@Override
+				public boolean isShowing() {
+					return true;
+				}
+			};
+			JDialog hidden = new JDialog(owner);
+			InputBlocker blocker = new InputBlocker(owner);
+			try {
+				blocker.block();
+				assertEquals(1, owner.getLayeredPane().getComponentsInLayer(BLOCKING_LAYER).length);
+				assertEquals(1, showing.getLayeredPane().getComponentsInLayer(BLOCKING_LAYER).length);
+				assertEquals(0, hidden.getLayeredPane().getComponentsInLayer(BLOCKING_LAYER).length);
+				blocker.unblock();
+				assertEquals(0, owner.getLayeredPane().getComponentsInLayer(BLOCKING_LAYER).length);
+				assertEquals(0, showing.getLayeredPane().getComponentsInLayer(BLOCKING_LAYER).length);
+			}
+			finally {
+				blocker.unblock();
+				owner.dispose();
+			}
+		});
+	}
+
+	@Test
 	void inputBlockedOnceExecuted() throws Exception {
 		// a second key press, queued before the task started, executed it again
 		CountDownLatch release = new CountDownLatch(1);

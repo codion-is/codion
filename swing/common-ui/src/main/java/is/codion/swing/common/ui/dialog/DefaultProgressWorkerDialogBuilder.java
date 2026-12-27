@@ -43,6 +43,7 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -316,15 +317,16 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 	 * until the task finishes, so that a modal dialog is modal from the start, the delay governing only when it shows.
 	 * Input before then would otherwise reach the owner, a key typed into a form whose content the task then replaces,
 	 * or a click moving it on to another row. Keys are discarded application wide, as the modality of the dialog does.
-	 * The mouse is blocked within the owner, by a transparent component covering its layered pane, menu bar included,
-	 * a component of its own rather than the glass pane, which two blockers overlapping would restore out of order.
+	 * The mouse is blocked within the owner and every other window showing, a modal dialog in front of the owner for
+	 * example, by a transparent component covering its layered pane, menu bar included, a component of its own rather
+	 * than the glass pane, which two blockers overlapping would restore out of order.
 	 */
 	static final class InputBlocker implements KeyEventDispatcher {
 
 		private static final Integer BLOCKING_LAYER = JLayeredPane.DRAG_LAYER + 1;
 
 		private final Window owner;
-		private final JComponent mouseBlocker = new MouseBlocker();
+		private final Collection<JComponent> mouseBlockers = new ArrayList<>(1);
 
 		private boolean blocking = false;
 
@@ -336,10 +338,11 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 			if (!blocking) {
 				blocking = true;
 				KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this);
-				if (owner instanceof RootPaneContainer) {
-					JLayeredPane layeredPane = ((RootPaneContainer) owner).getLayeredPane();
-					mouseBlocker.setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
-					layeredPane.add(mouseBlocker, BLOCKING_LAYER);
+				blockMouse(owner);
+				for (Window window : Window.getWindows()) {
+					if (window != owner && window.isShowing()) {
+						blockMouse(window);
+					}
 				}
 			}
 		}
@@ -348,10 +351,23 @@ final class DefaultProgressWorkerDialogBuilder<T extends @Nullable Object, V> ex
 			if (blocking) {
 				blocking = false;
 				KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(this);
-				Container parent = mouseBlocker.getParent();
-				if (parent != null) {
-					parent.remove(mouseBlocker);
+				for (JComponent mouseBlocker : mouseBlockers) {
+					Container parent = mouseBlocker.getParent();
+					if (parent != null) {
+						parent.remove(mouseBlocker);
+					}
 				}
+				mouseBlockers.clear();
+			}
+		}
+
+		private void blockMouse(Window window) {
+			if (window instanceof RootPaneContainer) {
+				JLayeredPane layeredPane = ((RootPaneContainer) window).getLayeredPane();
+				JComponent mouseBlocker = new MouseBlocker();
+				mouseBlocker.setBounds(0, 0, layeredPane.getWidth(), layeredPane.getHeight());
+				layeredPane.add(mouseBlocker, BLOCKING_LAYER);
+				mouseBlockers.add(mouseBlocker);
 			}
 		}
 
