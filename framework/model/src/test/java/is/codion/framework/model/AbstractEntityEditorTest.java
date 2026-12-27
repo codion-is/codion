@@ -38,6 +38,7 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.model.AbstractEntityEditor.DefaultDetailEditors;
 import is.codion.framework.model.AbstractEntityEditor.DetailForeignKeyValidator;
 import is.codion.framework.model.DetailDomain.Assignment;
@@ -3991,6 +3992,79 @@ public final class AbstractEntityEditorTest {
 		// null restores the factory's
 		departmentEditor.persistence().set(null);
 		assertInstanceOf(DepartmentPersistence.class, departmentEditor.persistence().get());
+	}
+
+	@Test
+	void persistenceRefuses() {
+		EntityValidationException refusal = new EntityValidationException("Refused");
+		TestEntityEditor editor = new TestEntityEditor(Department.TYPE, CONNECTION);
+		editor.persistence().set(new EntityPersistence() {
+
+			@Override
+			public Collection<Entity> insert(Collection<Entity> entities, EntityConnection connection) {
+				throw new UncheckedEntityValidationException(refusal);
+			}
+
+			@Override
+			public Collection<Entity> update(Collection<Entity> entities, EntityConnection connection) {
+				return EntityConnection.transaction(connection, () -> {
+					throw refusal;
+				});
+			}
+
+			@Override
+			public void delete(Collection<Entity> entities, EntityConnection connection) {
+				throw new UncheckedEntityValidationException(refusal);
+			}
+		});
+		List<Entity> persisted = new ArrayList<>();
+		editor.events().persisted().addConsumer(persisted::addAll);
+		Entity sales = CONNECTION.selectSingle(Department.ID.equalTo(30));
+		editor.entity().set(sales);
+		editor.value(Department.NAME).set("Refused");
+		// the one an invalid entity fails with, which has to be handled
+		assertSame(refusal, assertThrows(EntityValidationException.class, editor::insert));
+		assertSame(refusal, assertThrows(EntityValidationException.class, editor::update));
+		Entity edited = editor.entity().get();
+		assertSame(refusal, assertThrows(EntityValidationException.class, () -> editor.insert(singletonList(edited))));
+		assertSame(refusal, assertThrows(EntityValidationException.class, () -> editor.update(singletonList(edited))));
+		// from a task or a delete, which do not declare it, unchecked
+		assertSame(refusal, assertThrows(UncheckedEntityValidationException.class, () -> editor.tasks().update().perform()).getCause());
+		assertSame(refusal, assertThrows(UncheckedEntityValidationException.class, editor::delete).getCause());
+		assertSame(refusal, assertThrows(UncheckedEntityValidationException.class, () -> editor.delete(singletonList(sales))).getCause());
+		// the edit still in progress
+		assertEquals("Refused", editor.value(Department.NAME).get());
+		assertTrue(editor.entity().modified().is());
+		assertTrue(persisted.isEmpty());
+	}
+
+	@Test
+	void detailPersistenceRefuses() throws EntityValidationException {
+		CONNECTION.startTransaction();
+		try {
+			insertExtra(10, "ten");
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(extraEditor)
+							.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+							.present(extra -> extra.present(DepartmentExtra.DESCRIPTION))
+							.build());
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			EntityValidationException refusal = new EntityValidationException("Refused");
+			extraEditor.persistence().set(new EntityPersistence() {
+				@Override
+				public Collection<Entity> update(Collection<Entity> entities, EntityConnection connection) {
+					throw new UncheckedEntityValidationException(refusal);
+				}
+			});
+			extraEditor.value(DepartmentExtra.DESCRIPTION).set("Refused");
+			assertSame(refusal, assertThrows(EntityValidationException.class, departmentEditor::update));
+			assertTrue(departmentEditor.entity().modified().is());
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
 	}
 
 	@Test

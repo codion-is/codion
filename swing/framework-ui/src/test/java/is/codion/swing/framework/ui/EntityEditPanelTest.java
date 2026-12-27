@@ -26,6 +26,7 @@ import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.model.EditorLink;
 import is.codion.framework.model.EntityMerge;
 import is.codion.framework.model.EntityMerge.AttributeMerge;
@@ -393,6 +394,24 @@ public final class EntityEditPanelTest {
 						.build());
 
 		return departmentEditModel;
+	}
+
+	@Test
+	void persistenceRefuses() {
+		// handled as an invalid entity is
+		List<EntityValidationException> handled = new ArrayList<>();
+		EntityEditPanel editPanel = new EntityEditPanel(new SwingEntityEditModel(Employee.TYPE, CONNECTION)) {
+			@Override
+			protected void initializeUI() {}
+
+			@Override
+			protected void onValidationException(EntityValidationException exception) {
+				handled.add(exception);
+			}
+		};
+		UncheckedEntityValidationException refusal = new UncheckedEntityValidationException("Refused");
+		editPanel.onException(refusal);
+		assertEquals(singletonList(refusal.getCause()), handled);
 	}
 
 	@Test

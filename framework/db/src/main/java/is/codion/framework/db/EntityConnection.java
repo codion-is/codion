@@ -43,6 +43,8 @@ import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ForeignKeyDefinition;
 import is.codion.framework.domain.entity.condition.Condition;
+import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.domain.operation.FunctionType;
 import is.codion.framework.domain.operation.ProcedureType;
 import is.codion.framework.domain.report.Report;
@@ -1067,7 +1069,8 @@ public interface EntityConnection extends AutoCloseable {
 
 	/**
 	 * Executes the given {@link Transactional} instance within a transaction on the given connection, committing on success and rolling back on exception.
-	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException}.
+	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException},
+	 * an {@link EntityValidationException} in an {@link UncheckedEntityValidationException}.
 	 * Should the rollback fail, its exception is added to the one rethrown as a suppressed exception.
 	 * <p>
 	 * If a transaction is already open on the connection, the code is executed within the existing transaction
@@ -1096,7 +1099,8 @@ public interface EntityConnection extends AutoCloseable {
 
 	/**
 	 * Executes the given {@link TransactionalResult} instance within a transaction on the given connection, committing on success and rolling back on exception.
-	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException}.
+	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException},
+	 * an {@link EntityValidationException} in an {@link UncheckedEntityValidationException}.
 	 * Should the rollback fail, its exception is added to the one rethrown as a suppressed exception.
 	 * <p>
 	 * If a transaction is already open on the connection, the code is executed within the existing transaction
@@ -1119,11 +1123,8 @@ public interface EntityConnection extends AutoCloseable {
 			try {
 				return transactional.execute();
 			}
-			catch (Error | RuntimeException e) {
-				throw e;
-			}
 			catch (Throwable e) {
-				throw new RuntimeException(e);
+				throw Rollback.unchecked(e);
 			}
 		}
 		connection.startTransaction();
@@ -1143,7 +1144,8 @@ public interface EntityConnection extends AutoCloseable {
 	 * releasing the savepoint on success and rolling back to it on exception, a failing release included, the transaction
 	 * remaining open either way, unless the database rolled it back, as it may on a deadlock, see {@link #savepoint()}.
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions
-	 * are rethrown wrapped in a {@link RuntimeException}. Should the rollback fail, its exception is added to the one rethrown
+	 * are rethrown wrapped in a {@link RuntimeException}, an {@link EntityValidationException} in an
+	 * {@link UncheckedEntityValidationException}. Should the rollback fail, its exception is added to the one rethrown
 	 * as a suppressed exception.
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityConnectionSnippets" region = "savepoint":
 	 * EntityConnection.transaction(connection, () -> { // @start region=savepoint
@@ -1178,7 +1180,8 @@ public interface EntityConnection extends AutoCloseable {
 	 * releasing the savepoint on success and rolling back to it on exception, a failing release included, the transaction
 	 * remaining open either way, unless the database rolled it back, as it may on a deadlock, see {@link #savepoint()}.
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions
-	 * are rethrown wrapped in a {@link RuntimeException}. Should the rollback fail, its exception is added to the one rethrown
+	 * are rethrown wrapped in a {@link RuntimeException}, an {@link EntityValidationException} in an
+	 * {@link UncheckedEntityValidationException}. Should the rollback fail, its exception is added to the one rethrown
 	 * as a suppressed exception.
 	 * @param <T> the result type, nullable only where the transactional's is
 	 * @param connection the connection to use

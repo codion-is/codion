@@ -27,6 +27,7 @@ import is.codion.framework.domain.entity.EntityValidator;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.model.EntityEditor.EditorTask;
 import is.codion.framework.model.EntityEditor.EditorTask.Result;
 import is.codion.swing.common.ui.ancestor.Ancestor;
@@ -196,6 +197,9 @@ final class EditAttributePanel<T> extends JPanel {
 		hideProgress();
 		if (exception instanceof EntityValidationException) {
 			handleValidationException((EntityValidationException) exception);
+		}
+		else if (exception instanceof UncheckedEntityValidationException) {
+			handleValidationException(((UncheckedEntityValidationException) exception).getCause());
 		}
 		else if (exception instanceof ExecutionException) {
 			Throwable cause = exception.getCause();

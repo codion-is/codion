@@ -39,6 +39,7 @@ import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.i18n.FrameworkMessages;
 import is.codion.framework.model.EntityEditModel;
 import is.codion.framework.model.EntityEditor;
@@ -583,7 +584,8 @@ public abstract class EntityEditPanel extends JPanel {
 	}
 
 	/**
-	 * Propagates the exception to {@link #onValidationException(EntityValidationException)},
+	 * Propagates the exception, an {@link UncheckedEntityValidationException} by the one it wraps, to
+	 * {@link #onValidationException(EntityValidationException)},
 	 * {@link #onReferentialIntegrityException(ReferentialIntegrityException)} or
 	 * {@link #onEntityModifiedException(EntityModifiedException)} depending on type, otherwise displays it.
 	 * @param exception the exception to handle
@@ -591,6 +593,9 @@ public abstract class EntityEditPanel extends JPanel {
 	protected void onException(Exception exception) {
 		if (exception instanceof EntityValidationException) {
 			onValidationException((EntityValidationException) exception);
+		}
+		else if (exception instanceof UncheckedEntityValidationException) {
+			onValidationException(((UncheckedEntityValidationException) exception).getCause());
 		}
 		else if (exception instanceof ReferentialIntegrityException) {
 			onReferentialIntegrityException((ReferentialIntegrityException) exception);
@@ -931,6 +936,7 @@ public abstract class EntityEditPanel extends JPanel {
 
 	private void handleException(Exception exception) {
 		if (exception instanceof EntityValidationException ||
+						exception instanceof UncheckedEntityValidationException ||
 						exception instanceof ReferentialIntegrityException ||
 						exception instanceof EntityModifiedException) {
 			LOG.debug(exception.getMessage(), exception);

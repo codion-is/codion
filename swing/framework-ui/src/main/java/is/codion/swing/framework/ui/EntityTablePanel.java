@@ -41,10 +41,12 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.i18n.FrameworkMessages;
 import is.codion.framework.model.EntityConditions;
 import is.codion.framework.model.EntityEditModel;
 import is.codion.framework.model.EntityEditor.EditorTask.Result;
+import is.codion.framework.model.EntityPersistence;
 import is.codion.framework.model.EntityTableModel;
 import is.codion.swing.common.model.action.DelayedAction;
 import is.codion.swing.common.model.component.table.SwingFilterTableModel;
@@ -90,6 +92,7 @@ import javax.swing.Action;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JProgressBar;
@@ -157,6 +160,7 @@ import static java.util.Arrays.asList;
 import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
 import static java.util.stream.Collectors.toList;
+import static javax.swing.JOptionPane.showMessageDialog;
 import static javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER;
 import static javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER;
 import static javax.swing.SwingUtilities.isLeftMouseButton;
@@ -921,14 +925,17 @@ public class EntityTablePanel extends JPanel {
 
 	/**
 	 * Propagates a {@link ReferentialIntegrityException} to
-	 * {@link #onReferentialIntegrityException(ReferentialIntegrityException)},
-	 * otherwise displays the exception.
+	 * {@link #onReferentialIntegrityException(ReferentialIntegrityException)}, displays the message of an
+	 * {@link UncheckedEntityValidationException}, the {@link EntityPersistence} refusing, otherwise displays the exception.
 	 * @param exception the exception to handle
 	 * @see #displayException(Exception)
 	 */
 	protected void onException(Exception exception) {
 		if (exception instanceof ReferentialIntegrityException) {
 			onReferentialIntegrityException((ReferentialIntegrityException) exception);
+		}
+		else if (exception instanceof UncheckedEntityValidationException) {
+			showMessageDialog(this, exception.getMessage(), Messages.error(), JOptionPane.ERROR_MESSAGE);
 		}
 		else {
 			displayException(exception);
@@ -1522,7 +1529,12 @@ public class EntityTablePanel extends JPanel {
 	}
 
 	private void onDeleteException(Exception exception) {
-		LOG.error(exception.getMessage(), exception);
+		if (exception instanceof UncheckedEntityValidationException) {
+			LOG.debug(exception.getMessage(), exception);
+		}
+		else {
+			LOG.error(exception.getMessage(), exception);
+		}
 		onException(exception);
 	}
 

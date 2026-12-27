@@ -55,6 +55,7 @@ import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
 import is.codion.framework.domain.entity.exception.NullValueException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.model.EditorLink.BeforeInsert;
 import is.codion.framework.model.EditorLink.DetailCondition;
 import is.codion.framework.model.EditorLink.DetailEntity;
@@ -323,22 +324,22 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	@Override
 	public final Entity insert() throws EntityValidationException {
-		return tasks().insert().perform().handle();
+		return perform(tasks().insert());
 	}
 
 	@Override
 	public final Collection<Entity> insert(Collection<Entity> entities) throws EntityValidationException {
-		return tasks().insert(entities).perform().handle();
+		return perform(tasks().insert(entities));
 	}
 
 	@Override
 	public final Entity update() throws EntityValidationException {
-		return tasks().update().perform().handle();
+		return perform(tasks().update());
 	}
 
 	@Override
 	public final Collection<Entity> update(Collection<Entity> entities) throws EntityValidationException {
-		return tasks().update(entities).perform().handle();
+		return perform(tasks().update(entities));
 	}
 
 	@Override
@@ -630,6 +631,19 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		return entity;
+	}
+
+	private static <T> T perform(EditorTask<T> task) throws EntityValidationException {
+		Result<T> result;
+		try {
+			result = task.perform();
+		}
+		catch (UncheckedEntityValidationException e) {
+			// the persistence refusing, as an invalid entity is before it gets there
+			throw e.getCause();
+		}
+
+		return result.handle();
 	}
 
 	private interface ValueSupplier {

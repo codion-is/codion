@@ -18,6 +18,9 @@
  */
 package is.codion.framework.db;
 
+import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
+
 /**
  * A rollback on behalf of a transactional which threw, the exception it threw remaining the one reported.
  */
@@ -29,7 +32,7 @@ final class Rollback {
 	 * Performs the given rollback, adding any exception it throws to the given one as suppressed.
 	 * @param exception the exception the transactional threw
 	 * @param rollback the rollback
-	 * @return the exception to throw, the given one if a {@link RuntimeException}, otherwise one wrapping it
+	 * @return the exception to throw, see {@link #unchecked(Throwable)}
 	 * @throws Error in case the given exception is an {@link Error}
 	 */
 	static RuntimeException after(Throwable exception, Runnable rollback) {
@@ -39,11 +42,24 @@ final class Rollback {
 		catch (Exception rollbackException) {
 			exception.addSuppressed(rollbackException);
 		}
+
+		return unchecked(exception);
+	}
+
+	/**
+	 * @param exception the exception the transactional threw
+	 * @return the exception to throw, the given one if a {@link RuntimeException}, otherwise one wrapping it
+	 * @throws Error in case the given exception is an {@link Error}
+	 */
+	static RuntimeException unchecked(Throwable exception) {
 		if (exception instanceof Error) {
 			throw (Error) exception;
 		}
 		if (exception instanceof RuntimeException) {
 			return (RuntimeException) exception;
+		}
+		if (exception instanceof EntityValidationException) {
+			return new UncheckedEntityValidationException((EntityValidationException) exception);
 		}
 
 		return new RuntimeException(exception);

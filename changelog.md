@@ -63,6 +63,9 @@ Codion Change Log
 - DefaultConditionCombination bug fixed, a combination using or, one of its conditions being all(), or a custom one with an empty string, now specifies all entities, where that one was left out.
 - MultiValueColumnCondition, a list of values is now divided at 1,000 values, where it was divided at 100, for which H2 read the whole table instead of using an index.
 - Column.ColumnDefiner.subquery(ForeignKey, Column) added, a subquery column containing a value from the row a foreign key references, without SQL.
+- UncheckedEntityValidationException added, wrapping an EntityValidationException for throwing where a checked exception can not be.
+### is.codion.framework.db
+- EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
 - SelectQueries bug fixed, distinct values are now ordered by the position of the column, where a subquery column was repeated in the order by, EntityConnection.values() failing for one on Db2, Derby, HSQLDB, MySQL, Oracle and SQL Server.
@@ -84,6 +87,7 @@ Codion Change Log
 - AbstractEntityEditor bug fixed, a detail load which fails now clears the detail editors when executed by an editor overriding execute(), as when a listener throws an exception while the details are being set asynchronously, where they kept the details of the previous entity.
 - AbstractEntityEditor, details are now loaded one at a time, a superseded load left to finish and those between not performed, where each was, queueing up on the connection as the selection moved.
 - AbstractEntityTableModel bug fixed, refreshing the entity in the editor now updates the selected row as well, where it kept the previous values, putting them back into the editor once selected again.
+- EntityPersistence may now refuse an operation by throwing an UncheckedEntityValidationException, EntityEditor.insert() and update() throwing the EntityValidationException it wraps.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
@@ -94,6 +98,7 @@ Codion Change Log
 - EntityTablePanel, typing in an editable cell no longer begins an edit by default, FilterTable.Builder.autoStartsEdit(true) bringing it back, F2 and a double click still doing so.
 - EntityMergePanel bug fixed, the columns are now wide enough for their values, up to a maximum, where a date and time, for example, was cut off.
 - EntityEditPanel bug fixed, Use theirs, when an update fails, the entity modified by someone else, now updates the row in the table as well, where the next edit could be refused for the same reason.
+- EntityEditPanel, EditAttributePanel and EntityTablePanel, an UncheckedEntityValidationException is now handled as an invalid entity is, its message displayed, where an exception dialog was displayed and an error logged.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model

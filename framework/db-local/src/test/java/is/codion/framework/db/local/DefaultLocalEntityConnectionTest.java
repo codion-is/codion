@@ -54,6 +54,8 @@ import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.ColumnConditions;
 import is.codion.framework.domain.entity.condition.Condition;
+import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -2633,6 +2635,31 @@ public class DefaultLocalEntityConnectionTest {
 			catch (Throwable e) {
 				assertFalse(connection.transactionOpen());
 			}
+		}
+	}
+
+	@Test
+	void transactionValidationException() {
+		try (LocalEntityConnection connection = createConnection()) {
+			EntityValidationException exception = new EntityValidationException("Testing");
+			assertSame(exception, assertThrows(UncheckedEntityValidationException.class, () ->
+							transaction(connection, () -> {
+								throw exception;
+							})).getCause());
+			assertFalse(connection.transactionOpen());
+			// in one already open, the outer one passing on what the inner one throws
+			assertSame(exception, assertThrows(UncheckedEntityValidationException.class, () ->
+							transaction(connection, () -> transaction(connection, () -> {
+								throw exception;
+							}))).getCause());
+			assertFalse(connection.transactionOpen());
+
+			connection.startTransaction();
+			assertSame(exception, assertThrows(UncheckedEntityValidationException.class, () ->
+							EntityConnection.savepoint(connection, () -> {
+								throw exception;
+							})).getCause());
+			connection.rollbackTransaction();
 		}
 	}
 

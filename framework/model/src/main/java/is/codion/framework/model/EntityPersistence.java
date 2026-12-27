@@ -23,6 +23,8 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
+import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 
 import java.util.Collection;
 
@@ -34,6 +36,10 @@ import static java.util.Objects.requireNonNull;
  * <p>Set on an editor via {@link EntityEditor#persistence()}, or provided for an entity type by a {@link Factory}
  * registered for its domain, reaching every editor of that type, those the framework creates itself included, such
  * as the ones of a dependencies view.
+ * <p>An operation may be refused, for a reason found in the database for example, as an invalid entity is before it gets
+ * here, by throwing an {@link UncheckedEntityValidationException}, or an {@link EntityValidationException} within
+ * {@link EntityConnection#transaction(EntityConnection, EntityConnection.TransactionalResult) EntityConnection.transaction()},
+ * which wraps it in one.
  */
 public interface EntityPersistence {
 
@@ -43,6 +49,7 @@ public interface EntityPersistence {
 	 * @param connection the connection to use
 	 * @return the inserted entity
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the insert
 	 */
 	default Entity insert(Entity entity, EntityConnection connection) {
 		return insert(singleton(requireNonNull(entity)), connection).iterator().next();
@@ -54,6 +61,7 @@ public interface EntityPersistence {
 	 * @param connection the connection to use
 	 * @return the inserted entities
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the insert
 	 */
 	default Collection<Entity> insert(Collection<Entity> entities, EntityConnection connection) {
 		return requireNonNull(connection).insertSelect(entities);
@@ -65,6 +73,7 @@ public interface EntityPersistence {
 	 * @param connection the connection to use
 	 * @return the updated entity
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the update
 	 */
 	default Entity update(Entity entity, EntityConnection connection) {
 		return update(singleton(requireNonNull(entity)), connection).iterator().next();
@@ -76,6 +85,7 @@ public interface EntityPersistence {
 	 * @param connection the connection to use
 	 * @return the updated entities
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the update
 	 */
 	default Collection<Entity> update(Collection<Entity> entities, EntityConnection connection) {
 		return requireNonNull(connection).updateSelect(entities);
@@ -86,6 +96,7 @@ public interface EntityPersistence {
 	 * @param entity the entity to delete
 	 * @param connection the connection to use
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the delete
 	 */
 	default void delete(Entity entity, EntityConnection connection) {
 		delete(singleton(requireNonNull(entity)), connection);
@@ -96,6 +107,7 @@ public interface EntityPersistence {
 	 * @param entities the entities to delete
 	 * @param connection the connection to use
 	 * @throws DatabaseException in case of a database exception
+	 * @throws UncheckedEntityValidationException to refuse the delete
 	 */
 	default void delete(Collection<Entity> entities, EntityConnection connection) {
 		requireNonNull(connection).delete(Entity.primaryKeys(entities));

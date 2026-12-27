@@ -47,6 +47,7 @@ import is.codion.framework.domain.entity.attribute.PropertyDefinition;
 import is.codion.framework.domain.entity.attribute.ValueAttributeDefinition;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
+import is.codion.framework.domain.entity.exception.UncheckedEntityValidationException;
 import is.codion.framework.model.AbstractEntityEditor.DefaultDetailEditors;
 
 import org.jspecify.annotations.Nullable;
@@ -208,7 +209,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * <p>A null in a column whose default the database provides is left out of the insert, see {@link EditorTasks#insert()}.
 	 * @return the inserted entity
 	 * @throws DatabaseException in case of a database exception
-	 * @throws EntityValidationException in case validation fails
+	 * @throws EntityValidationException in case validation fails, or the {@link #persistence()} refuses
 	 * @throws IllegalStateException in case inserting is not enabled
 	 * @see PersistEvents.BeforePersist#insert()
 	 * @see PersistEvents.AfterPersist#insert()
@@ -223,7 +224,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * @param entities the entities to insert
 	 * @return a list containing the inserted entities
 	 * @throws DatabaseException in case of a database exception
-	 * @throws EntityValidationException in case validation fails
+	 * @throws EntityValidationException in case validation fails, or the {@link #persistence()} refuses
 	 * @throws IllegalStateException in case inserting is not enabled
 	 * @see PersistEvents.BeforePersist#insert()
 	 * @see PersistEvents.AfterPersist#insert()
@@ -238,7 +239,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * @return the updated entity
 	 * @throws DatabaseException in case of a database exception
 	 * @throws EntityModifiedException in case the entity has been modified since it was loaded
-	 * @throws EntityValidationException in case validation fails
+	 * @throws EntityValidationException in case validation fails, or the {@link #persistence()} refuses
 	 * @throws IllegalStateException in case updating is not enabled, or the active entity is not modified
 	 * @throws UpdateEntityException in case there is a mismatch between expected and actual number of updated rows
 	 * @see PersistEvents.BeforePersist#update()
@@ -255,7 +256,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * @return the updated entities
 	 * @throws DatabaseException in case of a database exception
 	 * @throws EntityModifiedException in case an entity has been modified since it was loaded
-	 * @throws EntityValidationException in case validation fails
+	 * @throws EntityValidationException in case validation fails, or the {@link #persistence()} refuses
 	 * @throws IllegalStateException in case updating is not enabled, or any of the given entities are not modified
 	 * @throws UpdateEntityException in case there is a mismatch between expected and actual number of updated rows
 	 * @see PersistEvents.BeforePersist#update()
@@ -271,6 +272,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * @return the deleted entity
 	 * @throws DatabaseException in case of a database exception
 	 * @throws IllegalStateException in case deleting is not enabled
+	 * @throws UncheckedEntityValidationException in case the {@link #persistence()} refuses
 	 * @see PersistEvents.BeforePersist#delete()
 	 * @see PersistEvents.AfterPersist#delete()
 	 * @see EntityEditor.Settings#deleteEnabled()
@@ -284,6 +286,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * @return the deleted entities
 	 * @throws DatabaseException in case of a database exception
 	 * @throws IllegalStateException in case deleting is not enabled
+	 * @throws UncheckedEntityValidationException in case the {@link #persistence()} refuses
 	 * @see PersistEvents.BeforePersist#delete()
 	 * @see PersistEvents.AfterPersist#delete()
 	 * @see EntityEditor.Settings#deleteEnabled()
@@ -330,6 +333,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		/**
 		 * Performs the task. May be called on a background thread.
 		 * @return the task result
+		 * @throws UncheckedEntityValidationException in case the {@link EntityPersistence} refuses
 		 */
 		Result<T> perform();
 
