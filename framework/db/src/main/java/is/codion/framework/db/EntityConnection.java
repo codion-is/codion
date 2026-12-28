@@ -371,6 +371,10 @@ public interface EntityConnection extends AutoCloseable {
 	/**
 	 * Starts a transaction on this connection.
 	 * <p>
+	 * A deadlock fails the transaction, see {@link is.codion.common.db.exception.ErrorType#DEADLOCK}, most databases having
+	 * rolled it back. Until it is ended by {@link #rollbackTransaction()} everything else throws the deadlock again,
+	 * {@link #commitTransaction()} included, so that what follows a deadlock is not committed without what came before it.
+	 * <p>
 	 * NOTE: A transaction should ALWAYS be used in conjunction with a try/catch block,<br>
 	 * in order for the transaction to be properly ended in case of an exception.<br>
 	 * A transaction should always be started OUTSIDE the try/catch block.
@@ -407,7 +411,7 @@ public interface EntityConnection extends AutoCloseable {
 
 	/**
 	 * Performs a commit and ends the current transaction
-	 * @throws DatabaseException in case the commit failed
+	 * @throws DatabaseException in case the commit failed, or the transaction already has, see {@link #startTransaction()}
 	 * @throws IllegalStateException in case a transaction is not open
 	 * @see #transaction(EntityConnection, Transactional)
 	 * @see #transaction(EntityConnection, TransactionalResult)
@@ -419,11 +423,8 @@ public interface EntityConnection extends AutoCloseable {
 	 * the transaction, see {@link #rollback(Savepoint)} and {@link #release(Savepoint)}.
 	 * <p>Savepoints nest, and end with the transaction, committed or rolled back. Note that on a remote
 	 * connection each savepoint call is a round trip, so a loop of savepoints belongs in a function.
-	 * <p>A failure may end the transaction along with its savepoints. On most databases a deadlock's victim, see
-	 * {@link is.codion.common.db.exception.ErrorType#DEADLOCK}, has its whole transaction rolled back, after which
-	 * rolling back to a savepoint fails or, on SQL Server, succeeds without undoing anything, the connection carrying on
-	 * in a new transaction. A caller carrying on after a failure should therefore take a deadlock as the end of the
-	 * transaction.
+	 * <p>A deadlock fails the transaction, savepoints included, see {@link #startTransaction()}, as does a rollback to a
+	 * savepoint which fails.
 	 * @return the savepoint
 	 * @throws IllegalStateException in case a transaction is not open
 	 * @throws DatabaseException in case setting the savepoint failed
@@ -438,7 +439,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * @param savepoint the savepoint to roll back to
 	 * @throws IllegalStateException in case a transaction is not open, or the savepoint has ended
 	 * or belongs to another connection
-	 * @throws DatabaseException in case the rollback failed
+	 * @throws DatabaseException in case the rollback failed, the transaction having failed with it, see {@link #startTransaction()}
 	 */
 	void rollback(Savepoint savepoint);
 
@@ -1072,6 +1073,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException},
 	 * an {@link EntityValidationException} in an {@link UncheckedEntityValidationException}.
 	 * Should the rollback fail, its exception is added to the one rethrown as a suppressed exception.
+	 * A deadlock fails the transaction even if its exception is caught, see {@link #startTransaction()}.
 	 * <p>
 	 * If a transaction is already open on the connection, the code is executed within the existing transaction
 	 * without starting a new one. The outermost caller controls the transaction boundary (commit/rollback).
@@ -1102,6 +1104,7 @@ public interface EntityConnection extends AutoCloseable {
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions are rethrown wrapped in a {@link RuntimeException},
 	 * an {@link EntityValidationException} in an {@link UncheckedEntityValidationException}.
 	 * Should the rollback fail, its exception is added to the one rethrown as a suppressed exception.
+	 * A deadlock fails the transaction even if its exception is caught, see {@link #startTransaction()}.
 	 * <p>
 	 * If a transaction is already open on the connection, the code is executed within the existing transaction
 	 * without starting a new one. The outermost caller controls the transaction boundary (commit/rollback).
@@ -1142,7 +1145,7 @@ public interface EntityConnection extends AutoCloseable {
 	/**
 	 * Executes the given {@link Transactional} instance in a savepoint, in the transaction open on the given connection,
 	 * releasing the savepoint on success and rolling back to it on exception, a failing release included, the transaction
-	 * remaining open either way, unless the database rolled it back, as it may on a deadlock, see {@link #savepoint()}.
+	 * remaining open either way, although one failed by a deadlock can only be rolled back, see {@link #startTransaction()}.
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions
 	 * are rethrown wrapped in a {@link RuntimeException}, an {@link EntityValidationException} in an
 	 * {@link UncheckedEntityValidationException}. Should the rollback fail, its exception is added to the one rethrown
@@ -1178,7 +1181,7 @@ public interface EntityConnection extends AutoCloseable {
 	/**
 	 * Executes the given {@link TransactionalResult} instance in a savepoint, in the transaction open on the given connection,
 	 * releasing the savepoint on success and rolling back to it on exception, a failing release included, the transaction
-	 * remaining open either way, unless the database rolled it back, as it may on a deadlock, see {@link #savepoint()}.
+	 * remaining open either way, although one failed by a deadlock can only be rolled back, see {@link #startTransaction()}.
 	 * Any {@link DatabaseException}s, {@link RuntimeException}s or {@link Error}s encountered are rethrown, other exceptions
 	 * are rethrown wrapped in a {@link RuntimeException}, an {@link EntityValidationException} in an
 	 * {@link UncheckedEntityValidationException}. Should the rollback fail, its exception is added to the one rethrown

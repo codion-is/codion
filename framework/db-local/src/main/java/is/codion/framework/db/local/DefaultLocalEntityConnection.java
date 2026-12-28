@@ -333,7 +333,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				if (!session.transactionOpen) {
 					throw new IllegalStateException(TRANSACTION_IS_NOT_OPEN);
 				}
-				verifyOpenConnection().rollback();
+				openConnection().rollback();
 				session.transactionEnded();
 			}
 			catch (SQLException e) {
@@ -419,6 +419,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			}
 			catch (SQLException e) {
 				exception = e;
+				session.transactionFailure = e;
 				LOG.error("Exception during savepoint rollback", e);
 				throw new DatabaseException(e);
 			}
@@ -440,9 +441,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			SQLException exception = null;
 			try {
 				java.sql.Savepoint jdbcSavepoint = session.savepoint(savepoint);
+				Connection connection = verifyOpenConnection();
 				//one which does not, keeps it until the transaction ends
 				if (database.releasesSavepoints()) {
-					verifyOpenConnection().releaseSavepoint(jdbcSavepoint);
+					connection.releaseSavepoint(jdbcSavepoint);
 				}
 				session.end(savepoint);
 			}
@@ -940,7 +942,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			}
 			catch (SQLException e) {
 				rollbackQuietlyIfTransactionIsNotOpen();
-				throw database.exception(e, SELECT);
+				throw databaseException(e, SELECT);
 			}
 		}
 	}
@@ -1540,7 +1542,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 			resultSet = executeQuery(statement, selectQuery, statementColumns, statementValues);
 
 			return new DefaultEntityResultIterator(statement, resultSet,
-							new EntityResultPacker(entityDefinition, queryBuilder.selectedColumns(), database), database, onClosed);
+							new EntityResultPacker(entityDefinition, queryBuilder.selectedColumns(), database), this, onClosed);
 		}
 		catch (SQLException e) {
 			closeSilently(resultSet);
@@ -1939,7 +1941,22 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		}
 	}
 
+	/**
+	 * @return the connection, for anything but ending the transaction by rolling it back, see {@link #openConnection()}
+	 * @throws DatabaseException in case the open transaction has failed, its failure again, already logged
+	 * @throws SQLException in case the connection is not open
+	 */
 	private Connection verifyOpenConnection() throws SQLException {
+		if (session.transactionFailure != null) {
+			DatabaseException failure = database.exception(session.transactionFailure, OTHER);
+			loggedFailure = failure;
+			throw failure;
+		}
+
+		return openConnection();
+	}
+
+	private Connection openConnection() throws SQLException {
 		Connection connection = session.connection;
 		if (closed || connection == null || connection.isClosed()) {
 			throw new SQLException(CONNECTION_IS_CLOSED);
@@ -2129,8 +2146,26 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	private void throwDatabaseException(Exception exception, Operation operation) {
 		if (exception instanceof SQLException) {
-			throw database.exception((SQLException) exception, operation);
+			throw databaseException((SQLException) exception, operation);
 		}
+	}
+
+	/**
+	 * What every statement failing goes through, for a deadlock to fail the open transaction, most databases having
+	 * rolled it back, what follows it otherwise being committed without what came before it.
+	 * @param exception the exception
+	 * @param operation the operation
+	 * @return the exception to throw
+	 */
+	DatabaseException databaseException(SQLException exception, Operation operation) {
+		DatabaseException databaseException = database.exception(exception, operation);
+		synchronized (session) {
+			if (session.transactionOpen && databaseException.errorType().orElse(null) == ErrorType.DEADLOCK) {
+				session.transactionFailure = exception;
+			}
+		}
+
+		return databaseException;
 	}
 
 	private EntityDefinition definition(EntityType entityType) {
@@ -2412,6 +2447,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 		private @Nullable Connection connection;
 		private boolean transactionOpen = false;
+		//the failure leaving the open transaction with nothing but being rolled back, a deadlock or a failed rollback to a
+		//savepoint, the database having ended it, or possibly so, on SQL Server without a sign, the next statement
+		//beginning another, null for none
+		private @Nullable SQLException transactionFailure;
 		//whether the connection may hold work neither committed nor rolled back, set on each use and on arrival, its
 		//state unknown, so that closing rolls back only then, a rollback clearing H2's statement cache for the session
 		private boolean uncommitted = true;
@@ -2458,6 +2497,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 		private void transactionEnded() {
 			transactionOpen = false;
+			transactionFailure = null;
 			uncommitted = false;
 			savepoints.clear();
 		}

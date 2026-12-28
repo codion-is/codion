@@ -18,7 +18,6 @@
  */
 package is.codion.framework.db.local;
 
-import is.codion.common.db.database.Database;
 import is.codion.common.db.result.ResultPacker;
 import is.codion.framework.db.EntityResultIterator;
 import is.codion.framework.domain.entity.Entity;
@@ -37,7 +36,7 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 	private final Statement statement;
 	private final ResultSet resultSet;
 	private final ResultPacker<Entity> resultPacker;
-	private final Database database;
+	private final DefaultLocalEntityConnection connection;
 	private final @Nullable Runnable onClosed;
 
 	private boolean hasNext;
@@ -48,15 +47,15 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 	 * @param statement the statement
 	 * @param resultSet the result set
 	 * @param resultPacker the result packer
-	 * @param database the database
+	 * @param connection the connection
 	 * @param onClosed called once, when this iterator has been closed, null for none
 	 */
 	DefaultEntityResultIterator(Statement statement, ResultSet resultSet, ResultPacker<Entity> resultPacker,
-															Database database, @Nullable Runnable onClosed) {
+															DefaultLocalEntityConnection connection, @Nullable Runnable onClosed) {
 		this.statement = statement;
 		this.resultSet = resultSet;
 		this.resultPacker = resultPacker;
-		this.database = database;
+		this.connection = connection;
 		this.onClosed = onClosed;
 	}
 
@@ -72,7 +71,7 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 			return hasNext;
 		}
 		catch (SQLException e) {
-			throw database.exception(e, SELECT);
+			throw connection.databaseException(e, SELECT);
 		}
 	}
 
@@ -87,7 +86,7 @@ final class DefaultEntityResultIterator implements EntityResultIterator {
 			return resultPacker.get(resultSet);
 		}
 		catch (SQLException e) {
-			throw database.exception(e, SELECT);
+			throw connection.databaseException(e, SELECT);
 		}
 	}
 

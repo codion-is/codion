@@ -80,7 +80,7 @@ final class BufferedEntityResultIterator implements EntityResultIterator {
 			return buffer.get(bufferIndex++);
 		}
 		catch (SQLException e) {
-			throw connection.database().exception(e, SELECT);
+			throw connection.databaseException(e, SELECT);
 		}
 	}
 
