@@ -52,6 +52,11 @@ final class OracleDatabase extends AbstractDatabase {
 	// thousand branches Oracle reads the table rather than its index, which 2,000 keys a statement stay clear of
 	private static final int MAXIMUM_STATEMENT_PARAMETERS = 4_000;
 	private static final SetValue<Boolean> SET_BOOLEAN = new SetBoolean();
+	private static final SetValue<String> SET_STRING = new SetString();
+	/**
+	 * The length of the longest text the driver does not divide
+	 */
+	private static final int MAXIMUM_STRING_LENGTH = 32_766;
 
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
 
@@ -143,10 +148,19 @@ final class OracleDatabase extends AbstractDatabase {
 	/**
 	 * Boolean nulls are bound as {@link Types#BIT}, since drivers before 23 do not support {@link Types#BOOLEAN},
 	 * ojdbc11 21.9 failing with {@code Invalid column type: 16}.
+	 * <p>A text longer than 32,766 chars is bound by {@link PreparedStatement#setNString(int, String)}, the driver otherwise
+	 * sending it 8,192 chars at a time, replacing a character of two chars divided between two of those, an emoji for example.
 	 */
 	@Override
 	public SetValue<?> setter(int sqlType) {
-		return sqlType == Types.BOOLEAN ? SET_BOOLEAN : super.setter(sqlType);
+		switch (sqlType) {
+			case Types.BOOLEAN:
+				return SET_BOOLEAN;
+			case Types.VARCHAR:
+				return SET_STRING;
+			default:
+				return super.setter(sqlType);
+		}
 	}
 
 	/**
@@ -228,6 +242,22 @@ final class OracleDatabase extends AbstractDatabase {
 		String constraint = between(message, "constraint (", ")");
 
 		return constraint == null ? null : constraint.substring(constraint.lastIndexOf('.') + 1);
+	}
+
+	private static final class SetString implements SetValue<String> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable String value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.VARCHAR);
+			}
+			else if (value.length() > MAXIMUM_STRING_LENGTH) {
+				statement.setNString(index, value);
+			}
+			else {
+				statement.setString(index, value);
+			}
+		}
 	}
 
 	private static final class SetBoolean implements SetValue<Boolean> {

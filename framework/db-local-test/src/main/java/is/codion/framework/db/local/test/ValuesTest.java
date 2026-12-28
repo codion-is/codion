@@ -264,8 +264,6 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	 * Characters of two chars each, the first at an odd index, so that dividing the text anywhere even splits one
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-					disabledReason = "The driver's setString() divides a text of more than 32,768 chars there, damaging a character split")
 	void textOfSupplementaryCharacters() {
 		largeValues(TypeValue.TEXT, List.of("a" + "😀".repeat(50_000)), Assertions::assertEquals);
 	}

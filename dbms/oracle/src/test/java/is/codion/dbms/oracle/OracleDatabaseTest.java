@@ -106,6 +106,23 @@ public class OracleDatabaseTest {
 	}
 
 	@Test
+	void longTextAsNational() throws SQLException {
+		List<String> calls = new ArrayList<>();
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[] {PreparedStatement.class}, (proxy, method, arguments) -> {
+							calls.add(method.getName() + "(" + arguments[0] + ", " + (arguments[1] instanceof String ? ((String) arguments[1]).length() : arguments[1]) + ")");
+							return null;
+						});
+		SetValue<String> setter = (SetValue<String>) new OracleDatabase(URL).setter(Types.VARCHAR);
+		setter.set(statement, 1, null);
+		setter.set(statement, 2, "");
+		// the longest the driver does not divide
+		setter.set(statement, 3, "a".repeat(32_766));
+		setter.set(statement, 4, "a".repeat(32_767));
+		assertEquals(List.of("setNull(1, " + Types.VARCHAR + ")", "setString(2, 0)", "setString(3, 32766)", "setNString(4, 32767)"), calls);
+	}
+
+	@Test
 	void maximumParameters() {
 		assertEquals(4_000, new OracleDatabase(URL).maximumParameters());
 	}
