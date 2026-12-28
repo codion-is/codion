@@ -479,10 +479,12 @@ public final class EntitySearchField extends HintTextField {
 	}
 
 	/**
-	 * Selects the given entity, replacing text being typed, which a selection not changing leaves as it is.
+	 * Selects the given entity, replacing text being typed, which a selection not changing leaves as it is, and
+	 * cancelling a search being performed, which would otherwise replace it with what it finds.
 	 * @param entity the entity to select, null for none
 	 */
 	void select(@Nullable Entity entity) {
+		search.cancel();
 		model.selection().entity().set(entity);
 		if (!getText().equals(selectionString())) {
 			onSelectionChanged();

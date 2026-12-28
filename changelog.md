@@ -116,6 +116,7 @@ Codion Change Log
 - EntityEditPanel.InsertCommand.Builder.onInsert() now called after the panel is cleared, where what it put into the editor was cleared, unless persisted.
 - EditorComponents bug fixed, text which is no value yet, a date half typed or a search not performed for example, is now cleared when the entity being edited changes, where it was still there for the next one, or a new one.
 - EntityDialogs.editEntityDialog() bug fixed, an entity without all its values, a combo box or search model selecting some of the attributes only for example, or without the entities it references, one from a foreign key value for example, is now refreshed, where the fields showed no value, an edit of one not saved.
+- EntitySearchField bug fixed, a search being performed is now cancelled when the value of the field is set, the entity being edited changing for example, where what it found was then selected for the next one.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model

@@ -45,8 +45,12 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static is.codion.framework.domain.entity.condition.Condition.and;
 import static org.junit.jupiter.api.Assertions.*;
@@ -235,6 +239,56 @@ public final class EditorComponentsTest {
 			editModel.editor().entity().defaults();
 			assertCleared.run();
 		});
+	}
+
+	@Test
+	void searchCancelled() throws Exception {
+		// neither has a department
+		searchCancelled(employee(2));
+		// another department
+		searchCancelled(CONNECTION.selectSingle(Employee.NAME.equalTo("MARTIN")));
+	}
+
+	private static void searchCancelled(Entity next) throws Exception {
+		SwingEntityEditModel editModel = new SwingEntityEditModel(Employee.TYPE, CONNECTION);
+		CountDownLatch searching = new CountDownLatch(1);
+		CountDownLatch changed = new CountDownLatch(1);
+		CountDownLatch selected = new CountDownLatch(1);
+		editModel.editor().searchModels().get(Employee.DEPARTMENT_FK).condition().set(() -> {
+			searching.countDown();
+			await(changed);
+
+			return Department.ID.isNotNull();
+		});
+		SwingUtilities.invokeAndWait(() -> {
+			EntitySearchField department = EditorComponents.editorComponents(editModel.editor()).create()
+							.searchField(Employee.DEPARTMENT_FK)
+							.build();
+			editModel.editor().entity().set(employee(1));
+			department.setText("accounting");
+			KeyEvent enter = new KeyEvent(department, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, KeyEvent.VK_ENTER, KeyEvent.CHAR_UNDEFINED);
+			for (KeyListener listener : department.getKeyListeners()) {
+				listener.keyPressed(enter);
+			}
+		});
+		await(searching);
+		SwingUtilities.invokeAndWait(() -> {
+			editModel.editor().entity().set(next);
+			editModel.editor().value(Employee.DEPARTMENT_FK).addListener(selected::countDown);
+		});
+		changed.countDown();
+		assertFalse(selected.await(200, TimeUnit.MILLISECONDS));
+		assertEquals(next.get(Employee.DEPARTMENT_FK), editModel.editor().value(Employee.DEPARTMENT_FK).get());
+		assertFalse(editModel.editor().entity().modified().is());
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			assertTrue(latch.await(10, TimeUnit.SECONDS));
+		}
+		catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	private static Entity employee(int id) {
