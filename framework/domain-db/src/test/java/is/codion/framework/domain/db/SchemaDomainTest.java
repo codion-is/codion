@@ -215,6 +215,27 @@ public final class SchemaDomainTest {
 	}
 
 	@Test
+	void underscores() throws Exception {
+		// wildcards to the metadata, in the name of a table and of a schema
+		try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:underscores"); Statement statement = connection.createStatement()) {
+			statement.execute("create schema a_b");
+			statement.execute("create schema axb");
+			statement.execute("create table a_b.wild_card (id integer primary key)");
+			statement.execute("create table a_b.wildxcard (other_id integer primary key)");
+			statement.execute("create table axb.wild_card (another_id integer primary key)");
+			statement.execute("create table axb.other (id integer primary key)");
+			SchemaDomain domain = SchemaDomain.schemaDomain(connection.getMetaData(), "A_B");
+			assertEquals(2, domain.entities().definitions().size());
+			EntityDefinition wildCard = domain.entities().definition("a_b.wild_card");
+			assertEquals(1, wildCard.columns().get().size());
+			column(wildCard, "id");
+			EntityDefinition wildxcard = domain.entities().definition("a_b.wildxcard");
+			assertEquals(1, wildxcard.columns().get().size());
+			column(wildxcard, "other_id");
+		}
+	}
+
+	@Test
 	void sqlite(@TempDir Path directory) throws Exception {
 		// SQLite has neither schemas nor catalogs, its driver reporting neither for the table a foreign key references
 		try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("library.db"));

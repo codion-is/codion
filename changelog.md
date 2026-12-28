@@ -80,6 +80,7 @@ Codion Change Log
 - DefaultColumnDefinition bug fixed, a BigInteger column is now read and written as a BigDecimal, where selecting one failed on Db2, Derby, HSQLDB, PostgreSQL, SQLite and SQL Server, their drivers not supporting a BigInteger, Db2's not for writing either.
 ### is.codion.framework.domain.db
 - SchemaDomain bug fixed, a domain can now be generated from an Oracle schema with a default value on a column, where it failed, the driver having closed the default once a column following it was read.
+- SchemaDomain bug fixed, a table or schema with an underscore in its name no longer includes the columns or tables of others with names differing only by the character there, the name being a pattern to the metadata.
 ### is.codion.framework.db
 - EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local

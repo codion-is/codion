@@ -209,7 +209,6 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 	 * An underscore in the name of a table being a wildcard to the metadata
 	 */
 	@Test
-	@Disabled("The columns of each table matching the name as a pattern are included")
 	void underscore() {
 		assertEquals(List.of("id"), definition("wild_card").columns().definitions().stream()
 						.map(column -> column.attribute().name())

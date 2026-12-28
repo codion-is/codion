@@ -79,6 +79,17 @@ final class MetaDataSchema {
 	}
 
 	/**
+	 * The name being a pattern to the metadata queries, an underscore in it matching any character, so that they
+	 * return what is in other schemas as well. Compared here, since not every driver supports escaping it.
+	 * @param resultSet the result of a metadata query by {@link #schemaPattern()}
+	 * @return true if the current row is from this schema
+	 * @throws SQLException in case of an exception
+	 */
+	boolean contains(ResultSet resultSet) throws SQLException {
+		return schemaPattern() == null || schemaPattern().equals(resultSet.getString("TABLE_SCHEM"));
+	}
+
+	/**
 	 * @return true if this schema holds the tables of a database reporting neither schemas nor catalogs
 	 */
 	boolean none() {

@@ -151,6 +151,18 @@ final class MetaDataTable {
 		}
 
 		@Override
+		public List<MetaDataTable> pack(ResultSet resultSet) throws SQLException {
+			List<MetaDataTable> tables = new ArrayList<>();
+			while (resultSet.next()) {
+				if (schema.contains(resultSet)) {
+					tables.add(get(resultSet));
+				}
+			}
+
+			return tables;
+		}
+
+		@Override
 		public MetaDataTable get(ResultSet resultSet) throws SQLException {
 			String tableName = resultSet.getString("TABLE_NAME");
 			String remarks = resultSet.getString("REMARKS");
@@ -180,7 +192,16 @@ final class MetaDataTable {
 																								String tableName, List<MetaDataPrimaryKeyColumn> primaryKeyColumns,
 																								List<MetaDataForeignKeyColumn> foreignKeyColumns) throws SQLException {
 			try (ResultSet resultSet = metaData.getColumns(schema.catalog(), schema.schemaPattern(), tableName, null)) {
-				return new ColumnPacker(primaryKeyColumns, foreignKeyColumns, metaData.getDatabaseProductName()).pack(resultSet);
+				ColumnPacker packer = new ColumnPacker(primaryKeyColumns, foreignKeyColumns, metaData.getDatabaseProductName());
+				List<MetaDataColumn> columns = new ArrayList<>();
+				while (resultSet.next()) {
+					//the table name being a pattern as well, see MetaDataSchema.contains()
+					if (schema.contains(resultSet) && tableName.equals(resultSet.getString("TABLE_NAME"))) {
+						columns.add(packer.get(resultSet));
+					}
+				}
+
+				return columns;
 			}
 		}
 	}
