@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 // The type codes, names, sizes and digits as reported by the drivers, measured 2026-09-26, with the product names
 public final class MetaDataColumnTest {
 
+	private static final String DB2 = "DB2/LINUXX8664";
 	private static final String H2 = "H2";
 	private static final String MARIADB = "MariaDB";
 	private static final String MYSQL = "MySQL";
@@ -121,6 +122,8 @@ public final class MetaDataColumnTest {
 		assertEquals(UUID.class, columnType(Types.BINARY, "UUID", 16, 0, H2));
 		assertEquals(UUID.class, columnType(Types.OTHER, "uuid", 2147483647, 0, POSTGRESQL));
 		assertEquals(LocalDateTime.class, columnType(Types.TIMESTAMP, "DATE", 7, -1, ORACLE));// date, with a time
+		assertEquals(BigDecimal.class, columnType(Types.NUMERIC, "DECFLOAT", 100000, 0, H2));
+		assertEquals(BigDecimal.class, columnType(Types.OTHER, "DECFLOAT", 34, -1, DB2));
 	}
 
 	@Test

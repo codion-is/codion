@@ -61,6 +61,7 @@ final class MetaDataColumn {
 		TYPE_NAMES.put("TIMESTAMP WITH LOCAL TIME ZONE", Instant.class);// Oracle, a vendor type code, keeping the instant alone
 		TYPE_NAMES.put("DATETIMEOFFSET", OffsetDateTime.class);// SQL Server, a vendor type code
 		TYPE_NAMES.put("UUID", UUID.class);// H2 and HSQLDB report BINARY, PostgreSQL OTHER
+		TYPE_NAMES.put("DECFLOAT", BigDecimal.class);// H2 reports NUMERIC, a whole number, Db2 OTHER
 		TYPE_NAMES.put("BINARY_FLOAT", Double.class);// Oracle, a vendor type code
 		TYPE_NAMES.put("BINARY_DOUBLE", Double.class);// Oracle, a vendor type code
 	}
