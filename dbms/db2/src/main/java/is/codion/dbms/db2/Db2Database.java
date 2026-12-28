@@ -122,6 +122,14 @@ final class Db2Database extends AbstractDatabase {
 		return createOffsetFetchNextClause(limit, offset);
 	}
 
+	/**
+	 * A lock timeout reported as {@code -911} rolls the transaction back, as a deadlock does
+	 */
+	@Override
+	public boolean transactionEnded(Connection connection, SQLException exception) {
+		return exception.getErrorCode() == ROLLED_BACK;
+	}
+
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;

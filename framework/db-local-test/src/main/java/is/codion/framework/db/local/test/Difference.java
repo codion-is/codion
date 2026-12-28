@@ -155,6 +155,21 @@ enum Difference {
 	FAILURE_ABORTS_TRANSACTION,
 
 	/**
+	 * A failed conversion rolls the transaction back
+	 */
+	CONVERSION_ENDS_TRANSACTION,
+
+	/**
+	 * A wait for a lock can be limited, other than by the query timeout
+	 */
+	LOCK_TIMEOUT,
+
+	/**
+	 * A lock timeout rolls the transaction back
+	 */
+	LOCK_TIMEOUT_ENDS_TRANSACTION,
+
+	/**
 	 * A select for update locks the rows, once read, until its transaction ends
 	 */
 	ROWS_LOCKED,

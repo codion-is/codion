@@ -1804,6 +1804,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				session.tracer.exit("commit", exception);
 			}
 		}
+		else {
+			session.transactionUsed = true;
+		}
 	}
 
 	/**
@@ -2182,16 +2185,25 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	private void statementFailed(SQLException exception) {
 		synchronized (session) {
-			if (session.transactionOpen && session.statementFailure == null) {
+			if (!session.transactionOpen) {
+				return;
+			}
+			if (session.statementFailure == null) {
 				session.statementFailure = exception;
+			}
+			//without anything having come before it there is nothing to lose, nor has the transaction necessarily begun,
+			//which on SQL Server looks the same as it having ended
+			if (session.transactionFailure == null && session.connection != null && (session.transactionUsed || session.handedOut)
+							&& database.transactionEnded(session.connection, exception)) {
+				session.transactionFailure = exception;
 			}
 		}
 	}
 
 	/**
 	 * What every statement failing goes through, for a deadlock to fail the open transaction, most databases having
-	 * rolled it back, what follows it otherwise being committed without what came before it. Any other failure may have
-	 * aborted it, see {@link #verifyNotAborted(Connection)}.
+	 * rolled it back, what follows it otherwise being committed without what came before it, as does any other failure
+	 * the database has rolled it back for. The rest may have aborted it, see {@link #verifyNotAborted(Connection)}.
 	 * @param exception the exception
 	 * @param operation the operation
 	 * @return the exception to throw
@@ -2487,9 +2499,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 		private @Nullable Connection connection;
 		private boolean transactionOpen = false;
-		//the failure leaving the open transaction with nothing but being rolled back, a deadlock or a failed rollback to a
-		//savepoint, the database having ended it, or possibly so, on SQL Server without a sign, the next statement
-		//beginning another, null for none
+		//whether an operation has succeeded in the open transaction
+		private boolean transactionUsed = false;
+		//the failure leaving the open transaction with nothing but being rolled back, one the database has rolled it back
+		//for, the next statement beginning another, or a failed rollback to a savepoint, null for none
 		private @Nullable SQLException transactionFailure;
 		//the first statement failure in the open transaction, since last rolled back to a savepoint, null for none
 		private @Nullable SQLException statementFailure;
@@ -2539,6 +2552,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 		private void transactionEnded() {
 			transactionOpen = false;
+			transactionUsed = false;
 			transactionFailure = null;
 			statementFailure = null;
 			uncommitted = false;

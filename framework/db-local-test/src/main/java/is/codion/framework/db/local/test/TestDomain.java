@@ -55,7 +55,7 @@ final class TestDomain extends DomainModel {
 
 	static final DomainType DOMAIN = domainType("test");
 
-	static final ProcedureType<LocalEntityConnection, Void> FAILING = procedureType("failing");
+	static final ProcedureType<LocalEntityConnection, String> FAILING = procedureType("failing");
 
 	static final TestDomain INSTANCE = new TestDomain();
 
@@ -63,7 +63,7 @@ final class TestDomain extends DomainModel {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
-						parent(), child(), childCount(), compositeChild(), slowQuery(), missingTable(), missingColumn());
+						parent(), child(), childCount(), compositeChild(), slowQuery(), missingTable(), missingColumn(), mistypedColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
 		}
@@ -71,18 +71,19 @@ final class TestDomain extends DomainModel {
 	}
 
 	/**
-	 * Fails by a statement of its own, throwing an exception without its error
+	 * Fails by the statement given, or once executed, throwing an exception without its error
 	 */
-	private static final class Failing implements DatabaseProcedure<LocalEntityConnection, Void> {
+	private static final class Failing implements DatabaseProcedure<LocalEntityConnection, String> {
 
 		@Override
-		public void execute(LocalEntityConnection connection, Void parameter) {
+		public void execute(LocalEntityConnection connection, String sql) {
 			try (Statement statement = connection.connection().createStatement()) {
-				statement.execute("select missing from parent");
+				statement.execute(sql);
 			}
 			catch (SQLException e) {
 				throw new DatabaseException("failing");
 			}
+			throw new DatabaseException("failing");
 		}
 	}
 
@@ -559,6 +560,28 @@ final class TestDomain extends DomainModel {
 										MissingColumn.ID.as()
 														.primaryKey(),
 										MissingColumn.MISSING.as()
+														.column())
+						.table("parent")
+						.readOnly(true)
+						.build();
+	}
+
+	/**
+	 * A column of text mapped as one of numbers
+	 */
+	interface MistypedColumn {
+		EntityType TYPE = DOMAIN.entityType("mistyped_column");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Integer> CODE = TYPE.integerColumn("code");
+	}
+
+	private static EntityDefinition mistypedColumn() {
+		return MistypedColumn.TYPE.as()
+						.attributes(
+										MistypedColumn.ID.as()
+														.primaryKey(),
+										MistypedColumn.CODE.as()
 														.column())
 						.table("parent")
 						.readOnly(true)

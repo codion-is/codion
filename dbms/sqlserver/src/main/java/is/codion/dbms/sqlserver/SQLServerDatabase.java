@@ -24,8 +24,11 @@ import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalTime;
 import java.util.HashMap;
@@ -72,6 +75,7 @@ final class SQLServerDatabase extends AbstractDatabase {
 
 	private static final String UNORDERED = "ORDER BY (SELECT NULL) ";
 	private static final String DEFAULT_VALUES = "DEFAULT VALUES";
+	private static final String TRANSACTION_COUNT = "SELECT @@TRANCOUNT";
 	private static final String UPDATE_LOCK = "WITH (UPDLOCK, ROWLOCK)";
 	private static final String UPDATE_LOCK_NOWAIT = "WITH (UPDLOCK, ROWLOCK, NOWAIT)";
 	private static final String JDBC_URL_PREFIX = "jdbc:sqlserver://";
@@ -209,6 +213,22 @@ final class SQLServerDatabase extends AbstractDatabase {
 	@Override
 	public boolean releasesSavepoints() {
 		return false;
+	}
+
+	/**
+	 * A failed conversion rolls the transaction back, and so does an error in a trigger, one which otherwise does not
+	 * included, a constraint violation for example, so that the error does not tell, only the server does.
+	 */
+	@Override
+	public boolean transactionEnded(Connection connection, SQLException exception) {
+		try (Statement statement = connection.createStatement();
+				 ResultSet resultSet = statement.executeQuery(TRANSACTION_COUNT)) {
+			return resultSet.next() && resultSet.getInt(1) == 0;
+		}
+		catch (SQLException e) {
+			// the connection having been closed, for example, whatever uses it next failing as well
+			return false;
+		}
 	}
 
 	@Override

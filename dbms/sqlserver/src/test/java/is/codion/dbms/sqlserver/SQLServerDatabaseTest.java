@@ -29,6 +29,7 @@ import is.codion.common.db.exception.UniqueConstraintException;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
@@ -207,6 +208,16 @@ public class SQLServerDatabaseTest {
 		SQLException unknown = new SQLException("Incorrect syntax near 'selec'.", "S0001", 102);
 		assertSame(DatabaseException.class, database.exception(unknown, SELECT).getClass());
 		assertEquals(unknown.getMessage(), database.exception(unknown, SELECT).getMessage());
+	}
+
+	// the server being asked, what it answers tested on one
+	@Test
+	void transactionEndedConnectionClosed() {
+		Connection connection = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[] {Connection.class}, (proxy, method, arguments) -> {
+							throw new SQLException("The connection is closed.", "08S01", 0);
+						});
+		assertFalse(new SQLServerDatabase(URL).transactionEnded(connection, new SQLException("The connection is closed.", "08S01", 0)));
 	}
 
 	// independent of the default locale

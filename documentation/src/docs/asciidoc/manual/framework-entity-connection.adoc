@@ -407,7 +407,7 @@ The connection keeps track of its savepoints, so these rules hold on every datab
 
 NOTE: On PostgreSQL a failed statement aborts the whole transaction, every statement after it failing until the transaction ends, or until a rollback to a savepoint set before the failure, which makes a savepoint the only way to carry on after a failure within a transaction.
 
-WARNING: A deadlock, its error type {url-javadoc}{common-db}/is/codion/common/db/exception/ErrorType.html#DEADLOCK[ErrorType.DEADLOCK], fails the whole transaction, savepoints included, since most databases roll back the transaction of a deadlock's victim. Until the transaction is rolled back everything else throws the deadlock again, the commit included, so that catching the exception and carrying on does not commit what follows without what came before it.
+WARNING: A deadlock, its error type {url-javadoc}{common-db}/is/codion/common/db/exception/ErrorType.html#DEADLOCK[ErrorType.DEADLOCK], fails the whole transaction, savepoints included, since most databases roll back the transaction of a deadlock's victim. So does any other failure the database rolls the transaction back for: a lock timeout on Db2 and Derby, a value which can not be converted, or an error in a trigger, on SQL Server. Until the transaction is rolled back everything else throws the failure again, the commit included, so that catching the exception and carrying on does not commit what follows without what came before it.
 
 == Query cache
 

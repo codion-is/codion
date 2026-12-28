@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.function.Executable;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -122,6 +123,36 @@ public final class LocksTest extends AbstractDatabaseTest {
 		assertThrows(QueryTimeoutException.class, () -> select(other, Lock.WAIT));
 		connection.rollbackTransaction();
 		assertEquals(1, select(other, Lock.WAIT).size());
+	}
+
+	/**
+	 * What preceded it is either kept or the commit refused, not lost without a word
+	 */
+	@Test
+	void lockTimeout() throws SQLException {
+		assumeTrue(DATABASE.has(LOCK_TIMEOUT));
+		// by the key, MariaDB otherwise locking every row, the table being a small one
+		Condition one = Condition.key(connection.selectSingle(ONE).primaryKey());
+		DATABASE.lockTimeout(other.connection());
+		other.connection().commit();
+		connection.startTransaction();
+		update(connection, one, Parent.NAME, "connection");
+		other.startTransaction();
+		other.insert(parent("two"));
+		assertError(ROW_LOCKED, () -> update(other, one, Parent.NAME, "other"));
+		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION) || DATABASE.has(LOCK_TIMEOUT_ENDS_TRANSACTION)) {
+			assertThrows(DatabaseException.class, () -> other.insert(parent("three")));
+			assertError(ROW_LOCKED, other::commitTransaction);
+			other.rollbackTransaction();
+			connection.rollbackTransaction();
+			assertEquals(List.of("one"), connection.values(Parent.CODE));
+		}
+		else {
+			other.insert(parent("three"));
+			other.commitTransaction();
+			connection.rollbackTransaction();
+			assertEquals(List.of("one", "three", "two"), connection.values(Parent.CODE));
+		}
 	}
 
 	@Test

@@ -59,10 +59,15 @@ enum TestDatabase {
 	H2(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
 					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_TIMEOUT) {
 		@Override
 		Access start() {
 			return new Access("jdbc:h2:mem:test", User.user("sa"));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set lock_timeout 1000");
 		}
 	},
 
@@ -78,11 +83,13 @@ enum TestDatabase {
 
 	DERBY(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, REFERENTIAL_INTEGRITY, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
 					EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED, MISSING_TABLE_REPORTED, TRAILING_SPACES_IGNORED,
-					QUERY_TIMEOUT) {
+					QUERY_TIMEOUT, LOCK_TIMEOUT, LOCK_TIMEOUT_ENDS_TRANSACTION) {
 		@Override
 		Access start() {
 			// looked for after waiting this many seconds, 20 by default
 			System.setProperty("derby.locks.deadlockTimeout", "1");
+			// 60 by default
+			System.setProperty("derby.locks.waitTimeout", "3");
 
 			return new Access("jdbc:derby:memory:test;create=true", User.parse("scott:tiger"));
 		}
@@ -108,13 +115,18 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, EXCLUSION_CONSTRAINTS, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
 					FAILURE_ABORTS_TRANSACTION,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, LOCK_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			PostgreSQLContainer container = new PostgreSQLContainer("postgres:18");
 			container.start();
 
 			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set lock_timeout = 1000");
 		}
 
 		@Override
@@ -149,7 +161,8 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, SEQUENCES, SIZES_ENFORCED, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					CASE_IGNORED, TRAILING_SPACES_IGNORED, BRACKETS_SET,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
+					CONVERSION_ENDS_TRANSACTION,
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, LOCK_TIMEOUT, SHARED) {
 		@Override
 		Access start() throws SQLException {
 			MSSQLServerContainer container = new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense();
@@ -157,6 +170,11 @@ enum TestDatabase {
 			execute(container, container.getUsername(), "create database test");
 
 			return new Access(container.getJdbcUrl() + ";databaseName=test", containerUser(container));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set lock_timeout 1000");
 		}
 
 		@Override
@@ -169,13 +187,18 @@ enum TestDatabase {
 					TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, AUTO_INCREMENT_QUERY, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					BACKTICKS, SPACE_LOST, CASE_IGNORED,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, LOCK_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			MySQLContainer container = new MySQLContainer("mysql:8.4").withUsername("root");
 			container.start();
 
 			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set session innodb_lock_wait_timeout = 1");
 		}
 
 		@Override
@@ -188,13 +211,18 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					BACKTICKS, SPACE_LOST, CASE_IGNORED, TRAILING_SPACES_IGNORED,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, LOCK_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			MariaDBContainer container = new MariaDBContainer("mariadb:11").withUsername("root");
 			container.start();
 
 			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set session innodb_lock_wait_timeout = 1");
 		}
 
 		@Override
@@ -207,7 +235,7 @@ enum TestDatabase {
 					EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
 					TRAILING_SPACES_IGNORED,
-					QUERY_TIMEOUT, SHARED) {
+					QUERY_TIMEOUT, LOCK_TIMEOUT, LOCK_TIMEOUT_ENDS_TRANSACTION, SHARED) {
 		@Override
 		Access start() throws IOException {
 			Db2Container container = new Db2Container("icr.io/db2_community/db2:latest").acceptLicense();
@@ -223,6 +251,11 @@ enum TestDatabase {
 			}
 
 			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void lockTimeout(Connection connection) throws SQLException {
+			execute(connection, "set current lock timeout 1");
 		}
 
 		@Override
@@ -284,6 +317,11 @@ enum TestDatabase {
 	}
 
 	/**
+	 * Limits the time the given connection waits for a lock to a second, or does nothing where every connection has a limit
+	 */
+	void lockTimeout(Connection connection) throws SQLException {}
+
+	/**
 	 * Ends the session of the given connection, as a server's administrator may, by closing it where there is no server
 	 */
 	void kill(Connection connection) throws SQLException {
@@ -317,6 +355,12 @@ enum TestDatabase {
 	private static void execute(JdbcDatabaseContainer<?> container, String username, String sql) throws SQLException {
 		try (Connection connection = DriverManager.getConnection(container.getJdbcUrl(), username, container.getPassword());
 				 Statement statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
+
+	private static void execute(Connection connection, String sql) throws SQLException {
+		try (Statement statement = connection.createStatement()) {
 			statement.execute(sql);
 		}
 	}

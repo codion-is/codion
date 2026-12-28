@@ -24,17 +24,25 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.db.EntityConnection.Savepoint;
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.db.local.test.TestDomain.Child;
+import is.codion.framework.db.local.test.TestDomain.MissingTable;
+import is.codion.framework.db.local.test.TestDomain.MistypedColumn;
 import is.codion.framework.db.local.test.TestDomain.Parent;
 import is.codion.framework.domain.entity.Entity;
 
 import org.junit.jupiter.api.Test;
 
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import static is.codion.framework.db.local.test.Difference.CONVERSION_ENDS_TRANSACTION;
 import static is.codion.framework.db.local.test.Difference.FAILURE_ABORTS_TRANSACTION;
 import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
+import static is.codion.framework.domain.entity.condition.Condition.all;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Transactions and savepoints, what remains verified by another connection
@@ -125,13 +133,66 @@ public final class TransactionsTest extends AbstractDatabaseTest {
 	}
 
 	/**
+	 * A failed conversion, some of the databases converting anything
+	 */
+	@Test
+	void commitAfterFailedConversion() {
+		connection.startTransaction();
+		connection.insert(parent("one"));
+		Optional<DatabaseException> failure = Optional.empty();
+		try {
+			connection.select(MistypedColumn.CODE.equalTo(1));
+		}
+		catch (DatabaseException e) {
+			failure = Optional.of(e);
+		}
+		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION) || DATABASE.has(CONVERSION_ENDS_TRANSACTION)) {
+			assertTrue(failure.isPresent());
+			assertThrows(DatabaseException.class, () -> connection.insert(parent("two")));
+			assertThrows(DatabaseException.class, connection::commitTransaction);
+			assertTrue(connection.transactionOpen());
+			connection.rollbackTransaction();
+			assertCodes();
+		}
+		else {
+			connection.insert(parent("two"));
+			connection.commitTransaction();
+			assertCodes("one", "two");
+		}
+		// of use again
+		connection.insert(parent("three"));
+	}
+
+	/**
+	 * With nothing preceding it there is nothing to lose, whether or not the database had begun the transaction
+	 */
+	@Test
+	void commitAfterFirstFailure() {
+		// that of another transaction not counting
+		connection.startTransaction();
+		connection.insert(parent("one"));
+		connection.rollbackTransaction();
+		connection.startTransaction();
+		assertThrows(DatabaseException.class, () -> connection.select(all(MissingTable.TYPE)));
+		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION)) {
+			assertThrows(DatabaseException.class, connection::commitTransaction);
+			connection.rollbackTransaction();
+		}
+		else {
+			connection.insert(parent("one"));
+			connection.commitTransaction();
+			assertCodes("one");
+		}
+	}
+
+	/**
 	 * By a procedure using JDBC directly, throwing an exception of its own
 	 */
 	@Test
 	void commitAfterProcedureFailure() {
 		connection.startTransaction();
 		connection.insert(parent("one"));
-		assertThrows(DatabaseException.class, () -> connection.execute(TestDomain.FAILING));
+		assertThrows(DatabaseException.class, () -> connection.execute(TestDomain.FAILING, "select missing from parent"));
 		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION)) {
 			assertEquals("failing", assertThrows(DatabaseException.class, connection::commitTransaction).getMessage());
 			connection.rollbackTransaction();
@@ -141,6 +202,38 @@ public final class TransactionsTest extends AbstractDatabaseTest {
 			connection.commitTransaction();
 			assertCodes("one");
 		}
+	}
+
+	@Test
+	void commitAfterProcedureFailedConversion() {
+		connection.startTransaction();
+		connection.insert(parent("one"));
+		assertThrows(DatabaseException.class, () -> connection.execute(TestDomain.FAILING, "select id from parent where code = 1"));
+		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION) || DATABASE.has(CONVERSION_ENDS_TRANSACTION)) {
+			assertEquals("failing", assertThrows(DatabaseException.class, connection::commitTransaction).getMessage());
+			connection.rollbackTransaction();
+			assertCodes();
+		}
+		else {
+			connection.commitTransaction();
+			assertCodes("one");
+		}
+	}
+
+	/**
+	 * What preceded it done on the JDBC connection itself
+	 */
+	@Test
+	void commitJdbcAfterFailedConversion() throws SQLException {
+		assumeTrue(DATABASE.has(CONVERSION_ENDS_TRANSACTION));
+		connection.startTransaction();
+		try (Statement statement = connection.connection().createStatement()) {
+			statement.execute("insert into parent (id, name, code) values (-1, 'name', 'one')");
+		}
+		assertThrows(DatabaseException.class, () -> connection.select(MistypedColumn.CODE.equalTo(1)));
+		assertThrows(DatabaseException.class, connection::commitTransaction);
+		connection.rollbackTransaction();
+		assertCodes();
 	}
 
 	@Test

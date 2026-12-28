@@ -29,6 +29,7 @@ import is.codion.common.utilities.proxy.ProxyBuilder.ProxyMethod;
 
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -289,6 +290,18 @@ public class Db2DatabaseTest {
 		SQLException unknown = exception(-104, "42601", "END-OF-STATEMENT");
 		assertSame(DatabaseException.class, database.exception(unknown, SELECT).getClass());
 		assertEquals(unknown.getMessage(), database.exception(unknown, SELECT).getMessage());
+	}
+
+	@Test
+	void transactionEnded() {
+		Db2Database database = new Db2Database(URL);
+		Connection connection = ProxyBuilder.of(Connection.class).build();
+		// rolled back, for a lock timeout as well as a deadlock
+		assertTrue(database.transactionEnded(connection, exception(-911, "40001", "68")));
+		assertTrue(database.transactionEnded(connection, exception(-911, "40001", "2")));
+		// the statement alone
+		assertFalse(database.transactionEnded(connection, exception(-913, "57033", "68")));
+		assertFalse(database.transactionEnded(connection, exception(-803, "23505", "1")));
 	}
 
 	private static SQLException exception(int sqlCode, String sqlState, String tokens) {

@@ -281,6 +281,11 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	@Override
+	public boolean transactionEnded(Connection connection, SQLException exception) {
+		return false;
+	}
+
+	@Override
 	public boolean quotedGeneratedKeys() {
 		return false;
 	}

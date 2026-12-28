@@ -372,8 +372,10 @@ public interface EntityConnection extends AutoCloseable {
 	 * Starts a transaction on this connection.
 	 * <p>
 	 * A deadlock fails the transaction, see {@link is.codion.common.db.exception.ErrorType#DEADLOCK}, most databases having
-	 * rolled it back. Until it is ended by {@link #rollbackTransaction()} everything else throws the deadlock again,
-	 * {@link #commitTransaction()} included, so that what follows a deadlock is not committed without what came before it.
+	 * rolled it back, as does any other failure the database has rolled back what came before it for: a lock timeout on Db2
+	 * and Derby, a value which can not be converted, or an error in a trigger, on SQL Server. Until it is ended by
+	 * {@link #rollbackTransaction()} everything else throws the failure again, {@link #commitTransaction()} included,
+	 * so that what follows the failure is not committed without what came before it.
 	 * <p>
 	 * On PostgreSQL any failing statement aborts the transaction. Unless rolled back to a savepoint set before the failure,
 	 * see {@link #rollback(Savepoint)}, everything else then fails, {@link #commitTransaction()} throwing the failure again.

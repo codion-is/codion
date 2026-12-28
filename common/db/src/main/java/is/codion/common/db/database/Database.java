@@ -336,6 +336,16 @@ public interface Database extends ConnectionFactory {
 	default void startTransaction(Connection connection) {}
 
 	/**
+	 * Returns true if the given exception, thrown by a statement in a transaction, has ended the transaction, the database
+	 * having rolled it back, the next statement beginning another without a sign of it. Not called for a deadlock, which
+	 * is taken to have done so on every database.
+	 * @param connection the connection
+	 * @param exception the exception
+	 * @return true if the transaction has ended
+	 */
+	boolean transactionEnded(Connection connection, SQLException exception);
+
+	/**
 	 * @return the {@link QueryCounter} for collecting query statistics
 	 */
 	QueryCounter queryCounter();

@@ -30,6 +30,7 @@ import is.codion.common.utilities.proxy.ProxyBuilder;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -280,6 +281,16 @@ public class DerbyDatabaseTest {
 		SQLException unknown = new SQLException("Syntax error: Encountered \"selec\" at line 1, column 1.", "42X01", 30000);
 		assertSame(DatabaseException.class, database.exception(unknown, SELECT).getClass());
 		assertEquals(unknown.getMessage(), database.exception(unknown, SELECT).getMessage());
+	}
+
+	@Test
+	void transactionEnded() {
+		DerbyDatabase database = new DerbyDatabase(URL);
+		Connection connection = ProxyBuilder.of(Connection.class).build();
+		assertTrue(database.transactionEnded(connection, new SQLException("A lock could not be obtained within the time requested", "40XL1", 30000)));
+		assertTrue(database.transactionEnded(connection, new SQLException("A lock could not be obtained due to a deadlock", "40001", 30000)));
+		assertFalse(database.transactionEnded(connection, new SQLException("The statement has been cancelled or timed out.", "XCL52", 20000)));
+		assertFalse(database.transactionEnded(connection, new SQLException("by a procedure")));
 	}
 
 	// independent of the default locale

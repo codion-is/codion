@@ -25,6 +25,7 @@ import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -56,6 +57,8 @@ final class DerbyDatabase extends AbstractDatabase {
 	private static final int MAXIMUM_STATEMENT_PARAMETERS = 100;
 	private static final String SHUTDOWN = "08006";
 	private static final String STATEMENT_TIMEOUT = "XCL52";
+	// the class of the sql states, not one of them
+	private static final String TRANSACTION_ROLLBACK = "40";
 	private static final String LOCK_TIMEOUT = "40XL1";
 	private static final String DEADLOCK = "40001";
 	private static final String AUTHENTICATION_FAILURE = "08004";
@@ -107,6 +110,16 @@ final class DerbyDatabase extends AbstractDatabase {
 	@Override
 	public String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered) {
 		return createOffsetFetchNextClause(limit, offset);
+	}
+
+	/**
+	 * A lock timeout rolls the transaction back, as a deadlock does
+	 */
+	@Override
+	public boolean transactionEnded(Connection connection, SQLException exception) {
+		String sqlState = exception.getSQLState();
+
+		return sqlState != null && sqlState.startsWith(TRANSACTION_ROLLBACK);
 	}
 
 	@Override

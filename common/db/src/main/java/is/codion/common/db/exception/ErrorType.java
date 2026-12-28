@@ -76,7 +76,7 @@ public enum ErrorType {
 	PASSWORD_EXPIRED,
 	/**
 	 * A row is locked by another transaction, the lock not acquired at once, with NOWAIT, or within the lock timeout.
-	 * Usually the statement alone fails, though a database may roll back the whole transaction, as Db2 does.
+	 * Usually the statement alone fails, though a database may roll back the whole transaction, as Db2 and Derby do.
 	 */
 	ROW_LOCKED,
 	/**
