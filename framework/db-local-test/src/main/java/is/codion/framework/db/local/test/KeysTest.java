@@ -92,8 +92,6 @@ public final class KeysTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-					disabledReason = "The key is read from the generated keys by its name, which the driver does not support")
 	void defaultKey() {
 		if (DATABASE.has(DEFAULT_KEY_RETURNED)) {
 			generated(DefaultKey.ID, DefaultKey.NAME);

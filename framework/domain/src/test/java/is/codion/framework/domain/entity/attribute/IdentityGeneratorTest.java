@@ -36,6 +36,7 @@ import java.util.List;
 
 import static is.codion.framework.domain.entity.attribute.Column.Generator.identity;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public final class IdentityGeneratorTest {
 
@@ -71,17 +72,35 @@ public final class IdentityGeneratorTest {
 		assertEquals(42, generated(List.of("name", "id"), List.of("Akureyri", 42)));
 	}
 
+	@Test
+	void readsTheColumnByTheMetadata() throws SQLException {
+		// as Oracle's driver does not find the columns of generated keys by name, only its metadata naming them
+		assertEquals(42, generated(List.of("NAME", "ID"), List.of("Akureyri", 42), false));
+		assertThrows(SQLException.class, () -> generated(List.of("NAME", "ROWID"), List.of("Akureyri", 42), false));
+	}
+
 	private static Integer generated(List<String> columns, List<Object> values) throws SQLException {
+		return generated(columns, values, true);
+	}
+
+	private static Integer generated(List<String> columns, List<Object> values, boolean foundByName) throws SQLException {
 		Entity entity = new TestDomain().entities().entity(TYPE)
 						.with(NAME, "Akureyri")
 						.build();
 		ResultSetMetaData metaData = ProxyBuilder.of(ResultSetMetaData.class)
 						.method("getColumnCount", parameters -> columns.size())
+						.method("getColumnLabel", int.class, parameters -> columns.get((int) parameters.arguments().get(0) - 1))
 						.build();
 		ResultSet generatedKeys = ProxyBuilder.of(ResultSet.class)
 						.method("next", parameters -> true)
 						.method("getMetaData", parameters -> metaData)
-						.method("findColumn", String.class, parameters -> columns.indexOf((String) parameters.arguments().get(0)) + 1)
+						.method("findColumn", String.class, parameters -> {
+							if (!foundByName) {
+								throw new SQLException("Unsupported feature: findColumn");
+							}
+
+							return columns.indexOf((String) parameters.arguments().get(0)) + 1;
+						})
 						.method("getInt", int.class, parameters -> values.get((int) parameters.arguments().get(0) - 1))
 						.method("wasNull", parameters -> false)
 						.method("close", parameters -> null)

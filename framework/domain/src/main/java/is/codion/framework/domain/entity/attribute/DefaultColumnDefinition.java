@@ -34,6 +34,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Time;
@@ -234,13 +235,29 @@ sealed class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition
 	public @Nullable T get(ResultSet resultSet, Database database) throws SQLException {
 		requireLocal("result set getter");
 
-		return get(resultSet, resultSet.findColumn(label), database);
+		return get(resultSet, columnIndex(resultSet), database);
 	}
 
 	@Override
 	public void set(PreparedStatement statement, int index, @Nullable T value, Database database) throws SQLException {
 		requireLocal("statement parameter setter");
 		(setValue == null ? setValue(database) : setValue).set(statement, index, columnValue(value, statement));
+	}
+
+	private int columnIndex(ResultSet resultSet) throws SQLException {
+		try {
+			return resultSet.findColumn(label);
+		}
+		catch (SQLException e) {
+			// not supported for generated keys by Oracle, whose metadata does name them
+			ResultSetMetaData metaData = resultSet.getMetaData();
+			for (int i = 1; i <= metaData.getColumnCount(); i++) {
+				if (label.equalsIgnoreCase(metaData.getColumnLabel(i))) {
+					return i;
+				}
+			}
+			throw e;
+		}
 	}
 
 	private void requireLocal(String description) {
