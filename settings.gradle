@@ -80,6 +80,9 @@ project(":codion-framework-db").projectDir = file("framework/db")
 include "codion-framework-db-local"
 project(":codion-framework-db-local").projectDir = file("framework/db-local")
 
+include "db-local-test"
+project(":db-local-test").projectDir = file("framework/db-local-test")
+
 include "codion-framework-db-rmi"
 project(":codion-framework-db-rmi").projectDir = file("framework/db-rmi")
 

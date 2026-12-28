@@ -1,0 +1,61 @@
+/*
+ * This file is part of Codion.
+ *
+ * Codion is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Codion is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Codion.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Copyright (c) 2026, Björn Darri Sigurðsson.
+ */
+package is.codion.framework.db.local.test;
+
+/**
+ * What differs between the databases, declared for each in {@link TestDatabase}. A test asks for the difference, never
+ * for the database, and verifies it both ways, so that a database no longer differing is noticed.
+ */
+enum Difference {
+
+	/**
+	 * A column can have the type {@code uuid}, or one the driver takes a {@link java.util.UUID} for
+	 */
+	UUID_TYPE,
+
+	/**
+	 * A timestamp with an offset is read back with the offset it was written with, where others keep its instant alone
+	 */
+	OFFSET_KEPT,
+
+	/**
+	 * A time keeps the fraction of its second
+	 */
+	TIME_FRACTIONS,
+
+	/**
+	 * A decimal is read back as written whatever its digits, where others keep the 15 a double does
+	 */
+	EXACT_DECIMALS,
+
+	/**
+	 * The database has sequences
+	 */
+	SEQUENCES,
+
+	/**
+	 * The last value generated can be queried for, as {@code Generator.automatic()} does
+	 */
+	AUTO_INCREMENT_QUERY,
+
+	/**
+	 * The driver returns a key made by the default of its column, as {@code Generator.defaulting()} relies on
+	 */
+	DEFAULT_KEY_RETURNED
+}

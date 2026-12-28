@@ -347,7 +347,7 @@ fun snippetStylesheet(): File = rootProject.file("documentation/src/docs/javadoc
 
 fun frameworkModules(): Iterable<Project> {
     return subprojects.filter { project ->
-        !project.name.startsWith("demo") && project.name != "documentation" &&
+        !project.name.startsWith("demo") && project.name != "documentation" && project.name != "db-local-test" &&
                 project.name != "codion-framework-bom" && project.name != "codion-common-bom"
     }
 }

@@ -1,0 +1,53 @@
+// Tests db-local on the databases supported, neither released nor a part of the build, apart from being compiled by it:
+// ./gradlew databaseTest runs them on every database, embeddedDatabaseTest on those needing no Docker,
+// and postgresqlTest, for example, on one
+val embeddedDatabases = listOf("h2", "hsqldb", "derby", "sqlite")
+val containerDatabases = listOf("postgresql")
+
+dependencies {
+    implementation(project(":codion-framework-db-local"))
+    implementation(libs.junit.api)
+    implementation("org.testcontainers:testcontainers-postgresql:2.0.5")
+
+    (embeddedDatabases + containerDatabases).forEach { runtimeOnly(project(":codion-dbms-$it")) }
+
+    // the versions to test with, whatever the other modules use
+    runtimeOnly("com.h2database:h2:2.6.260")
+    runtimeOnly("org.hsqldb:hsqldb:2.7.4")
+    runtimeOnly("org.apache.derby:derby:10.17.1.0")
+    runtimeOnly("org.apache.derby:derbytools:10.17.1.0")
+    runtimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")
+    runtimeOnly("org.postgresql:postgresql:42.7.15")
+}
+
+sonarqube {
+    isSkipProject = true
+}
+
+fun databaseTest(database: String) = tasks.register<Test>("${database}Test") {
+    group = "verification"
+    description = "Runs the database tests on $database"
+    // the tests are in the main source set, for every build to compile them
+    testClassesDirs = sourceSets.main.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    systemProperty("codion.test.database", database)
+    systemProperty("derby.stream.error.file", layout.buildDirectory.file("derby.log").get().asFile.path)
+    // run when asked for, the database being no input Gradle knows of
+    outputs.upToDateWhen { false }
+}
+
+val embeddedDatabaseTests = embeddedDatabases.map { databaseTest(it) }
+val containerDatabaseTests = containerDatabases.map { databaseTest(it) }
+
+tasks.register("embeddedDatabaseTest") {
+    group = "verification"
+    description = "Runs the database tests on the embedded databases"
+    dependsOn(embeddedDatabaseTests)
+}
+
+tasks.register("databaseTest") {
+    group = "verification"
+    description = "Runs the database tests on every database"
+    dependsOn(embeddedDatabaseTests, containerDatabaseTests)
+}
