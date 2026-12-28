@@ -214,16 +214,18 @@ public abstract class AbstractComponentValueBuilder<C extends JComponent, T, B e
 		if (onBuild != null) {
 			onBuild.accept(componentValue);
 		}
-		buildConsumers.forEach(consumer -> consumer.accept(componentValue));
 
 		return componentValue;
 	}
 
 	@Override
 	protected final C configureComponent(C component) {
-		configureValue(createValue(component));
+		ComponentValue<C, T> componentValue = createValue(component);
+		configureValue(componentValue);
+		C configured = super.configureComponent(component);
+		buildConsumers.forEach(consumer -> consumer.accept(componentValue));
 
-		return super.configureComponent(component);
+		return configured;
 	}
 
 	/**

@@ -40,6 +40,7 @@ import is.codion.swing.common.ui.component.text.TemporalField;
 import is.codion.swing.common.ui.component.text.TemporalInput;
 import is.codion.swing.common.ui.component.text.TextAreaBuilder;
 import is.codion.swing.common.ui.component.text.TextComponentBuilder.CaretPosition;
+import is.codion.swing.common.ui.component.text.TextFieldBuilder;
 import is.codion.swing.common.ui.component.text.TextInput;
 import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.common.ui.control.Control;
@@ -140,6 +141,27 @@ public final class ComponentsTest {
 						.link(value)
 						.buildValue();
 		assertThrows(IllegalStateException.class, () -> componentValue.link(value));
+	}
+
+	@Test
+	void onBuildValue() {
+		Value<String> value = Value.nullable("value");
+		List<ComponentValue<JTextField, String>> built = new ArrayList<>();
+		TextFieldBuilder<JTextField, String, ?> builder = Components.stringField()
+						.link(value)
+						.name("name")
+						.onBuildValue(componentValue -> {
+							// linked, and the component configured
+							assertEquals("value", componentValue.get());
+							assertEquals("name", componentValue.component().getName());
+							built.add(componentValue);
+						});
+		JTextField textField = builder.build();
+		assertEquals(1, built.size());
+		assertSame(textField, built.get(0).component());
+		ComponentValue<JTextField, String> componentValue = builder.buildValue();
+		assertEquals(2, built.size());
+		assertSame(componentValue, built.get(1));
 	}
 
 	@Test

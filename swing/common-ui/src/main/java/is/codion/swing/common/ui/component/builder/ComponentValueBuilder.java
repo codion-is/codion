@@ -227,7 +227,7 @@ public interface ComponentValueBuilder<C extends JComponent, T, B extends Compon
 	B when(Predicate<? super @Nullable T> predicate, Consumer<? super T> consumer);
 
 	/**
-	 * @param onBuildValue called when the component value has been built.
+	 * @param onBuildValue called when the component value has been built, by {@link #build()} as well as {@link #buildValue()}.
 	 * @return this builder instance
 	 */
 	B onBuildValue(Consumer<ComponentValue<C, T>> onBuildValue);
