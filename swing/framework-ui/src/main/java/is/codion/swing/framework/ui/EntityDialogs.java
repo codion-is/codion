@@ -22,6 +22,7 @@ import is.codion.common.i18n.Messages;
 import is.codion.common.model.CancelException;
 import is.codion.common.reactive.state.State;
 import is.codion.framework.domain.entity.Entity;
+import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.i18n.FrameworkMessages;
@@ -199,6 +200,8 @@ public final class EntityDialogs {
 	public interface EditEntityDialogBuilder extends DialogBuilder<EditEntityDialogBuilder> {
 
 		/**
+		 * <p>Note that an entity without all its values, a combo box or search model selecting some of the attributes only
+		 * for example, or without the entities it references, one from a foreign key value for example, is refreshed.
 		 * @param entity supplies the entity to edit
 		 * @return this builder instance
 		 */
@@ -626,7 +629,7 @@ public final class EntityDialogs {
 
 		private void initializeEditor(SwingEntityEditor editor) {
 			if (entity != null) {
-				editor.entity().set(entity.get());
+				edit(entity.get(), editor);
 			}
 			else {
 				editor.entity().revert();
@@ -679,6 +682,27 @@ public final class EntityDialogs {
 				onShownConsumers.forEach(onShown -> onShown.accept(editPanel));
 			}
 		}
+	}
+
+	/**
+	 * Sets the given entity in the given editor, refreshing it in case it is incomplete, a field otherwise showing no value
+	 * where the row has one, an edit of it being refused.
+	 */
+	static void edit(Entity entity, SwingEntityEditor editor) {
+		editor.entity().set(entity);
+		if (editor.entity().exists().is() && incomplete(entity)) {
+			editor.entity().refresh();
+		}
+	}
+
+	private static boolean incomplete(Entity entity) {
+		EntityDefinition definition = entity.definition();
+
+		return definition.columns().definitions().stream()
+						.anyMatch(column -> column.selected() && !entity.contains(column.attribute())) ||
+						definition.foreignKeys().definitions().stream()
+										.anyMatch(foreignKey -> foreignKey.referenceDepth().orElse(1) != 0 &&
+														!entity.contains(foreignKey.attribute()) && entity.key(foreignKey.attribute()) != null);
 	}
 
 	private static Control createCancelControl(Runnable disposeDialog) {
