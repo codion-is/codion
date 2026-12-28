@@ -107,6 +107,19 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 		assertEquals(Set.of(), columns(CompositeKey.TYPE, ColumnDefinition::generated));
 	}
 
+	/**
+	 * Two of two columns each, to the same table
+	 */
+	@Test
+	void foreignKeysToTheSameTable() {
+		assertEquals(Set.of(List.of("one_first_id", "one_second_id"), List.of("another_first_id", "another_second_id")),
+						definition("double_child").foreignKeys().get().stream()
+										.map(foreignKey -> foreignKey.references().stream()
+														.map(reference -> reference.column().name())
+														.toList())
+										.collect(toSet()));
+	}
+
 	@Test
 	void constraints() {
 		assertEquals(Set.of("id", "name", "code"), columns(Parent.TYPE, column -> !column.nullable()));

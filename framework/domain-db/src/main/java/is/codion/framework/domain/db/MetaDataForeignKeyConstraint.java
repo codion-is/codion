@@ -26,11 +26,20 @@ import static java.util.Objects.requireNonNull;
 
 final class MetaDataForeignKeyConstraint {
 
+	private final String name;
 	private final MetaDataTable referencedTable;
 	private final Map<MetaDataColumn, MetaDataColumn> references = new LinkedHashMap<>();
 
-	MetaDataForeignKeyConstraint(MetaDataTable referencedTable) {
+	MetaDataForeignKeyConstraint(String name, MetaDataTable referencedTable) {
+		this.name = name;
 		this.referencedTable = requireNonNull(referencedTable);
+	}
+
+	/**
+	 * @return the name, null or empty for one declared without a name on SQLite, which does not name it then
+	 */
+	String name() {
+		return name;
 	}
 
 	MetaDataTable referencedTable() {

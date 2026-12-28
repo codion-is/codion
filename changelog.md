@@ -83,6 +83,7 @@ Codion Change Log
 - SchemaDomain bug fixed, a table or schema with an underscore in its name no longer includes the columns or tables of others with names differing only by the character there, the name being a pattern to the metadata.
 - SchemaDomain bug fixed, a column with null for a default is no longer defined as having one, every nullable column without a default on MariaDB, its driver reporting those so.
 - SchemaDomain bug fixed, a domain can now be generated from a Db2 schema where a table referenced by a foreign key has an alias, where it failed, the driver reporting the foreign key for the alias as well.
+- SchemaDomain bug fixed, two foreign keys of more than one column to the same table no longer have their columns mixed up, on every database but PostgreSQL.
 ### is.codion.framework.db
 - EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local

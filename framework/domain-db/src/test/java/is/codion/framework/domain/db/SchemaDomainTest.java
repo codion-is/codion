@@ -47,6 +47,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -54,6 +55,7 @@ import java.util.Optional;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singleton;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class SchemaDomainTest {
@@ -211,6 +213,30 @@ public final class SchemaDomainTest {
 			column(upperCaseOccurrence, "REMARKS");
 			column(upperCaseOccurrence, "verbatimLocality");
 			assertEquals("datasetID_FK", foreignKey(upperCaseOccurrence, "GBIF.DATASET").attribute().name());
+		}
+	}
+
+	@Test
+	void foreignKeysToTheSameTable() throws Exception {
+		// their columns taking turns in the metadata, named on H2 and unnamed on SQLite
+		for (String url : asList("jdbc:h2:mem:same_table", "jdbc:sqlite::memory:")) {
+			String home = url.contains("h2") ? "constraint home_fk " : "";
+			String away = url.contains("h2") ? "constraint away_fk " : "";
+			try (Connection connection = DriverManager.getConnection(url); Statement statement = connection.createStatement()) {
+				statement.execute("create table team (season integer not null, name varchar(10) not null, primary key (season, name))");
+				statement.execute("create table game (id integer primary key, home_season integer, home_name varchar(10), " +
+								"away_season integer, away_name varchar(10), " +
+								home + "foreign key (home_season, home_name) references team (season, name), " +
+								away + "foreign key (away_season, away_name) references team (season, name))");
+				SchemaDomain domain = SchemaDomain.schemaDomain(connection.getMetaData(), url.contains("h2") ? "PUBLIC" : MetaDataSchema.NO_SCHEMA);
+				EntityDefinition game = domain.entities().definition(url.contains("h2") ? "public.game" : "game");
+				assertEquals(new HashSet<>(asList("home_season_home_name_fk [home_season, home_name]", "away_season_away_name_fk [away_season, away_name]")),
+								game.foreignKeys().get().stream()
+												.map(foreignKey -> foreignKey.name() + " " + foreignKey.references().stream()
+																.map(reference -> reference.column().name())
+																.collect(toList()))
+												.collect(toSet()));
+			}
 		}
 	}
 

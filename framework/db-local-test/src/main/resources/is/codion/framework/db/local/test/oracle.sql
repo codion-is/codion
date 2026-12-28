@@ -81,6 +81,15 @@ create table parent (
 	constraint parent_uk unique (code),
 	constraint parent_ck check (amount > 0)
 );
+create table double_child (
+	id number(10) primary key,
+	one_first_id number(10),
+	one_second_id varchar2(10 char),
+	another_first_id number(10),
+	another_second_id varchar2(10 char),
+	constraint double_child_one_fk foreign key (one_first_id, one_second_id) references composite_key (first_id, second_id),
+	constraint double_child_another_fk foreign key (another_first_id, another_second_id) references composite_key (first_id, second_id)
+);
 create table composite_child (
 	id number(10) primary key,
 	first_id number(10),

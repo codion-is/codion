@@ -119,17 +119,23 @@ final class MetaDataTable {
 			}
 			MetaDataTable referencedTable = referencedTable(foreignKeyColumn, schemas).orElseThrow(() ->
 							new IllegalStateException("Referenced table not found: " + foreignKeyColumn.pkSchemaName() + "." + foreignKeyColumn.pkTableName()));
-			MetaDataForeignKeyConstraint foreignKeyConstraint;
-			if (foreignKeyColumn.keySeq() == 1) {//new key
-				foreignKeyConstraint = new MetaDataForeignKeyConstraint(referencedTable);
-				foreignKeys.add(foreignKeyConstraint);
+			if (foreignKeyColumn.keySeq() == 1) {
+				foreignKeys.add(new MetaDataForeignKeyConstraint(foreignKeyColumn.fkName(), referencedTable));
 			}
-			else {//add to previous
-				foreignKeyConstraint = foreignKeys.get(foreignKeys.size() - 1);
-			}
-			foreignKeyConstraint.addReference(columns.get(foreignKeyColumn.fkColumnName()),
+			foreignKeyConstraint(foreignKeyColumn, referencedTable).addReference(columns.get(foreignKeyColumn.fkColumnName()),
 							referencedTable.columns.get(foreignKeyColumn.pkColumnName()));
 		}
+	}
+
+	//The first one of the name, to the table, next in line for a column in this position, the columns being ordered by the
+	//table and the position, those of foreign keys to the same table taking turns, in the order of the keys if unnamed
+	private MetaDataForeignKeyConstraint foreignKeyConstraint(MetaDataForeignKeyColumn foreignKeyColumn, MetaDataTable referencedTable) {
+		return foreignKeys.stream()
+						.filter(foreignKey -> Objects.equals(foreignKey.name(), foreignKeyColumn.fkName()))
+						.filter(foreignKey -> foreignKey.referencedTable().equals(referencedTable))
+						.filter(foreignKey -> foreignKey.references().size() == foreignKeyColumn.keySeq() - 1)
+						.findFirst()
+						.orElseThrow(() -> new IllegalStateException("Foreign key not found: " + foreignKeyColumn.fkName() + ", " + foreignKeyColumn.fkColumnName()));
 	}
 
 	private boolean referencesExternalSchema(MetaDataForeignKeyColumn foreignKeyColumn) {
