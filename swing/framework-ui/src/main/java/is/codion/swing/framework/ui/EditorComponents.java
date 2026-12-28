@@ -156,6 +156,7 @@ public final class EditorComponents {
 		if (PERSIST_TOGGLE.getOrThrow()) {
 			this.persistToggle.all();
 		}
+		this.editor.entity().addListener(this::clearUnfinished);
 	}
 
 	/**
@@ -281,6 +282,20 @@ public final class EditorComponents {
 	 */
 	public static EditorComponents editorComponents(SwingEntityEditor editor) {
 		return new EditorComponents(editor);
+	}
+
+	// those of the detail editors as well, which do not notify that their entity has changed when reset along with this one
+	private void clearUnfinished() {
+		components.values().forEach(EditorComponent::clearUnfinished);
+		detail.components().forEach(detailComponents -> detailComponents.components.clearUnfinished());
+	}
+
+	private static boolean searchPending(JComponent component) {
+		if (component instanceof EntitySearchInput) {
+			return ((EntitySearchInput) component).searchField().pending().is();
+		}
+
+		return component instanceof EntitySearchField && ((EntitySearchField) component).pending().is();
 	}
 
 	/**
@@ -548,6 +563,7 @@ public final class EditorComponents {
 		private final EditorValue<T> value;
 
 		private @Nullable JComponent component;
+		private @Nullable ComponentValue<? extends JComponent, T> componentValue;
 
 		private EditorComponent(EditorValue<T> value) {
 			this.value = value;
@@ -586,6 +602,7 @@ public final class EditorComponents {
 		public void set(ComponentValue<? extends JComponent, T> componentValue) {
 			set(requireNonNull(componentValue).component());
 			componentValue.link(value);
+			this.componentValue = componentValue;
 		}
 
 		/**
@@ -683,6 +700,17 @@ public final class EditorComponents {
 		}
 
 		/**
+		 * Text which is no value yet, a date half typed for example, leaves the value null, and a search not performed
+		 * leaves the entity selected, if any, so the component is not notified when the entity edited changes to one with
+		 * the same value, and would go on showing it.
+		 */
+		private void clearUnfinished() {
+			if (componentValue != null && (value.isNull() || searchPending(componentValue.component()))) {
+				componentValue.set(value.get());
+			}
+		}
+
+		/**
 		 * Applies the default text field columns to the builders providing a columns setting,
 		 * masked text fields excluded, since the mask determines the width.
 		 * @param componentBuilder the component builder
@@ -745,6 +773,7 @@ public final class EditorComponents {
 		private void setComponent(JComponent comp) {
 			componentBuilders.remove(value.attribute());
 			component = comp;
+			componentValue = (ComponentValue<? extends JComponent, T>) comp.getClientProperty(ComponentValueBuilder.COMPONENT_VALUE);
 		}
 	}
 

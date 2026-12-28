@@ -478,6 +478,17 @@ public final class EntitySearchField extends HintTextField {
 		pending.set(text.isEmpty() && model.selection().present().is() || !text.equals(selectionString()));
 	}
 
+	/**
+	 * Selects the given entity, replacing text being typed, which a selection not changing leaves as it is.
+	 * @param entity the entity to select, null for none
+	 */
+	void select(@Nullable Entity entity) {
+		model.selection().entity().set(entity);
+		if (!getText().equals(selectionString())) {
+			onSelectionChanged();
+		}
+	}
+
 	private void onSelectionChanged() {
 		if (selectionToolTip) {
 			setToolTipText(createSelectionToolTip());
@@ -964,7 +975,7 @@ public final class EntitySearchField extends HintTextField {
 
 		@Override
 		protected void setComponentValue(@Nullable Entity value) {
-			component().model().selection().entity().set(value);
+			component().select(value);
 		}
 
 		@Override

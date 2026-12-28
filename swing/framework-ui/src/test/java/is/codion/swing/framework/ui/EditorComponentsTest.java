@@ -24,6 +24,7 @@ import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityValidator;
 import is.codion.framework.domain.entity.attribute.Attribute;
+import is.codion.framework.domain.entity.attribute.ColumnDefinition;
 import is.codion.framework.model.EditorLink;
 import is.codion.swing.common.ui.component.Components;
 import is.codion.swing.common.ui.component.text.NumberField;
@@ -33,6 +34,8 @@ import is.codion.swing.framework.ui.EditorComponents.ComponentFactory;
 import is.codion.swing.framework.ui.TestDomain.Department;
 import is.codion.swing.framework.ui.TestDomain.Detail;
 import is.codion.swing.framework.ui.TestDomain.Employee;
+import is.codion.swing.framework.ui.component.EntitySearchField;
+import is.codion.swing.framework.ui.component.EntitySearchInput;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,8 +44,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import java.util.List;
 import java.util.Optional;
 
+import static is.codion.framework.domain.entity.condition.Condition.and;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class EditorComponentsTest {
@@ -101,6 +107,143 @@ public final class EditorComponentsTest {
 		assertSame(components.defaults(), detailComponents.defaults());
 		JTextField nameField = detailComponents.create().textField(Employee.NAME).build();
 		assertEquals(7, nameField.getColumns());
+	}
+
+	@Test
+	void unfinishedTextCleared() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			SwingEntityEditModel editModel = new SwingEntityEditModel(Employee.TYPE, CONNECTION);
+			EditorComponents components = EditorComponents.editorComponents(editModel.editor());
+			ComponentFactory create = components.create();
+			JTextField hiredate = create.temporalField(Employee.HIREDATE).build();
+			JTextField name = create.maskedTextField(Employee.NAME).mask("##-##").build();
+			EntitySearchField department = create.searchField(Employee.DEPARTMENT_FK).build();
+			EntitySearchInput manager = create.searchInput(Employee.MGR_FK).build();
+			ComponentValue<NumberField<Double>, Double> commission = Components.doubleField().buildValue();
+			components.component(Employee.COMMISSION).set(commission);
+
+			editModel.editor().entity().set(employee(1));
+			String hiredateEmpty = hiredate.getText();
+			String nameEmpty = name.getText();
+			Runnable type = () -> {
+				hiredate.setText("0102");
+				name.setText("12");
+				department.setText("acc");
+				manager.searchField().setText("bla");
+				commission.component().setText("-");
+				// no values yet
+				assertFalse(editModel.editor().entity().modified().is());
+				assertNotEquals(hiredateEmpty, hiredate.getText());
+				assertNotEquals(nameEmpty, name.getText());
+				assertFalse(commission.component().getText().isEmpty());
+			};
+			Runnable assertCleared = () -> {
+				assertEquals(hiredateEmpty, hiredate.getText());
+				assertEquals(nameEmpty, name.getText());
+				assertEquals("", department.getText());
+				assertFalse(department.pending().is());
+				assertEquals("", manager.searchField().getText());
+				assertEquals("", commission.component().getText());
+			};
+
+			// left alone as long as the same one is being edited
+			type.run();
+			editModel.editor().entity().replace(employee(1));
+			assertEquals("acc", department.getText());
+			assertNotEquals(hiredateEmpty, hiredate.getText());
+			// another one, without values as well
+			editModel.editor().entity().set(employee(2));
+			assertCleared.run();
+			type.run();
+			editModel.editor().entity().defaults();
+			assertCleared.run();
+			type.run();
+			editModel.editor().entity().clear();
+			assertCleared.run();
+			assertFalse(editModel.editor().entity().modified().is());
+		});
+	}
+
+	@Test
+	void unfinishedDetailTextCleared() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			SwingEntityEditModel departmentEditModel = new SwingEntityEditModel(Department.TYPE, CONNECTION);
+			SwingEntityEditModel employeeEditModel = new SwingEntityEditModel(Employee.TYPE, CONNECTION);
+			departmentEditModel.editor().detail().add(EditorLink.builder()
+							.editor(employeeEditModel.editor())
+							.foreignKey(Employee.DEPARTMENT_FK)
+							.build());
+			EditorComponents components = EditorComponents.editorComponents(departmentEditModel.editor());
+			ComponentFactory create = components.detail().get(Employee.DEPARTMENT_FK).create();
+			JTextField hiredate = create.temporalField(Employee.HIREDATE).build();
+			EntitySearchField manager = create.searchField(Employee.MGR_FK).build();
+			String hiredateEmpty = hiredate.getText();
+
+			// the detail editor does not notify that its entity has changed
+			hiredate.setText("0102");
+			manager.setText("bla");
+			departmentEditModel.editor().entity().defaults();
+			assertEquals(hiredateEmpty, hiredate.getText());
+			assertEquals("", manager.getText());
+			hiredate.setText("0102");
+			manager.setText("bla");
+			departmentEditModel.editor().entity().clear();
+			assertEquals(hiredateEmpty, hiredate.getText());
+			assertEquals("", manager.getText());
+		});
+	}
+
+	@Test
+	void pendingSearchCleared() throws Exception {
+		Entity department = CONNECTION.selectSingle(Department.NAME.equalTo("SALES"));
+		Entity manager = CONNECTION.selectSingle(Employee.NAME.equalTo("BLAKE"));
+		List<Entity> employees = CONNECTION.select(and(Employee.DEPARTMENT_FK.equalTo(department), Employee.MGR_FK.equalTo(manager)));
+		SwingUtilities.invokeAndWait(() -> {
+			SwingEntityEditModel editModel = new SwingEntityEditModel(Employee.TYPE, CONNECTION);
+			ComponentFactory create = EditorComponents.editorComponents(editModel.editor()).create();
+			EntitySearchField departmentField = create.searchField(Employee.DEPARTMENT_FK).build();
+			EntitySearchField managerField = create.searchInput(Employee.MGR_FK).build().searchField();
+			editModel.editor().entity().set(employees.get(0));
+			String departmentText = departmentField.getText();
+			String managerText = managerField.getText();
+			Runnable type = () -> {
+				departmentField.setText("acc");
+				managerField.setText("");
+				assertTrue(departmentField.pending().is());
+				assertTrue(managerField.pending().is());
+				// the ones selected still are
+				assertFalse(editModel.editor().entity().modified().is());
+			};
+			Runnable assertCleared = () -> {
+				assertEquals(department, editModel.editor().value(Employee.DEPARTMENT_FK).get());
+				assertEquals(manager, editModel.editor().value(Employee.MGR_FK).get());
+				assertEquals(departmentText, departmentField.getText());
+				assertEquals(managerText, managerField.getText());
+				assertFalse(departmentField.pending().is());
+				assertFalse(managerField.pending().is());
+			};
+
+			// left alone as long as the same one is being edited
+			type.run();
+			editModel.editor().entity().replace(employees.get(0));
+			assertEquals("acc", departmentField.getText());
+			// another one with the same department and manager
+			editModel.editor().entity().set(employees.get(1));
+			assertCleared.run();
+			// a new one, both persisted
+			type.run();
+			editModel.editor().entity().defaults();
+			assertCleared.run();
+		});
+	}
+
+	private static Entity employee(int id) {
+		Entity.Builder builder = CONNECTION.entities().entity(Employee.TYPE);
+		CONNECTION.entities().definition(Employee.TYPE).columns().definitions().stream()
+						.map(ColumnDefinition::attribute)
+						.forEach(column -> builder.with(column, null));
+
+		return builder.with(Employee.ID, id).build();
 	}
 
 	@Test

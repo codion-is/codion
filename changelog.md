@@ -112,6 +112,7 @@ Codion Change Log
 - EntityEditPanel, EditAttributePanel and EntityTablePanel, an UncheckedEntityValidationException is now handled as an invalid entity is, its message displayed, where an exception dialog was displayed and an error logged.
 - EntityEditPanel.insert(), update() and their commands now handle a validation failure, as they do any other, where they threw an EntityValidationException.
 - EntityEditPanel.InsertCommand.Builder.onInsert() now called after the panel is cleared, where what it put into the editor was cleared, unless persisted.
+- EditorComponents bug fixed, text which is no value yet, a date half typed or a search not performed for example, is now cleared when the entity being edited changes, where it was still there for the next one, or a new one.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model

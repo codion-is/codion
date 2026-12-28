@@ -261,7 +261,7 @@ public final class EntitySearchInput extends JPanel {
 
 		@Override
 		protected void setComponentValue(@Nullable Entity entity) {
-			component().searchField.model().selection().entity().set(entity);
+			component().searchField.select(entity);
 		}
 	}
 
