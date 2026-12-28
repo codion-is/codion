@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -197,6 +198,44 @@ public class SQLiteDatabaseTest {
 		assertEquals(OffsetTime.of(13, 45, 0, 0, offset), database.getter(Types.TIME_WITH_TIMEZONE).get(resultSet, 3));
 		assertNull(database.getter(Types.TIMESTAMP_WITH_TIMEZONE).get(resultSet, 4));
 		assertNull(database.getter(Types.TIME_WITH_TIMEZONE).get(resultSet, 4));
+	}
+
+	@Test
+	void decimalsRead(@TempDir Path directory) throws SQLException {
+		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:" + directory.resolve("decimals.db"));
+		try (Connection connection = database.createConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("create table decimals (decimal_value decimal(20, 4), text_value text)");
+			// with a fraction, as a double, and without one, as an integer
+			assertDecimals(database, connection, "decimal_value", "12345678901.2345", "-99999999999.9999", "0.123456789012345", "0.1",
+							"12.1", "0", "9007199254740993", "9223372036854775807");
+			// exactly
+			assertDecimals(database, connection, "text_value", "12345678901.2345", "123456789012345678901234567890.123456789");
+			statement.execute("delete from decimals");
+			statement.execute("insert into decimals values (12.10, '12.10'), (null, null)");
+			try (ResultSet resultSet = statement.executeQuery("select decimal_value, text_value from decimals order by decimal_value")) {
+				resultSet.next();
+				assertNull(database.getter(Types.DECIMAL).get(resultSet, 1));
+				assertNull(database.getter(Types.DECIMAL).get(resultSet, 2));
+				resultSet.next();
+				assertEquals(new BigDecimal("12.1"), database.getter(Types.DECIMAL).get(resultSet, 1));
+				assertEquals(new BigDecimal("12.1"), database.getter(Types.DECIMAL).get(resultSet, 2));
+			}
+		}
+	}
+
+	private static void assertDecimals(SQLiteDatabase database, Connection connection, String column, String... decimals) throws SQLException {
+		for (String decimal : decimals) {
+			try (PreparedStatement insert = connection.prepareStatement("insert into decimals (" + column + ") values (?)");
+					 PreparedStatement select = connection.prepareStatement("select " + column + " from decimals where " + column + " = ?")) {
+				set(database, insert, 1, Types.DECIMAL, new BigDecimal(decimal));
+				insert.executeUpdate();
+				set(database, select, 1, Types.DECIMAL, new BigDecimal(decimal));
+				try (ResultSet resultSet = select.executeQuery()) {
+					assertTrue(resultSet.next(), decimal);
+					assertEquals(new BigDecimal(decimal), database.getter(Types.DECIMAL).get(resultSet, 1));
+				}
+			}
+		}
 	}
 
 	@Test

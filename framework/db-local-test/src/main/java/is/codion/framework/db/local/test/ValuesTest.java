@@ -82,8 +82,6 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "sqlite",
-					disabledReason = "A decimal is read as text, which has 17 digits of the double it is stored as, 12345678901.234501")
 	void decimalsOfFifteenDigits() {
 		values(TypeValue.DECIMAL, List.of(new BigDecimal("12345678901.2345"), new BigDecimal("99999999999.9999")));
 	}

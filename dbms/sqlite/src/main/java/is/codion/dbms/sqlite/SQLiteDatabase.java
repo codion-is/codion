@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.sql.Connection;
@@ -112,6 +113,7 @@ final class SQLiteDatabase extends AbstractDatabase {
 					OFFSET_DATE_TIME_TEXT, dateTime -> dateTime.truncatedTo(ChronoUnit.MICROS).withOffsetSameInstant(ZoneOffset.UTC));
 	private static final SetValue<OffsetTime> SET_OFFSET_TIME = new SetTemporal<>(Types.TIME_WITH_TIMEZONE,
 					OFFSET_TIME_TEXT, time -> time.truncatedTo(ChronoUnit.MICROS));
+	private static final GetValue<BigDecimal> GET_BIG_DECIMAL = new GetBigDecimal();
 	private static final GetValue<LocalDate> GET_LOCAL_DATE = new GetLocalDate();
 	private static final GetValue<LocalTime> GET_LOCAL_TIME = new GetLocalTime();
 	private static final GetValue<LocalDateTime> GET_LOCAL_DATE_TIME = new GetLocalDateTime();
@@ -212,10 +214,16 @@ final class SQLiteDatabase extends AbstractDatabase {
 	 * The driver does not support reading {@link OffsetDateTime} and {@link OffsetTime} via {@code getObject(index, type)},
 	 * and its {@code getDate()}, {@code getTime()} and {@code getTimestamp()}, which {@link #LEGACY_JDBC} reads
 	 * {@link LocalDate}, {@link LocalTime} and {@link LocalDateTime} with, parse its own format only, not ISO text.
+	 * <p>
+	 * A {@link BigDecimal} stored as a double is the shortest decimal the double stands for, the one stored if it had no
+	 * more than 15 digits, where the driver reads the double's 17 digits, {@code 12345678901.2345} as
+	 * {@code 12345678901.234501}.
 	 */
 	@Override
 	public GetValue<?> getter(int sqlType) {
 		switch (sqlType) {
+			case Types.DECIMAL:
+				return GET_BIG_DECIMAL;
 			case Types.DATE:
 				return GET_LOCAL_DATE;
 			case Types.TIME:
@@ -712,6 +720,18 @@ final class SQLiteDatabase extends AbstractDatabase {
 			else {
 				statement.setString(index, formatter.format(truncate.apply(value)));
 			}
+		}
+	}
+
+	private static final class GetBigDecimal implements GetValue<BigDecimal> {
+
+		@Override
+		public @Nullable BigDecimal get(ResultSet resultSet, int index) throws SQLException {
+			Object value = resultSet.getObject(index);
+			BigDecimal decimal = value instanceof Double ? BigDecimal.valueOf((Double) value) : resultSet.getBigDecimal(index);
+
+			//without trailing zeros, as the default getter reads one
+			return decimal == null ? null : decimal.stripTrailingZeros();
 		}
 	}
 
