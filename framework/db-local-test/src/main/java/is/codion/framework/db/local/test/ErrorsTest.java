@@ -41,7 +41,11 @@ import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static is.codion.common.db.exception.ErrorType.*;
@@ -55,8 +59,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * Each type of error provoked, apart from those of locks and timeouts, and the connection usable after it
  */
 public final class ErrorsTest extends AbstractDatabaseTest {
-
-	private static final User READER = User.parse("reader:Reader_12345");
 
 	@Test
 	void uniqueConstraint() {
@@ -162,6 +164,45 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	}
 
 	/**
+	 * The types of errors reported with a detail, the name of a constraint or a column for example
+	 */
+	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "A constraint is found by the English message, constraint (, where the driver asks for messages in the JVM's language, Norwegian here")
+	void details() {
+		Entity one = connection.insertSelect(parent("one"));
+		connection.insert(child(one.get(Parent.ID)));
+		Entity withoutName = parent("two");
+		withoutName.set(Parent.NAME, null);
+		Entity withoutAmount = parent("two");
+		withoutAmount.set(Parent.AMOUNT, 0);
+		Entity withLongName = parent("two");
+		withLongName.set(Parent.NAME, "eleven char");
+		List<Executable> failing = new ArrayList<>(List.of(
+						() -> connection.insert(parent("one")),
+						() -> connection.insert(child(-1)),
+						() -> connection.delete(one.primaryKey()),
+						() -> connection.insert(withoutName),
+						() -> connection.insert(withoutAmount),
+						() -> connection.select(all(MissingTable.TYPE))));
+		if (DATABASE.has(SIZES_ENFORCED)) {
+			failing.add(() -> connection.insert(withLongName));
+		}
+		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
+			connection.insert(exclusion(1, 10));
+			failing.add(() -> connection.insert(exclusion(1, 10)));
+		}
+		Set<ErrorType> detailed = EnumSet.noneOf(ErrorType.class);
+		for (Executable executable : failing) {
+			DatabaseException exception = assertThrows(DatabaseException.class, executable);
+			if (exception.detail().isPresent()) {
+				detailed.add(exception.errorType().orElseThrow());
+			}
+		}
+		assertEquals(DATABASE.detailed(), detailed);
+	}
+
+	/**
 	 * Not of a type of its own, the message then being the database's, without what the driver adds to it
 	 */
 	@Test
@@ -175,27 +216,58 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 		assertFalse(message.contains("select") || message.contains("http") || message.contains("conn="), message);
 	}
 
+	/**
+	 * A user allowed to select only
+	 */
 	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "Reported as ORA-41900 since Oracle 23, missing INSERT privilege on, which is not recognized")
 	void missingPrivileges() {
 		assumeTrue(DATABASE.has(USERS));
-		connection.insert(parent("one"));
-		try (LocalEntityConnection reader = DATABASE.connection(READER)) {
-			for (Executable operation : new Executable[] {
-							() -> reader.select(all(Parent.TYPE)),
-							() -> reader.insert(parent("two")),
-							() -> reader.delete(all(Parent.TYPE))}) {
-				DatabaseException exception = assertThrows(DatabaseException.class, operation);
-				assertEquals(DATABASE.has(MISSING_PRIVILEGES_REPORTED) ? MISSING_PRIVILEGES : null, exception.errorType().orElse(null), exception.getMessage());
-			}
+		Entity.Key key = connection.insert(parent("one"));
+		try (LocalEntityConnection reader = DATABASE.connection(user("reader"))) {
+			Entity parent = reader.select(key);
+			assertMissingPrivileges(() -> reader.insert(parent("two")));
+			assertMissingPrivileges(() -> reader.delete(key));
+			parent.set(Parent.CODE, "two");
+			assertMissingPrivileges(() -> reader.update(parent));
 		}
 	}
 
 	@Test
 	void authentication() {
 		assumeTrue(DATABASE.has(USERS));
-		for (User user : new User[] {User.parse("reader:wrong"), User.parse("nobody:Reader_12345")}) {
-			assertEquals(AUTHENTICATION, assertThrows(AuthenticationException.class, () -> DATABASE.connection(user)).errorType().orElse(null));
-		}
+		assertAuthenticationError(AUTHENTICATION, User.parse("reader:wrong"));
+		assertAuthenticationError(AUTHENTICATION, user("nobody"));
+	}
+
+	@Test
+	void accountLocked() {
+		assumeTrue(DATABASE.has(ACCOUNTS_LOCKED));
+		assertAuthenticationError(ACCOUNT_LOCKED, user("locked"));
+	}
+
+	@Test
+	void passwordExpired() {
+		assumeTrue(DATABASE.has(PASSWORDS_EXPIRE));
+		assertAuthenticationError(PASSWORD_EXPIRED, user("expired"));
+	}
+
+	private static void assertAuthenticationError(ErrorType errorType, User user) {
+		AuthenticationException exception = assertThrows(AuthenticationException.class, () -> DATABASE.connection(user));
+		assertEquals(errorType, exception.errorType().orElse(null), exception.getMessage());
+	}
+
+	private static void assertMissingPrivileges(Executable executable) {
+		DatabaseException exception = assertThrows(DatabaseException.class, executable);
+		assertEquals(DATABASE.has(MISSING_PRIVILEGES_REPORTED) ? MISSING_PRIVILEGES : null, exception.errorType().orElse(null), exception.getMessage());
+	}
+
+	/**
+	 * @return one of the users each script creates, named as its password begins
+	 */
+	private static User user(String name) {
+		return User.parse(name + ":" + Character.toUpperCase(name.charAt(0)) + name.substring(1) + "_12345");
 	}
 
 	private void assertForeignKeyError(ErrorType errorType, Operation operation, Executable executable) {
@@ -204,13 +276,12 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	}
 
 	/**
-	 * @param named what the detail, where there is one, names one of, none given in case that varies
+	 * @param named what the detail, where there is one, see {@link #details()}, names one of, none given in case that varies
 	 */
 	private DatabaseException assertError(ErrorType errorType, Executable executable, String... named) {
 		int rows = rows(connection);
 		DatabaseException exception = assertThrows(DatabaseException.class, executable);
 		assertEquals(errorType, exception.errorType().orElse(null), exception.getMessage());
-		assertEquals(DATABASE.detailed(errorType), exception.detail().isPresent(), exception.getMessage());
 		exception.detail().map(detail -> detail.toLowerCase(Locale.ROOT)).ifPresent(detail ->
 						assertTrue(named.length == 0 || Stream.of(named).anyMatch(detail::contains), detail));
 		// rolled back, the connection as usable as before

@@ -50,7 +50,7 @@ final class TestDomain extends DomainModel {
 
 	private TestDomain() {
 		super(DOMAIN);
-		add(typeValue(), bigIntegerValue(), timeValue(), uuidValue(),
+		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
 						parent(), child(), missingTable(), missingColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
@@ -75,6 +75,7 @@ final class TestDomain extends DomainModel {
 		Column<Size> ENUM = TYPE.column("enum_value", Size.class);
 		Column<Boolean> BOOLEAN = TYPE.booleanColumn("boolean_value");
 		Column<LocalDate> DATE = TYPE.localDateColumn("date_value");
+		Column<LocalTime> TIME = TYPE.localTimeColumn("time_value");
 		Column<LocalDateTime> DATE_TIME = TYPE.localDateTimeColumn("date_time_value");
 		Column<OffsetDateTime> OFFSET_DATE_TIME = TYPE.offsetDateTimeColumn("offset_date_time_value");
 		Column<Instant> INSTANT = TYPE.instantColumn("instant_value");
@@ -115,6 +116,8 @@ final class TestDomain extends DomainModel {
 														.column(),
 										TypeValue.DATE.as()
 														.column(),
+										TypeValue.TIME.as()
+														.column(),
 										TypeValue.DATE_TIME.as()
 														.column(),
 										TypeValue.OFFSET_DATE_TIME.as()
@@ -146,27 +149,6 @@ final class TestDomain extends DomainModel {
 														.primaryKey()
 														.generator(Generator.identity()),
 										BigIntegerValue.BIG_INTEGER.as()
-														.column())
-						.build();
-	}
-
-	/**
-	 * In a table of its own, Oracle having no type for it
-	 */
-	interface TimeValue {
-		EntityType TYPE = DOMAIN.entityType("time_value");
-
-		Column<Integer> ID = TYPE.integerColumn("id");
-		Column<LocalTime> TIME = TYPE.localTimeColumn("time_value");
-	}
-
-	private static EntityDefinition timeValue() {
-		return TimeValue.TYPE.as()
-						.attributes(
-										TimeValue.ID.as()
-														.primaryKey()
-														.generator(Generator.identity()),
-										TimeValue.TIME.as()
 														.column())
 						.build();
 	}

@@ -90,6 +90,21 @@ enum Difference {
 	MISSING_PRIVILEGES_REPORTED,
 
 	/**
+	 * An account can be locked, a user {@code locked} there for it
+	 */
+	ACCOUNTS_LOCKED,
+
+	/**
+	 * A password can expire, that of a user {@code expired} having done so
+	 */
+	PASSWORDS_EXPIRE,
+
+	/**
+	 * An empty string is a null, as is an empty array of bytes
+	 */
+	EMPTY_NULL,
+
+	/**
 	 * A statement failing fails every one after it, until the transaction is rolled back, or to a savepoint set before it
 	 */
 	FAILURE_ABORTS_TRANSACTION

@@ -10,6 +10,7 @@ create table type_value (
 	enum_value varchar(10),
 	boolean_value boolean,
 	date_value date,
+	time_value time,
 	date_time_value timestamp,
 	offset_date_time_value timestamp with time zone,
 	instant_value timestamp with time zone,
@@ -19,10 +20,6 @@ create table type_value (
 create table big_integer_value (
 	id integer primary key autoincrement,
 	big_integer_value decimal(30, 0)
-);
-create table time_value (
-	id integer primary key autoincrement,
-	time_value time
 );
 create table uuid_value (
 	id integer primary key autoincrement,

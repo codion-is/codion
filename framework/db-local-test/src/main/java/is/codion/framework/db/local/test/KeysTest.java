@@ -87,6 +87,8 @@ public final class KeysTest extends AbstractDatabaseTest {
 	}
 
 	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "The key is read from the generated keys by its name, which the driver does not support")
 	void defaultKey() {
 		if (DATABASE.has(DEFAULT_KEY_RETURNED)) {
 			generated(DefaultKey.ID, DefaultKey.NAME);
@@ -101,7 +103,7 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * An entity whose only value is generated
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql",
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle",
 					disabledReason = "The insert is without columns, insert into t () values (), which few databases accept")
 	void generatedOnly() {
 		Entity entity = ENTITIES.entity(GeneratedKey.TYPE).build();
@@ -110,6 +112,8 @@ public final class KeysTest extends AbstractDatabaseTest {
 	}
 
 	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "The generated key is asked for by its name without the quotes, which the driver does not add, ID")
 	void quoted() {
 		generated(QuotedKey.ID, QuotedKey.ORDER);
 	}
@@ -146,6 +150,8 @@ public final class KeysTest extends AbstractDatabaseTest {
 	@Test
 	@DisabledIfSystemProperty(named = "codion.test.database", matches = "derby",
 					disabledReason = "The insert asks the driver for the value of a column which is no identity, Generator.defaulting(), which Derby refuses")
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "The key, one of two generated values, is read by its name, which the driver does not support")
 	void defaultValues() {
 		Entity entity = connection.insertSelect(named(DefaultValue.NAME, "defaults"));
 		assertEquals("NEW", entity.get(DefaultValue.STATUS));

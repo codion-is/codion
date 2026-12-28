@@ -20,7 +20,6 @@ package is.codion.framework.db.local.test;
 
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.framework.db.local.test.TestDomain.BigIntegerValue;
-import is.codion.framework.db.local.test.TestDomain.TimeValue;
 import is.codion.framework.db.local.test.TestDomain.TypeValue;
 import is.codion.framework.db.local.test.TestDomain.TypeValue.Size;
 import is.codion.framework.db.local.test.TestDomain.UuidValue;
@@ -114,7 +113,12 @@ public final class ValuesTest extends AbstractDatabaseTest {
 
 	@Test
 	void emptyString() {
-		values(TypeValue.STRING, List.of(""));
+		if (DATABASE.has(EMPTY_NULL)) {
+			assertNull(insertSelect(TypeValue.STRING, ""));
+		}
+		else {
+			values(TypeValue.STRING, List.of(""));
+		}
 	}
 
 	@Test
@@ -196,17 +200,17 @@ public final class ValuesTest extends AbstractDatabaseTest {
 
 	@Test
 	void times() {
-		values(TimeValue.TIME, List.of(LocalTime.MIDNIGHT, LocalTime.of(2, 30), LocalTime.of(13, 45, 30), LocalTime.of(23, 59, 59)));
+		values(TypeValue.TIME, List.of(LocalTime.MIDNIGHT, LocalTime.of(2, 30), LocalTime.of(13, 45, 30), LocalTime.of(23, 59, 59)));
 	}
 
 	@Test
 	void timeFractions() {
 		LocalTime fraction = LocalTime.of(13, 45, 30, 123_456_000);
 		if (DATABASE.has(TIME_FRACTIONS)) {
-			values(TimeValue.TIME, List.of(fraction));
+			values(TypeValue.TIME, List.of(fraction));
 		}
 		else {
-			assertEquals(fraction.truncatedTo(ChronoUnit.SECONDS), insertSelect(TimeValue.TIME, fraction));
+			assertEquals(fraction.truncatedTo(ChronoUnit.SECONDS), insertSelect(TypeValue.TIME, fraction));
 		}
 	}
 
@@ -229,12 +233,27 @@ public final class ValuesTest extends AbstractDatabaseTest {
 
 	@Test
 	void emptyBytes() {
-		largeValues(TypeValue.BYTES, List.of(new byte[0]), Assertions::assertArrayEquals);
+		if (DATABASE.has(EMPTY_NULL)) {
+			assertNull(insertSelect(TypeValue.BYTES, new byte[0]));
+		}
+		else {
+			largeValues(TypeValue.BYTES, List.of(new byte[0]), Assertions::assertArrayEquals);
+		}
 	}
 
 	@Test
 	void text() {
-		largeValues(TypeValue.TEXT, List.of("text", "Þórður 日本 😀 ".repeat(10_000)), Assertions::assertEquals);
+		largeValues(TypeValue.TEXT, List.of("text", "Þórður 日本 ".repeat(10_000)), Assertions::assertEquals);
+	}
+
+	/**
+	 * Characters of two chars each, the first at an odd index, so that dividing the text anywhere even splits one
+	 */
+	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+					disabledReason = "The driver's setString() divides a text of more than 32,768 chars there, damaging a character split")
+	void textOfSupplementaryCharacters() {
+		largeValues(TypeValue.TEXT, List.of("a" + "😀".repeat(50_000)), Assertions::assertEquals);
 	}
 
 	private <T> void values(Column<T> column, List<T> values) {

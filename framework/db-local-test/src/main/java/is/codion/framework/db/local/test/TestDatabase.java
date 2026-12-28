@@ -24,6 +24,7 @@ import is.codion.common.db.exception.ErrorType;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.local.LocalEntityConnection;
 
+import org.testcontainers.oracle.OracleContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
@@ -31,6 +32,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -105,6 +107,30 @@ enum TestDatabase {
 		void kill(Connection connection) throws SQLException {
 			kill(connection, "select pg_backend_pid()", "select pg_terminate_backend(%s)");
 		}
+	},
+
+	ORACLE(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
+					EMPTY_NULL) {
+		@Override
+		Access start() throws SQLException {
+			OracleContainer container = new OracleContainer("gvenzl/oracle-free:23-slim");
+			container.start();
+			// the user of the tests creates the others and ends sessions
+			try (Connection connection = DriverManager.getConnection(container.getJdbcUrl(), "system", container.getPassword());
+					 Statement statement = connection.createStatement()) {
+				statement.execute("grant dba to " + container.getUsername());
+			}
+
+			return new Access(container.getJdbcUrl(), User.parse(container.getUsername() + ":" + container.getPassword()));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "select sid || ',' || serial# from v$session where sid = sys_context('userenv', 'sid')",
+							"alter system kill session '%s' immediate");
+		}
 	};
 
 	/**
@@ -129,10 +155,10 @@ enum TestDatabase {
 	}
 
 	/**
-	 * @return true if an error of the given type is reported with a detail
+	 * @return the types of errors reported with a detail
 	 */
-	boolean detailed(ErrorType errorType) {
-		return detailed.contains(errorType);
+	Set<ErrorType> detailed() {
+		return detailed;
 	}
 
 	Database database() {
@@ -176,7 +202,7 @@ enum TestDatabase {
 	/**
 	 * Starts this database, stopped along with the JVM
 	 */
-	abstract Access start() throws IOException;
+	abstract Access start() throws IOException, SQLException;
 
 	record Access(String url, User user) {}
 
