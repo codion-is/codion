@@ -360,7 +360,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				if (!session.transactionOpen) {
 					throw new IllegalStateException(TRANSACTION_IS_NOT_OPEN);
 				}
-				verifyOpenConnection().commit();
+				Connection connection = verifyOpenConnection();
+				verifyNotAborted(connection);
+				connection.commit();
 				session.transactionEnded();
 			}
 			catch (SQLException e) {
@@ -416,6 +418,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				java.sql.Savepoint jdbcSavepoint = session.savepoint(savepoint);
 				verifyOpenConnection().rollback(jdbcSavepoint);
 				session.end(savepoint);
+				session.statementFailure = null;
 			}
 			catch (SQLException e) {
 				exception = e;
@@ -1956,6 +1959,24 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		return openConnection();
 	}
 
+	/**
+	 * PostgreSQL aborts a transaction a statement fails in, and rolls it back when told to commit it, which its driver
+	 * does not report. An aborted transaction does not accept a savepoint, and one more makes no difference to another.
+	 * @param connection the connection
+	 * @throws DatabaseException in case the open transaction has been aborted, the failure aborting it again
+	 */
+	private void verifyNotAborted(Connection connection) {
+		if (session.statementFailure != null) {
+			try {
+				connection.setSavepoint();
+			}
+			catch (SQLException e) {
+				LOG.error("Exception during transaction commit, the transaction having been aborted", e);
+				throw database.exception(session.statementFailure, OTHER);
+			}
+		}
+	}
+
 	private Connection openConnection() throws SQLException {
 		Connection connection = session.connection;
 		if (closed || connection == null || connection.isClosed()) {
@@ -2148,11 +2169,22 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		if (exception instanceof SQLException) {
 			throw databaseException((SQLException) exception, operation);
 		}
+		//by a function, procedure or report, possibly one of its own statements having failed
+		statementFailed(new SQLException(exception.getMessage()));
+	}
+
+	private void statementFailed(SQLException exception) {
+		synchronized (session) {
+			if (session.transactionOpen && session.statementFailure == null) {
+				session.statementFailure = exception;
+			}
+		}
 	}
 
 	/**
 	 * What every statement failing goes through, for a deadlock to fail the open transaction, most databases having
-	 * rolled it back, what follows it otherwise being committed without what came before it.
+	 * rolled it back, what follows it otherwise being committed without what came before it. Any other failure may have
+	 * aborted it, see {@link #verifyNotAborted(Connection)}.
 	 * @param exception the exception
 	 * @param operation the operation
 	 * @return the exception to throw
@@ -2164,6 +2196,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 				session.transactionFailure = exception;
 			}
 		}
+		statementFailed(exception);
 
 		return databaseException;
 	}
@@ -2451,6 +2484,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		//savepoint, the database having ended it, or possibly so, on SQL Server without a sign, the next statement
 		//beginning another, null for none
 		private @Nullable SQLException transactionFailure;
+		//the first statement failure in the open transaction, since last rolled back to a savepoint, null for none
+		private @Nullable SQLException statementFailure;
 		//whether the connection may hold work neither committed nor rolled back, set on each use and on arrival, its
 		//state unknown, so that closing rolls back only then, a rollback clearing H2's statement cache for the session
 		private boolean uncommitted = true;
@@ -2498,6 +2533,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		private void transactionEnded() {
 			transactionOpen = false;
 			transactionFailure = null;
+			statementFailure = null;
 			uncommitted = false;
 			savepoints.clear();
 		}

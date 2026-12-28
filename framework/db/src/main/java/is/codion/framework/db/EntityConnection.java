@@ -375,6 +375,9 @@ public interface EntityConnection extends AutoCloseable {
 	 * rolled it back. Until it is ended by {@link #rollbackTransaction()} everything else throws the deadlock again,
 	 * {@link #commitTransaction()} included, so that what follows a deadlock is not committed without what came before it.
 	 * <p>
+	 * On PostgreSQL any failing statement aborts the transaction. Unless rolled back to a savepoint set before the failure,
+	 * see {@link #rollback(Savepoint)}, everything else then fails, {@link #commitTransaction()} throwing the failure again.
+	 * <p>
 	 * NOTE: A transaction should ALWAYS be used in conjunction with a try/catch block,<br>
 	 * in order for the transaction to be properly ended in case of an exception.<br>
 	 * A transaction should always be started OUTSIDE the try/catch block.

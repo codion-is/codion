@@ -18,6 +18,8 @@
  */
 package is.codion.framework.db.local.test;
 
+import is.codion.common.db.exception.DatabaseException;
+import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
 import is.codion.framework.domain.entity.EntityDefinition;
@@ -26,9 +28,13 @@ import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
+import is.codion.framework.domain.operation.DatabaseProcedure;
+import is.codion.framework.domain.operation.ProcedureType;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,6 +46,7 @@ import static is.codion.framework.db.local.test.Difference.BACKTICKS;
 import static is.codion.framework.db.local.test.Difference.EXCLUSION_CONSTRAINTS;
 import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.DomainType.domainType;
+import static is.codion.framework.domain.operation.ProcedureType.procedureType;
 
 /**
  * The tables each database's script creates, named for what they test
@@ -47,6 +54,8 @@ import static is.codion.framework.domain.DomainType.domainType;
 final class TestDomain extends DomainModel {
 
 	static final DomainType DOMAIN = domainType("test");
+
+	static final ProcedureType<LocalEntityConnection, Void> FAILING = procedureType("failing");
 
 	static final TestDomain INSTANCE = new TestDomain();
 
@@ -57,6 +66,23 @@ final class TestDomain extends DomainModel {
 						parent(), child(), childCount(), compositeChild(), slowQuery(), missingTable(), missingColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
+		}
+		add(FAILING, new Failing());
+	}
+
+	/**
+	 * Fails by a statement of its own, throwing an exception without its error
+	 */
+	private static final class Failing implements DatabaseProcedure<LocalEntityConnection, Void> {
+
+		@Override
+		public void execute(LocalEntityConnection connection, Void parameter) {
+			try (Statement statement = connection.connection().createStatement()) {
+				statement.execute("select missing from parent");
+			}
+			catch (SQLException e) {
+				throw new DatabaseException("failing");
+			}
 		}
 	}
 

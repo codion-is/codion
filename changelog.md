@@ -79,6 +79,7 @@ Codion Change Log
 - SelectQueries bug fixed, the where clause of an EntitySelectQuery and the condition are now each in parentheses, a clause containing an or returning the wrong rows otherwise.
 - SelectQueries bug fixed, distinct values are now ordered by the position of the column, where a subquery column was repeated in the order by, EntityConnection.values() failing for one on Db2, Derby, HSQLDB, MySQL, Oracle and SQL Server.
 - DefaultLocalEntityConnection bug fixed, a deadlock now fails the open transaction, as does a failed rollback to a savepoint, everything but rollbackTransaction() throwing it again, where catching it and carrying on committed what followed without what came before, most databases having rolled that back.
+- DefaultLocalEntityConnection.commitTransaction() bug fixed, now throws the failure which aborted the transaction on PostgreSQL, where, the failure having been caught, the transaction was rolled back without an exception.
 ### is.codion.framework.json.domain
 - CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
 - ConditionSerializer, ConditionDeserializer, support for ForeignKeySubqueryCondition added.

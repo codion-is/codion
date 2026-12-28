@@ -28,7 +28,6 @@ import is.codion.framework.db.local.test.TestDomain.Parent;
 import is.codion.framework.domain.entity.Entity;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -104,14 +103,37 @@ public final class TransactionsTest extends AbstractDatabaseTest {
 	 * What preceded the failure is either committed or the commit refused, not rolled back without a word
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "postgresql",
-					disabledReason = "The transaction is rolled back, the database answering the commit so, which the driver does not report")
 	void commitAfterFailure() {
 		connection.startTransaction();
+		// one undone has no say
+		Savepoint savepoint = connection.savepoint();
+		assertThrows(DatabaseException.class, () -> connection.insert(child(-1)));
+		connection.rollback(savepoint);
 		connection.insert(parent("one"));
 		assertThrows(UniqueConstraintException.class, () -> connection.insert(parent("one")));
 		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION)) {
-			assertThrows(DatabaseException.class, connection::commitTransaction);
+			// the failure again, not what the database says of the transaction
+			assertThrows(UniqueConstraintException.class, connection::commitTransaction);
+			assertTrue(connection.transactionOpen());
+			connection.rollbackTransaction();
+			assertCodes();
+		}
+		else {
+			connection.commitTransaction();
+			assertCodes("one");
+		}
+	}
+
+	/**
+	 * By a procedure using JDBC directly, throwing an exception of its own
+	 */
+	@Test
+	void commitAfterProcedureFailure() {
+		connection.startTransaction();
+		connection.insert(parent("one"));
+		assertThrows(DatabaseException.class, () -> connection.execute(TestDomain.FAILING));
+		if (DATABASE.has(FAILURE_ABORTS_TRANSACTION)) {
+			assertEquals("failing", assertThrows(DatabaseException.class, connection::commitTransaction).getMessage());
 			connection.rollbackTransaction();
 			assertCodes();
 		}
