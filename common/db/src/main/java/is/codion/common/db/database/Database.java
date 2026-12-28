@@ -250,6 +250,15 @@ public interface Database extends ConnectionFactory {
 	String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered);
 
 	/**
+	 * Returns the clause following an expression in an order by clause, and its direction, for ordering nulls first or last,
+	 * {@code NULLS FIRST} or {@code NULLS LAST}, an empty string if that is where this database orders them without one.
+	 * @param ascending true if the order is ascending, false for descending
+	 * @param nullsFirst true for ordering nulls first, false for last
+	 * @return the clause, null if this database has none, the nulls then having to be ordered by an expression of their own
+	 */
+	@Nullable String nullOrderClause(boolean ascending, boolean nullsFirst);
+
+	/**
 	 * Returns the clause following the table name in an insert without values, each column getting its default,
 	 * {@code (id) VALUES(DEFAULT)} or {@code DEFAULT VALUES}.
 	 * @param columnName the name of a column with a default or an identity, for a database requiring one

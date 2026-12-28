@@ -113,6 +113,16 @@ public class MariaDBDatabaseTest {
 	}
 
 	@Test
+	void nullOrderClause() {
+		MariaDBDatabase database = new MariaDBDatabase(URL);
+		// nulls being the lowest
+		assertEquals("", database.nullOrderClause(true, true));
+		assertEquals("", database.nullOrderClause(false, false));
+		assertNull(database.nullOrderClause(true, false));
+		assertNull(database.nullOrderClause(false, true));
+	}
+
+	@Test
 	void exceptions() {
 		// codes, states and messages as reported by MariaDB 11.8, driver 3.5.1, which prefixes each message with the connection id
 		MariaDBDatabase database = new MariaDBDatabase(URL);

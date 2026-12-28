@@ -144,6 +144,16 @@ public class SQLServerDatabaseTest {
 	}
 
 	@Test
+	void nullOrderClause() {
+		SQLServerDatabase database = new SQLServerDatabase(URL);
+		// nulls being the lowest
+		assertEquals("", database.nullOrderClause(true, true));
+		assertEquals("", database.nullOrderClause(false, false));
+		assertNull(database.nullOrderClause(true, false));
+		assertNull(database.nullOrderClause(false, true));
+	}
+
+	@Test
 	void exceptions() {
 		// codes, states and messages as reported by SQL Server 2022, mssql-jdbc 12.2
 		SQLServerDatabase database = new SQLServerDatabase(URL);

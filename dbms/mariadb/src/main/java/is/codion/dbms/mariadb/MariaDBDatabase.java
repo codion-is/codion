@@ -111,6 +111,14 @@ final class MariaDBDatabase extends AbstractDatabase {
 		return createLimitOffsetClause(limit, offset, NO_LIMIT);
 	}
 
+	/**
+	 * Nulls are lower than any value
+	 */
+	@Override
+	public @Nullable String nullOrderClause(boolean ascending, boolean nullsFirst) {
+		return ascending == nullsFirst ? "" : null;
+	}
+
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;

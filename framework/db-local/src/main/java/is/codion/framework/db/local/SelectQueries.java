@@ -34,6 +34,8 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 import is.codion.framework.domain.entity.condition.Condition;
 import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -90,6 +92,14 @@ final class SelectQueries {
 		return "UPPER(" + expression + ")";
 	}
 
+	private static boolean nullsFirst(OrderBy.OrderByColumn orderByColumn) {
+		return orderByColumn.nullOrder() == OrderBy.NullOrder.NULLS_FIRST;
+	}
+
+	private static String isNull(String expression) {
+		return "CASE WHEN " + expression + " IS NULL THEN 1 ELSE 0 END";
+	}
+
 	final class Builder {
 
 		private static final String SELECT = "SELECT ";
@@ -103,8 +113,6 @@ final class SelectQueries {
 		private static final String HAVING = "HAVING ";
 		private static final String ORDER_BY = "ORDER BY ";
 		private static final String NEWLINE = "\n";
-		private static final String NULL_FIRST = " NULLS FIRST";
-		private static final String NULL_LAST = " NULLS LAST";
 		private static final String COUNT = "COUNT(*)";
 
 		private final EntityDefinition definition;
@@ -191,17 +199,21 @@ final class SelectQueries {
 				String columns = column.expression();
 				if (distinct) {
 					columns = DISTINCT + columns;
-					// most databases require an expression ordering distinct values to be selected, the upper case a
-					// function of the value, so the values remain distinct by the value alone
+					// most databases require an expression ordering distinct values to be selected, the upper case and
+					// whether it is null functions of the value, so the values remain distinct by the value alone
 					boolean ignoreCase = values.orderBy().map(SelectQueries::ignoresCase).orElse(false);
 					if (ignoreCase) {
 						columns += ", " + upper(column.expression());
 					}
+					if (values.orderBy().map(orderBy -> nullOrder(orderBy.columns().get(0)) == null).orElse(false)) {
+						columns += ", " + isNull(column.expression());
+					}
 					// ordered by position, most databases not recognizing a subquery repeated in ORDER BY as the one
 					// selected, distinct values being ordered by the column alone
 					String position = ignoreCase ? "2" : "1";
+					String isNullPosition = ignoreCase ? "3" : "2";
 					orderBy(values.orderBy()
-									.map(orderBy -> orderByClause(position, orderBy.columns().get(0)))
+									.map(orderBy -> orderByClause(position, isNullPosition, orderBy.columns().get(0)))
 									.orElse(position));
 				}
 				else {
@@ -500,23 +512,30 @@ final class SelectQueries {
 			// Build ORDER BY clause for a single column (e.g., "UPPER(e.ename) DESC NULLS LAST")
 			String columnExpression = entityDefinition.columns().definition(orderByColumn.column()).expression();
 
-			return orderByClause(orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression, orderByColumn);
+			return orderByClause(orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression, isNull(columnExpression), orderByColumn);
 		}
 
-		private String orderByClause(String expression, OrderBy.OrderByColumn orderByColumn) {
-			return expression + (orderByColumn.ascending() ? "" : " DESC") + nullOrderString(orderByColumn.nullOrder());
-		}
-
-		private String nullOrderString(OrderBy.NullOrder nullOrder) {
-			// Convert null ordering enum to SQL clause
-			switch (nullOrder) {
-				case NULLS_FIRST:
-					return NULL_FIRST;
-				case NULLS_LAST:
-					return NULL_LAST;
-				default:
-					return "";
+		/**
+		 * @param expression the expression to order by
+		 * @param isNull the expression ordering the nulls, where the database has no clause for it
+		 * @param orderByColumn the column
+		 */
+		private String orderByClause(String expression, String isNull, OrderBy.OrderByColumn orderByColumn) {
+			String orderBy = expression + (orderByColumn.ascending() ? "" : " DESC");
+			String nullOrder = nullOrder(orderByColumn);
+			if (nullOrder == null) {
+				return isNull + (nullsFirst(orderByColumn) ? " DESC, " : ", ") + orderBy;
 			}
+
+			return nullOrder.isEmpty() ? orderBy : orderBy + " " + nullOrder;
+		}
+
+		/**
+		 * @return the clause ordering the nulls, empty if none is required, null if the database has none for it
+		 */
+		private @Nullable String nullOrder(OrderBy.OrderByColumn orderByColumn) {
+			return orderByColumn.nullOrder() == OrderBy.NullOrder.DEFAULT ? "" :
+							database.nullOrderClause(orderByColumn.ascending(), nullsFirst(orderByColumn));
 		}
 	}
 }

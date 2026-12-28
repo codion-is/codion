@@ -248,6 +248,15 @@ public class DerbyDatabaseTest {
 	}
 
 	@Test
+	void nullOrderClause() {
+		DerbyDatabase database = new DerbyDatabase(URL);
+		assertNull(database.nullOrderClause(true, true));
+		assertEquals("NULLS LAST", database.nullOrderClause(true, false));
+		assertEquals("NULLS FIRST", database.nullOrderClause(false, true));
+		assertEquals("NULLS LAST", database.nullOrderClause(false, false));
+	}
+
+	@Test
 	void exceptions() {
 		// states and messages as reported by Derby 10.17, the error code being a severity
 		DerbyDatabase database = new DerbyDatabase(URL);

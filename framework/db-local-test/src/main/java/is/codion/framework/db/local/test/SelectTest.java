@@ -22,14 +22,17 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.EntityResultIterator;
+import is.codion.framework.db.local.test.TestDomain.AmountCount;
 import is.codion.framework.db.local.test.TestDomain.Child;
 import is.codion.framework.db.local.test.TestDomain.ChildCount;
 import is.codion.framework.db.local.test.TestDomain.CompositeKey;
 import is.codion.framework.db.local.test.TestDomain.Parent;
+import is.codion.framework.db.local.test.TestDomain.TypeValue;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.OrderBy;
 import is.codion.framework.domain.entity.OrderBy.NullOrder;
+import is.codion.framework.domain.entity.attribute.Column;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
@@ -45,6 +48,7 @@ import static is.codion.framework.db.local.test.Difference.NULLS_LAST;
 import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.entity.OrderBy.ascending;
 import static is.codion.framework.domain.entity.OrderBy.descending;
+import static is.codion.framework.domain.entity.condition.Condition.all;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -88,14 +92,77 @@ public final class SelectTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "mysql|mariadb|sqlserver",
-					disabledReason = "Written as NULLS FIRST and NULLS LAST, which the database does not have")
 	void nullOrder() {
 		insertParents(1, null, 2);
 		assertEquals(asList(null, 1, 2), amounts(OrderBy.builder().ascending(NullOrder.NULLS_FIRST, Parent.AMOUNT).build()));
 		assertEquals(asList(1, 2, null), amounts(OrderBy.builder().ascending(NullOrder.NULLS_LAST, Parent.AMOUNT).build()));
 		assertEquals(asList(null, 2, 1), amounts(OrderBy.builder().descending(NullOrder.NULLS_FIRST, Parent.AMOUNT).build()));
 		assertEquals(asList(2, 1, null), amounts(OrderBy.builder().descending(NullOrder.NULLS_LAST, Parent.AMOUNT).build()));
+
+		connection.delete(all(Parent.TYPE));
+		insertParents(1, null, 2, null, 2);
+		assertEquals(asList(1, 2, 2, null, null), amounts(OrderBy.builder().ascending(NullOrder.NULLS_LAST, Parent.AMOUNT).descending(Parent.CODE).build()));
+		assertEquals(asList(null, 2, 2), connection.select(Select.all(Parent.TYPE)
+						.orderBy(OrderBy.builder().descending(NullOrder.NULLS_FIRST, Parent.AMOUNT).build())
+						.offset(1)
+						.limit(3)
+						.build()).stream()
+						.map(parent -> parent.get(Parent.AMOUNT))
+						.toList());
+	}
+
+	@Test
+	void nullOrderIgnoringCase() {
+		for (String string : asList("b", null, "A", "c")) {
+			connection.insert(ENTITIES.entity(TypeValue.TYPE)
+							.with(TypeValue.STRING, string)
+							.with(TypeValue.INTEGER, 1)
+							.build());
+		}
+		assertOrder(asList("A", "b", "c", null), OrderBy.builder().ascendingIgnoreCase(NullOrder.NULLS_LAST, TypeValue.STRING).build(), TypeValue.STRING);
+		assertOrder(asList(null, "c", "b", "A"), OrderBy.builder().descendingIgnoreCase(NullOrder.NULLS_FIRST, TypeValue.STRING).build(), TypeValue.STRING);
+	}
+
+	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
+					disabledReason = "A subquery in the order by clause can not refer to the row, error -206")
+	void nullOrderBySubquery() {
+		insertParents(1, null, 2);
+		connection.select(all(Parent.TYPE)).forEach(parent -> connection.insert(child(parent.get(Parent.ID))));
+		assertOrder(asList(1, 2, null), OrderBy.builder().ascending(NullOrder.NULLS_LAST, Child.PARENT_AMOUNT).build(), Child.PARENT_AMOUNT);
+		assertOrder(asList(null, 2, 1), OrderBy.builder().descending(NullOrder.NULLS_FIRST, Child.PARENT_AMOUNT).build(), Child.PARENT_AMOUNT);
+	}
+
+	@Test
+	void nullOrderGrouped() {
+		insertParents(1, null, 2, 2, null);
+		assertOrder(asList(null, 1, 2), OrderBy.builder().ascending(NullOrder.NULLS_FIRST, AmountCount.AMOUNT).build(), AmountCount.AMOUNT);
+		assertOrder(asList(1, 2, null), OrderBy.builder().ascending(NullOrder.NULLS_LAST, AmountCount.AMOUNT).build(), AmountCount.AMOUNT);
+		assertOrder(asList(null, 2, 1), OrderBy.builder().descending(NullOrder.NULLS_FIRST, AmountCount.AMOUNT).build(), AmountCount.AMOUNT);
+		assertOrder(asList(2, 1, null), OrderBy.builder().descending(NullOrder.NULLS_LAST, AmountCount.AMOUNT).build(), AmountCount.AMOUNT);
+		// by an aggregate
+		connection.delete(all(Parent.TYPE));
+		insertFamilies(1, 3, 2);
+		assertOrder(List.of(1L, 2L, 3L), OrderBy.builder().ascending(NullOrder.NULLS_LAST, ChildCount.CHILDREN).build(), ChildCount.CHILDREN);
+	}
+
+	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
+					disabledReason = "A subquery in the order by clause can not refer to the row, error -206")
+	void orderBySubquery() {
+		insertParents(3, 1, 2);
+		connection.select(all(Parent.TYPE)).forEach(parent -> connection.insert(child(parent.get(Parent.ID))));
+		assertOrder(List.of(1, 2, 3), ascending(Child.PARENT_AMOUNT), Child.PARENT_AMOUNT);
+		assertOrder(List.of(3, 2, 1), descending(Child.PARENT_AMOUNT), Child.PARENT_AMOUNT);
+	}
+
+	@Test
+	void nullOrderOfValues() {
+		insertParents(1, null, 2, 2, null);
+		assertEquals(asList(null, 1, 2), amountValues(OrderBy.builder().ascending(NullOrder.NULLS_FIRST, Parent.AMOUNT).build()));
+		assertEquals(asList(1, 2, null), amountValues(OrderBy.builder().ascending(NullOrder.NULLS_LAST, Parent.AMOUNT).build()));
+		assertEquals(asList(null, 2, 1), amountValues(OrderBy.builder().descending(NullOrder.NULLS_FIRST, Parent.AMOUNT).build()));
+		assertEquals(asList(2, 1, null), amountValues(OrderBy.builder().descending(NullOrder.NULLS_LAST, Parent.AMOUNT).build()));
 	}
 
 	@Test
@@ -221,6 +288,27 @@ public final class SelectTest extends AbstractDatabaseTest {
 		return connection.select(select.build()).stream()
 						.map(parent -> parent.get(Parent.CODE))
 						.toList();
+	}
+
+	/**
+	 * By a select, and by the values, the nulls included
+	 */
+	private <T> void assertOrder(List<T> expected, OrderBy orderBy, Column<T> column) {
+		assertEquals(expected, connection.select(Select.all(column.entityType())
+						.include(column)
+						.orderBy(orderBy)
+						.build()).stream()
+						.map(entity -> entity.get(column))
+						.toList());
+		assertEquals(expected, connection.values(Values.of(column)
+						.nulls(true)
+						.orderBy(orderBy)));
+	}
+
+	private List<Integer> amountValues(OrderBy orderBy) {
+		return connection.values(Values.of(Parent.AMOUNT)
+						.nulls(true)
+						.orderBy(orderBy));
 	}
 
 	private List<Integer> amounts(OrderBy orderBy) {

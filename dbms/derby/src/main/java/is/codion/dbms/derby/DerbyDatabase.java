@@ -113,6 +113,14 @@ final class DerbyDatabase extends AbstractDatabase {
 	}
 
 	/**
+	 * Derby ignores {@code NULLS FIRST} in ascending order when the rows are distinct or grouped, ordering nulls last
+	 */
+	@Override
+	public @Nullable String nullOrderClause(boolean ascending, boolean nullsFirst) {
+		return ascending && nullsFirst ? null : super.nullOrderClause(ascending, nullsFirst);
+	}
+
+	/**
 	 * A lock timeout rolls the transaction back, as a deadlock does
 	 */
 	@Override

@@ -196,6 +196,14 @@ final class SQLServerDatabase extends AbstractDatabase {
 		return DEFAULT_VALUES;
 	}
 
+	/**
+	 * Nulls are lower than any value
+	 */
+	@Override
+	public @Nullable String nullOrderClause(boolean ascending, boolean nullsFirst) {
+		return ascending == nullsFirst ? "" : null;
+	}
+
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;

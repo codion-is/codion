@@ -133,6 +133,33 @@ public final class SelectQueriesTest {
 		assertTrue(nullsLastQuery.contains("NULLS LAST"), nullsLastQuery);
 	}
 
+	/**
+	 * On a database which has no clause for ordering them, or needs none
+	 */
+	@Test
+	void nullOrderByExpression() {
+		OrderBy nullsLast = OrderBy.builder().ascending(OrderBy.NullOrder.NULLS_LAST, Employee.COMMISSION).build();
+		OrderBy nullsFirst = OrderBy.builder()
+						.descendingIgnoreCase(OrderBy.NullOrder.NULLS_FIRST, Employee.NAME)
+						.ascending(Employee.SALARY)
+						.build();
+		assertEquals("CASE WHEN comm IS NULL THEN 1 ELSE 0 END, comm", orderBy(null, nullsLast));
+		assertEquals("CASE WHEN ename IS NULL THEN 1 ELSE 0 END DESC, UPPER(ename) DESC, sal", orderBy(null, nullsFirst));
+		assertEquals("comm", orderBy("", nullsLast));
+		assertEquals("UPPER(ename) DESC, sal", orderBy("", nullsFirst));
+	}
+
+	private String orderBy(String nullOrderClause, OrderBy orderBy) {
+		Database database = (Database) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Database.class}, (proxy, method, arguments) ->
+						method.getName().equals("nullOrderClause") ? nullOrderClause : method.invoke(Database.instance(), arguments));
+		String query = new SelectQueries(database, testDomain.entities())
+						.builder(employeeDefinition)
+						.select(Select.all(Employee.TYPE).orderBy(orderBy).build())
+						.build();
+
+		return query.substring(query.indexOf("ORDER BY ") + "ORDER BY ".length());
+	}
+
 	@Test
 	void testBasicSelectQuery() {
 		SelectQueries.Builder builder = queries.builder(employeeDefinition);

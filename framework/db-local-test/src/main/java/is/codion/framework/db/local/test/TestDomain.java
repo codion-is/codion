@@ -63,7 +63,7 @@ final class TestDomain extends DomainModel {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
-						parent(), child(), childCount(), compositeChild(), slowQuery(), missingTable(), missingColumn(), mistypedColumn());
+						parent(), child(), childCount(), amountCount(), compositeChild(), slowQuery(), missingTable(), missingColumn(), mistypedColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
 		}
@@ -415,6 +415,7 @@ final class TestDomain extends DomainModel {
 
 		// from the row referenced
 		Column<String> PARENT_CODE = TYPE.stringColumn("parent_code");
+		Column<Integer> PARENT_AMOUNT = TYPE.integerColumn("parent_amount");
 	}
 
 	private static EntityDefinition child() {
@@ -428,7 +429,9 @@ final class TestDomain extends DomainModel {
 										Child.PARENT_FK.as()
 														.foreignKey(),
 										Child.PARENT_CODE.as()
-														.subquery(Child.PARENT_FK, Parent.CODE))
+														.subquery(Child.PARENT_FK, Parent.CODE),
+										Child.PARENT_AMOUNT.as()
+														.subquery(Child.PARENT_FK, Parent.AMOUNT))
 						.build();
 	}
 
@@ -453,6 +456,31 @@ final class TestDomain extends DomainModel {
 														.expression("count(*)")
 														.aggregate(true))
 						.table("child")
+						.readOnly(true)
+						.build();
+	}
+
+	/**
+	 * A row for each amount, null included, with the number of parents having it
+	 */
+	interface AmountCount {
+		EntityType TYPE = DOMAIN.entityType("amount_count");
+
+		Column<Integer> AMOUNT = TYPE.integerColumn("amount");
+		Column<Long> PARENTS = TYPE.longColumn("parents");
+	}
+
+	private static EntityDefinition amountCount() {
+		return AmountCount.TYPE.as()
+						.attributes(
+										AmountCount.AMOUNT.as()
+														.column()
+														.groupBy(true),
+										AmountCount.PARENTS.as()
+														.column()
+														.expression("count(*)")
+														.aggregate(true))
+						.table("parent")
 						.readOnly(true)
 						.build();
 	}

@@ -114,6 +114,16 @@ public class MySQLDatabaseTest {
 	}
 
 	@Test
+	void nullOrderClause() {
+		MySQLDatabase database = new MySQLDatabase(URL);
+		// nulls being the lowest
+		assertEquals("", database.nullOrderClause(true, true));
+		assertEquals("", database.nullOrderClause(false, false));
+		assertNull(database.nullOrderClause(true, false));
+		assertNull(database.nullOrderClause(false, true));
+	}
+
+	@Test
 	void exceptions() {
 		// codes, states and messages as reported by MySQL 8.4, Connector/J 9.1
 		MySQLDatabase database = new MySQLDatabase(URL);
