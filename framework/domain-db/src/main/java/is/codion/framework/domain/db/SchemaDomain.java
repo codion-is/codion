@@ -162,9 +162,9 @@ public final class SchemaDomain extends DomainModel {
 				captionName = removePrefix(captionName, settings.viewPrefix());
 				captionName = removeSuffix(captionName, settings.viewSuffix());
 			}
-			String entityTypeName = identifiers.name(tableName);
+			String entityTypeName = identifiers.tableName(table.schema(), tableName);
 			EntityType entityType = type().entityType(table.schema().none() ? entityTypeName :
-							identifiers.name(table.schema().name()) + "." + entityTypeName);
+							identifiers.tableName(table.schema(), table.schema().name()) + "." + entityTypeName);
 			tableEntityTypes.put(table, entityType);
 			table.foreignKeys().stream()
 							.map(MetaDataForeignKeyConstraint::referencedTable)
@@ -178,8 +178,8 @@ public final class SchemaDomain extends DomainModel {
 		List<AttributeDefinition.Builder<?, ?>> attributeDefinitionBuilders = defineAttributes(table, entityType, new ArrayList<>(table.foreignKeys()));
 		if (!attributeDefinitionBuilders.isEmpty()) {
 			EntityDefinition.Builder entityDefinitionBuilder = entityType.as().attributes(attributeDefinitionBuilders);
-			String tableName = table.schema().none() ? identifiers.sql(table.tableName()) :
-							identifiers.sql(table.schema().name()) + "." + identifiers.sql(table.tableName());
+			String tableName = table.schema().none() ? identifiers.tableSql(table.schema(), table.tableName()) :
+							identifiers.tableSql(table.schema(), table.schema().name()) + "." + identifiers.tableSql(table.schema(), table.tableName());
 			if (!tableName.equals(entityType.name())) {
 				entityDefinitionBuilder.table(tableName);
 			}
@@ -375,7 +375,7 @@ public final class SchemaDomain extends DomainModel {
 			}
 		}
 
-		return identifiers.name(schema.name());
+		return identifiers.tableName(schema, schema.name());
 	}
 
 	/**
@@ -414,12 +414,14 @@ public final class SchemaDomain extends DomainModel {
 
 		private final boolean upperCase;
 		private final boolean lowerCase;
+		private final boolean mixedCase;
 		private final String quote;
 		private final boolean lowerCaseNames;
 
 		private Identifiers(DatabaseMetaData metaData, boolean lowerCaseNames) throws SQLException {
 			this.upperCase = metaData.storesUpperCaseIdentifiers();
 			this.lowerCase = metaData.storesLowerCaseIdentifiers();
+			this.mixedCase = metaData.supportsMixedCaseIdentifiers();
 			String quoteString = metaData.getIdentifierQuoteString();
 			// a space if quoting identifiers isn't supported
 			this.quote = quoteString == null ? "" : quoteString.trim();
@@ -457,7 +459,31 @@ public final class SchemaDomain extends DomainModel {
 		 * @return the identifier as used in SQL, quoted if required, otherwise its name in the domain
 		 */
 		private String sql(String identifier) {
-			return quoted(identifier) ? quote + identifier.replace(quote, quote + quote) + quote : name(identifier);
+			return quoted(identifier) ? quote(identifier) : name(identifier);
+		}
+
+		/**
+		 * MySQL and MariaDB have case sensitive table and catalog names on Linux, quoted or not, but not column names.
+		 * The drivers of SQL Server and SQLite always report names as case sensitive, by default they are not.
+		 * @param schema the schema
+		 * @param identifier the name of the schema or of a table in it
+		 * @return the name in the domain, in its own case if table names are case sensitive, see {@link #name(String)}
+		 */
+		private String tableName(MetaDataSchema schema, String identifier) {
+			return mixedCase && schema.catalog() != null ? identifier : name(identifier);
+		}
+
+		/**
+		 * @param schema the schema
+		 * @param identifier the name of the schema or of a table in it
+		 * @return the identifier as used in SQL, quoted if required, otherwise its name in the domain
+		 */
+		private String tableSql(MetaDataSchema schema, String identifier) {
+			return quoted(identifier) ? quote(identifier) : tableName(schema, identifier);
+		}
+
+		private String quote(String identifier) {
+			return quote + identifier.replace(quote, quote + quote) + quote;
 		}
 	}
 

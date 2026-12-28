@@ -40,7 +40,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -214,9 +213,10 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 						.orElseThrow()));
 	}
 
+	/**
+	 * A name with case, case sensitive on MySQL and MariaDB on Linux, folded or ignored on the rest
+	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "mysql|mariadb",
-					disabledReason = "In lower case by default, table names being case sensitive on Linux")
 	void mixedCase() {
 		assertEquals(0, generated.select(all(definition("mixedcase").type())).size());
 	}
