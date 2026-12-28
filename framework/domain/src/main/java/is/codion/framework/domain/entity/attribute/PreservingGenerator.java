@@ -60,7 +60,7 @@ final class PreservingGenerator<T> implements Preserving<T> {
 	}
 
 	@Override
-	public boolean generatedKeys() {
-		return generator.generatedKeys();
+	public boolean generatedKeys(ColumnDefinition<T> columnDefinition) {
+		return generator.generatedKeys(columnDefinition);
 	}
 }

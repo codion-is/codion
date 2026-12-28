@@ -37,13 +37,14 @@ final class DefaultingGenerator<T> implements Generator<T> {
 		return false;
 	}
 
+	// a key read back from the generated keys, the insert unable to select the row without it, a value which is not
+	// a key coming back with the row selected after the insert, and not asked for, some drivers refusing one which is
+	// not an identity
 	@Override
-	public boolean generatedKeys() {
-		return true;
+	public boolean generatedKeys(ColumnDefinition<T> columnDefinition) {
+		return columnDefinition.primaryKey();
 	}
 
-	// a key read back from the generated keys, the insert unable to select the row without it, a value which is not
-	// a key coming back with the row selected after the insert
 	@Override
 	public void afterInsert(Entity entity, Column<T> column, Database database, Statement statement) throws SQLException {
 		ColumnDefinition<T> columnDefinition = entity.definition().columns().definition(column);

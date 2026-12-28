@@ -37,7 +37,7 @@ final class IdentityGenerator<T> implements Identity<T> {
 	}
 
 	@Override
-	public boolean generatedKeys() {
+	public boolean generatedKeys(ColumnDefinition<T> columnDefinition) {
 		return true;
 	}
 

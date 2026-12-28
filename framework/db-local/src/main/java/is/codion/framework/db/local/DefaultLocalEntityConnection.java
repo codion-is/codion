@@ -1161,7 +1161,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 	 */
 	private String[] generatedKeys(List<ColumnDefinition<?>> generated) throws SQLException {
 		List<String> names = generated.stream()
-						.filter(column -> column.generator().generatedKeys())
+						.filter(DefaultLocalEntityConnection::returnedByInsert)
 						.map(ColumnDefinition::name)
 						.collect(toList());
 		if (names.isEmpty()) {
@@ -1174,6 +1174,10 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		return names.stream()
 						.map(name -> storedName(name, upperCase, lowerCase))
 						.toArray(String[]::new);
+	}
+
+	private static <T> boolean returnedByInsert(ColumnDefinition<T> column) {
+		return column.generator().generatedKeys(column);
 	}
 
 	private static String storedName(String name, boolean upperCase, boolean lowerCase) {

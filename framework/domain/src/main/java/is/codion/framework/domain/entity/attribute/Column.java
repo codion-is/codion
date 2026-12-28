@@ -344,11 +344,12 @@ public sealed interface Column<T> extends Attribute<T>, ColumnConditions<T> perm
 		 * {@link Statement#getGeneratedKeys()} resultSet, accessible in {@link #afterInsert(Entity, Column, Database, Statement)}.
 		 * The insert asks for the columns of such generators by name, in the case the database stores an unquoted name in.
 		 * The default implementation returns false.
+		 * @param columnDefinition the definition of the column which value is being generated
 		 * @return true if the generated column values should be returned via the insert statement resultSet
 		 * @see Statement#getGeneratedKeys()
 		 * @see java.sql.Connection#prepareStatement(String, String[])
 		 */
-		default boolean generatedKeys() {
+		default boolean generatedKeys(ColumnDefinition<T> columnDefinition) {
 			return false;
 		}
 

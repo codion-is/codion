@@ -153,10 +153,6 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * A column with a default gets it where the entity holds no value for it, the entity selected having it
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "derby|sqlserver",
-					disabledReason = "The insert asks the driver for the value of a column which is no identity, Generator.defaulting(), which it refuses")
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-					disabledReason = "The key, one of two generated values, is read by its name, which the driver does not support")
 	void defaultValues() {
 		Entity entity = connection.insertSelect(named(DefaultValue.NAME, "defaults"));
 		assertEquals("NEW", entity.get(DefaultValue.STATUS));
