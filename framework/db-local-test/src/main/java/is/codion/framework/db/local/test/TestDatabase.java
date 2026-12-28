@@ -51,7 +51,8 @@ import static java.util.Arrays.asList;
 
 /**
  * The databases the tests run on, one for each JVM, the one named by the system property {@code codion.test.database},
- * started, and its script run, when first connected to.
+ * started, and its script run, when first connected to, or one started already, by another JVM, the one
+ * {@link #URL} and {@link #USER} give access to.
  */
 enum TestDatabase {
 
@@ -95,7 +96,7 @@ enum TestDatabase {
 
 	SQLITE(EnumSet.of(NULL_VALUE, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
 					UUID_TYPE, TIME_FRACTIONS, IDENTITY_GIVEN, AUTO_INCREMENT_QUERY, OWN_ROWS_DELETED, MISSING_TABLE_REPORTED,
-					DATABASE_LOCKED) {
+					DATABASE_LOCKED, SHARED) {
 		@Override
 		Access start() throws IOException {
 			// in the build directory, Gradle's temporary one
@@ -107,7 +108,7 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, EXCLUSION_CONSTRAINTS, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
 					FAILURE_ABORTS_TRANSACTION,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			PostgreSQLContainer container = new PostgreSQLContainer("postgres:18");
@@ -126,7 +127,7 @@ enum TestDatabase {
 					TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					EMPTY_NULL,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, SHARED) {
 		@Override
 		Access start() throws SQLException {
 			OracleContainer container = new OracleContainer("gvenzl/oracle-free:23-slim");
@@ -148,7 +149,7 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, SEQUENCES, SIZES_ENFORCED, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					CASE_IGNORED, TRAILING_SPACES_IGNORED, BRACKETS_SET,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
 		@Override
 		Access start() throws SQLException {
 			MSSQLServerContainer container = new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense();
@@ -168,7 +169,7 @@ enum TestDatabase {
 					TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, AUTO_INCREMENT_QUERY, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					BACKTICKS, SPACE_LOST, CASE_IGNORED,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			MySQLContainer container = new MySQLContainer("mysql:8.4").withUsername("root");
@@ -187,7 +188,7 @@ enum TestDatabase {
 					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					BACKTICKS, SPACE_LOST, CASE_IGNORED, TRAILING_SPACES_IGNORED,
-					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT) {
+					ROWS_LOCKED, NOWAIT, QUERY_TIMEOUT, LOCK_WAIT_TIMEOUT, SHARED) {
 		@Override
 		Access start() {
 			MariaDBContainer container = new MariaDBContainer("mariadb:11").withUsername("root");
@@ -206,7 +207,7 @@ enum TestDatabase {
 					EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED, NULLS_LAST, OWN_ROWS_DELETED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
 					TRAILING_SPACES_IGNORED,
-					QUERY_TIMEOUT) {
+					QUERY_TIMEOUT, SHARED) {
 		@Override
 		Access start() throws IOException {
 			Db2Container container = new Db2Container("icr.io/db2_community/db2:latest").acceptLicense();
@@ -230,10 +231,14 @@ enum TestDatabase {
 		}
 	};
 
+	static final String NAME = "codion.test.database";
+	static final String URL = "codion.test.database.url";
+	static final String USER = "codion.test.database.user";
+
 	/**
 	 * The database the tests are running on
 	 */
-	static final TestDatabase DATABASE = valueOf(System.getProperty("codion.test.database").toUpperCase(Locale.ROOT));
+	static final TestDatabase DATABASE = valueOf(System.getProperty(NAME).toUpperCase(Locale.ROOT));
 
 	private final Set<ErrorType> detailed;
 	private final Set<Difference> differences = EnumSet.noneOf(Difference.class);
@@ -272,6 +277,10 @@ enum TestDatabase {
 
 	User user() {
 		return Started.ACCESS.user;
+	}
+
+	String url() {
+		return Started.ACCESS.url;
 	}
 
 	/**
@@ -320,19 +329,26 @@ enum TestDatabase {
 		private static final Database INSTANCE;
 
 		static {
+			String url = System.getProperty(URL);
 			try {
-				ACCESS = TestDatabase.DATABASE.start();
+				ACCESS = url == null ? TestDatabase.DATABASE.start() : new Access(url, User.parse(System.getProperty(USER)));
 				INSTANCE = DatabaseFactory.instance(ACCESS.url).create(ACCESS.url);
-				try (InputStream script = TestDatabase.class.getResourceAsStream(TestDatabase.DATABASE.name().toLowerCase(Locale.ROOT) + ".sql");
-						 Connection connection = INSTANCE.createConnection(ACCESS.user);
-						 Statement statement = connection.createStatement()) {
-					for (String sql : new String(script.readAllBytes(), StandardCharsets.UTF_8).split(";\\s*(\n|$)")) {
-						statement.execute(sql);
-					}
+				if (url == null) {
+					runScript();
 				}
 			}
 			catch (IOException | SQLException e) {
 				throw new ExceptionInInitializerError(e);
+			}
+		}
+
+		private static void runScript() throws IOException, SQLException {
+			try (InputStream script = TestDatabase.class.getResourceAsStream(TestDatabase.DATABASE.name().toLowerCase(Locale.ROOT) + ".sql");
+					 Connection connection = INSTANCE.createConnection(ACCESS.user);
+					 Statement statement = connection.createStatement()) {
+				for (String sql : new String(script.readAllBytes(), StandardCharsets.UTF_8).split(";\\s*(\n|$)")) {
+					statement.execute(sql);
+				}
 			}
 		}
 	}

@@ -25,6 +25,11 @@ package is.codion.framework.db.local.test;
 enum Difference {
 
 	/**
+	 * Another JVM can connect to the database, it not being in the memory of this one
+	 */
+	SHARED,
+
+	/**
 	 * A column can have the type {@code uuid}, or one the driver takes a {@link java.util.UUID} for
 	 */
 	UUID_TYPE,
