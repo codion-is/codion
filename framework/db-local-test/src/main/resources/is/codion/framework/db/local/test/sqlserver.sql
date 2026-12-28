@@ -62,6 +62,15 @@ create table "Quoted Key" (
 	"Id" integer identity primary key,
 	"order" nvarchar(50)
 );
+create table MixedCase (
+	id integer not null primary key
+);
+create table wild_card (
+	id integer not null primary key
+);
+create table wildxcard (
+	other_id integer not null primary key
+);
 create table parent (
 	id integer primary key,
 	name nvarchar(10) not null,

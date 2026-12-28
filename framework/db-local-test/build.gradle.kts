@@ -9,6 +9,7 @@ val containerDatabases = listOf("postgresql", "oracle", "sqlserver", "mysql", "m
 dependencies {
     implementation(project(":codion-framework-db-local"))
     implementation(project(":codion-framework-model"))
+    implementation(project(":codion-framework-domain-db"))
     implementation(libs.junit.api)
     listOf("postgresql", "oracle-free", "mssqlserver", "mysql", "mariadb", "db2").forEach { implementation("org.testcontainers:testcontainers-$it:2.0.5") }
 

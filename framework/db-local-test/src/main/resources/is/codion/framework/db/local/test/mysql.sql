@@ -60,6 +60,15 @@ create table `Quoted Key` (
 	`Id` integer auto_increment primary key,
 	`order` varchar(50)
 );
+create table MixedCase (
+	id integer not null primary key
+);
+create table wild_card (
+	id integer not null primary key
+);
+create table wildxcard (
+	other_id integer not null primary key
+);
 create table parent (
 	id integer primary key,
 	name varchar(10) not null,
