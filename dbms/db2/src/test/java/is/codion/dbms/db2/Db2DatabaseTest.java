@@ -111,7 +111,8 @@ public class Db2DatabaseTest {
 		// drivers before 12 throw a NullPointerException from getObject(index, LocalDate.class) for a null value
 		Db2Database database = new Db2Database(URL);
 		ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
-						.method("getDate", int.class, atIndexOne(Date.valueOf("2026-09-26")))
+						.method("getDate", List.of(int.class, Calendar.class), parameters -> parameters.arguments().get(0).equals(1) ?
+										new Date(timestamp(LocalDate.of(2026, 9, 26).atStartOfDay(), (Calendar) parameters.arguments().get(1)).getTime()) : null)
 						.method("getTime", int.class, atIndexOne(Time.valueOf("13:45:30")))
 						.method("getTimestamp", List.of(int.class, Calendar.class), parameters -> parameters.arguments().get(0).equals(1) ?
 										timestamp(LocalDateTime.of(2026, 9, 26, 13, 45, 30, 123_456_000), (Calendar) parameters.arguments().get(1)) : null)
@@ -122,6 +123,43 @@ public class Db2DatabaseTest {
 		assertNull(database.getter(Types.DATE).get(resultSet, 2));
 		assertNull(database.getter(Types.TIME).get(resultSet, 2));
 		assertNull(database.getter(Types.TIMESTAMP).get(resultSet, 2));
+	}
+
+	@Test
+	void localDates() throws SQLException {
+		// the driver computes a date's fields in the zone of the calendar given, Samoa skipping one of these days,
+		// and with a Gregorian calendar, Julian before 1582
+		TimeZone timeZone = TimeZone.getDefault();
+		try {
+			TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Apia"));
+			List<LocalDate> dates = List.of(LocalDate.of(2026, 9, 26), LocalDate.of(2011, 12, 30), LocalDate.of(1582, 10, 4), LocalDate.of(1500, 6, 15));
+			SetValue<LocalDate> setter = (SetValue<LocalDate>) new Db2Database(URL).setter(Types.DATE);
+			List<LocalDate> stored = new ArrayList<>();
+			PreparedStatement statement = ProxyBuilder.of(PreparedStatement.class)
+							.method("setDate", List.of(int.class, Date.class, Calendar.class), parameters ->
+											stored.add(fields(new Timestamp(((Date) parameters.arguments().get(1)).getTime()), (Calendar) parameters.arguments().get(2)).toLocalDate()))
+							.method("setNull", List.of(int.class, int.class), parameters -> {
+								assertEquals(Types.DATE, parameters.arguments().get(1));
+								return stored.add(null);
+							})
+							.build();
+			for (LocalDate date : dates) {
+				setter.set(statement, 1, date);
+			}
+			assertEquals(dates, stored);
+			setter.set(statement, 1, null);
+			assertNull(stored.get(dates.size()));
+			ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
+							.method("getDate", List.of(int.class, Calendar.class), parameters -> new Date(timestamp(
+											dates.get((Integer) parameters.arguments().get(0) - 1).atStartOfDay(), (Calendar) parameters.arguments().get(1)).getTime()))
+							.build();
+			for (int i = 0; i < dates.size(); i++) {
+				assertEquals(dates.get(i), new Db2Database(URL).getter(Types.DATE).get(resultSet, i + 1));
+			}
+		}
+		finally {
+			TimeZone.setDefault(timeZone);
+		}
 	}
 
 	@Test

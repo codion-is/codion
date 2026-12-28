@@ -40,6 +40,11 @@ enum Difference {
 	OFFSET_KEPT,
 
 	/**
+	 * A timestamp with an offset can not be from before 1970
+	 */
+	OFFSET_SINCE_1970,
+
+	/**
 	 * A time keeps the fraction of its second
 	 */
 	TIME_FRACTIONS,

@@ -164,17 +164,28 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|db2",
-					disabledReason = "The driver writes a LocalDate from before the Gregorian calendar ten days off")
 	void datesBeforeGregorianCalendar() {
-		values(TypeValue.DATE, List.of(LocalDate.of(1500, 6, 15)));
+		// the last one, and the first of the Gregorian, those between them not in every calendar
+		values(TypeValue.DATE, List.of(LocalDate.of(1500, 6, 15), LocalDate.of(1582, 10, 4), LocalDate.of(1582, 10, 15)));
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb",
-					disabledReason = "The driver writes a LocalDateTime from before the Gregorian calendar ten days off")
 	void dateTimesBeforeGregorianCalendar() {
-		values(TypeValue.DATE_TIME, List.of(LocalDateTime.of(1500, 6, 15, 12, 0)));
+		values(TypeValue.DATE_TIME, List.of(LocalDateTime.of(1500, 6, 15, 12, 0), LocalDateTime.of(1500, 6, 15, 13, 45, 30, 123_456_000)));
+	}
+
+	@Test
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "sqlserver",
+					disabledReason = "The driver writes an OffsetDateTime from before the Gregorian calendar ten days off, an older one reading it as many the other way")
+	void offsetDateTimesBeforeGregorianCalendar() {
+		OffsetDateTime utc = OffsetDateTime.of(1500, 6, 15, 12, 0, 0, 0, ZoneOffset.UTC);
+		if (DATABASE.has(OFFSET_SINCE_1970)) {
+			assertThrows(DatabaseException.class, () -> insertSelect(TypeValue.OFFSET_DATE_TIME, utc));
+		}
+		else {
+			values(TypeValue.OFFSET_DATE_TIME, List.of(utc, utc.withOffsetSameLocal(ZoneOffset.ofHours(2))),
+							(expected, value) -> assertEquals(expected.toInstant(), value.toInstant()));
+		}
 	}
 
 	/**

@@ -19,13 +19,22 @@
 package is.codion.dbms.hsqldb;
 
 import is.codion.common.db.database.AbstractDatabase;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
+import java.util.Locale;
 
 import static is.codion.common.utilities.user.User.user;
 import static java.util.Objects.requireNonNull;
@@ -51,6 +60,11 @@ final class HSQLDatabase extends AbstractDatabase {
 	private static final int STATEMENT_TIMEOUT = -4872;
 	private static final String SHUTDOWN = "SHUTDOWN";
 	private static final String SYSADMIN_USERNAME = "sa";
+
+	private static final LocalDate GREGORIAN_CALENDAR = LocalDate.of(1582, 10, 15);
+	private static final SetValue<LocalDate> SET_LOCAL_DATE = new SetTemporal<>(Types.DATE, "uuuu-MM-dd");
+	private static final SetValue<LocalDateTime> SET_LOCAL_DATE_TIME = new SetTemporal<>(Types.TIMESTAMP, "uuuu-MM-dd HH:mm:ss.SSSSSSSSS");
+	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetTemporal<>(Types.TIMESTAMP_WITH_TIMEZONE, "uuuu-MM-dd HH:mm:ss.SSSSSSSSSxxx");
 
 	static final String AUTO_INCREMENT_QUERY = "CALL IDENTITY()";
 	static final String SEQUENCE_VALUE_QUERY = "CALL NEXT VALUE FOR ";
@@ -90,6 +104,24 @@ final class HSQLDatabase extends AbstractDatabase {
 	@Override
 	public String sequenceQuery(String sequenceName) {
 		return SEQUENCE_VALUE_QUERY + requireNonNull(sequenceName);
+	}
+
+	/**
+	 * A date from before the Gregorian calendar, with or without a time, is bound as its text, the driver otherwise
+	 * storing it days off, 1500-06-15 as 1500-06-05.
+	 */
+	@Override
+	public SetValue<?> setter(int sqlType) {
+		switch (sqlType) {
+			case Types.DATE:
+				return SET_LOCAL_DATE;
+			case Types.TIMESTAMP:
+				return SET_LOCAL_DATE_TIME;
+			case Types.TIMESTAMP_WITH_TIMEZONE:
+				return SET_OFFSET_DATE_TIME;
+			default:
+				return super.setter(sqlType);
+		}
 	}
 
 	/**
@@ -163,6 +195,30 @@ final class HSQLDatabase extends AbstractDatabase {
 		try (Connection connection = createConnection(user(SYSADMIN_USERNAME));
 				 Statement statement = connection.createStatement()) {
 			statement.execute(SHUTDOWN);
+		}
+	}
+
+	private static final class SetTemporal<T extends TemporalAccessor> implements SetValue<T> {
+
+		private final int sqlType;
+		private final DateTimeFormatter formatter;
+
+		private SetTemporal(int sqlType, String pattern) {
+			this.sqlType = sqlType;
+			this.formatter = DateTimeFormatter.ofPattern(pattern, Locale.ROOT);
+		}
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable T value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, sqlType);
+			}
+			else if (LocalDate.from(value).isBefore(GREGORIAN_CALENDAR)) {
+				statement.setString(index, formatter.format(value));
+			}
+			else {
+				statement.setObject(index, value);
+			}
 		}
 	}
 }

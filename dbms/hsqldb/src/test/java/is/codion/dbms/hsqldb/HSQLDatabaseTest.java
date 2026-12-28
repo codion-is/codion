@@ -19,6 +19,7 @@
 package is.codion.dbms.hsqldb;
 
 import is.codion.common.db.database.Database.Lock;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.AuthenticationException;
 import is.codion.common.db.exception.DatabaseException;
 import is.codion.common.db.exception.QueryTimeoutException;
@@ -27,8 +28,16 @@ import is.codion.common.db.exception.UniqueConstraintException;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import static is.codion.common.db.exception.Operation.*;
@@ -83,6 +92,34 @@ public class HSQLDatabaseTest {
 		// NOWAIT is not supported
 		assertEquals("FOR UPDATE", new HSQLDatabase(URL).selectForUpdateClause(Lock.NOWAIT));
 		assertEquals("FOR UPDATE", new HSQLDatabase(URL).selectForUpdateClause(Lock.WAIT));
+	}
+
+	@Test
+	void datesBeforeGregorianCalendarAsText() throws SQLException {
+		List<String> calls = new ArrayList<>();
+		PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[] {PreparedStatement.class}, (proxy, method, arguments) -> {
+							calls.add(method.getName() + " " + arguments[1]);
+							return null;
+						});
+		HSQLDatabase database = new HSQLDatabase("jdbc:hsqldb:mem:test");
+		SetValue<LocalDate> date = (SetValue<LocalDate>) database.setter(Types.DATE);
+		date.set(statement, 1, null);
+		date.set(statement, 1, LocalDate.of(1582, 10, 4));
+		date.set(statement, 1, LocalDate.of(1582, 10, 15));
+		assertEquals(List.of("setNull " + Types.DATE, "setString 1582-10-04", "setObject 1582-10-15"), calls);
+		calls.clear();
+		SetValue<LocalDateTime> dateTime = (SetValue<LocalDateTime>) database.setter(Types.TIMESTAMP);
+		dateTime.set(statement, 1, null);
+		dateTime.set(statement, 1, LocalDateTime.of(1500, 6, 15, 12, 0));
+		dateTime.set(statement, 1, LocalDateTime.of(1582, 10, 15, 0, 0));
+		assertEquals(List.of("setNull " + Types.TIMESTAMP, "setString 1500-06-15 12:00:00.000000000", "setObject 1582-10-15T00:00"), calls);
+		calls.clear();
+		SetValue<OffsetDateTime> offsetDateTime = (SetValue<OffsetDateTime>) database.setter(Types.TIMESTAMP_WITH_TIMEZONE);
+		offsetDateTime.set(statement, 1, null);
+		offsetDateTime.set(statement, 1, OffsetDateTime.parse("1500-06-15T12:00:00.123+02:00"));
+		offsetDateTime.set(statement, 1, OffsetDateTime.parse("1582-10-15T00:00Z"));
+		assertEquals(List.of("setNull " + Types.TIMESTAMP_WITH_TIMEZONE, "setString 1500-06-15 12:00:00.123000000+02:00", "setObject 1582-10-15T00:00Z"), calls);
 	}
 
 	@Test

@@ -57,6 +57,7 @@ final class Db2Database extends AbstractDatabase {
 	private static final String DEADLOCK_REASON = "2";
 	private static final Map<Integer, ErrorType> ERROR_TYPES = new HashMap<>();
 	private static final Map<Integer, GetValue<?>> GETTERS = new HashMap<>();
+	private static final SetValue<LocalDate> SET_LOCAL_DATE = new SetLocalDate();
 	private static final SetValue<LocalDateTime> SET_LOCAL_DATE_TIME = new SetLocalDateTime();
 	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetOffsetDateTime();
 	private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
@@ -184,12 +185,15 @@ final class Db2Database extends AbstractDatabase {
 	/**
 	 * A {@link LocalDateTime} is set via {@link Timestamp}, with its fields computed in UTC, which skips no local time,
 	 * where the driver computes them in the JVM's zone, a local date time falling into a daylight saving gap being
-	 * moved forward. Db2 has no type for an offset, an {@link OffsetDateTime} being kept in a {@code timestamp} as its
+	 * moved forward. So is a {@link LocalDate}, via {@link Date}, the driver otherwise storing one from before 1582 days off.
+	 * Db2 has no type for an offset, an {@link OffsetDateTime} being kept in a {@code timestamp} as its
 	 * instant in UTC, and read in UTC, the offset it was written with not kept.
 	 */
 	@Override
 	public SetValue<?> setter(int sqlType) {
 		switch (sqlType) {
+			case Types.DATE:
+				return SET_LOCAL_DATE;
 			case Types.TIMESTAMP:
 				return SET_LOCAL_DATE_TIME;
 			case Types.TIMESTAMP_WITH_TIMEZONE:
@@ -253,9 +257,23 @@ final class Db2Database extends AbstractDatabase {
 
 		@Override
 		public @Nullable LocalDate get(ResultSet resultSet, int index) throws SQLException {
-			Date date = resultSet.getDate(index);
+			Date date = resultSet.getDate(index, utc());
 
-			return date == null ? null : date.toLocalDate();
+			return date == null ? null : localDateTime(new Timestamp(date.getTime())).toLocalDate();
+		}
+	}
+
+	// the fields of the date computed in UTC, see GetLocalDateTime
+	private static final class SetLocalDate implements SetValue<LocalDate> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable LocalDate value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.DATE);
+			}
+			else {
+				statement.setDate(index, new Date(timestamp(value.atStartOfDay()).getTime()), utc());
+			}
 		}
 	}
 
