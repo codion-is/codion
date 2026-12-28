@@ -250,6 +250,13 @@ public interface Database extends ConnectionFactory {
 	String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered);
 
 	/**
+	 * Returns true if a subquery in an order by clause can refer to the row being ordered. A database where it can not
+	 * orders by the name of the column, which must then be selected.
+	 * @return true if this database can order by a subquery referring to the row
+	 */
+	boolean ordersBySubquery();
+
+	/**
 	 * Returns the clause following an expression in an order by clause, and its direction, for ordering nulls first or last,
 	 * {@code NULLS FIRST} or {@code NULLS LAST}, an empty string if that is where this database orders them without one.
 	 * @param ascending true if the order is ascending, false for descending

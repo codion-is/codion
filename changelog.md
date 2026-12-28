@@ -45,6 +45,7 @@ Codion Change Log
 - Database.defaultValuesClause() added, for inserting a row without values.
 - Database.transactionEnded() added, whether a failure other than a deadlock has ended the transaction, the database having rolled it back.
 - Database.nullOrderClause() added, for ordering nulls first or last.
+- Database.ordersBySubquery() added, false for Db2.
 ### is.codion.swing.common.ui
 - DefaultNumberSpinnerBuilder bug fixed, a number typed into a double spinner is now a Double, where it was an Integer, never valid in a spinner with a minimum or a maximum, reverting to the previous value, and losing its decimals in one without.
 - AbstractSpinnerBuilder bug fixed, an editable spinner now gives its text field the focus when requested, where it was the panel containing it, receiving no input, when used as a table cell editor for example.
@@ -110,6 +111,7 @@ Codion Change Log
 - SelectQueries bug fixed, OrderBy.NullOrder can now be used on MariaDB, MySQL and SQL Server, where the select failed, NULLS FIRST and NULLS LAST being a syntax error, and NULLS_FIRST on Derby when the rows are distinct or grouped, where it was ignored.
 - DefaultLocalEntityConnection bug fixed, an entity whose only value is generated can now be inserted on every database, where it could on H2, MariaDB and MySQL only.
 - DefaultLocalEntityConnection bug fixed, a lock timeout on Db2 and Derby, and a failed conversion or an error in a trigger on SQL Server, now fails the open transaction, as a deadlock does, where catching it and carrying on committed what followed without what came before, the database having rolled that back.
+- SelectQueries bug fixed, a select can now be ordered by a subquery column on Db2, where it failed.
 ### is.codion.framework.json.domain
 - CustomConditionSerializer, CustomConditionDeserializer bug fixed, the columns of a custom condition now carry their entity type, where they were taken for columns of the condition's entity, one on another entity's column failing, or getting a column of the same name.
 - ConditionSerializer, ConditionDeserializer, support for ForeignKeySubqueryCondition added.

@@ -271,6 +271,11 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	@Override
+	public boolean ordersBySubquery() {
+		return true;
+	}
+
+	@Override
 	public @Nullable String nullOrderClause(boolean ascending, boolean nullsFirst) {
 		return nullsFirst ? "NULLS FIRST" : "NULLS LAST";
 	}

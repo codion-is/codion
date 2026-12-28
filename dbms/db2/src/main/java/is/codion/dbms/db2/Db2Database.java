@@ -123,6 +123,15 @@ final class Db2Database extends AbstractDatabase {
 	}
 
 	/**
+	 * An order by clause only knows the columns of the tables outside a subquery, {@code SQLCODE=-206} inside one
+	 * @return false
+	 */
+	@Override
+	public boolean ordersBySubquery() {
+		return false;
+	}
+
+	/**
 	 * A lock timeout reported as {@code -911} rolls the transaction back, as a deadlock does
 	 */
 	@Override

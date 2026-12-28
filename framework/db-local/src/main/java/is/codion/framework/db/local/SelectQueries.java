@@ -215,11 +215,13 @@ final class SelectQueries {
 					orderBy(values.orderBy()
 									.map(orderBy -> orderByClause(position, isNullPosition, orderBy.columns().get(0)))
 									.orElse(position));
+					columns(columns);
 				}
 				else {
+					columns(columns);
+					selectedColums = Collections.emptyList();
 					values.orderBy().ifPresent(this::setOrderBy);
 				}
-				columns(columns);
 			}
 			values.limit().ifPresent(this::limit);
 			values.offset().ifPresent(this::offset);
@@ -493,6 +495,13 @@ final class SelectQueries {
 		}
 
 		private void setOrderBy(OrderBy orderBy) {
+			if (!database.ordersBySubquery()) {
+				// ordered by name, so the ones not selected are added, after those which are, and not read
+				orderBy.columns().stream()
+								.map(orderByColumn -> definition.columns().definition(orderByColumn.column()))
+								.filter(column -> !selectedColums.contains(column) && !column.name().equals(column.expression()))
+								.forEach(column -> columns(columns + ", " + column.expression() + " AS " + column.name()));
+			}
 			orderBy(createOrderByClause(orderBy));
 		}
 
@@ -510,7 +519,8 @@ final class SelectQueries {
 
 		private String columnOrderByClause(EntityDefinition entityDefinition, OrderBy.OrderByColumn orderByColumn) {
 			// Build ORDER BY clause for a single column (e.g., "UPPER(e.ename) DESC NULLS LAST")
-			String columnExpression = entityDefinition.columns().definition(orderByColumn.column()).expression();
+			ColumnDefinition<?> column = entityDefinition.columns().definition(orderByColumn.column());
+			String columnExpression = database.ordersBySubquery() ? column.expression() : column.name();
 
 			return orderByClause(orderByColumn.ignoreCase() ? upper(columnExpression) : columnExpression, isNull(columnExpression), orderByColumn);
 		}

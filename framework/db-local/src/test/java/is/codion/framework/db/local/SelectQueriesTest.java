@@ -24,6 +24,7 @@ import is.codion.framework.db.EntityConnection.Count;
 import is.codion.framework.db.EntityConnection.Select;
 import is.codion.framework.db.EntityConnection.Values;
 import is.codion.framework.db.local.TestDomain.Employee;
+import is.codion.framework.db.local.TestDomain.EmployeeReferences;
 import is.codion.framework.db.local.TestDomain.EmpnoDeptno;
 import is.codion.framework.db.local.TestDomain.Job;
 import is.codion.framework.db.local.TestDomain.Master;
@@ -150,14 +151,68 @@ public final class SelectQueriesTest {
 	}
 
 	private String orderBy(String nullOrderClause, OrderBy orderBy) {
-		Database database = (Database) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Database.class}, (proxy, method, arguments) ->
-						method.getName().equals("nullOrderClause") ? nullOrderClause : method.invoke(Database.instance(), arguments));
-		String query = new SelectQueries(database, testDomain.entities())
+		String query = queries("nullOrderClause", nullOrderClause)
 						.builder(employeeDefinition)
 						.select(Select.all(Employee.TYPE).orderBy(orderBy).build())
 						.build();
 
 		return query.substring(query.indexOf("ORDER BY ") + "ORDER BY ".length());
+	}
+
+	/**
+	 * On a database which can not order by a subquery referring to the row
+	 */
+	@Test
+	void orderByName() {
+		SelectQueries byName = queries("ordersBySubquery", false);
+		EntityDefinition references = testDomain.entities().definition(EmployeeReferences.TYPE);
+		String location = references.columns().definition(EmployeeReferences.LOCATION).expression();
+		OrderBy orderBy = OrderBy.builder()
+						.descendingIgnoreCase(EmployeeReferences.LOCATION)
+						.ascending(EmployeeReferences.DEPARTMENT)
+						.build();
+		String query = byName.builder(references)
+						.select(Select.all(EmployeeReferences.TYPE).orderBy(orderBy).build())
+						.build();
+		assertTrue(query.endsWith("\nORDER BY UPPER(location) DESC, deptno"), query);
+		assertEquals(query.indexOf(" AS location"), query.lastIndexOf(" AS location"), query);
+
+		// selected as well, after those asked for, unless its name will do
+		SelectQueries.Builder builder = byName.builder(references)
+						.select(Select.all(EmployeeReferences.TYPE)
+										.attributes(EmployeeReferences.MGR)
+										.orderBy(orderBy)
+										.build());
+		assertTrue(builder.build().startsWith("SELECT empno, mgr, " + location + " AS location\nFROM "), builder.build());
+		assertEquals(2, builder.selectedColumns().size());
+
+		// by an aggregate, not the column the values are of
+		Values<String> values = Values.of(Job.JOB)
+						.distinct(false)
+						.orderBy(OrderBy.ascending(Job.MAX_SALARY))
+						.build();
+		query = byName.builder(jobDefinition)
+						.values(values, jobDefinition.columns().definition(Job.JOB), false, values.where(), values.having())
+						.build();
+		assertTrue(query.startsWith("SELECT job, max(sal) AS max_salary\n"), query);
+		assertTrue(query.endsWith("\nORDER BY max_salary"), query);
+
+		// the columns of a custom select query are not selected
+		EntityDefinition custom = testDomain.entities().definition(EmpnoDeptno.TYPE);
+		Values<Integer> customValues = Values.of(EmpnoDeptno.EMPNO)
+						.distinct(false)
+						.orderBy(OrderBy.ascending(EmpnoDeptno.DEPTNO))
+						.build();
+		query = byName.builder(custom)
+						.values(customValues, custom.columns().definition(EmpnoDeptno.EMPNO), false, customValues.where(), customValues.having())
+						.build();
+		assertTrue(query.startsWith("SELECT empno, d.deptno AS deptno\n"), query);
+		assertTrue(query.endsWith("\nORDER BY deptno"), query);
+	}
+
+	private SelectQueries queries(String method, Object result) {
+		return new SelectQueries((Database) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Database.class}, (proxy, called, arguments) ->
+						called.getName().equals(method) ? result : called.invoke(Database.instance(), arguments)), testDomain.entities());
 	}
 
 	@Test

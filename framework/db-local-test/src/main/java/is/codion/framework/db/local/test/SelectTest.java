@@ -35,7 +35,6 @@ import is.codion.framework.domain.entity.OrderBy.NullOrder;
 import is.codion.framework.domain.entity.attribute.Column;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -124,8 +123,6 @@ public final class SelectTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
-					disabledReason = "A subquery in the order by clause can not refer to the row, error -206")
 	void nullOrderBySubquery() {
 		insertParents(1, null, 2);
 		connection.select(all(Parent.TYPE)).forEach(parent -> connection.insert(child(parent.get(Parent.ID))));
@@ -147,13 +144,23 @@ public final class SelectTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
-					disabledReason = "A subquery in the order by clause can not refer to the row, error -206")
 	void orderBySubquery() {
 		insertParents(3, 1, 2);
 		connection.select(all(Parent.TYPE)).forEach(parent -> connection.insert(child(parent.get(Parent.ID))));
 		assertOrder(List.of(1, 2, 3), ascending(Child.PARENT_AMOUNT), Child.PARENT_AMOUNT);
 		assertOrder(List.of(3, 2, 1), descending(Child.PARENT_AMOUNT), Child.PARENT_AMOUNT);
+		assertOrder(List.of("1", "2", "3"), OrderBy.builder().ascendingIgnoreCase(Child.PARENT_CODE).build(), Child.PARENT_CODE);
+
+		// not among the columns selected
+		List<Entity> children = connection.select(Select.all(Child.TYPE)
+						.attributes(Child.PARENT_ID)
+						.orderBy(OrderBy.builder().descending(Child.PARENT_AMOUNT).ascending(Child.ID).build())
+						.limit(2)
+						.build());
+		assertFalse(children.get(0).contains(Child.PARENT_AMOUNT));
+		List<Integer> parentIds = connection.values(Values.of(Parent.ID).distinct(false).orderBy(descending(Parent.AMOUNT)).limit(2));
+		assertEquals(parentIds, children.stream().map(child -> child.get(Child.PARENT_ID)).toList());
+		assertEquals(parentIds, connection.values(Values.of(Child.PARENT_ID).distinct(false).orderBy(descending(Child.PARENT_AMOUNT)).limit(2)));
 	}
 
 	@Test
