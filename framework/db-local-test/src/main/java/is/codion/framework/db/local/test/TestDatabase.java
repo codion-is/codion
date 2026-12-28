@@ -20,6 +20,7 @@ package is.codion.framework.db.local.test;
 
 import is.codion.common.db.database.Database;
 import is.codion.common.db.database.DatabaseFactory;
+import is.codion.common.db.exception.ErrorType;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.local.LocalEntityConnection;
 
@@ -30,12 +31,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
 
+import static is.codion.common.db.exception.ErrorType.*;
 import static is.codion.framework.db.local.test.Difference.*;
 import static java.util.Arrays.asList;
 
@@ -45,28 +48,40 @@ import static java.util.Arrays.asList;
  */
 enum TestDatabase {
 
-	H2(UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, DEFAULT_KEY_RETURNED) {
+	H2(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED) {
 		@Override
 		Access start() {
 			return new Access("jdbc:h2:mem:test", User.user("sa"));
 		}
 	},
 
-	HSQLDB(UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED) {
+	HSQLDB(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT),
+					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, USERS) {
 		@Override
 		Access start() {
 			return new Access("jdbc:hsqldb:mem:test", User.user("SA"));
 		}
 	},
 
-	DERBY(EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY) {
+	DERBY(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, REFERENTIAL_INTEGRITY, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, MISSING_TABLE_REPORTED) {
 		@Override
 		Access start() {
 			return new Access("jdbc:derby:memory:test;create=true", User.parse("scott:tiger"));
 		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			// refuses to close one in a transaction
+			connection.abort(Runnable::run);
+		}
 	},
 
-	SQLITE(UUID_TYPE, TIME_FRACTIONS, AUTO_INCREMENT_QUERY) {
+	SQLITE(EnumSet.of(NULL_VALUE, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					UUID_TYPE, TIME_FRACTIONS, AUTO_INCREMENT_QUERY, MISSING_TABLE_REPORTED) {
 		@Override
 		Access start() throws IOException {
 			// in the build directory, Gradle's temporary one
@@ -74,13 +89,21 @@ enum TestDatabase {
 		}
 	},
 
-	POSTGRESQL(UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED) {
+	POSTGRESQL(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, EXCLUSION_CONSTRAINT, TABLE_NOT_FOUND),
+					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, EXCLUSION_CONSTRAINTS, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
+					FAILURE_ABORTS_TRANSACTION) {
 		@Override
 		Access start() {
 			PostgreSQLContainer container = new PostgreSQLContainer("postgres:18");
 			container.start();
 
 			return new Access(container.getJdbcUrl(), User.parse(container.getUsername() + ":" + container.getPassword()));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "select pg_backend_pid()", "select pg_terminate_backend(%s)");
 		}
 	};
 
@@ -89,9 +112,15 @@ enum TestDatabase {
 	 */
 	static final TestDatabase DATABASE = valueOf(System.getProperty("codion.test.database").toUpperCase(Locale.ROOT));
 
+	private final Set<ErrorType> detailed;
 	private final Set<Difference> differences = EnumSet.noneOf(Difference.class);
 
-	TestDatabase(Difference... differences) {
+	/**
+	 * @param detailed the types of errors reported with a detail, the name of a constraint or a column for example
+	 * @param differences the differences which apply to this database
+	 */
+	TestDatabase(Set<ErrorType> detailed, Difference... differences) {
+		this.detailed = detailed;
 		this.differences.addAll(asList(differences));
 	}
 
@@ -99,12 +128,49 @@ enum TestDatabase {
 		return differences.contains(difference);
 	}
 
+	/**
+	 * @return true if an error of the given type is reported with a detail
+	 */
+	boolean detailed(ErrorType errorType) {
+		return detailed.contains(errorType);
+	}
+
 	Database database() {
 		return Started.INSTANCE;
 	}
 
 	LocalEntityConnection connection() {
-		return LocalEntityConnection.localEntityConnection(Started.INSTANCE, TestDomain.INSTANCE, Started.ACCESS.user);
+		return connection(user());
+	}
+
+	LocalEntityConnection connection(User user) {
+		return LocalEntityConnection.localEntityConnection(Started.INSTANCE, TestDomain.INSTANCE, user);
+	}
+
+	User user() {
+		return Started.ACCESS.user;
+	}
+
+	/**
+	 * Ends the session of the given connection, as a server's administrator may, by closing it where there is no server
+	 */
+	void kill(Connection connection) throws SQLException {
+		connection.close();
+	}
+
+	/**
+	 * @param query selects what identifies the session of a connection
+	 * @param kill ends the session identified, by another connection
+	 */
+	final void kill(Connection connection, String query, String kill) throws SQLException {
+		String session;
+		try (Statement statement = connection.createStatement(); ResultSet resultSet = statement.executeQuery(query)) {
+			resultSet.next();
+			session = resultSet.getString(1);
+		}
+		try (Connection other = Started.INSTANCE.createConnection(user()); Statement statement = other.createStatement()) {
+			statement.execute(String.format(kill, session));
+		}
 	}
 
 	/**

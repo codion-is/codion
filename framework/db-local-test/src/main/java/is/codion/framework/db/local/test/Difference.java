@@ -57,5 +57,40 @@ enum Difference {
 	/**
 	 * The driver returns a key made by the default of its column, as {@code Generator.defaulting()} relies on
 	 */
-	DEFAULT_KEY_RETURNED
+	DEFAULT_KEY_RETURNED,
+
+	/**
+	 * A value longer than its column, or larger, is refused
+	 */
+	SIZES_ENFORCED,
+
+	/**
+	 * A foreign key violated is reported with which way, {@code PARENT_MISSING} or {@code CHILD_EXISTS}
+	 */
+	FOREIGN_KEY_DIRECTION,
+
+	/**
+	 * The database has exclusion constraints
+	 */
+	EXCLUSION_CONSTRAINTS,
+
+	/**
+	 * A table missing is reported as such
+	 */
+	MISSING_TABLE_REPORTED,
+
+	/**
+	 * The database authenticates its users and has privileges
+	 */
+	USERS,
+
+	/**
+	 * A privilege missing is reported as such
+	 */
+	MISSING_PRIVILEGES_REPORTED,
+
+	/**
+	 * A statement failing fails every one after it, until the transaction is rolled back, or to a savepoint set before it
+	 */
+	FAILURE_ABORTS_TRANSACTION
 }

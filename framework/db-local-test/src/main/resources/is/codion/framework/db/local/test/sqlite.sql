@@ -63,3 +63,17 @@ create table "Quoted Key" (
 	"Id" integer primary key autoincrement,
 	"order" varchar(50)
 );
+create table parent (
+	id integer primary key autoincrement,
+	name varchar(10) not null,
+	code varchar(10) not null,
+	amount integer,
+	percentage decimal(5, 2),
+	constraint parent_uk unique (code),
+	constraint parent_ck check (amount > 0)
+);
+create table child (
+	id integer primary key autoincrement,
+	parent_id integer not null,
+	constraint child_fk foreign key (parent_id) references parent (id)
+);

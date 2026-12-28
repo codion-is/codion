@@ -24,6 +24,7 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
+import is.codion.framework.domain.entity.attribute.ForeignKey;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -34,6 +35,8 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import static is.codion.framework.db.local.test.Difference.EXCLUSION_CONSTRAINTS;
+import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.DomainType.domainType;
 
 /**
@@ -48,7 +51,11 @@ final class TestDomain extends DomainModel {
 	private TestDomain() {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), timeValue(), uuidValue(),
-						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey());
+						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
+						parent(), child(), missingTable(), missingColumn());
+		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
+			add(exclusion());
+		}
 	}
 
 	/**
@@ -350,6 +357,120 @@ final class TestDomain extends DomainModel {
 														.generator(Generator.identity()),
 										QuotedKey.ORDER.as()
 														.column())
+						.build();
+	}
+
+	/**
+	 * A row of which can violate each kind of constraint
+	 */
+	interface Parent {
+		EntityType TYPE = DOMAIN.entityType("parent");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> NAME = TYPE.stringColumn("name");
+		Column<String> CODE = TYPE.stringColumn("code");
+		Column<Integer> AMOUNT = TYPE.integerColumn("amount");
+		Column<BigDecimal> PERCENTAGE = TYPE.bigDecimalColumn("percentage");
+	}
+
+	private static EntityDefinition parent() {
+		return Parent.TYPE.as()
+						.attributes(
+										Parent.ID.as()
+														.primaryKey()
+														.updatable(true)
+														.generator(Generator.preserving(Generator.identity())),
+										Parent.NAME.as()
+														.column(),
+										Parent.CODE.as()
+														.column(),
+										Parent.AMOUNT.as()
+														.column(),
+										Parent.PERCENTAGE.as()
+														.column())
+						.build();
+	}
+
+	interface Child {
+		EntityType TYPE = DOMAIN.entityType("child");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Integer> PARENT_ID = TYPE.integerColumn("parent_id");
+
+		ForeignKey PARENT_FK = TYPE.foreignKey("parent_fk", PARENT_ID, Parent.ID);
+	}
+
+	private static EntityDefinition child() {
+		return Child.TYPE.as()
+						.attributes(
+										Child.ID.as()
+														.primaryKey()
+														.generator(Generator.identity()),
+										Child.PARENT_ID.as()
+														.column(),
+										Child.PARENT_FK.as()
+														.foreignKey())
+						.build();
+	}
+
+	interface Exclusion {
+		EntityType TYPE = DOMAIN.entityType("exclusion");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Integer> FROM = TYPE.integerColumn("from_value");
+		Column<Integer> TO = TYPE.integerColumn("to_value");
+	}
+
+	private static EntityDefinition exclusion() {
+		return Exclusion.TYPE.as()
+						.attributes(
+										Exclusion.ID.as()
+														.primaryKey()
+														.generator(Generator.identity()),
+										Exclusion.FROM.as()
+														.column(),
+										Exclusion.TO.as()
+														.column())
+						.build();
+	}
+
+	/**
+	 * No such table
+	 */
+	interface MissingTable {
+		EntityType TYPE = DOMAIN.entityType("missing_table");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+	}
+
+	private static EntityDefinition missingTable() {
+		return MissingTable.TYPE.as()
+						.attributes(
+										MissingTable.ID.as()
+														.primaryKey())
+						.readOnly(true)
+						.build();
+	}
+
+	/**
+	 * A column the table does not have
+	 */
+	interface MissingColumn {
+		EntityType TYPE = DOMAIN.entityType("missing_column");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<String> MISSING = TYPE.stringColumn("missing");
+	}
+
+	private static EntityDefinition missingColumn() {
+		return MissingColumn.TYPE.as()
+						.attributes(
+										MissingColumn.ID.as()
+														.primaryKey(),
+										MissingColumn.MISSING.as()
+														.column())
+						.table("parent")
+						.readOnly(true)
 						.build();
 	}
 }

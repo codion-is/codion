@@ -19,7 +19,10 @@
 package is.codion.framework.db.local.test;
 
 import is.codion.framework.db.local.LocalEntityConnection;
+import is.codion.framework.db.local.test.TestDomain.Child;
+import is.codion.framework.db.local.test.TestDomain.Parent;
 import is.codion.framework.domain.entity.Entities;
+import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 
 import org.junit.jupiter.api.AfterEach;
@@ -46,9 +49,26 @@ abstract class AbstractDatabaseTest {
 	final void clear() {
 		connection.close();
 		try (LocalEntityConnection clear = DATABASE.connection()) {
+			// referencing others, so before them
+			clear.delete(all(Child.TYPE));
 			for (EntityDefinition definition : ENTITIES.definitions()) {
-				clear.delete(all(definition.type()));
+				if (!definition.readOnly()) {
+					clear.delete(all(definition.type()));
+				}
 			}
 		}
+	}
+
+	protected static Entity parent(String code) {
+		return ENTITIES.entity(Parent.TYPE)
+						.with(Parent.NAME, "name")
+						.with(Parent.CODE, code)
+						.build();
+	}
+
+	protected static Entity child(Integer parentId) {
+		return ENTITIES.entity(Child.TYPE)
+						.with(Child.PARENT_ID, parentId)
+						.build();
 	}
 }
