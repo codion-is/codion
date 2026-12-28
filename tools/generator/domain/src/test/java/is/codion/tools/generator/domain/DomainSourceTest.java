@@ -32,20 +32,34 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.JavaCompiler;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import static is.codion.framework.domain.DomainType.domainType;
 import static is.codion.framework.domain.entity.attribute.Column.Generator.identity;
+import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.*;
@@ -156,6 +170,49 @@ public final class DomainSourceTest {
 			assertEquals(1, occurrences(source, ".readOnly(Measure.ID)"), source);
 			assertTrue(source.contains("ForeignKey ID_LABEL_FK = TYPE.foreignKey(\"id_label_fk\""), source);
 			assertTrue(source.contains("ForeignKey ID_REMARK_FK = TYPE.foreignKey(\"id_remark_fk\""), source);
+		}
+	}
+
+	@Test
+	void namesNotIdentifiers(@TempDir Path directory) throws Exception {
+		try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:names"); Statement statement = connection.createStatement()) {
+			statement.execute("create schema \"MY-SCHEMA\"");
+			statement.execute("set schema \"MY-SCHEMA\"");
+			statement.execute("create table package (id integer primary key, class varchar(10))");
+			statement.execute("create table \"2ND TABLE\" (id integer primary key, \"2ND\" integer, \"PER CENT\" integer, \"PACKAGE-ID\" integer references package)");
+			statement.execute("create view \"A-VIEW\" as select 1 as id");
+			SchemaDomain schemaDomain = SchemaDomain.schemaDomain(connection.getMetaData(), "MY-SCHEMA");
+			DomainSource domainSource = DomainSource.builder()
+							.domain(schemaDomain)
+							.domainPackage("")
+							.dtos(schemaDomain.entities().definitions().stream()
+											.map(EntityDefinition::type)
+											.collect(toSet()))
+							.build();
+			String source = domainSource.combined();
+			assertTrue(source.contains("interface _2ndTable "), source);
+			assertTrue(source.contains("Column<Integer> PER_CENT = TYPE.integerColumn(\"per cent\")"), source);
+			assertTrue(source.contains("ForeignKey PACKAGE_ID_FK = "), source);
+			assertTrue(source.contains("EntityDefinition package_()"), source);
+
+			Path file = directory.resolve("MySchema.java");
+			Files.write(file, source.getBytes(StandardCharsets.UTF_8));
+			JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+			StringWriter output = new StringWriter();
+			String classPath = System.getProperty("java.class.path") + File.pathSeparator + System.getProperty("jdk.module.path", "");
+			try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, null)) {
+				assertTrue(compiler.getTask(output, fileManager, null, asList("-d", directory.toString(), "-cp", classPath),
+								null, fileManager.getJavaFileObjects(file.toFile())).call(), output::toString);
+			}
+
+			Properties properties = new Properties();
+			properties.load(new StringReader(domainSource.i18n(schemaDomain.entities().definitions().stream()
+							.map(EntityDefinition::type)
+							.filter(entityType -> entityType.name().endsWith("2nd table"))
+							.findFirst()
+							.orElseThrow())));
+			assertEquals("Per cent", properties.getProperty("per cent"));
+			assertNotNull(properties.getProperty("my-schema.2nd table"));
 		}
 	}
 

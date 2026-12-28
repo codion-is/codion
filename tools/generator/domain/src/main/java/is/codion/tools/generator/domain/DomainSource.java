@@ -70,7 +70,8 @@ import static com.palantir.javapoet.MethodSpec.methodBuilder;
 import static com.palantir.javapoet.TypeSpec.classBuilder;
 import static com.palantir.javapoet.TypeSpec.interfaceBuilder;
 import static is.codion.common.utilities.Text.nullOrEmpty;
-import static java.util.Collections.*;
+import static java.util.Collections.emptySet;
+import static java.util.Collections.singleton;
 import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Function.identity;
@@ -94,6 +95,7 @@ public final class DomainSource {
 	private static final String DTO_METHOD_NAME = "dto";
 	private static final String ENTITY_METHOD_NAME = "entity";
 	private static final String ENTITIES_PARAM_NAME = "entities";
+	private static final String NOT_IDENTIFIER = "\\P{javaJavaIdentifierPart}+";
 	private static final String FK_SUFFIX = "_fk";
 	private static final String FK_ALTERNATE_SUFFIX = "fk";
 	private static final String PROPERTIES_SUFFIX = ".properties";
@@ -108,7 +110,6 @@ public final class DomainSource {
 	private final String domainInterfaceName;
 	private final List<EntityDefinition> sortedDefinitions;
 	private final Map<EntityType, EntityDefinition> definitionsByType;
-	private final Collection<Attribute<?>> invalidNames;
 
 	private final String domainPackage;
 	private final Set<EntityType> dtos;
@@ -127,10 +128,6 @@ public final class DomainSource {
 		this.i18n = builder.i18n;
 		this.test = builder.test;
 		this.templates = Templates.templates(sortedDefinitions, builder.auditColumnNames, captionStrategy(i18n));
-		this.invalidNames = collectInvalidNames(sortedDefinitions);
-		if (!invalidNames.isEmpty()) {
-			System.err.println("Invalid domain attribute names: " + invalidNames);
-		}
 	}
 
 	/**
@@ -328,22 +325,27 @@ public final class DomainSource {
 	String i18n(EntityType entityType) {
 		EntityDefinition definition = domain.entities().definition(entityType);
 		StringBuilder builder = new StringBuilder();
-		builder.append(definition.type().name()).append("=").append(definition.caption()).append("\n");
+		builder.append(propertyKey(definition.type().name())).append("=").append(definition.caption()).append("\n");
 		definition.description().ifPresent(description ->
-						builder.append(definition.type().name()).append(".description=")
+						builder.append(propertyKey(definition.type().name())).append(".description=")
 										.append("=").append(description).append("\n"));
 		definition.attributes().definitions().stream()
 						.filter(attribute -> !generatedPrimaryKeyColumn(attribute))
 						.filter(attribute -> !foreignKeyColumn(definition, attribute))
 						.forEach(attribute -> {
-							builder.append(attribute.attribute().name())
+							builder.append(propertyKey(attribute.attribute().name()))
 											.append("=").append(attribute.caption()).append("\n");
 							attribute.description().ifPresent(description ->
-											builder.append(attribute.attribute().name()).append(".description")
+											builder.append(propertyKey(attribute.attribute().name())).append(".description")
 															.append("=").append(description).append("\n"));
 						});
 
 		return builder.toString().trim();
+	}
+
+	// with what would end the key escaped
+	private static String propertyKey(String name) {
+		return name.replaceAll("([\\s=:])", "\\\\$1");
 	}
 
 	// ========================================
@@ -486,11 +488,9 @@ public final class DomainSource {
 						.addField(createEntityType(definition, i18n, interfaceName));
 		definition.attributes().get().stream()
 						.filter(Column.class::isInstance)
-						.filter(column -> !invalidNames.contains(column))
 						.forEach(column -> appendAttribute(interfaceBuilder, column));
 		definition.attributes().get().stream()
 						.filter(ForeignKey.class::isInstance)
-						.filter(foreignKey -> !invalidNames.contains(foreignKey))
 						.forEach(foreignKey -> appendAttribute(interfaceBuilder, foreignKey));
 
 		if (dtos.contains(definition.type())) {
@@ -816,14 +816,15 @@ public final class DomainSource {
 		if (definition.readOnly()) {
 			// Convert "Country city" to "CountryCity" by capitalizing each word
 			// Append "View" to distinguish from tables with the same name
-			String name = Arrays.stream(definition.caption().trim().split(" "))
+			String name = Arrays.stream(definition.caption().split(NOT_IDENTIFIER))
+							.filter(part -> !part.isEmpty())
 							.map(part -> part.substring(0, 1).toUpperCase(Locale.ROOT) + part.substring(1).toLowerCase(Locale.ROOT))
 							.collect(joining("", "", "View"));
 			if (!uppercase) {
 				name = name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
 			}
 
-			return name;
+			return identifier(name);
 		}
 
 		// For tables, use the table name as before
@@ -835,12 +836,12 @@ public final class DomainSource {
 		if (name.contains(".")) {
 			name = name.substring(name.lastIndexOf('.') + 1);
 		}
-		name = memberName(name);
+		name = underscoreToCamelCase(snakeCase(name).toLowerCase(Locale.ROOT));
 		if (uppercase) {
 			name = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
 		}
 
-		return name;
+		return identifier(name);
 	}
 
 	public static String apiSearchString(EntityDefinition definition) {
@@ -948,22 +949,32 @@ public final class DomainSource {
 
 	// verbatimLocality -> VERBATIM_LOCALITY, occurrenceID -> OCCURRENCE_ID, COUNTRY_CITY as it is
 	static String constantName(String name) {
-		return snakeCase(name).toUpperCase(Locale.ROOT);
+		return identifier(snakeCase(name).toUpperCase(Locale.ROOT));
 	}
 
 	// verbatimLocality as it is, occurrenceID -> occurrenceId, COUNTRY_CITY -> countryCity
 	private static String memberName(String name) {
-		return underscoreToCamelCase(snakeCase(name).toLowerCase(Locale.ROOT));
+		return identifier(underscoreToCamelCase(snakeCase(name).toLowerCase(Locale.ROOT)));
 	}
 
 	private static String foreignKeyMemberName(String name) {
-		return underscoreToCamelCase(snakeCase(name).toLowerCase(Locale.ROOT)
-						.replace(FK_SUFFIX, "").replace(FK_ALTERNATE_SUFFIX, ""));
+		return identifier(underscoreToCamelCase(snakeCase(name).toLowerCase(Locale.ROOT)
+						.replace(FK_SUFFIX, "").replace(FK_ALTERNATE_SUFFIX, "")));
 	}
 
-	// the words of a camel case name separated by underscores, verbatimLocality -> verbatim_Locality
+	// a valid Java identifier, 2nd -> _2nd, package -> package_
+	private static String identifier(String name) {
+		if (SourceVersion.isKeyword(name)) {
+			return name + "_";
+		}
+
+		return Character.isJavaIdentifierStart(name.charAt(0)) ? name : "_" + name;
+	}
+
+	// the words of a camel case name separated by underscores, verbatimLocality -> verbatim_Locality, as are those
+	// separated by characters not allowed in an identifier, PER CENT -> PER_CENT
 	private static String snakeCase(String name) {
-		return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2");
+		return name.replaceAll(NOT_IDENTIFIER, "_").replaceAll("([a-z0-9])([A-Z])", "$1_$2").replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2");
 	}
 
 	static String underscoreToCamelCase(String text) {
@@ -1002,17 +1013,6 @@ public final class DomainSource {
 	private static boolean foreignKeyColumn(EntityDefinition definition, AttributeDefinition<?> attribute) {
 		return attribute instanceof ColumnDefinition<?> &&
 						definition.foreignKeys().contains((Column<?>) attribute.attribute());
-	}
-
-	private static Collection<Attribute<?>> collectInvalidNames(List<EntityDefinition> definitions) {
-		return unmodifiableSet(definitions.stream().flatMap(definition -> definition.attributes().get().stream()
-										.filter(DomainSource::columnOrForeignKey)
-										.filter(attribute -> !SourceVersion.isName(attribute.name())))
-						.collect(toSet()));
-	}
-
-	private static boolean columnOrForeignKey(Attribute<?> attribute) {
-		return attribute instanceof Column || attribute instanceof ForeignKey;
 	}
 
 	// ========================================
