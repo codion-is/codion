@@ -98,6 +98,7 @@ Codion Change Log
 - EntityPersistence may now refuse an operation by throwing an UncheckedEntityValidationException, EntityEditor.insert() and update() throwing the EntityValidationException it wraps.
 - DefaultPersistenceEvents, inserted(), updated(), deleted() and persisted() no longer notified when there are no entities.
 - EntityEditor.EditorEntity bug fixed, a listener or consumer setting another entity now supersedes the notification in progress, as for Value, where those after it heard the entity replaced last.
+- EditorValue.set() now throws an exception for an existing entity which does not hold the value, a column not selected by default for example, see populate(), where the value was taken for the one loaded, not saved, or reported as modified by someone else and dropped when merging.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

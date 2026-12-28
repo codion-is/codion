@@ -37,6 +37,7 @@ CREATE TABLE employees.assignment (
   backup_deptno INT,
   priority INT DEFAULT 5,
   status INT DEFAULT 7 NOT NULL,
+  active BOOLEAN DEFAULT TRUE NOT NULL,
   constraint assignment_dept_fk foreign key (deptno) references employees.department(deptno),
   constraint assignment_backup_dept_fk foreign key (backup_deptno) references employees.department(deptno)
 );

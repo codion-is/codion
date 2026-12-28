@@ -1055,12 +1055,15 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * <p>The entity may not hold the value, a column whose default the database provides being left out of a new
 		 * entity, see {@link EditorEntity#defaults()}, and a column not selected out of an existing one. A new entity
 		 * has no value which is not in it, so the first one set is a change from null, as any other edit:
-		 * {@link #modified()}, its {@link #original()} null, and {@link #revert() reverted} to null. For an existing
-		 * entity the first one set is taken as the value loaded, not as a change, so it does not modify the entity,
-		 * and it is what a later edit is compared with, by the editor and by the optimistic lock of an update.
+		 * {@link #modified()}, its {@link #original()} null, and {@link #revert() reverted} to null. An existing entity
+		 * has one, which is not known, so there is nothing to compare an edit with, neither for the editor nor for the
+		 * optimistic lock of an update, and it is refused, see {@link #populate()}.
+		 * @throws IllegalArgumentException in case the entity being edited exists and does not hold the value, a foreign
+		 * key being held when its columns are
 		 * @throws IllegalStateException in case the value is not editable
 		 * @param value the value
 		 * @see #editable()
+		 * @see #populate()
 		 */
 		@Override
 		void set(@Nullable T value);
@@ -1092,8 +1095,8 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * <p>Returns a {@link State} controlling whether the editor populates this value, false by default, so that it
 		 * can be edited where the entity being edited comes without it: a column which is not selected by default,
 		 * {@link is.codion.framework.domain.entity.attribute.ColumnDefinition#selected() selected(false)}, a large one
-		 * typically, or one the table query leaves out. An existing entity which does not hold a value can not have it
-		 * saved, see {@link #set(Object)}.
+		 * typically, or one the table query leaves out. Editing a value an existing entity does not hold is refused,
+		 * see {@link #set(Object)}.
 		 * <p>A value populated is one the editor holds:
 		 * <ul>
 		 * <li>A new entity holds it, as null, {@link EditorEntity#defaults()} and {@link EditorEntity#clear()} including
@@ -1291,6 +1294,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * <p>Note that {@code value} may be null.
 		 * @param entity the entity
 		 * @param value the value to set
+		 * @throws IllegalArgumentException in case the entity exists and does not hold the value, see {@link #set(Object)}
 		 * @see #propagate(Attribute, Function)
 		 * @see #propagate(Attribute, Predicate, Function)
 		 */

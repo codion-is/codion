@@ -66,7 +66,7 @@ include::{dir-chinook-source}/is/codion/demos/chinook/model/InvoiceEditModel.jav
 == Values the entity comes without: populate
 
 An entity does not always reach the editor with all its values: a column which is not selected by default, a large one typically, is missing from the row selected in a table, as is a column the table query leaves out.
-The editor can not save an edit of a value the entity does not hold, having nothing to compare the edit with, and neither has the optimistic locking of an update.
+The editor has nothing to compare an edit of such a value with, and neither has the optimistic locking of an update, so setting it throws an exception, in an edit panel, an editable table cell and the edit dialog alike.
 
 The {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.EditorValue.html#populate()[populate()] state, disabled by default, has the editor hold the value: a new entity holds it as null, and an existing entity set without it gets it loaded, in the background when the editor is bound to a UI.
 For a foreign key it covers the foreign key's columns.

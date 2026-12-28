@@ -97,6 +97,7 @@ public final class DetailDomain extends DomainModel {
 		Column<Integer> BACKUP_DEPARTMENT = TYPE.integerColumn("backup_deptno");
 		Column<Integer> PRIORITY = TYPE.integerColumn("priority");
 		Column<Integer> STATUS = TYPE.integerColumn("status");
+		Column<Boolean> ACTIVE = TYPE.booleanColumn("active");
 		ForeignKey DEPARTMENT_FK = TYPE.foreignKey("assignment_dept_fk", DEPARTMENT, Department.ID);
 		ForeignKey BACKUP_DEPARTMENT_FK = TYPE.foreignKey("assignment_backup_dept_fk", BACKUP_DEPARTMENT, Department.ID);
 	}
@@ -123,7 +124,12 @@ public final class DetailDomain extends DomainModel {
 										Assignment.STATUS.as()
 														.column()
 														.nullable(false)
-														.withDefault(true))
+														.withDefault(true),
+										Assignment.ACTIVE.as()
+														.column()
+														.nullable(false)
+														.withDefault(true)
+														.selected(false))
 						.build();
 	}
 

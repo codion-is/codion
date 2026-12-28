@@ -1422,19 +1422,94 @@ public final class AbstractEntityEditorTest {
 		assertNull(salary.original());
 		employeeEditor.entity().revert();
 		assertNull(salary.get());
+	}
 
-		// an existing entity is another matter, the first value of one it does not hold is the value loaded,
-		// with which a later edit is compared, by the editor and by the optimistic lock
-		employeeEditor.entity().set(CONNECTION.selectSingle(Select.where(Employee.ID.equalTo(3))
-						.attributes(Employee.ID, Employee.NAME)
-						.build()));
-		assertFalse(employeeEditor.entity().get().contains(Employee.SALARY));
-		salary.set(2975d);
-		assertFalse(salary.modified().is());
-		assertFalse(employeeEditor.entity().modified().is());
+	@Test
+	void editValueNotHeldByExistingEntity() throws EntityValidationException {
+		// it has a value, which is not known, the first one set was taken for that one, so not saved with the entity
+		// or reported as modified by someone else
+		Entity jones = CONNECTION.selectSingle(Select.where(LazyEmployee.ID.equalTo(3))
+						.attributes(LazyEmployee.ID, LazyEmployee.NAME, LazyEmployee.MANAGER_ID)
+						.build());
+		TestEntityEditor editor = new TestEntityEditor(LazyEmployee.TYPE, CONNECTION);
+		editor.entity().set(jones);
+		EditorValue<Double> salary = editor.value(LazyEmployee.SALARY);
+		List<Double> edited = new ArrayList<>();
+		salary.edited().addConsumer(edited::add);
+		String message = assertThrows(IllegalArgumentException.class, () -> salary.set(3000d)).getMessage();
+		assertTrue(message.contains(LazyEmployee.SALARY.toString()));
+		assertNull(salary.get());
+		assertFalse(editor.entity().get().contains(LazyEmployee.SALARY));
+		assertTrue(edited.isEmpty());
+		// a foreign key along with its columns
+		assertThrows(IllegalArgumentException.class, () -> editor.value(LazyEmployee.DEPARTMENT_FK)
+						.set(CONNECTION.selectSingle(Department.ID.equalTo(10))));
+
+		// refused before a component linked to it holds it, which would keep showing it, for the next entity as well
+		Value<Double> component = Value.nullable();
+		component.link(salary);
+		assertThrows(IllegalArgumentException.class, () -> component.set(3000d));
+		assertNull(component.get());
+
+		// no value, passed on by a component showing none, changes nothing
+		salary.clear();
+		assertFalse(editor.entity().get().contains(LazyEmployee.SALARY));
+
+		// nor is there anything to load for a property, or a foreign key the columns of which are held
+		editor.value(LazyEmployee.NOTES).set("note");
+		assertEquals("note", editor.value(LazyEmployee.NOTES).get());
+		assertFalse(jones.contains(LazyEmployee.MANAGER_FK));
+		editor.value(LazyEmployee.MANAGER_FK).set(jones);
+		assertEquals(3, editor.value(LazyEmployee.MANAGER_ID).get());
+		assertTrue(editor.value(LazyEmployee.MANAGER_ID).modified().is());
+
+		// so the rest is saved, the value not held as it was
+		CONNECTION.startTransaction();
+		try {
+			Double before = CONNECTION.value(LazyEmployee.SALARY, LazyEmployee.ID.equalTo(3));
+			editor.update();
+			assertEquals(3, CONNECTION.value(LazyEmployee.MANAGER_ID, LazyEmployee.ID.equalTo(3)));
+			assertEquals(before, CONNECTION.value(LazyEmployee.SALARY, LazyEmployee.ID.equalTo(3)));
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+
+		// outside the editor, by a table cell or the edit dialog, whether the editor populates it or not, a value
+		// derived from another one as well
+		Entity copy = jones.copy().mutable();
+		assertThrows(IllegalArgumentException.class, () -> salary.set(copy, 3000d));
+		salary.set(copy, null);
+		assertFalse(copy.contains(LazyEmployee.SALARY));
+		salary.populate().set(true);
+		assertThrows(IllegalArgumentException.class, () -> salary.set(copy, 3000d));
+		editor.value(LazyEmployee.NAME).propagate(LazyEmployee.SALARY, name -> 1000d);
+		assertThrows(IllegalArgumentException.class, () -> editor.value(LazyEmployee.NAME).set(copy, "Changed"));
+
+		// loaded, it is edited as any other
+		editor.entity().set(jones);
 		salary.set(3000d);
 		assertTrue(salary.modified().is());
-		assertEquals(2975d, salary.original());
+	}
+
+	@Test
+	void editBooleanNotHeldByExistingEntity() {
+		// false is no value, where there can be no null, and what a check box shows for one
+		CONNECTION.startTransaction();
+		try {
+			Entity assignment = CONNECTION.insertSelect(CONNECTION.entities().entity(Assignment.TYPE)
+							.with(Assignment.PRIORITY, 1)
+							.build());
+			assertFalse(assignment.contains(Assignment.ACTIVE));
+			TestEntityEditor editor = new TestEntityEditor(Assignment.TYPE, CONNECTION);
+			editor.entity().set(assignment);
+			editor.value(Assignment.ACTIVE).set(false);
+			assertFalse(editor.entity().get().contains(Assignment.ACTIVE));
+			assertThrows(IllegalArgumentException.class, () -> editor.value(Assignment.ACTIVE).set(true));
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
 	}
 
 	@Test
@@ -3126,6 +3201,7 @@ public final class AbstractEntityEditorTest {
 		editor.entity().set(CONNECTION.entities().entity(Employee.TYPE)
 						.with(Employee.ID, 1)
 						.with(Employee.NAME, "Scott")
+						.with(Employee.SALARY, null)
 						.build());
 
 		editor.value(Employee.NAME).set("Bob");
@@ -3538,22 +3614,22 @@ public final class AbstractEntityEditorTest {
 
 	@Test
 	void propagateFirstValueDerives() {
-		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
-		editor.value(Employee.NAME).propagate(Employee.SALARY, name -> name == null ? null : (double) name.length());
-		//a row without a name, which then records no original, and is not modified, when given one
-		editor.entity().set(CONNECTION.entities().entity(Employee.TYPE)
-						.with(Employee.ID, 1)
-						.with(Employee.SALARY, 1000d)
-						.build());
-
-		editor.value(Employee.NAME).set("Bob");
-		assertEquals(3d, editor.value(Employee.SALARY).get());
-
-		Entity employee = CONNECTION.entities().entity(Employee.TYPE)
-						.with(Employee.SALARY, 1000d)
+		TestEntityEditor editor = new TestEntityEditor(LazyEmployee.TYPE, CONNECTION);
+		editor.value(LazyEmployee.NOTES).propagate(LazyEmployee.SALARY, notes -> notes == null ? null : (double) notes.length());
+		//a row holds no property, which then records no original, and is not modified, when given a value
+		Entity employee = CONNECTION.entities().entity(LazyEmployee.TYPE)
+						.with(LazyEmployee.ID, 1)
+						.with(LazyEmployee.SALARY, 1000d)
 						.build();
-		editor.value(Employee.NAME).set(employee, "Bob");
-		assertEquals(3d, employee.get(Employee.SALARY));
+		editor.entity().set(employee);
+
+		editor.value(LazyEmployee.NOTES).set("Bob");
+		assertFalse(editor.value(LazyEmployee.NOTES).modified().is());
+		assertEquals(3d, editor.value(LazyEmployee.SALARY).get());
+
+		Entity copy = employee.copy().mutable();
+		editor.value(LazyEmployee.NOTES).set(copy, "Bob");
+		assertEquals(3d, copy.get(LazyEmployee.SALARY));
 	}
 
 	@Test

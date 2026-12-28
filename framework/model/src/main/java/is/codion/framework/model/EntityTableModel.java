@@ -246,6 +246,7 @@ public interface EntityTableModel<E extends EntityEditModel<R>, R extends Entity
 		 * @param entity the entity
 		 * @param attribute the attribute
 		 * @param <T> the attribute type
+		 * @throws IllegalArgumentException in case the entity does not hold the value, the table query leaving it out for example
 		 * @throws IllegalStateException in case the attribute is not editable
 		 * @see #editable(Entity, Attribute)
 		 */

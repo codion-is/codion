@@ -3261,6 +3261,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			super(nullValue(entityDefinition.attributes().definition(attribute)));
 			this.attribute = attribute;
 			this.defaultValue = Value.nonNull(new DefaultValue(entityDefinition.attributes().definition(attribute)));
+			addValidator(new HeldValidator());
 		}
 
 		@Override
@@ -3462,22 +3463,65 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		 * <p>A foreign key may change without its value changing, since its value is null when the referenced
 		 * entity isn't loaded, even though it references one. So what it references is compared as well.
 		 * <p>An entity takes the first value of an attribute it does not hold for its initial value, recording no
-		 * original, which is right for an existing entity, where it is the value loaded. A new entity has no value
-		 * which is not in it, a column whose default the database provides being left out of it for example, so it is
-		 * given null first, the value then being a change from null: modified, its original null, and reverted to null.
-		 * A foreign key holding a key but not its entity references something, and is left as it is.
+		 * original. A new entity has no value which is not in it, a column whose default the database provides being
+		 * left out of it for example, so it is given null first, the value then being a change from null: modified, its
+		 * original null, and reverted to null. A foreign key holding a key but not its entity references something, and
+		 * is left as it is.
+		 * <p>An existing entity does not take a value it does not hold, see {@link #validateHeld(Entity, Object)}.
 		 * @param entity the entity
 		 * @param value the value
 		 * @return true if the given value changed the entity
+		 * @throws IllegalArgumentException in case the entity exists and does not hold the value being changed
 		 */
 		private boolean change(Entity entity, @Nullable T value) {
-			if (!exists(entity) && !entity.contains(attribute) && referencedKey(entity) == null) {
+			if (exists(entity)) {
+				validateHeld(entity, value);
+				if (!held(entity)) {
+					return false;
+				}
+			}
+			else if (!entity.contains(attribute) && referencedKey(entity) == null) {
 				entity.set(attribute, null);
 			}
 			Entity.Key previousKey = referencedKey(entity);
 			T previousValue = entity.set(attribute, value);
 
 			return !Objects.deepEquals(entity.get(attribute), previousValue) || !Objects.equals(referencedKey(entity), previousKey);
+		}
+
+		/**
+		 * An existing entity has a value it does not hold, not known here, which the one given would be taken for, and so
+		 * never saved, or reported as modified by someone else. No value is let through, changing nothing, being what a
+		 * component showing none passes on.
+		 * @throws IllegalArgumentException in case the given entity exists and does not hold this value
+		 */
+		private void validateHeld(Entity entity, @Nullable T value) {
+			if (value != null && !value.equals(nullValue(entityDefinition.attributes().definition(attribute)))
+							&& exists(entity) && !held(entity)) {
+				throw new IllegalArgumentException("Unable to edit " + attribute +
+								", the entity being edited does not contain it, see EditorValue.populate()");
+			}
+		}
+
+		/**
+		 * A foreign key is held when its columns are, the entity it references being loaded or not, and an attribute
+		 * which is neither a column nor a foreign key always, there being nothing in the database to load.
+		 * @return true if the given entity holds this value, or it is on its way, see {@link #populate()}
+		 */
+		private boolean held(Entity entity) {
+			if (attribute instanceof ForeignKey) {
+				return ((ForeignKey) attribute).references().stream()
+								.allMatch(reference -> held(entity, reference.column()));
+			}
+
+			return !(attribute instanceof Column) || held(entity, (Column<?>) attribute);
+		}
+
+		private boolean held(Entity entity, Column<?> column) {
+			DefaultEditorEntity editorEntity = AbstractEntityEditor.this.entity;
+
+			return entity.contains(column) ||
+							(entity == editorEntity.instance && editorEntity.populating && populatedColumns.contains(column));
 		}
 
 		/**
@@ -3556,7 +3600,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		/**
 		 * Sets a value derived by a propagator. Editability concerns what the user can edit, and a value
 		 * which isn't editable is often just that, derived, so it doesn't apply here. Throwing would also
-		 * leave the edit half applied, the source value already set and notified.
+		 * leave the edit half applied, the source value already set and notified, which happens only for
+		 * a value the entity does not hold, see {@link #change(Entity, Object)}, there being no way to save it.
 		 * @param value the derived value
 		 */
 		private void derive(@Nullable T value) {
@@ -3656,6 +3701,21 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			}
 
 			return depending;
+		}
+
+		/**
+		 * A validator, for the edit to be refused before it is made in a component linked to this value, which would
+		 * otherwise keep showing it, for the next entity as well.
+		 */
+		private final class HeldValidator implements Validator<T> {
+
+			@Override
+			public void validate(@Nullable T value) {
+				if (!entity.notifying) {
+					//an edit made while an entity is being set is ignored, see setValue()
+					validateHeld(entity.instance, value);
+				}
+			}
 		}
 
 		private final class DefaultValue implements Supplier<T> {
