@@ -110,6 +110,26 @@ enum Difference {
 	BACKTICKS,
 
 	/**
+	 * Text differing only in case is equal, the default collation ignoring it
+	 */
+	CASE_IGNORED,
+
+	/**
+	 * Spaces at the end of a text are ignored when comparing it, though not by {@code like}
+	 */
+	TRAILING_SPACES_IGNORED,
+
+	/**
+	 * Brackets in a pattern of {@code like} are a set of characters
+	 */
+	BRACKETS_SET,
+
+	/**
+	 * Rows can be updated and deleted by a condition on rows of the same table
+	 */
+	OWN_ROWS_DELETED,
+
+	/**
 	 * A space in a {@code char(1)} is lost, read back as null
 	 */
 	SPACE_LOST,

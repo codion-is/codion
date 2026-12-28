@@ -53,7 +53,7 @@ final class TestDomain extends DomainModel {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
-						parent(), child(), missingTable(), missingColumn());
+						parent(), child(), compositeChild(), missingTable(), missingColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
 		}
@@ -384,6 +384,9 @@ final class TestDomain extends DomainModel {
 		Column<Integer> PARENT_ID = TYPE.integerColumn("parent_id");
 
 		ForeignKey PARENT_FK = TYPE.foreignKey("parent_fk", PARENT_ID, Parent.ID);
+
+		// from the row referenced
+		Column<String> PARENT_CODE = TYPE.stringColumn("parent_code");
 	}
 
 	private static EntityDefinition child() {
@@ -395,6 +398,32 @@ final class TestDomain extends DomainModel {
 										Child.PARENT_ID.as()
 														.column(),
 										Child.PARENT_FK.as()
+														.foreignKey(),
+										Child.PARENT_CODE.as()
+														.subquery(Child.PARENT_FK, Parent.CODE))
+						.build();
+	}
+
+	interface CompositeChild {
+		EntityType TYPE = DOMAIN.entityType("composite_child");
+
+		Column<Integer> ID = TYPE.integerColumn("id");
+		Column<Integer> FIRST_ID = TYPE.integerColumn("first_id");
+		Column<String> SECOND_ID = TYPE.stringColumn("second_id");
+
+		ForeignKey KEY_FK = TYPE.foreignKey("key_fk", FIRST_ID, CompositeKey.FIRST_ID, SECOND_ID, CompositeKey.SECOND_ID);
+	}
+
+	private static EntityDefinition compositeChild() {
+		return CompositeChild.TYPE.as()
+						.attributes(
+										CompositeChild.ID.as()
+														.primaryKey(),
+										CompositeChild.FIRST_ID.as()
+														.column(),
+										CompositeChild.SECOND_ID.as()
+														.column(),
+										CompositeChild.KEY_FK.as()
 														.foreignKey())
 						.build();
 	}

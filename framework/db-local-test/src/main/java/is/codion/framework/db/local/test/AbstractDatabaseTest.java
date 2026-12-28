@@ -20,6 +20,7 @@ package is.codion.framework.db.local.test;
 
 import is.codion.framework.db.local.LocalEntityConnection;
 import is.codion.framework.db.local.test.TestDomain.Child;
+import is.codion.framework.db.local.test.TestDomain.CompositeChild;
 import is.codion.framework.db.local.test.TestDomain.Parent;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
@@ -55,6 +56,7 @@ abstract class AbstractDatabaseTest {
 		try (LocalEntityConnection clear = DATABASE.connection()) {
 			// referencing others, so before them
 			clear.delete(all(Child.TYPE));
+			clear.delete(all(CompositeChild.TYPE));
 			for (EntityDefinition definition : ENTITIES.definitions()) {
 				if (!definition.readOnly()) {
 					clear.delete(all(definition.type()));
