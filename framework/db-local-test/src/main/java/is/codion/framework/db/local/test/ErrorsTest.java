@@ -264,10 +264,10 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	}
 
 	/**
-	 * @return one of the users each script creates, named as its password begins
+	 * @return one of the users the script creates, all with the same password
 	 */
 	private static User user(String name) {
-		return User.parse(name + ":" + Character.toUpperCase(name.charAt(0)) + name.substring(1) + "_12345");
+		return User.parse(name + ":Codion_12345");
 	}
 
 	private void assertForeignKeyError(ErrorType errorType, Operation operation, Executable executable) {

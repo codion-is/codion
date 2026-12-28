@@ -50,6 +50,11 @@ enum Difference {
 	SEQUENCES,
 
 	/**
+	 * An identity column takes a value given
+	 */
+	IDENTITY_GIVEN,
+
+	/**
 	 * The last value generated can be queried for, as {@code Generator.automatic()} does
 	 */
 	AUTO_INCREMENT_QUERY,

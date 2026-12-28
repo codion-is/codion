@@ -360,8 +360,7 @@ final class TestDomain extends DomainModel {
 						.attributes(
 										Parent.ID.as()
 														.primaryKey()
-														.updatable(true)
-														.generator(Generator.preserving(Generator.identity())),
+														.updatable(true),
 										Parent.NAME.as()
 														.column(),
 										Parent.CODE.as()

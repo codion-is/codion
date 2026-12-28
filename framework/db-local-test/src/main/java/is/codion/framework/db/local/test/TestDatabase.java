@@ -24,6 +24,8 @@ import is.codion.common.db.exception.ErrorType;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.local.LocalEntityConnection;
 
+import org.testcontainers.containers.JdbcDatabaseContainer;
+import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.oracle.OracleContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -51,7 +53,7 @@ import static java.util.Arrays.asList;
 enum TestDatabase {
 
 	H2(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
-					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED) {
 		@Override
 		Access start() {
@@ -60,7 +62,7 @@ enum TestDatabase {
 	},
 
 	HSQLDB(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT),
-					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					UUID_TYPE, OFFSET_KEPT, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, USERS) {
 		@Override
 		Access start() {
@@ -69,7 +71,7 @@ enum TestDatabase {
 	},
 
 	DERBY(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, REFERENTIAL_INTEGRITY, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
-					EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, MISSING_TABLE_REPORTED) {
+					EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED, MISSING_TABLE_REPORTED) {
 		@Override
 		Access start() {
 			return new Access("jdbc:derby:memory:test;create=true", User.parse("scott:tiger"));
@@ -83,7 +85,7 @@ enum TestDatabase {
 	},
 
 	SQLITE(EnumSet.of(NULL_VALUE, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
-					UUID_TYPE, TIME_FRACTIONS, AUTO_INCREMENT_QUERY, MISSING_TABLE_REPORTED) {
+					UUID_TYPE, TIME_FRACTIONS, IDENTITY_GIVEN, AUTO_INCREMENT_QUERY, MISSING_TABLE_REPORTED) {
 		@Override
 		Access start() throws IOException {
 			// in the build directory, Gradle's temporary one
@@ -92,7 +94,7 @@ enum TestDatabase {
 	},
 
 	POSTGRESQL(EnumSet.of(NULL_VALUE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, EXCLUSION_CONSTRAINT, TABLE_NOT_FOUND),
-					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, EXCLUSION_CONSTRAINTS, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED,
 					FAILURE_ABORTS_TRANSACTION) {
 		@Override
@@ -100,7 +102,7 @@ enum TestDatabase {
 			PostgreSQLContainer container = new PostgreSQLContainer("postgres:18");
 			container.start();
 
-			return new Access(container.getJdbcUrl(), User.parse(container.getUsername() + ":" + container.getPassword()));
+			return new Access(container.getJdbcUrl(), containerUser(container));
 		}
 
 		@Override
@@ -110,7 +112,7 @@ enum TestDatabase {
 	},
 
 	ORACLE(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
-					TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
 					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
 					EMPTY_NULL) {
 		@Override
@@ -118,18 +120,33 @@ enum TestDatabase {
 			OracleContainer container = new OracleContainer("gvenzl/oracle-free:23-slim");
 			container.start();
 			// the user of the tests creates the others and ends sessions
-			try (Connection connection = DriverManager.getConnection(container.getJdbcUrl(), "system", container.getPassword());
-					 Statement statement = connection.createStatement()) {
-				statement.execute("grant dba to " + container.getUsername());
-			}
+			execute(container, "system", "grant dba to " + container.getUsername());
 
-			return new Access(container.getJdbcUrl(), User.parse(container.getUsername() + ":" + container.getPassword()));
+			return new Access(container.getJdbcUrl(), containerUser(container));
 		}
 
 		@Override
 		void kill(Connection connection) throws SQLException {
 			kill(connection, "select sid || ',' || serial# from v$session where sid = sys_context('userenv', 'sid')",
 							"alter system kill session '%s' immediate");
+		}
+	},
+
+	SQLSERVER(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, OFFSET_KEPT, SEQUENCES, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE) {
+		@Override
+		Access start() throws SQLException {
+			MSSQLServerContainer container = new MSSQLServerContainer("mcr.microsoft.com/mssql/server:2022-latest").acceptLicense();
+			container.start();
+			execute(container, container.getUsername(), "create database test");
+
+			return new Access(container.getJdbcUrl() + ";databaseName=test", containerUser(container));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "select @@spid", "kill %s");
 		}
 	};
 
@@ -203,6 +220,17 @@ enum TestDatabase {
 	 * Starts this database, stopped along with the JVM
 	 */
 	abstract Access start() throws IOException, SQLException;
+
+	private static User containerUser(JdbcDatabaseContainer<?> container) {
+		return User.parse(container.getUsername() + ":" + container.getPassword());
+	}
+
+	private static void execute(JdbcDatabaseContainer<?> container, String username, String sql) throws SQLException {
+		try (Connection connection = DriverManager.getConnection(container.getJdbcUrl(), username, container.getPassword());
+				 Statement statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
+	}
 
 	record Access(String url, User user) {}
 

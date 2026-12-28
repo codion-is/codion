@@ -100,7 +100,7 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql",
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|sqlserver",
 					disabledReason = "Read by getObject(index, BigInteger.class), which the driver does not support")
 	void bigIntegers() {
 		values(BigIntegerValue.BIG_INTEGER, List.of(BigInteger.valueOf(-1), BigInteger.ZERO, new BigInteger("123456789012345678901234567890")));

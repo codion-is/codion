@@ -2,12 +2,12 @@
 // ./gradlew databaseTest runs them on every database, embeddedDatabaseTest on those needing no Docker,
 // and postgresqlTest, for example, on one
 val embeddedDatabases = listOf("h2", "hsqldb", "derby", "sqlite")
-val containerDatabases = listOf("postgresql", "oracle")
+val containerDatabases = listOf("postgresql", "oracle", "sqlserver")
 
 dependencies {
     implementation(project(":codion-framework-db-local"))
     implementation(libs.junit.api)
-    listOf("postgresql", "oracle-free").forEach { implementation("org.testcontainers:testcontainers-$it:2.0.5") }
+    listOf("postgresql", "oracle-free", "mssqlserver").forEach { implementation("org.testcontainers:testcontainers-$it:2.0.5") }
 
     (embeddedDatabases + containerDatabases).forEach { runtimeOnly(project(":codion-dbms-$it")) }
 
@@ -19,6 +19,7 @@ dependencies {
     runtimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")
     runtimeOnly("org.postgresql:postgresql:42.7.15")
     runtimeOnly("com.oracle.database.jdbc:ojdbc17:23.26.4.0.0")
+    runtimeOnly("com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11")
 }
 
 sonarqube {

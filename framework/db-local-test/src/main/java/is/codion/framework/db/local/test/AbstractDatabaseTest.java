@@ -28,6 +28,8 @@ import is.codion.framework.domain.entity.EntityDefinition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.entity.condition.Condition.all;
 
@@ -37,6 +39,8 @@ import static is.codion.framework.domain.entity.condition.Condition.all;
 abstract class AbstractDatabaseTest {
 
 	protected static final Entities ENTITIES = TestDomain.INSTANCE.entities();
+
+	private static final AtomicInteger PARENT_ID = new AtomicInteger();
 
 	protected LocalEntityConnection connection;
 
@@ -59,8 +63,12 @@ abstract class AbstractDatabaseTest {
 		}
 	}
 
+	/**
+	 * @return a parent with a key of its own
+	 */
 	protected static Entity parent(String code) {
 		return ENTITIES.entity(Parent.TYPE)
+						.with(Parent.ID, PARENT_ID.incrementAndGet())
 						.with(Parent.NAME, "name")
 						.with(Parent.CODE, code)
 						.build();

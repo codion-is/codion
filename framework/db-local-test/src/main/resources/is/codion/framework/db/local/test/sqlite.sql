@@ -61,7 +61,7 @@ create table "Quoted Key" (
 	"order" varchar(50)
 );
 create table parent (
-	id integer primary key autoincrement,
+	id integer primary key,
 	name varchar(10) not null,
 	code varchar(10) not null,
 	amount integer,

@@ -61,8 +61,13 @@ public final class KeysTest extends AbstractDatabaseTest {
 						.with(IdentityKey.ID, 1_000_000)
 						.with(IdentityKey.NAME, "preserved")
 						.build();
-		assertEquals(1_000_000, connection.insert(entity).get(IdentityKey.ID));
-		assertEquals("preserved", connection.select(entity.primaryKey()).get(IdentityKey.NAME));
+		if (DATABASE.has(IDENTITY_GIVEN)) {
+			assertEquals(1_000_000, connection.insert(entity).get(IdentityKey.ID));
+			assertEquals("preserved", connection.select(entity.primaryKey()).get(IdentityKey.NAME));
+		}
+		else {
+			assertThrows(DatabaseException.class, () -> connection.insert(entity));
+		}
 	}
 
 	@Test
@@ -103,7 +108,7 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * An entity whose only value is generated
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle",
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle|sqlserver",
 					disabledReason = "The insert is without columns, insert into t () values (), which few databases accept")
 	void generatedOnly() {
 		Entity entity = ENTITIES.entity(GeneratedKey.TYPE).build();
@@ -148,8 +153,8 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * A column with a default gets it where the entity holds no value for it, the entity selected having it
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "derby",
-					disabledReason = "The insert asks the driver for the value of a column which is no identity, Generator.defaulting(), which Derby refuses")
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "derby|sqlserver",
+					disabledReason = "The insert asks the driver for the value of a column which is no identity, Generator.defaulting(), which it refuses")
 	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
 					disabledReason = "The key, one of two generated values, is read by its name, which the driver does not support")
 	void defaultValues() {
