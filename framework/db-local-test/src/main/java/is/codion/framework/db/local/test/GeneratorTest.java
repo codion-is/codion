@@ -119,8 +119,6 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "mariadb",
-					disabledReason = "A column without a default is reported as having NULL for one")
 	void defaults() {
 		assertEquals(Set.of("status", "created"), columns(DefaultValue.TYPE, ColumnDefinition::withDefault));
 		assertEquals(Set.of(), columns(Parent.TYPE, ColumnDefinition::withDefault));

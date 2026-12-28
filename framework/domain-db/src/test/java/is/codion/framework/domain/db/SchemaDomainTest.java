@@ -215,6 +215,19 @@ public final class SchemaDomainTest {
 	}
 
 	@Test
+	void defaultNull() throws Exception {
+		// null is no default, though reported as one, the text is
+		try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:default_null"); Statement statement = connection.createStatement()) {
+			statement.execute("create table defaults (id integer primary key, without varchar(10), " +
+							"null_value varchar(10) default null, null_text varchar(10) default 'NULL')");
+			EntityDefinition defaults = SchemaDomain.schemaDomain(connection.getMetaData(), "PUBLIC").entities().definition("public.defaults");
+			assertFalse(defaults.columns().definition(column(defaults, "without")).withDefault());
+			assertFalse(defaults.columns().definition(column(defaults, "null_value")).withDefault());
+			assertTrue(defaults.columns().definition(column(defaults, "null_text")).withDefault());
+		}
+	}
+
+	@Test
 	void underscores() throws Exception {
 		// wildcards to the metadata, in the name of a table and of a schema
 		try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:underscores"); Statement statement = connection.createStatement()) {

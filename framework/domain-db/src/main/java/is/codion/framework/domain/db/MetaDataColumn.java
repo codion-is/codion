@@ -64,6 +64,8 @@ final class MetaDataColumn {
 		TYPE_NAMES.put("BINARY_DOUBLE", Double.class);// Oracle, a vendor type code
 	}
 
+	private static final String NULL = "NULL";
+
 	private final String name;
 	private final int dataType;
 	private final String typeName;
@@ -90,7 +92,8 @@ final class MetaDataColumn {
 		this.columnSize = columnSize;
 		this.decimalDigits = decimalDigits;
 		this.nullable = nullable;
-		this.defaultValue = defaultValue;
+		// a default of null being none, which MariaDB reports for every nullable column without one, a text NULL is quoted
+		this.defaultValue = defaultValue == null || NULL.equalsIgnoreCase(defaultValue.trim()) ? null : defaultValue;
 		this.comment = comment == null ? null : comment.trim().replace("\"", "\\\"");
 		this.primaryKeyIndex = primaryKeyIndex;
 		this.foreignKeyColumn = foreignKeyColumn;
