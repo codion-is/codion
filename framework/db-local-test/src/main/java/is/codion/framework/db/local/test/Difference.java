@@ -105,6 +105,16 @@ enum Difference {
 	PASSWORDS_EXPIRE,
 
 	/**
+	 * A name is quoted by backticks, not double quotes
+	 */
+	BACKTICKS,
+
+	/**
+	 * A space in a {@code char(1)} is lost, read back as null
+	 */
+	SPACE_LOST,
+
+	/**
 	 * An empty string is a null, as is an empty array of bytes
 	 */
 	EMPTY_NULL,

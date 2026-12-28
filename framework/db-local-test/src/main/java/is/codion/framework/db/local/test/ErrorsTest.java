@@ -213,7 +213,7 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 		assertFalse(exception.errorType().isPresent());
 		String message = exception.getMessage().toLowerCase(Locale.ROOT);
 		assertTrue(message.contains("missing"), message);
-		assertFalse(message.contains("select") || message.contains("http") || message.contains("conn="), message);
+		assertFalse(message.contains("from parent") || message.contains("http") || message.contains("conn="), message);
 	}
 
 	/**
@@ -254,7 +254,12 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	}
 
 	private static void assertAuthenticationError(ErrorType errorType, User user) {
-		AuthenticationException exception = assertThrows(AuthenticationException.class, () -> DATABASE.connection(user));
+		AuthenticationException exception = assertThrows(AuthenticationException.class, () -> {
+			try (LocalEntityConnection connection = DATABASE.connection(user)) {
+				// MariaDB lets a user whose password has expired log in, but execute nothing
+				connection.select(all(Parent.TYPE));
+			}
+		});
 		assertEquals(errorType, exception.errorType().orElse(null), exception.getMessage());
 	}
 

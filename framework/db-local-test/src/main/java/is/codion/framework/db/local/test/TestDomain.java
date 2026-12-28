@@ -35,6 +35,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import static is.codion.framework.db.local.test.Difference.BACKTICKS;
 import static is.codion.framework.db.local.test.Difference.EXCLUSION_CONSTRAINTS;
 import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.DomainType.domainType;
@@ -325,10 +326,14 @@ final class TestDomain extends DomainModel {
 	 * Names in mixed case, with a space and reserved, quoted
 	 */
 	interface QuotedKey {
-		EntityType TYPE = DOMAIN.entityType("\"Quoted Key\"");
+		EntityType TYPE = DOMAIN.entityType(quoted("Quoted Key"));
 
-		Column<Integer> ID = TYPE.integerColumn("\"Id\"");
-		Column<String> ORDER = TYPE.stringColumn("\"order\"");
+		Column<Integer> ID = TYPE.integerColumn(quoted("Id"));
+		Column<String> ORDER = TYPE.stringColumn(quoted("order"));
+
+		private static String quoted(String name) {
+			return DATABASE.has(BACKTICKS) ? "`" + name + "`" : "\"" + name + "\"";
+		}
 	}
 
 	private static EntityDefinition quotedKey() {

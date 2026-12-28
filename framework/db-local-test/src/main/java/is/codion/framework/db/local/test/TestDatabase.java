@@ -25,7 +25,9 @@ import is.codion.common.utilities.user.User;
 import is.codion.framework.db.local.LocalEntityConnection;
 
 import org.testcontainers.containers.JdbcDatabaseContainer;
+import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.oracle.OracleContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -147,6 +149,42 @@ enum TestDatabase {
 		@Override
 		void kill(Connection connection) throws SQLException {
 			kill(connection, "select @@spid", "kill %s");
+		}
+	},
+
+	MYSQL(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, AUTO_INCREMENT_QUERY, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
+					BACKTICKS, SPACE_LOST) {
+		@Override
+		Access start() {
+			MySQLContainer container = new MySQLContainer("mysql:8.4").withUsername("root");
+			container.start();
+
+			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "select connection_id()", "kill %s");
+		}
+	},
+
+	MARIADB(EnumSet.of(NULL_VALUE, VALUE_TOO_LARGE, UNIQUE_CONSTRAINT, PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					UUID_TYPE, TIME_FRACTIONS, EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED, ACCOUNTS_LOCKED, PASSWORDS_EXPIRE,
+					BACKTICKS, SPACE_LOST) {
+		@Override
+		Access start() {
+			MariaDBContainer container = new MariaDBContainer("mariadb:11").withUsername("root");
+			container.start();
+
+			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "select connection_id()", "kill %s");
 		}
 	};
 
