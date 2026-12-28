@@ -71,6 +71,7 @@ final class SQLServerDatabase extends AbstractDatabase {
 	}
 
 	private static final String UNORDERED = "ORDER BY (SELECT NULL) ";
+	private static final String DEFAULT_VALUES = "DEFAULT VALUES";
 	private static final String UPDATE_LOCK = "WITH (UPDLOCK, ROWLOCK)";
 	private static final String UPDATE_LOCK_NOWAIT = "WITH (UPDLOCK, ROWLOCK, NOWAIT)";
 	private static final String JDBC_URL_PREFIX = "jdbc:sqlserver://";
@@ -184,6 +185,11 @@ final class SQLServerDatabase extends AbstractDatabase {
 		String offsetFetchNext = createOffsetFetchNextClause(limit, offset == null ? Integer.valueOf(0) : offset);
 
 		return ordered ? offsetFetchNext : UNORDERED + offsetFetchNext;
+	}
+
+	@Override
+	public String defaultValuesClause(String columnName) {
+		return DEFAULT_VALUES;
 	}
 
 	@Override

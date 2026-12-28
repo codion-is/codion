@@ -1096,7 +1096,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 					if (generatedColumns.isEmpty() && statementColumns.isEmpty()) {
 						throw new InsertEntityException("Unable to insert entity " + entity.type() + ", no values to insert");
 					}
-					insertQuery = insertQuery(entityDefinition.table(), statementColumns);
+					insertQuery = statementColumns.isEmpty() ?
+									insertQuery(entityDefinition.table(), database.defaultValuesClause(generatedColumns.get(0).name())) :
+									insertQuery(entityDefinition.table(), statementColumns);
 					try (PreparedStatement statement = prepareStatement(insertQuery, generatedKeys(entityDefinition, generatedColumns))) {
 						int insertedRows = executeUpdate(statement, insertQuery, statementColumns, statementValues, INSERT);
 						if (insertedRows != 1) {

@@ -271,6 +271,11 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	@Override
+	public String defaultValuesClause(String columnName) {
+		return "(" + requireNonNull(columnName) + ") VALUES(DEFAULT)";
+	}
+
+	@Override
 	public boolean releasesSavepoints() {
 		return true;
 	}

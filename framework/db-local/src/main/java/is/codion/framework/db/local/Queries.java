@@ -54,6 +54,15 @@ final class Queries {
 
 	/**
 	 * @param tableName the table name
+	 * @param defaultValuesClause the clause for inserting a row without values
+	 * @return a query for inserting a row without values
+	 */
+	static String insertQuery(String tableName, String defaultValuesClause) {
+		return "INSERT INTO " + tableName + " " + defaultValuesClause;
+	}
+
+	/**
+	 * @param tableName the table name
 	 * @param columnDefinitions the column definitions being updated
 	 * @param conditionString the condition string, without the WHERE keyword
 	 * @return a query for updating

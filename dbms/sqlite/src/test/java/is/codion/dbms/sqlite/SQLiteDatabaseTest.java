@@ -76,6 +76,11 @@ public class SQLiteDatabaseTest {
 	}
 
 	@Test
+	void defaultValuesClause() {
+		assertEquals("DEFAULT VALUES", new SQLiteDatabase("jdbc:sqlite:").defaultValuesClause("id"));
+	}
+
+	@Test
 	void limitOffsetClause() {
 		SQLiteDatabase database = new SQLiteDatabase("jdbc:sqlite:/path/to/file.db");
 		assertEquals("", database.limitOffsetClause(null, null, false));

@@ -117,6 +117,11 @@ public class SQLServerDatabaseTest {
 	}
 
 	@Test
+	void defaultValuesClause() {
+		assertEquals("DEFAULT VALUES", new SQLServerDatabase(URL).defaultValuesClause("id"));
+	}
+
+	@Test
 	void limitOffsetClause() {
 		SQLServerDatabase database = new SQLServerDatabase(URL);
 		assertEquals("", database.limitOffsetClause(null, null, false));

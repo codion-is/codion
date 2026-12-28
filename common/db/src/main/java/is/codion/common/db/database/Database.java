@@ -250,6 +250,14 @@ public interface Database extends ConnectionFactory {
 	String limitOffsetClause(@Nullable Integer limit, @Nullable Integer offset, boolean ordered);
 
 	/**
+	 * Returns the clause following the table name in an insert without values, each column getting its default,
+	 * {@code (id) VALUES(DEFAULT)} or {@code DEFAULT VALUES}.
+	 * @param columnName the name of a column with a default or an identity, for a database requiring one
+	 * @return the clause for inserting a row without values
+	 */
+	String defaultValuesClause(String columnName);
+
+	/**
 	 * Returns true if this database releases savepoints, {@link Connection#releaseSavepoint(java.sql.Savepoint)}.
 	 * A database which does not keeps a savepoint until its transaction ends.
 	 * @return true if this database releases savepoints

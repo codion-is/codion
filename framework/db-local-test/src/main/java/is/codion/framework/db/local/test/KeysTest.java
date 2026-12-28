@@ -32,7 +32,6 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.attribute.Column;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -106,8 +105,6 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * An entity whose only value is generated
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle|sqlserver|db2",
-					disabledReason = "The insert is without columns, insert into t () values (), which few databases accept")
 	void generatedOnly() {
 		Entity entity = ENTITIES.entity(GeneratedKey.TYPE).build();
 		assertNotNull(connection.insert(entity).get(GeneratedKey.ID));

@@ -111,6 +111,11 @@ public class OracleDatabaseTest {
 	}
 
 	@Test
+	void defaultValuesClause() {
+		assertEquals("(id) VALUES(DEFAULT)", new OracleDatabase(URL).defaultValuesClause("id"));
+	}
+
+	@Test
 	void quotedGeneratedKeys() {
 		assertTrue(new OracleDatabase(URL).quotedGeneratedKeys());
 	}
