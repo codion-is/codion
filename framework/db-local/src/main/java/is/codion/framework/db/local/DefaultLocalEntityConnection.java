@@ -1155,7 +1155,8 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 
 	/**
 	 * The generated columns are asked for by name, Oracle otherwise returning the row's ROWID, in the case the database
-	 * stores an unquoted name in, as a driver may quote them, PostgreSQL's for example, a quoted name as it is.
+	 * stores an unquoted name in, as a driver may quote them, PostgreSQL's for example, a quoted name as it is, without
+	 * the quotes unless the driver requires them, see {@link Database#quotedGeneratedKeys()}.
 	 * @param generated the generated columns
 	 * @return the names of the columns the insert returns the values of
 	 */
@@ -1172,7 +1173,7 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		boolean lowerCase = metaData.storesLowerCaseIdentifiers();
 
 		return names.stream()
-						.map(name -> storedName(name, upperCase, lowerCase))
+						.map(name -> generatedKey(name, upperCase, lowerCase))
 						.toArray(String[]::new);
 	}
 
@@ -1180,9 +1181,9 @@ final class DefaultLocalEntityConnection implements LocalEntityConnection, Conne
 		return column.generator().generatedKeys(column);
 	}
 
-	private static String storedName(String name, boolean upperCase, boolean lowerCase) {
+	private String generatedKey(String name, boolean upperCase, boolean lowerCase) {
 		if (name.length() > 1 && name.startsWith("\"") && name.endsWith("\"")) {
-			return name.substring(1, name.length() - 1);
+			return database.quotedGeneratedKeys() ? name : name.substring(1, name.length() - 1);
 		}
 		if (upperCase) {
 			return name.toUpperCase(Locale.ROOT);

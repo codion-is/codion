@@ -111,6 +111,11 @@ public class OracleDatabaseTest {
 	}
 
 	@Test
+	void quotedGeneratedKeys() {
+		assertTrue(new OracleDatabase(URL).quotedGeneratedKeys());
+	}
+
+	@Test
 	void releasesSavepoints() {
 		assertFalse(new OracleDatabase(URL).releasesSavepoints());
 	}

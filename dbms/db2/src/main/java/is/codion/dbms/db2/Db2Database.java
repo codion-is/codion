@@ -132,6 +132,11 @@ final class Db2Database extends AbstractDatabase {
 		return MAXIMUM_COMPOSITE_KEYS;
 	}
 
+	@Override
+	public boolean quotedGeneratedKeys() {
+		return true;
+	}
+
 	/**
 	 * <p>Db2 carries this better than most, the driver mapping the standard properties onto the client
 	 * special registers - {@code CURRENT CLIENT_USERID}, {@code CURRENT CLIENT_APPLNAME} and

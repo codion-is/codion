@@ -115,8 +115,6 @@ public final class KeysTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle|db2",
-					disabledReason = "The generated key is asked for by its name without the quotes, which the driver does not add, ID")
 	void quoted() {
 		generated(QuotedKey.ID, QuotedKey.ORDER);
 	}

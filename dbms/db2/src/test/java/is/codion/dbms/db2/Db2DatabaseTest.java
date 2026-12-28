@@ -81,6 +81,11 @@ public class Db2DatabaseTest {
 	}
 
 	@Test
+	void quotedGeneratedKeys() {
+		assertTrue(new Db2Database(URL).quotedGeneratedKeys());
+	}
+
+	@Test
 	void maximumCompositeKeys() {
 		assertEquals(50, new Db2Database(URL).maximumCompositeKeys());
 	}

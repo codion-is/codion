@@ -257,6 +257,14 @@ public interface Database extends ConnectionFactory {
 	boolean releasesSavepoints();
 
 	/**
+	 * Returns true if a quoted column name must keep its quotes when asking an insert for the value generated for the
+	 * column, {@link Connection#prepareStatement(String, String[])}. Most drivers take the name as it is stored,
+	 * quoting it themselves, or comparing it with those of the table's columns, and do not find it with quotes.
+	 * @return true if the driver takes the name of a generated column as SQL, a quoted one with its quotes
+	 */
+	boolean quotedGeneratedKeys();
+
+	/**
 	 * Returns the maximum number of parameters to use in a prepared statement on this database, {@link Integer#MAX_VALUE}
 	 * indicating no maximum. An operation on more keys than a statement then takes is divided between statements.
 	 * Note that this is not necessarily the number the database accepts, which may be more than it handles well.

@@ -276,6 +276,11 @@ public abstract class AbstractDatabase implements Database {
 	}
 
 	@Override
+	public boolean quotedGeneratedKeys() {
+		return false;
+	}
+
+	@Override
 	public int maximumParameters() {
 		return Integer.MAX_VALUE;
 	}
