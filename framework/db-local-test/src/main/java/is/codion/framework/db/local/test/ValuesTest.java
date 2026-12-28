@@ -203,8 +203,6 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	 * Two instants an hour apart, both half past one in the zone the tests run in, the clocks going back between them
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "mysql",
-					disabledReason = "The driver writes the first of the two as the second, by the time in the zone of the JVM")
 	void instantsByDaylightSaving() {
 		values(TypeValue.INSTANT, List.of(Instant.parse("2026-11-01T04:00:00Z"), Instant.parse("2026-11-01T05:00:00Z")));
 	}

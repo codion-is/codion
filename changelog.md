@@ -6,6 +6,8 @@ Codion Change Log
 - Db2Database.maximumCompositeKeys() implemented, 50, selecting or deleting by 5,000 keys of two columns in a table of 100,000 rows, or selecting rows referencing as many, taking over three seconds as statements of two thousand keys, a fraction of a second as statements of fifty.
 ### is.codion.dbms.h2
 - H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
+### is.codion.dbms.mysql
+- MySQLDatabase bug fixed, an OffsetDateTime or an Instant in the first of the two hours repeated when the clocks go back is no longer stored an hour late.
 ### is.codion.common.reactive
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
 - AbstractObservable added, a base implementation of Observable for one holding its own value.

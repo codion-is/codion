@@ -19,11 +19,16 @@
 package is.codion.dbms.mysql;
 
 import is.codion.common.db.database.AbstractDatabase;
+import is.codion.common.db.database.SetValue;
 import is.codion.common.db.exception.ErrorType;
 
 import org.jspecify.annotations.Nullable;
 
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -81,6 +86,8 @@ final class MySQLDatabase extends AbstractDatabase {
 	// of the server, where the driver's defaults send it as the JVM's wall clock and read it in the reading JVM's zone
 	private static final String UTC_SESSION = "connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true";
 
+	private static final SetValue<OffsetDateTime> SET_OFFSET_DATE_TIME = new SetOffsetDateTime();
+
 	MySQLDatabase(String url) {
 		super(utcSession(url));
 	}
@@ -108,6 +115,15 @@ final class MySQLDatabase extends AbstractDatabase {
 	@Override
 	public int maximumParameters() {
 		return MAXIMUM_STATEMENT_PARAMETERS;
+	}
+
+	/**
+	 * Writes an {@link OffsetDateTime} by its instant, the driver writing one by its date and time in the zone of the JVM,
+	 * so that an instant in the first of the two hours repeated when the clocks go back was stored an hour late.
+	 */
+	@Override
+	public SetValue<?> setter(int sqlType) {
+		return sqlType == Types.TIMESTAMP_WITH_TIMEZONE ? SET_OFFSET_DATE_TIME : super.setter(sqlType);
 	}
 
 	@Override
@@ -165,5 +181,18 @@ final class MySQLDatabase extends AbstractDatabase {
 		}
 
 		return url + (url.endsWith("?") || url.endsWith("&") ? "" : "&") + UTC_SESSION;
+	}
+
+	private static final class SetOffsetDateTime implements SetValue<OffsetDateTime> {
+
+		@Override
+		public void set(PreparedStatement statement, int index, @Nullable OffsetDateTime value) throws SQLException {
+			if (value == null) {
+				statement.setNull(index, Types.TIMESTAMP);
+			}
+			else {
+				statement.setTimestamp(index, Timestamp.from(value.toInstant()));
+			}
+		}
 	}
 }
