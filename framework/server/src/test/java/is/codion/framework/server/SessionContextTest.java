@@ -309,6 +309,25 @@ public final class SessionContextTest {
 	}
 
 	@Test
+	void dedicatedConnectionReplacedRollsBack() throws Exception {
+		EntityServer server = EntityServer.startServer(configure(false));
+		try {
+			EntityConnection connection = connection();
+			kill(server, connection);
+
+			//the replacement has transactions, as the one it replaces did, a new JDBC connection committing each statement
+			connection.startTransaction();
+			insertDepartment(connection, 52);
+			connection.rollbackTransaction();
+			assertEquals(0, connection.count(Count.where(Department.ID.equalTo(52))));
+			connection.close();
+		}
+		finally {
+			server.shutdown();
+		}
+	}
+
+	@Test
 	void clientConnectingAgainKeepsItsSession() throws Exception {
 		EntityServer server = EntityServer.startServer(configure(false));
 		try {

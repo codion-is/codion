@@ -85,6 +85,7 @@ Codion Change Log
 - ConditionSerializer, ConditionDeserializer, support for ColumnSubqueryCondition added.
 ### is.codion.framework.server
 - LocalConnectionHandler bug fixed, a connection is now idle from when its last call ended, where it was from when it started, a call taking longer than the idle timeout possibly getting the connection disconnected as soon as it was done, a transaction open on it rolled back.
+- LocalConnectionHandler bug fixed, without a connection pool, the connection replacing one which has gone bad now has its auto-commit disabled, where a transaction was not rolled back on H2, each statement already committed, and every operation failed on PostgreSQL.
 ### is.codion.framework.model
 - DefaultEntityConditions, an additional condition is no longer combined with all() while no condition model is enabled, being the only one, whatever its conjunction.
 - AbstractEntityEditor bug fixed, a persistent value now gets its default value in a new or cleared editor, there being none to persist, where it got null, a default value given to a foreign key, those being persistent by default, never applying.

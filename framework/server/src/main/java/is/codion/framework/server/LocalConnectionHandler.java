@@ -21,6 +21,7 @@ package is.codion.framework.server;
 import is.codion.common.db.database.ClientInfo;
 import is.codion.common.db.database.Database;
 import is.codion.common.db.exception.DatabaseException;
+import is.codion.common.db.exception.Operation;
 import is.codion.common.db.pool.ConnectionPoolWrapper;
 import is.codion.common.rmi.server.RemoteSession;
 import is.codion.common.utilities.logging.MethodTrace;
@@ -292,11 +293,28 @@ final class LocalConnectionHandler implements InvocationHandler {
 			sessionContexts.reset();
 			prepared = false;
 			entityConnection.close();//just in case
-			traced(CREATE_CONNECTION, userDescription,
-							() -> connectionHolder.attach(database.createConnection(session.databaseUser())));
+			traced(CREATE_CONNECTION, userDescription, this::replaceConnection);
 		}
 		if (!prepared) {
 			traced(PREPARE_CONNECTION, clientDescription, this::prepareLocal);
+		}
+	}
+
+	private void replaceConnection() {
+		Connection connection = database.createConnection(session.databaseUser());
+		try {
+			//attached as it is, where the first one had this done by the entity connection based on it
+			connection.setAutoCommit(false);
+			connectionHolder.attach(connection);
+		}
+		catch (SQLException e) {
+			closeSilently(connection);
+			throw database.exception(e, Operation.OTHER);
+		}
+		catch (RuntimeException e) {
+			//not held by the holder, so nothing else closes it
+			closeSilently(connection);
+			throw e;
 		}
 	}
 
