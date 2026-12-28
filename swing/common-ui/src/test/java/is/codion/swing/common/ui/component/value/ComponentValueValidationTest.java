@@ -23,6 +23,7 @@ import is.codion.common.reactive.value.Value;
 import is.codion.swing.common.ui.component.Components;
 import is.codion.swing.common.ui.component.text.NumberField;
 import is.codion.swing.common.ui.component.text.TemporalField;
+import is.codion.swing.common.ui.component.text.TemporalInput;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -338,29 +339,103 @@ public final class ComponentValueValidationTest {
 	}
 
 	@Test
-	void textChangesNotValidatedOnNotify() throws Exception {
-		// edited as text, passing through intermediate values, an edit in progress is not restored
-		Value<LocalDate> date = Value.nullable(LocalDate.of(2026, 10, 8));
-		date.addValidator(value -> {
-			if (value == null) {
-				throw new IllegalArgumentException("required");
-			}
-		});
-		ComponentValue<TemporalField<LocalDate>, LocalDate> dateValue = Components.localDateField()
-						.dateTimePattern("dd.MM.yyyy")
-						.link(date)
-						.buildValue();
-		TemporalField<LocalDate> field = dateValue.component();
-		SwingUtilities.invokeAndWait(() -> {
+	void rejectedDateNotRestored() throws Exception {
+		List<Throwable> rethrown = new ArrayList<>();
+		Thread.UncaughtExceptionHandler handler = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((thread, exception) -> rethrown.add(exception));
+		try {
+			// edited as text, passing through intermediate values, an edit in progress is not restored
+			Value<LocalDate> date = Value.nullable(LocalDate.of(2026, 10, 8));
+			date.addValidator(value -> {
+				if (value == null) {
+					throw new IllegalArgumentException("required");
+				}
+			});
+			TemporalField<LocalDate> field = Components.localDateField()
+							.dateTimePattern("dd.MM.yyyy")
+							.link(date)
+							.build();
 			// deleting the last digit, the field holding no date, which the linked value rejects
-			field.select(field.getText().length() - 1, field.getText().length());
-			assertThrows(IllegalArgumentException.class, () -> field.replaceSelection(""));
-		});
+			SwingUtilities.invokeAndWait(() -> {
+				field.select(field.getText().length() - 1, field.getText().length());
+				field.replaceSelection("");
+			});
+			SwingUtilities.invokeAndWait(() -> {});
+			assertNull(field.get());
+			assertEquals(LocalDate.of(2026, 10, 8), date.get());
+			// rethrown on the Event Dispatch Thread
+			assertEquals(1, rethrown.size());
+			assertInstanceOf(IllegalArgumentException.class, rethrown.get(0));
+			SwingUtilities.invokeAndWait(() -> {
+				field.setCaretPosition(field.getText().length() - 1);
+				field.replaceSelection("7");
+			});
+			assertEquals(LocalDate.of(2027, 10, 8), date.get());
+		}
+		finally {
+			Thread.setDefaultUncaughtExceptionHandler(handler);
+		}
+	}
+
+	@Test
+	void rejectedDateTyped() throws Exception {
+		List<Throwable> rethrown = new ArrayList<>();
+		Thread.UncaughtExceptionHandler handler = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((thread, exception) -> rethrown.add(exception));
+		try {
+			Value.Validator<LocalDate> validator = value -> {
+				if (value != null && (value.getYear() < 2021 || value.getYear() > 2026)) {
+					throw new IllegalArgumentException("rejected");
+				}
+			};
+			Value<LocalDate> date = Value.nullable(LocalDate.of(2023, 1, 12));
+			date.addValidator(validator);
+			TemporalField<LocalDate> field = Components.localDateField()
+							.dateTimePattern("dd.MM.yyyy")
+							.link(date)
+							.build();
+			TemporalInput<LocalDate> input = Components.temporalInput()
+							.type(LocalDate.class)
+							.dateTimePattern("dd.MM.yyyy")
+							.link(date)
+							.build();
+			// not linked, validated by its own
+			ComponentValue<TemporalField<LocalDate>, LocalDate> unlinked = Components.localDateField()
+							.dateTimePattern("dd.MM.yyyy")
+							.value(LocalDate.of(2023, 1, 12))
+							.validator(validator)
+							.buildValue();
+			List<LocalDate> notified = new ArrayList<>();
+			unlinked.addConsumer(notified::add);
+			for (TemporalField<LocalDate> temporalField : asList(field, input.temporalField(), unlinked.component())) {
+				date.set(LocalDate.of(2023, 1, 12));
+				rethrown.clear();
+				// 2013 on the way
+				typeYear(temporalField, "2019");
+				assertEquals("12.01.2019", temporalField.getText());
+				assertEquals(LocalDate.of(2023, 1, 12), date.get());
+				assertEquals(2, rethrown.size());
+				// 2029 on the way
+				typeYear(temporalField, "2024");
+				assertEquals("12.01.2024", temporalField.getText());
+				assertEquals(3, rethrown.size());
+				if (temporalField != unlinked.component()) {
+					assertEquals(LocalDate.of(2024, 1, 12), date.get());
+				}
+			}
+			assertEquals(asList(LocalDate.of(2024, 1, 12)), notified);
+		}
+		finally {
+			Thread.setDefaultUncaughtExceptionHandler(handler);
+		}
+	}
+
+	private static void typeYear(TemporalField<LocalDate> field, String year) throws Exception {
+		SwingUtilities.invokeAndWait(() -> field.setCaretPosition(6));
+		for (char digit : year.toCharArray()) {
+			SwingUtilities.invokeAndWait(() -> field.replaceSelection(String.valueOf(digit)));
+		}
 		SwingUtilities.invokeAndWait(() -> {});
-		// not restored
-		assertNull(field.get());
-		SwingUtilities.invokeAndWait(() -> field.replaceSelection("7"));
-		assertEquals(LocalDate.of(2027, 10, 8), date.get());
 	}
 
 	private static final class SpinnerValue extends AbstractComponentValue<JSpinner, Integer> {

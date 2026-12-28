@@ -14,6 +14,7 @@ include::{dir-source}/is/codion/manual/swing/common/ui/component/ComponentsDemo.
 A change made in a component is validated before it reaches the linked value, by the validators of both.
 A change they reject is undone once the event making it has completed, and the exception rethrown on the Event Dispatch Thread, so the component and the value never disagree.
 Text fields validate an edit before it is applied instead, since text passes through intermediate values while being typed.
+Date and time fields do neither, since typing over a date passes through other dates: a rejected one stays in the field for the edit to go on, the linked value keeping the one it had, and the exception is rethrown as above.
 
 == Text
 

@@ -22,27 +22,54 @@ import is.codion.swing.common.ui.component.value.AbstractComponentValue;
 
 import org.jspecify.annotations.Nullable;
 
+import javax.swing.JComponent;
 import java.time.temporal.Temporal;
 
-final class TemporalFieldValue<T extends Temporal> extends AbstractComponentValue<TemporalField<T>, T> {
+import static javax.swing.SwingUtilities.invokeLater;
 
-	TemporalFieldValue(TemporalField<T> component) {
+/**
+ * The value of a {@link TemporalField}, or of a component containing one.
+ */
+final class TemporalValue<C extends JComponent, T extends Temporal> extends AbstractComponentValue<C, T> {
+
+	private final TemporalField<T> temporalField;
+
+	TemporalValue(C component, TemporalField<T> temporalField) {
 		super(component);
-		component.observable().addListener(this::notifyObserver);
+		this.temporalField = temporalField;
+		this.temporalField.observable().addListener(this::onChanged);
 	}
 
 	@Override
 	protected @Nullable T getComponentValue() {
-		return component().get();
+		return temporalField.get();
 	}
 
+	/**
+	 * Edited as text, passing through intermediate values, so a rejected one is not restored, see {@link #onChanged()}
+	 */
 	@Override
 	protected boolean validateChanges() {
-		return false; //edited as text, passing through intermediate values
+		return false;
 	}
 
 	@Override
 	protected void setComponentValue(@Nullable T value) {
-		component().set(value);
+		temporalField.set(value);
+	}
+
+	private void onChanged() {
+		try {
+			validate(get());
+		}
+		catch (IllegalArgumentException e) {
+			// not while the text is being edited, which would keep the caret from moving on, the next character typed
+			// then replacing the one just typed, 2019 typed as 2093
+			invokeLater(() -> {
+				throw e;
+			});
+			return;
+		}
+		notifyObserver();
 	}
 }

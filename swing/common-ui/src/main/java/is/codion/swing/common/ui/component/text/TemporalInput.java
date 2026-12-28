@@ -24,7 +24,6 @@ import is.codion.swing.common.ui.component.builder.AbstractComponentValueBuilder
 import is.codion.swing.common.ui.component.builder.ComponentValueBuilder;
 import is.codion.swing.common.ui.component.calendar.CalendarPanel;
 import is.codion.swing.common.ui.component.indicator.ValidationIndicator;
-import is.codion.swing.common.ui.component.value.AbstractComponentValue;
 import is.codion.swing.common.ui.component.value.ComponentValue;
 import is.codion.swing.common.ui.key.TransferFocusOnEnter;
 
@@ -131,8 +130,9 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 	 * Builds a {@link TemporalInput}
 	 * <p>
 	 * A {@link #validator(is.codion.common.reactive.value.Value.Validator)} validates a value being set. A value typed
-	 * is not refused by the field, its text passing through other dates and times on the way: the field shows it and
-	 * holds it as its value, a linked value refusing it, the exception thrown as its last character is typed.
+	 * is not refused by the field, its text passing through other dates and times on the way: the field keeps showing one
+	 * rejected, by this validator or a linked value, which is not notified, the linked value keeping the one it had, and
+	 * the exception is rethrown on the Event Dispatch Thread once the edit has completed.
 	 * @param <T> the temporal type
 	 */
 	public interface Builder<T extends Temporal> extends ComponentValueBuilder<TemporalInput<T>, T, Builder<T>> {
@@ -323,7 +323,7 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 		@Override
 		protected ComponentValue<TemporalInput<T>, T> createValue(TemporalInput<T> component) {
-			return new TemporalInputValue<>(component);
+			return new TemporalValue<>(component, component.temporalField);
 		}
 
 		@Override
@@ -350,29 +350,6 @@ public final class TemporalInput<T extends Temporal> extends JPanel {
 
 		private TemporalField<T> createTemporalField() {
 			return temporalFieldBuilder.build();
-		}
-	}
-
-	private static final class TemporalInputValue<T extends Temporal> extends AbstractComponentValue<TemporalInput<T>, T> {
-
-		private TemporalInputValue(TemporalInput<T> temporalInput) {
-			super(temporalInput);
-			temporalInput.temporalField().observable().addListener(this::notifyObserver);
-		}
-
-		@Override
-		protected boolean validateChanges() {
-			return false; //edited as text, passing through intermediate values
-		}
-
-		@Override
-		protected @Nullable T getComponentValue() {
-			return component().get();
-		}
-
-		@Override
-		protected void setComponentValue(@Nullable T value) {
-			component().set(value);
 		}
 	}
 }

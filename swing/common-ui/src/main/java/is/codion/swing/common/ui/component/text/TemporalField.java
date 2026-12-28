@@ -550,8 +550,9 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 	 * A builder for {@link TemporalField}.
 	 * <p>
 	 * A {@link #validator(is.codion.common.reactive.value.Value.Validator)} validates a value being set. A value typed
-	 * is not refused by the field, its text passing through other dates and times on the way: the field shows it and
-	 * holds it as its value, a linked value refusing it, the exception thrown as its last character is typed.
+	 * is not refused by the field, its text passing through other dates and times on the way: the field keeps showing one
+	 * rejected, by this validator or a linked value, which is not notified, the linked value keeping the one it had, and
+	 * the exception is rethrown on the Event Dispatch Thread once the edit has completed.
 	 * @param <T> the temporal type
 	 */
 	public interface Builder<T extends Temporal> extends TextFieldBuilder<TemporalField<T>, T, Builder<T>> {
@@ -770,7 +771,7 @@ public final class TemporalField<T extends Temporal> extends JFormattedTextField
 
 		@Override
 		protected ComponentValue<TemporalField<T>, T> createValue(TemporalField<T> component) {
-			return new TemporalFieldValue<>(component);
+			return new TemporalValue<>(component, component);
 		}
 
 		private DateTimeParser<T> dateTimeParser() {
