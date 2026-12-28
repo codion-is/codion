@@ -217,6 +217,23 @@ public final class SchemaDomainTest {
 	}
 
 	@Test
+	void quotedNames() throws Exception {
+		// reserved words and names with other characters than those of a plain one, in the case unquoted ones are folded to
+		try (Connection connection = DriverManager.getConnection("jdbc:h2:mem:quoted"); Statement statement = connection.createStatement()) {
+			statement.execute("create table \"GROUP\" (id integer primary key, \"USER\" varchar(10), \"PER CENT\" integer, " +
+							"\"_HIDDEN\" integer, þyngd_2 integer, user_name varchar(10))");
+			EntityDefinition group = SchemaDomain.schemaDomain(connection.getMetaData(), "PUBLIC").entities().definition("public.group");
+			assertEquals("public.\"GROUP\"", group.table());
+			assertEquals("\"USER\"", group.columns().definition(column(group, "user")).name());
+			assertEquals("\"PER CENT\"", group.columns().definition(column(group, "per cent")).name());
+			assertEquals("\"_HIDDEN\"", group.columns().definition(column(group, "_hidden")).name());
+			assertEquals("id", group.columns().definition(column(group, "id")).name());
+			assertEquals("þyngd_2", group.columns().definition(column(group, "þyngd_2")).name());
+			assertEquals("user_name", group.columns().definition(column(group, "user_name")).name());
+		}
+	}
+
+	@Test
 	void foreignKeysToTheSameTable() throws Exception {
 		// their columns taking turns in the metadata, named on H2 and unnamed on SQLite
 		for (String url : asList("jdbc:h2:mem:same_table", "jdbc:sqlite::memory:")) {

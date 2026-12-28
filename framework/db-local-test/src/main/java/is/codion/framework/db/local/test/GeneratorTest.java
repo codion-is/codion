@@ -201,10 +201,17 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 	 * With a space in the name of the table, that of a column a keyword
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "sqlite|postgresql|sqlserver|mysql|mariadb",
-					disabledReason = "Only names in a case other than the one the database folds names to are quoted, not keywords or those with spaces")
-	void quoted() {
-		assertEquals(0, generated.select(all(definition("quoted key").type())).size());
+	void quoted() throws SQLException {
+		String quote = generated.connection().getMetaData().getIdentifierQuoteString();
+		try (Statement statement = generated.connection().createStatement()) {
+			statement.execute("insert into " + quote + "Quoted Key" + quote + " (" + quote + "order" + quote + ") values ('first')");
+		}
+		EntityDefinition definition = definition("quoted key");
+		Entity row = generated.selectSingle(all(definition.type()));
+		assertEquals("first", row.get(definition.columns().get().stream()
+						.filter(column -> column.name().equals("order"))
+						.findFirst()
+						.orElseThrow()));
 	}
 
 	@Test

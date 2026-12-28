@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static is.codion.common.utilities.Text.nullOrEmpty;
 import static is.codion.framework.domain.DomainType.domainType;
@@ -270,7 +271,7 @@ public final class SchemaDomain extends DomainModel {
 		else {
 			builder = column.as().column().caption(caption);
 		}
-		if (identifiers.caseSensitive(metadataColumn.name())) {
+		if (identifiers.quoted(metadataColumn.name())) {
 			builder.name(identifiers.sql(metadataColumn.name()));
 		}
 		if (metadataColumn.autoIncrement()) {
@@ -409,6 +410,8 @@ public final class SchemaDomain extends DomainModel {
 	 */
 	private static final class Identifiers {
 
+		private static final Pattern PLAIN = Pattern.compile("\\p{L}[\\p{L}\\p{N}_]*");
+
 		private final boolean upperCase;
 		private final boolean lowerCase;
 		private final String quote;
@@ -434,6 +437,15 @@ public final class SchemaDomain extends DomainModel {
 
 		/**
 		 * @param identifier the identifier
+		 * @return true if the identifier can only be reached quoted, being case sensitive, a reserved word or containing
+		 * a character other than letters, digits and underscores, or starting with other than a letter
+		 */
+		private boolean quoted(String identifier) {
+			return !quote.isEmpty() && (caseSensitive(identifier) || ReservedWords.reserved(identifier) || !PLAIN.matcher(identifier).matches());
+		}
+
+		/**
+		 * @param identifier the identifier
 		 * @return the name in the domain, in lower case if configured so, unless case sensitive
 		 */
 		private String name(String identifier) {
@@ -442,10 +454,10 @@ public final class SchemaDomain extends DomainModel {
 
 		/**
 		 * @param identifier the identifier
-		 * @return the identifier as used in SQL, quoted if case sensitive, otherwise its name in the domain
+		 * @return the identifier as used in SQL, quoted if required, otherwise its name in the domain
 		 */
 		private String sql(String identifier) {
-			return caseSensitive(identifier) ? quote + identifier.replace(quote, quote + quote) + quote : name(identifier);
+			return quoted(identifier) ? quote + identifier.replace(quote, quote + quote) + quote : name(identifier);
 		}
 	}
 
