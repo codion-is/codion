@@ -147,5 +147,30 @@ enum Difference {
 	/**
 	 * A statement failing fails every one after it, until the transaction is rolled back, or to a savepoint set before it
 	 */
-	FAILURE_ABORTS_TRANSACTION
+	FAILURE_ABORTS_TRANSACTION,
+
+	/**
+	 * A select for update locks the rows, once read, until its transaction ends
+	 */
+	ROWS_LOCKED,
+
+	/**
+	 * A row locked by another transaction fails a select for update at once with {@code NOWAIT}
+	 */
+	NOWAIT,
+
+	/**
+	 * A transaction locks the whole database when it starts, for others to write to
+	 */
+	DATABASE_LOCKED,
+
+	/**
+	 * The query timeout ends a query taking longer
+	 */
+	QUERY_TIMEOUT,
+
+	/**
+	 * The query timeout ends a wait for a lock
+	 */
+	LOCK_WAIT_TIMEOUT
 }

@@ -1,3 +1,5 @@
+import java.time.Duration
+
 // Tests db-local on the databases supported, neither released nor a part of the build, apart from being compiled by it:
 // ./gradlew databaseTest runs them on every database, embeddedDatabaseTest on those needing no Docker,
 // and postgresqlTest, for example, on one
@@ -39,6 +41,8 @@ fun databaseTest(database: String) = tasks.register<Test>("${database}Test") {
     useJUnitPlatform()
     systemProperty("codion.test.database", database)
     systemProperty("derby.stream.error.file", layout.buildDirectory.file("derby.log").get().asFile.path)
+    // two connections may end up waiting for each other
+    timeout = Duration.ofMinutes(10)
     // run when asked for, the database being no input Gradle knows of
     outputs.upToDateWhen { false }
 }

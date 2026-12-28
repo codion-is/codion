@@ -25,6 +25,7 @@ import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
+import is.codion.framework.domain.entity.query.EntitySelectQuery;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -53,7 +54,7 @@ final class TestDomain extends DomainModel {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
-						parent(), child(), childCount(), compositeChild(), missingTable(), missingColumn());
+						parent(), child(), childCount(), compositeChild(), slowQuery(), missingTable(), missingColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
 		}
@@ -471,6 +472,30 @@ final class TestDomain extends DomainModel {
 														.column(),
 										Exclusion.TO.as()
 														.column())
+						.build();
+	}
+
+	/**
+	 * As slow as there are parents, their number to the sixth power
+	 */
+	interface SlowQuery {
+		EntityType TYPE = DOMAIN.entityType("slow_query");
+
+		Column<Long> MAXIMUM = TYPE.longColumn("maximum");
+	}
+
+	private static EntityDefinition slowQuery() {
+		return SlowQuery.TYPE.as()
+						.attributes(
+										SlowQuery.MAXIMUM.as()
+														.column()
+														.expression("max(a.id - b.id + c.id - d.id + e.id - f.id)")
+														.aggregate(true))
+						.selectQuery(EntitySelectQuery.builder()
+										.from("parent a, parent b, parent c, parent d, parent e, parent f")
+										.build())
+						.table("parent")
+						.readOnly(true)
 						.build();
 	}
 
