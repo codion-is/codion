@@ -38,7 +38,6 @@ import is.codion.framework.domain.entity.attribute.ForeignKey;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -185,7 +184,6 @@ public final class GeneratorTest extends AbstractDatabaseTest {
 	 * More digits than a {@code long} has
 	 */
 	@Test
-	@Disabled("A Long, however many digits the column has, the value failing or, on SQL Server and Db2, being another one")
 	void largeInteger() throws SQLException {
 		assumeTrue(DATABASE.has(EXACT_DECIMALS));
 		String largest = "123456789012345678901234567890";

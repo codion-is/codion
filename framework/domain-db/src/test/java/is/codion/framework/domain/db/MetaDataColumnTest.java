@@ -24,6 +24,7 @@ import is.codion.common.utilities.proxy.ProxyBuilder.ProxyMethod;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
@@ -71,6 +72,10 @@ public final class MetaDataColumnTest {
 		assertEquals(Integer.class, columnType(Types.NUMERIC, "NUMBER", 9, 0, ORACLE));
 		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 10, 0, ORACLE));// number(10), beyond an Integer
 		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMERIC", 18, 0, H2));
+		assertEquals(Long.class, columnType(Types.NUMERIC, "numeric", 19, 0, SQL_SERVER));// as a bigint
+		assertEquals(BigInteger.class, columnType(Types.NUMERIC, "numeric", 20, 0, SQL_SERVER));
+		assertEquals(BigInteger.class, columnType(Types.NUMERIC, "numeric", 38, 0, POSTGRESQL));
+		assertEquals(BigInteger.class, columnType(Types.NUMERIC, "NUMBER", 30, 0, ORACLE));
 		assertEquals(Long.class, columnType(Types.NUMERIC, "NUMBER", 38, 0, ORACLE));// integer
 		assertEquals(BigDecimal.class, columnType(Types.NUMERIC, "NUMBER", 0, -127, ORACLE));// number, unconstrained
 		assertEquals(BigDecimal.class, columnType(Types.DECIMAL, "DECIMAL", 10, 2, H2));

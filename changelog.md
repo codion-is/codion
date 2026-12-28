@@ -86,6 +86,7 @@ Codion Change Log
 - SchemaDomain bug fixed, two foreign keys of more than one column to the same table no longer have their columns mixed up, on every database but PostgreSQL.
 - SchemaDomain bug fixed, a table or column name which is a reserved word, or has a space or another character a plain name does not, is now quoted in SQL, where only one not in the case the database folds names to was, selecting from the table failing, or silently returning the name of the user for a column named user.
 - SchemaDomain bug fixed, a table with an upper case letter in its name on MySQL or MariaDB on Linux, where table names are case sensitive, now keeps its case in SQL and in the entity type name, where it was in lower case and not found.
+- SchemaDomain, a whole number of 20 digits or more is now a BigInteger, where it was a Long, selecting a larger one failing, or silently returning another number on Db2 and SQL Server, 38 digits on Oracle, those of an integer, still a Long.
 ### is.codion.framework.db
 - EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local

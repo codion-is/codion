@@ -21,6 +21,7 @@ package is.codion.framework.domain.db;
 import is.codion.common.db.result.ResultPacker;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.JDBCType;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
@@ -65,6 +66,8 @@ final class MetaDataColumn {
 	}
 
 	private static final String NULL = "NULL";
+	private static final String ORACLE = "Oracle";
+	private static final int ORACLE_INTEGER_PRECISION = 38;
 
 	private final String name;
 	private final int dataType;
@@ -200,17 +203,17 @@ final class MetaDataColumn {
 						.replaceAll("\\s+", " ")
 						.trim();
 		if (SQLITE.equals(productName)) {
-			return columnType(declaredType(name, sqlType), columnSize, decimalDigits);
+			return columnType(declaredType(name, sqlType), columnSize, decimalDigits, false);
 		}
 		if (TIMESTAMP.equals(name) && INSTANT_TIMESTAMPS.contains(productName)) {
 			return Instant.class;
 		}
 		Class<?> type = TYPE_NAMES.get(name);
 
-		return type == null ? columnType(sqlType, columnSize, decimalDigits) : type;
+		return type == null ? columnType(sqlType, columnSize, decimalDigits, ORACLE.equals(productName)) : type;
 	}
 
-	private static Class<?> columnType(int sqlType, int columnSize, int decimalDigits) {
+	private static Class<?> columnType(int sqlType, int columnSize, int decimalDigits, boolean oracle) {
 		switch (sqlType) {
 			case Types.BIGINT:
 				return Long.class;
@@ -221,7 +224,7 @@ final class MetaDataColumn {
 				return Short.class;
 			case Types.DECIMAL:
 			case Types.NUMERIC:
-				return numericType(columnSize, decimalDigits);
+				return numericType(columnSize, decimalDigits, oracle);
 			case Types.DOUBLE:
 			case Types.FLOAT:
 			case Types.REAL:
@@ -259,11 +262,15 @@ final class MetaDataColumn {
 		}
 	}
 
-	// A whole number is an Integer or a Long depending on its precision, which may exceed that of a Long,
-	// a decimal number, or one of unknown scale, a BigDecimal, the exact type
-	private static Class<?> numericType(int precision, int scale) {
+	// A whole number is an Integer, a Long or a BigInteger depending on its precision, one of 19 digits a Long, as a bigint
+	// is, and one of 38 on Oracle, those of its integer, a decimal number, or one of unknown scale, a BigDecimal, the exact type
+	private static Class<?> numericType(int precision, int scale, boolean oracle) {
 		if (scale == 0 && precision > 0) {
-			return precision <= 9 ? Integer.class : Long.class;
+			if (precision <= 9) {
+				return Integer.class;
+			}
+
+			return precision <= 19 || (oracle && precision == ORACLE_INTEGER_PRECISION) ? Long.class : BigInteger.class;
 		}
 
 		return BigDecimal.class;
