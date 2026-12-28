@@ -327,7 +327,7 @@ public final class DomainSource {
 		StringBuilder builder = new StringBuilder();
 		builder.append(propertyKey(definition.type().name())).append("=").append(definition.caption()).append("\n");
 		definition.description().ifPresent(description ->
-						builder.append(propertyKey(definition.type().name())).append(".description=")
+						builder.append(propertyKey(definition.type().name())).append(".description")
 										.append("=").append(description).append("\n"));
 		definition.attributes().definitions().stream()
 						.filter(attribute -> !generatedPrimaryKeyColumn(attribute))

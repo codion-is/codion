@@ -133,6 +133,7 @@ Codion Change Log
 - EntitySearchField bug fixed, a search being performed is now cancelled when the value of the field is set, the entity being edited changing for example, where what it found was then selected for the next one.
 ### is.codion.tools.generator.domain
 - DomainSource bug fixed, a table or column name which is no Java identifier, having a space or a hyphen, starting with a digit or a Java keyword, no longer fails the generation, now PER_CENT, _2nd and package_ for example, and the column is no longer excluded.
+- DomainSource bug fixed, the description of an entity type in the i18n properties no longer starts with an equals sign.
 ### is.codion.tools.generator.model
 - DomainGeneratorModel.SchemaColumns and EntityColumns no longer implement TableColumns, containing the column identifiers only.
 ### is.codion.tools.loadtest.model
