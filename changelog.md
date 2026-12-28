@@ -8,6 +8,8 @@ Codion Change Log
 - H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
 ### is.codion.dbms.mysql
 - MySQLDatabase bug fixed, an OffsetDateTime or an Instant in the first of the two hours repeated when the clocks go back is no longer stored an hour late.
+### is.codion.dbms.oracle
+- OracleDatabase bug fixed, a missing privilege on a table is now reported as ErrorType.MISSING_PRIVILEGES on Oracle 23, which reports it as ORA-41900, where the message was the one from the database.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase bug fixed, a BigDecimal of 14 or 15 digits with a fraction is now read as it was written, where it could gain a digit or more, updating it then failing, the row seemingly modified.
 ### is.codion.common.reactive

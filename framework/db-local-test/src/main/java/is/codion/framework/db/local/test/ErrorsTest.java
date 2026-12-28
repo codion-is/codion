@@ -220,8 +220,6 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	 * A user allowed to select only
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-					disabledReason = "Reported as ORA-41900 since Oracle 23, missing INSERT privilege on, which is not recognized")
 	void missingPrivileges() {
 		assumeTrue(DATABASE.has(USERS));
 		Entity.Key key = connection.insert(parent("one"));

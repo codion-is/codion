@@ -65,6 +65,7 @@ final class OracleDatabase extends AbstractDatabase {
 		ERROR_TYPES.put(12899, ErrorType.VALUE_TOO_LARGE);// value too large for column
 		ERROR_TYPES.put(1438, ErrorType.VALUE_TOO_LARGE);// value larger than specified precision
 		ERROR_TYPES.put(1031, ErrorType.MISSING_PRIVILEGES);
+		ERROR_TYPES.put(41900, ErrorType.MISSING_PRIVILEGES);// missing privilege on object, since Oracle 23, 1031 before it
 		ERROR_TYPES.put(1045, ErrorType.MISSING_PRIVILEGES);// user lacks CREATE SESSION privilege
 		ERROR_TYPES.put(1017, ErrorType.AUTHENTICATION);
 		ERROR_TYPES.put(28000, ErrorType.ACCOUNT_LOCKED);

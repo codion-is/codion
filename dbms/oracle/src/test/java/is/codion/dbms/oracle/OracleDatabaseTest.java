@@ -158,6 +158,8 @@ public class OracleDatabaseTest {
 						exception("ORA-02290: check constraint (SCOTT.PARENT_CK) violated", "23000", 2290), UPDATE).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(exception("ORA-01031: insufficient privileges", "42000", 1031), SELECT).getMessage());
 		assertEquals(message("missing_privileges"), database.exception(
+						exception("ORA-41900: missing INSERT privilege on \"SCOTT\".\"PARENT\"", "99999", 41900), INSERT).getMessage());
+		assertEquals(message("missing_privileges"), database.exception(
 						exception("ORA-01045: user SCOTT lacks CREATE SESSION privilege; logon denied", "72000", 1045), OTHER).getMessage());
 		assertEquals(message("table_not_found"), database.exception(exception("ORA-00942: table or view does not exist", "42000", 942), SELECT).getMessage());
 		// not recognized, an Oracle only error
