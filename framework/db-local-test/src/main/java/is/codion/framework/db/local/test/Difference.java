@@ -125,6 +125,11 @@ enum Difference {
 	BRACKETS_SET,
 
 	/**
+	 * Nulls come after the values in ascending order, unless told where
+	 */
+	NULLS_LAST,
+
+	/**
 	 * Rows can be updated and deleted by a condition on rows of the same table
 	 */
 	OWN_ROWS_DELETED,

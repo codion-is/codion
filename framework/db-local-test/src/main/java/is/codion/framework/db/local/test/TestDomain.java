@@ -53,7 +53,7 @@ final class TestDomain extends DomainModel {
 		super(DOMAIN);
 		add(typeValue(), bigIntegerValue(), uuidValue(),
 						identityKey(), sequenceKey(), automaticKey(), defaultKey(), defaultValue(), generatedKey(), compositeKey(), quotedKey(),
-						parent(), child(), compositeChild(), missingTable(), missingColumn());
+						parent(), child(), childCount(), compositeChild(), missingTable(), missingColumn());
 		if (DATABASE.has(EXCLUSION_CONSTRAINTS)) {
 			add(exclusion());
 		}
@@ -401,6 +401,31 @@ final class TestDomain extends DomainModel {
 														.foreignKey(),
 										Child.PARENT_CODE.as()
 														.subquery(Child.PARENT_FK, Parent.CODE))
+						.build();
+	}
+
+	/**
+	 * A row for each parent having children, with their number
+	 */
+	interface ChildCount {
+		EntityType TYPE = DOMAIN.entityType("child_count");
+
+		Column<Integer> PARENT_ID = TYPE.integerColumn("parent_id");
+		Column<Long> CHILDREN = TYPE.longColumn("children");
+	}
+
+	private static EntityDefinition childCount() {
+		return ChildCount.TYPE.as()
+						.attributes(
+										ChildCount.PARENT_ID.as()
+														.primaryKey()
+														.groupBy(true),
+										ChildCount.CHILDREN.as()
+														.column()
+														.expression("count(*)")
+														.aggregate(true))
+						.table("child")
+						.readOnly(true)
 						.build();
 	}
 
