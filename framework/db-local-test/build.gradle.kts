@@ -2,12 +2,12 @@
 // ./gradlew databaseTest runs them on every database, embeddedDatabaseTest on those needing no Docker,
 // and postgresqlTest, for example, on one
 val embeddedDatabases = listOf("h2", "hsqldb", "derby", "sqlite")
-val containerDatabases = listOf("postgresql", "oracle", "sqlserver", "mysql", "mariadb")
+val containerDatabases = listOf("postgresql", "oracle", "sqlserver", "mysql", "mariadb", "db2")
 
 dependencies {
     implementation(project(":codion-framework-db-local"))
     implementation(libs.junit.api)
-    listOf("postgresql", "oracle-free", "mssqlserver", "mysql", "mariadb").forEach { implementation("org.testcontainers:testcontainers-$it:2.0.5") }
+    listOf("postgresql", "oracle-free", "mssqlserver", "mysql", "mariadb", "db2").forEach { implementation("org.testcontainers:testcontainers-$it:2.0.5") }
 
     (embeddedDatabases + containerDatabases).forEach { runtimeOnly(project(":codion-dbms-$it")) }
 
@@ -22,6 +22,7 @@ dependencies {
     runtimeOnly("com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11")
     runtimeOnly("com.mysql:mysql-connector-j:26.10.0")
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client:4.0.0")
+    runtimeOnly("com.ibm.db2:jcc:12.1.5.0")
 }
 
 sonarqube {

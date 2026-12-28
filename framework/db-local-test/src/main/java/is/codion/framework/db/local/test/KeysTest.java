@@ -108,7 +108,7 @@ public final class KeysTest extends AbstractDatabaseTest {
 	 * An entity whose only value is generated
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle|sqlserver",
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|oracle|sqlserver|db2",
 					disabledReason = "The insert is without columns, insert into t () values (), which few databases accept")
 	void generatedOnly() {
 		Entity entity = ENTITIES.entity(GeneratedKey.TYPE).build();
@@ -117,7 +117,7 @@ public final class KeysTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle|db2",
 					disabledReason = "The generated key is asked for by its name without the quotes, which the driver does not add, ID")
 	void quoted() {
 		generated(QuotedKey.ID, QuotedKey.ORDER);

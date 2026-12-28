@@ -25,6 +25,7 @@ import is.codion.common.utilities.user.User;
 import is.codion.framework.db.local.LocalEntityConnection;
 
 import org.testcontainers.containers.JdbcDatabaseContainer;
+import org.testcontainers.db2.Db2Container;
 import org.testcontainers.mariadb.MariaDBContainer;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.mysql.MySQLContainer;
@@ -185,6 +186,32 @@ enum TestDatabase {
 		@Override
 		void kill(Connection connection) throws SQLException {
 			kill(connection, "select connection_id()", "kill %s");
+		}
+	},
+
+	DB2(EnumSet.of(PARENT_MISSING, CHILD_EXISTS, CHECK_CONSTRAINT, TABLE_NOT_FOUND),
+					EXACT_DECIMALS, IDENTITY_GIVEN, SEQUENCES, AUTO_INCREMENT_QUERY, DEFAULT_KEY_RETURNED, SIZES_ENFORCED,
+					FOREIGN_KEY_DIRECTION, MISSING_TABLE_REPORTED, USERS, MISSING_PRIVILEGES_REPORTED) {
+		@Override
+		Access start() throws IOException {
+			Db2Container container = new Db2Container("icr.io/db2_community/db2:latest").acceptLicense();
+			container.start();
+			try {
+				// its users are those of the operating system
+				container.execInContainer("bash", "-c", "useradd reader && echo reader:Codion_12345 | chpasswd");
+				// kept active, where connecting to it otherwise takes a second when no one else is connected
+				container.execInContainer("su", "-", container.getUsername(), "-c", "db2 activate database " + container.getDatabaseName());
+			}
+			catch (InterruptedException e) {
+				throw new IllegalStateException(e);
+			}
+
+			return new Access(container.getJdbcUrl(), containerUser(container));
+		}
+
+		@Override
+		void kill(Connection connection) throws SQLException {
+			kill(connection, "values mon_get_application_handle()", "call sysproc.admin_cmd('force application (%s)')");
 		}
 	};
 

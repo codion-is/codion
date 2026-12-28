@@ -100,8 +100,8 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|sqlserver",
-					disabledReason = "Read by getObject(index, BigInteger.class), which the driver does not support")
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|sqlserver|db2",
+					disabledReason = "Read by getObject(index, BigInteger.class), which the driver does not support, Db2's not taking one written either")
 	void bigIntegers() {
 		values(BigIntegerValue.BIG_INTEGER, List.of(BigInteger.valueOf(-1), BigInteger.ZERO, new BigInteger("123456789012345678901234567890")));
 	}
@@ -159,15 +159,15 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb",
-					disabledReason = "The driver writes a LocalDate and a LocalDateTime from before the Gregorian calendar ten days off")
+	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|db2",
+					disabledReason = "The driver writes a LocalDate from before the Gregorian calendar ten days off")
 	void datesBeforeGregorianCalendar() {
 		values(TypeValue.DATE, List.of(LocalDate.of(1500, 6, 15)));
 	}
 
 	@Test
 	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb",
-					disabledReason = "The driver writes a LocalDate and a LocalDateTime from before the Gregorian calendar ten days off")
+					disabledReason = "The driver writes a LocalDateTime from before the Gregorian calendar ten days off")
 	void dateTimesBeforeGregorianCalendar() {
 		values(TypeValue.DATE_TIME, List.of(LocalDateTime.of(1500, 6, 15, 12, 0)));
 	}
