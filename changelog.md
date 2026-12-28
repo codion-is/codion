@@ -14,6 +14,7 @@ Codion Change Log
 ### is.codion.dbms.oracle
 - OracleDatabase bug fixed, a missing privilege on a table is now reported as ErrorType.MISSING_PRIVILEGES on Oracle 23, which reports it as ORA-41900, where the message was the one from the database.
 - OracleDatabase bug fixed, a text longer than 32,766 chars is no longer damaged where a character of two chars, an emoji for example, spans a multiple of 8,192 chars, where it was replaced.
+- OracleDatabase bug fixed, the message of a constraint violation now names the constraint, and that of a value too large its column, when Oracle's messages are not in English.
 ### is.codion.dbms.sqlite
 - SQLiteDatabase bug fixed, a BigDecimal of 14 or 15 digits with a fraction is now read as it was written, where it could gain a digit or more, updating it then failing, the row seemingly modified.
 ### is.codion.common.reactive

@@ -45,6 +45,8 @@ final class OracleDatabase extends AbstractDatabase {
 	private static final String MODULE = "OCSID.MODULE";
 	private static final Pattern DESCRIPTOR_NAME = Pattern.compile("\\(\\s*(?:SERVICE_NAME|SID)\\s*=\\s*([^)\\s]+)", Pattern.CASE_INSENSITIVE);
 
+	// the first in parentheses with a schema, on the first line, the messages being in the language of the JVM
+	private static final Pattern CONSTRAINT_NAME = Pattern.compile("^[^\\n]*?\\(([^()\\n]+\\.[^()\\n]+)\\)");
 	private static final String DOCUMENTATION_LINK = "https://docs.oracle.com/error-help";
 	// Oracle accepts 65,535, the time it takes to parse a statement growing with the square of their number
 	// past a few thousand, to minutes at that limit, while statements with the same number share a parsed one.
@@ -184,10 +186,10 @@ final class OracleDatabase extends AbstractDatabase {
 			case NULL_VALUE:
 				// ORA-01400: cannot insert NULL into ("SCHEMA"."TABLE"."COLUMN")
 				// ORA-01407: cannot update ("SCHEMA"."TABLE"."COLUMN") to NULL
-				return lastQuoted(message, "\")");
+				return lastQuoted(message);
 			case VALUE_TOO_LARGE:
 				// ORA-12899: value too large for column "SCHEMA"."TABLE"."COLUMN" (actual: 16, maximum: 10)
-				return lastQuoted(message, "\" (");
+				return lastQuoted(message);
 			case UNIQUE_CONSTRAINT:
 				// ORA-00001: unique constraint (SCHEMA.CONSTRAINT) violated
 			case PARENT_MISSING:
@@ -239,9 +241,13 @@ final class OracleDatabase extends AbstractDatabase {
 	 * @return the name of the constraint in parentheses, without its schema, null if not found
 	 */
 	private static @Nullable String constraint(String message) {
-		String constraint = between(message, "constraint (", ")");
+		Matcher matcher = CONSTRAINT_NAME.matcher(message);
+		if (!matcher.find()) {
+			return null;
+		}
+		String constraint = matcher.group(1);
 
-		return constraint == null ? null : constraint.substring(constraint.lastIndexOf('.') + 1);
+		return constraint.substring(constraint.lastIndexOf('.') + 1);
 	}
 
 	private static final class SetString implements SetValue<String> {
@@ -273,9 +279,6 @@ final class OracleDatabase extends AbstractDatabase {
 		}
 	}
 
-	/**
-	 * @return the quoted text ending at the given suffix, which starts with the closing quote, null if not found
-	 */
 	// "SCHEMA"."TABLE" as SCHEMA.TABLE, from the first quote to the last, null if not quoted
 	private static @Nullable String quotedName(String message) {
 		int beginIndex = message.indexOf('"');
@@ -287,8 +290,11 @@ final class OracleDatabase extends AbstractDatabase {
 		return message.substring(beginIndex + 1, endIndex).replace("\".\"", ".");
 	}
 
-	private static @Nullable String lastQuoted(String message, String suffix) {
-		int endIndex = message.indexOf(suffix);
+	/**
+	 * @return the last quoted text, the column of {@code "SCHEMA"."TABLE"."COLUMN"}, null if not found
+	 */
+	private static @Nullable String lastQuoted(String message) {
+		int endIndex = message.lastIndexOf('"');
 		if (endIndex == -1) {
 			return null;
 		}

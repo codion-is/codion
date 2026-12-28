@@ -218,6 +218,31 @@ public class OracleDatabaseTest {
 		return new SQLException(message + "\n\nhttps://docs.oracle.com/error-help/db/" + code + "/", sqlState, errorCode);
 	}
 
+	// as reported by Oracle 21 and 23, in the language of the JVM
+	@Test
+	void detailInAnyLanguage() {
+		assertDetail("P_UK", 1, "ORA-00001: unique constraint (SCOTT.P_UK) violated on table SCOTT.P columns (CODE)\n"
+						+ "ORA-03301: (ORA-00001 details) row with column values (CODE:'a') already exists");
+		assertDetail("P_UK", 1, "ORA-00001: det oppstod brudd på en unik skranke (SCOTT.P_UK) i kolonner (SCOTT) i tabellen P.CODE\n"
+						+ "ORA-03301: (Detaljer om ORA-00001) Det finnes allerede en rad med kolonneverdier (CODE:'a')");
+		assertDetail("P_UK", 1, "ORA-00001: a(z) (SCOTT.P_UK) egyediségre vonatkozó megszorítás nem teljesül");
+		assertDetail("my uk", 1, "ORA-00001: Unique Constraint (SCOTT.my uk) verletzt");
+		// not in parentheses, those of the second line having a value
+		assertDetail(null, 1, "ORA-00001: yksilöivää rajoitetta SCOTT.P_UK rikotaan taululle SCOTT.P sarakkeissa CODE\n"
+						+ "ORA-03301: (ORA-00001-tiedot)-rivi, jolla on sarakearvoja (CODE:'a.b') on jo olemassa");
+		assertDetail("P_CK", 2290, "ORA-02290: チェック制約(SCOTT.P_CK)に違反しました");
+		assertDetail("CH_FK", 2291, "ORA-02291: Integritäts-Constraint (SCOTT.CH_FK) verletzt - übergeordneter Schlüssel nicht gefunden");
+		assertDetail("CH_FK", 2292, "ORA-02292: integritetsskranken (SCOTT.CH_FK) er brutt - underordnet post er funnet");
+		assertDetail("NAME", 1400, "ORA-01400: (\"SCOTT\".\"P\".\"NAME\")にはNULLは挿入できません。");
+		assertDetail("CODE", 12899, "ORA-12899: değer \"SCOTT\".\"P\".\"CODE\" sütunu için çok büyük (asıl: 8, maksimum: 5)");
+		assertDetail("CODE", 12899, "ORA-12899: 列\"SCOTT\".\"P\".\"CODE\"の値が大きすぎます(実際: 8、最大: 5)");
+		assertDetail(null, 1438, "ORA-01438: value 123456 greater than specified precision (5, 2) for column");
+	}
+
+	private static void assertDetail(String detail, int errorCode, String message) {
+		assertEquals(detail, new OracleDatabase(URL).exception(exception(message, "72000", errorCode), OTHER).detail().orElse(null));
+	}
+
 	// independent of the default locale
 	@Test
 	void tableNotFoundDetail() {

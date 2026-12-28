@@ -37,7 +37,6 @@ import is.codion.framework.db.local.test.TestDomain.Parent;
 import is.codion.framework.domain.entity.Entity;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
@@ -167,8 +166,6 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	 * The types of errors reported with a detail, the name of a constraint or a column for example
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-					disabledReason = "A constraint is found by the English message, constraint (, where the driver asks for messages in the JVM's language, Norwegian here")
 	void details() {
 		Entity one = connection.insertSelect(parent("one"));
 		connection.insert(child(one.get(Parent.ID)));
