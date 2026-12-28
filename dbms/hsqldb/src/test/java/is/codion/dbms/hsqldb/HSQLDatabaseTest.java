@@ -114,6 +114,9 @@ public class HSQLDatabaseTest {
 		SQLException unknown = new SQLException("user lacks privilege or object not found: MISSING", "42501", -5501);
 		assertSame(DatabaseException.class, database.exception(unknown, SELECT).getClass());
 		assertEquals(unknown.getMessage(), database.exception(unknown, SELECT).getMessage());
+		// without the statement
+		assertEquals(unknown.getMessage(), database.exception(new SQLException(
+						"user lacks privilege or object not found: MISSING in statement [select id, missing from parent where name = ']']", "42501", -5501), SELECT).getMessage());
 	}
 
 	// independent of the default locale

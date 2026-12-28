@@ -44,6 +44,7 @@ final class HSQLDatabase extends AbstractDatabase {
 	private static final String JDBC_URL_PREFIX_RES = "jdbc:hsqldb:res:";
 	private static final String[] JDBC_URL_PREFIXES_SERVER = {"jdbc:hsqldb:hsql:", "jdbc:hsqldb:hsqls:", "jdbc:hsqldb:http:", "jdbc:hsqldb:https:"};
 	private static final String COLUMN = "column: ";
+	private static final String IN_STATEMENT = " in statement [";
 	private static final int FOREIGN_KEY_NO_PARENT = -177;
 	private static final int USER_NOT_FOUND = -4001;
 	private static final int SERIALIZATION_FAILURE = -4861;
@@ -136,6 +137,20 @@ final class HSQLDatabase extends AbstractDatabase {
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * The statement is appended to the message when it can not be prepared
+	 */
+	@Override
+	protected @Nullable String message(SQLException exception) {
+		String message = exception.getMessage();
+		if (message == null) {
+			return null;
+		}
+		int statementIndex = message.indexOf(IN_STATEMENT);
+
+		return statementIndex == -1 ? message : message.substring(0, statementIndex);
 	}
 
 	@Override

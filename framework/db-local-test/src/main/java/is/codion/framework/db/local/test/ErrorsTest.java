@@ -206,8 +206,6 @@ public final class ErrorsTest extends AbstractDatabaseTest {
 	 * Not of a type of its own, the message then being the database's, without what the driver adds to it
 	 */
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb",
-					disabledReason = "The message has the statement, which the database adds to it, in statement [select id, missing from parent]")
 	void unrecognized() {
 		DatabaseException exception = assertThrows(DatabaseException.class, () -> connection.select(all(MissingColumn.TYPE)));
 		assertFalse(exception.errorType().isPresent());
