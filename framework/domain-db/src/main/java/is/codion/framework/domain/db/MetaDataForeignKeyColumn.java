@@ -32,10 +32,11 @@ final class MetaDataForeignKeyColumn {
 	private final String fkSchemaName;
 	private final String fkColumnName;
 	private final int keySeq;
+	private final String fkName;
 
 	private MetaDataForeignKeyColumn(String pkSchemaName, String pkTableName, String pkColumnName,
 																	 String fkTableName, String fkSchemaName, String fkColumnName,
-																	 int keySeq) {
+																	 int keySeq, String fkName) {
 		this.pkSchemaName = pkSchemaName;
 		this.pkTableName = pkTableName;
 		this.pkColumnName = pkColumnName;
@@ -43,6 +44,7 @@ final class MetaDataForeignKeyColumn {
 		this.fkSchemaName = fkSchemaName;
 		this.fkColumnName = fkColumnName;
 		this.keySeq = keySeq;
+		this.fkName = fkName;
 	}
 
 	String pkSchemaName() {
@@ -73,6 +75,10 @@ final class MetaDataForeignKeyColumn {
 		return keySeq;
 	}
 
+	String fkName() {
+		return fkName;
+	}
+
 	static final class ForeignKeyColumnPacker implements ResultPacker<MetaDataForeignKeyColumn> {
 
 		private final MetaDataSchema schema;
@@ -92,7 +98,8 @@ final class MetaDataForeignKeyColumn {
 							resultSet.getString("FKTABLE_NAME"),
 							schemaName(resultSet, "FKTABLE_SCHEM", "FKTABLE_CAT"),
 							resultSet.getString("FKCOLUMN_NAME"),
-							resultSet.getInt("KEY_SEQ"));
+							resultSet.getInt("KEY_SEQ"),
+							resultSet.getString("FK_NAME"));
 		}
 
 		// the catalog for a database reporting catalogs instead of schemas, MySQL and MariaDB, and the schema of the

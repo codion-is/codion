@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
@@ -113,7 +114,11 @@ final class MetaDataTable {
 
 	void resolveForeignKeys(Map<String, MetaDataSchema> schemas) {
 		for (MetaDataForeignKeyColumn foreignKeyColumn : foreignKeyColumns) {
-			MetaDataTable referencedTable = referencedTable(foreignKeyColumn, schemas);
+			if (referencesAlias(foreignKeyColumn, schemas)) {
+				continue;
+			}
+			MetaDataTable referencedTable = referencedTable(foreignKeyColumn, schemas).orElseThrow(() ->
+							new IllegalStateException("Referenced table not found: " + foreignKeyColumn.pkSchemaName() + "." + foreignKeyColumn.pkTableName()));
 			MetaDataForeignKeyConstraint foreignKeyConstraint;
 			if (foreignKeyColumn.keySeq() == 1) {//new key
 				foreignKeyConstraint = new MetaDataForeignKeyConstraint(referencedTable);
@@ -131,13 +136,15 @@ final class MetaDataTable {
 		return !foreignKeyColumn.pkSchemaName().equals(schema.name());
 	}
 
-	private static MetaDataTable referencedTable(MetaDataForeignKeyColumn foreignKeyColumn, Map<String, MetaDataSchema> schemas) {
-		MetaDataTable referencedTable = schemas.get(foreignKeyColumn.pkSchemaName()).tables().get(foreignKeyColumn.pkTableName());
-		if (referencedTable == null) {
-			throw new IllegalStateException("Referenced table not found: " + foreignKeyColumn.pkSchemaName() + "." + foreignKeyColumn.pkTableName());
-		}
+	//Db2 reports a foreign key for each alias of the table it references, along with the table, the aliases not among the tables
+	private boolean referencesAlias(MetaDataForeignKeyColumn foreignKeyColumn, Map<String, MetaDataSchema> schemas) {
+		return !referencedTable(foreignKeyColumn, schemas).isPresent() && foreignKeyColumns.stream()
+						.filter(column -> Objects.equals(column.fkName(), foreignKeyColumn.fkName()))
+						.anyMatch(column -> referencedTable(column, schemas).isPresent());
+	}
 
-		return referencedTable;
+	private static Optional<MetaDataTable> referencedTable(MetaDataForeignKeyColumn foreignKeyColumn, Map<String, MetaDataSchema> schemas) {
+		return Optional.ofNullable(schemas.get(foreignKeyColumn.pkSchemaName()).tables().get(foreignKeyColumn.pkTableName()));
 	}
 
 	static final class TablePacker implements ResultPacker<MetaDataTable> {

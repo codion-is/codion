@@ -94,5 +94,7 @@ create table child (
 	constraint child_fk foreign key (parent_id) references parent (id)
 );
 create public alias parent for table parent;
+create alias a_composite_key for composite_key;
+create alias z_composite_key for composite_key;
 grant connect on database to user reader;
 grant select on parent to user reader;

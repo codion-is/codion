@@ -69,8 +69,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /**
  * The domain model generated from the schema, compared with the one written by hand, and used on the same rows
  */
-@DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
-				disabledReason = "A foreign key is reported for the aliases of the table referenced as well, which are not found")
 public final class GeneratorTest extends AbstractDatabaseTest {
 
 	private SchemaDomain domain;
