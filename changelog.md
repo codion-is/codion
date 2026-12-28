@@ -78,6 +78,8 @@ Codion Change Log
 - Column.ColumnDefiner.subquery(ForeignKey, Column) added, a subquery column containing a value from the row a foreign key references, without SQL.
 - UncheckedEntityValidationException added, wrapping an EntityValidationException for throwing where a checked exception can not be.
 - DefaultColumnDefinition bug fixed, a BigInteger column is now read and written as a BigDecimal, where selecting one failed on Db2, Derby, HSQLDB, PostgreSQL, SQLite and SQL Server, their drivers not supporting a BigInteger, Db2's not for writing either.
+### is.codion.framework.domain.db
+- SchemaDomain bug fixed, a domain can now be generated from an Oracle schema with a default value on a column, where it failed, the driver having closed the default once a column following it was read.
 ### is.codion.framework.db
 - EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local

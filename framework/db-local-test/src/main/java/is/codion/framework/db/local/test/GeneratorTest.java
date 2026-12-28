@@ -62,14 +62,13 @@ import static is.codion.framework.db.local.test.TestDatabase.DATABASE;
 import static is.codion.framework.domain.entity.condition.Condition.all;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The domain model generated from the schema, compared with the one written by hand, and used on the same rows
  */
-@DisabledIfSystemProperty(named = "codion.test.database", matches = "oracle",
-				disabledReason = "The default of a column is a stream, closed when the columns after it have been read")
 @DisabledIfSystemProperty(named = "codion.test.database", matches = "db2",
 				disabledReason = "A foreign key is reported for the aliases of the table referenced as well, which are not found")
 public final class GeneratorTest extends AbstractDatabaseTest {

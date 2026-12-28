@@ -316,11 +316,13 @@ final class MetaDataColumn {
 			String typeName = resultSet.getString("TYPE_NAME");
 			Class<?> columnType = columnType(dataType, typeName, columnSize, decimalDigits, productName);
 			try {
+				// before the columns following it, Oracle's driver streaming it, the stream closed once those are read
+				String defaultValue = resultSet.getString("COLUMN_DEF");
 				return new MetaDataColumn(columnName, dataType, typeName, columnType,
 								resultSet.getInt("ORDINAL_POSITION"),
 								columnSize, decimalDigits,
 								resultSet.getInt("NULLABLE"),
-								resultSet.getString("COLUMN_DEF"),
+								defaultValue,
 								resultSet.getString("REMARKS"),
 								primaryKeyColumnIndex(columnName),
 								foreignKeyColumn(columnName),
