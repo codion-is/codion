@@ -31,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -65,6 +66,7 @@ sealed class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition
 	private static final String COLUMN_EXPRESSION = "column expression";
 	private static final Converter<Object, Object> DEFAULT_CONVERTER = new DefaultConverter();
 	private static final Converter<Instant, OffsetDateTime> INSTANT_CONVERTER = new InstantConverter();
+	private static final Converter<BigInteger, BigDecimal> BIG_INTEGER_CONVERTER = new BigIntegerConverter();
 	private static final Map<Class<?>, Integer> TYPE_MAP = createTypeMap();
 	// Share their SQL type with a java.time class, which the database getter and setter for that type handle,
 	// these are therefore read and written as objects
@@ -311,6 +313,22 @@ sealed class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition
 	}
 
 	/**
+	 * A big integer read and written as a decimal, few drivers supporting one otherwise, any fraction left out when read.
+	 */
+	private static final class BigIntegerConverter implements Converter<BigInteger, BigDecimal> {
+
+		@Override
+		public BigDecimal toColumn(BigInteger value, Statement statement) {
+			return new BigDecimal(value);
+		}
+
+		@Override
+		public BigInteger fromColumn(BigDecimal columnValue) {
+			return columnValue.toBigInteger();
+		}
+	}
+
+	/**
 	 * @param name the column name
 	 * @return the name unquoted, the name itself if not quoted
 	 */
@@ -429,6 +447,9 @@ sealed class DefaultColumnDefinition<T> extends AbstractValueAttributeDefinition
 			}
 			else if (column.type().isInstant()) {
 				converter(OffsetDateTime.class, (Converter<T, OffsetDateTime>) INSTANT_CONVERTER);
+			}
+			else if (column.type().isBigInteger()) {
+				converter(BigDecimal.class, (Converter<T, BigDecimal>) BIG_INTEGER_CONVERTER);
 			}
 		}
 

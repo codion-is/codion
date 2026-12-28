@@ -77,6 +77,7 @@ Codion Change Log
 - MultiValueColumnCondition, a list of values is now divided at 1,000 values, where it was divided at 100, for which H2 read the whole table instead of using an index.
 - Column.ColumnDefiner.subquery(ForeignKey, Column) added, a subquery column containing a value from the row a foreign key references, without SQL.
 - UncheckedEntityValidationException added, wrapping an EntityValidationException for throwing where a checked exception can not be.
+- DefaultColumnDefinition bug fixed, a BigInteger column is now read and written as a BigDecimal, where selecting one failed on Db2, Derby, HSQLDB, PostgreSQL, SQLite and SQL Server, their drivers not supporting a BigInteger, Db2's not for writing either.
 ### is.codion.framework.db
 - EntityConnection.transaction() and savepoint() now wrap an EntityValidationException in an UncheckedEntityValidationException, where it was wrapped in a RuntimeException.
 ### is.codion.framework.db.local

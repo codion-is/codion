@@ -39,6 +39,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -98,10 +99,16 @@ public final class ValuesTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb|derby|sqlite|postgresql|sqlserver|db2",
-					disabledReason = "Read by getObject(index, BigInteger.class), which the driver does not support, Db2's not taking one written either")
 	void bigIntegers() {
-		values(BigIntegerValue.BIG_INTEGER, List.of(BigInteger.valueOf(-1), BigInteger.ZERO, new BigInteger("123456789012345678901234567890")));
+		List<BigInteger> values = new ArrayList<>(List.of(BigInteger.valueOf(-1), BigInteger.ZERO, BigInteger.valueOf(Long.MAX_VALUE)));
+		BigInteger exact = new BigInteger("123456789012345678901234567890");
+		if (DATABASE.has(EXACT_DECIMALS)) {
+			values.add(exact);
+		}
+		else {
+			assertNotEquals(exact, insertSelect(BigIntegerValue.BIG_INTEGER, exact));
+		}
+		values(BigIntegerValue.BIG_INTEGER, values);
 	}
 
 	@Test

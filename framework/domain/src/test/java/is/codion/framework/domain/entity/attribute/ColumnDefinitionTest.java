@@ -27,6 +27,8 @@ import is.codion.framework.domain.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -162,6 +164,27 @@ public final class ColumnDefinitionTest {
 		assertEquals(2, coded.<Integer>converter().toColumn(Color.GREEN, statement));
 	}
 
+	@Test
+	void bigIntegerAsDecimal() throws SQLException {
+		// few drivers supporting a BigInteger as an object
+		BigInteger value = new BigInteger("123456789012345678901234567890");
+		ResultSet resultSet = ProxyBuilder.of(ResultSet.class)
+						.method("getBigDecimal", int.class, parameters -> new BigDecimal(value))
+						.build();
+		List<Object> getters = new ArrayList<>();
+		ColumnDefinition<BigInteger> column = (ColumnDefinition<BigInteger>) ENTITY_TYPE.bigIntegerColumn("big_integer").as()
+						.column()
+						.build();
+		assertEquals(Types.DECIMAL, column.sqlType());
+		assertEquals(value, column.get(resultSet, 1, database(getters)));
+		assertEquals(Arrays.asList(Types.DECIMAL), getters);
+		Column.Converter<BigInteger, BigDecimal> converter = column.converter();
+		assertEquals(new BigDecimal(value), converter.toColumn(value, ProxyBuilder.of(Statement.class).build()));
+		// trailing zeros stripped, a fraction left out
+		assertEquals(BigInteger.valueOf(1000), converter.fromColumn(new BigDecimal("1E+3")));
+		assertEquals(BigInteger.valueOf(-1), converter.fromColumn(new BigDecimal("-1.9")));
+	}
+
 	// A database providing the getters a modern driver supports, recording the class or SQL type of each one asked for
 	private static Database database(List<Object> getters) {
 		return ProxyBuilder.of(Database.class)
@@ -174,6 +197,9 @@ public final class ColumnDefinitionTest {
 						.method("getter", int.class, parameters -> {
 							int sqlType = (int) parameters.arguments().get(0);
 							getters.add(sqlType);
+							if (sqlType == Types.DECIMAL) {
+								return (GetValue<BigDecimal>) ResultSet::getBigDecimal;
+							}
 							if (sqlType != Types.VARCHAR) {
 								throw new IllegalArgumentException("Unexpected SQL type: " + sqlType);
 							}
