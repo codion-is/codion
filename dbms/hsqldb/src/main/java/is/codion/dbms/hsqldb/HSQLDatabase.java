@@ -47,6 +47,7 @@ final class HSQLDatabase extends AbstractDatabase {
 	private static final int FOREIGN_KEY_NO_PARENT = -177;
 	private static final int USER_NOT_FOUND = -4001;
 	private static final int SERIALIZATION_FAILURE = -4861;
+	private static final int STATEMENT_TIMEOUT = -4872;
 	private static final String SHUTDOWN = "SHUTDOWN";
 	private static final String SYSADMIN_USERNAME = "sa";
 
@@ -91,7 +92,7 @@ final class HSQLDatabase extends AbstractDatabase {
 	}
 
 	/**
-	 * The sql state defaults cover all but which way a foreign key is violated, an unknown user and a deadlock
+	 * The sql state defaults cover all but which way a foreign key is violated, an unknown user, a deadlock and a timeout
 	 */
 	@Override
 	protected @Nullable ErrorType errorType(SQLException exception) {
@@ -103,6 +104,9 @@ final class HSQLDatabase extends AbstractDatabase {
 			case SERIALIZATION_FAILURE:
 				// reported for a deadlock, and for a serializable transaction's conflict in MVCC mode
 				return ErrorType.DEADLOCK;
+			case STATEMENT_TIMEOUT:
+				// not a SQLTimeoutException, but a SQLTransactionRollbackException, although the transaction is not rolled back
+				return ErrorType.TIMEOUT;
 			default:
 				return super.errorType(exception);
 		}

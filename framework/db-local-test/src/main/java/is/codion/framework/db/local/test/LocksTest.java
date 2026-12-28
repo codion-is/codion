@@ -36,7 +36,6 @@ import is.codion.framework.domain.entity.condition.Condition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.api.function.Executable;
 
 import java.sql.SQLException;
@@ -215,8 +214,6 @@ public final class LocksTest extends AbstractDatabaseTest {
 	}
 
 	@Test
-	@DisabledIfSystemProperty(named = "codion.test.database", matches = "hsqldb",
-					disabledReason = "Reported as error -4872, statement execution aborted: timeout reached, which is not recognized")
 	void queryTimeout() {
 		// enough to take forever, or a few seconds where it is not ended
 		int parents = DATABASE.has(QUERY_TIMEOUT) ? 100 : 18;

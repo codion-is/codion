@@ -6,6 +6,8 @@ Codion Change Log
 - Db2Database.maximumCompositeKeys() implemented, 50, selecting or deleting by 5,000 keys of two columns in a table of 100,000 rows, or selecting rows referencing as many, taking over three seconds as statements of two thousand keys, a fraction of a second as statements of fifty.
 ### is.codion.dbms.h2
 - H2Database.maximumParameters() now 1,000, where it was 100,000, selecting or deleting by more than 1,000 keys, or selecting rows referencing as many, reading the whole table instead of using an index.
+### is.codion.dbms.hsqldb
+- HSQLDatabase bug fixed, a query timeout is now reported as ErrorType.TIMEOUT, a QueryTimeoutException, where the message was the one from the database.
 ### is.codion.dbms.mysql
 - MySQLDatabase bug fixed, an OffsetDateTime or an Instant in the first of the two hours repeated when the clocks go back is no longer stored an hour late.
 ### is.codion.dbms.oracle
