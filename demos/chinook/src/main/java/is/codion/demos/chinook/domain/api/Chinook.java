@@ -416,8 +416,8 @@ public interface Chinook {
 		}
 
 		@Override
-		public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-			EntityValidator.super.validate(entity, attribute);
+		public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+			EntityValidator.super.validate(entity, attribute, operation);
 			if (attribute.equals(emailColumn)) {
 				validateEmail(entity.get(emailColumn));
 			}

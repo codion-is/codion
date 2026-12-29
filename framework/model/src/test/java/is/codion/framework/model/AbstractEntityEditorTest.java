@@ -48,6 +48,7 @@ import is.codion.framework.model.DetailDomain.DepartmentNote;
 import is.codion.framework.model.DetailDomain.DepartmentView;
 import is.codion.framework.model.DetailDomain.Employee;
 import is.codion.framework.model.DetailDomain.LazyEmployee;
+import is.codion.framework.model.DetailDomain.NamedDepartment;
 import is.codion.framework.model.DetailDomain.SharedEmployee;
 import is.codion.framework.model.DetailPersistenceFactory.DepartmentPersistence;
 import is.codion.framework.model.EntityEditor.EditorTask.Result;
@@ -100,6 +101,111 @@ public final class AbstractEntityEditorTest {
 
 	private static final Predicate<Entity> EMPLOYEE_PRESENT = employee ->
 					employee.present(Employee.SALARY) && employee.present(Employee.NAME);
+
+	/**
+	 * One created with a primary key value is taken to exist, see {@link Entity#exists()}, but is nonetheless a new row
+	 */
+	@Test
+	void insertValidatesAll() throws EntityValidationException {
+		TestEntityEditor editor = new TestEntityEditor(Department.TYPE, CONNECTION);
+		Entity unnamed = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, 97)
+						.build();
+		assertTrue(unnamed.exists());
+		Entity tooLong = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, 98)
+						.with(Department.NAME, "FAR TOO LONG A NAME")
+						.build();
+		Entity valid = CONNECTION.entities().entity(Department.TYPE)
+						.with(Department.ID, 99)
+						.with(Department.NAME, "VALID")
+						.build();
+		CONNECTION.startTransaction();
+		try {
+			for (Entity invalid : asList(unnamed, tooLong)) {
+				EntityValidationException exception = assertThrows(EntityValidationException.class, () -> editor.tasks().insert(invalid));
+				assertEquals(Department.NAME, exception.exceptions().iterator().next().attribute());
+				assertThrows(EntityValidationException.class, () -> editor.insert(asList(valid, invalid)));
+			}
+			// Of another type, by the validator of its definition
+			assertThrows(EntityValidationException.class, () -> new TestEntityEditor(Employee.TYPE, CONNECTION).tasks().insert(tooLong));
+			// Existing by a predicate of its own, not by the key
+			Entity named = CONNECTION.entities().entity(NamedDepartment.TYPE)
+							.with(NamedDepartment.NAME, "FAR TOO LONG A NAME")
+							.build();
+			assertTrue(named.exists());
+			assertThrows(EntityValidationException.class, () -> new TestEntityEditor(NamedDepartment.TYPE, CONNECTION).tasks().insert(named));
+			// The one given is the one inserted
+			List<Entity> before = new ArrayList<>();
+			editor.events().before().insert().addConsumer(before::addAll);
+			Entity inserted = editor.insert(singletonList(valid)).iterator().next();
+			assertSame(valid, before.get(0));
+			assertFalse(valid.modified());
+			assertEquals("VALID", inserted.get(Department.NAME));
+			// Only what is modified in one being updated
+			Entity legacy = tooLong.copy().mutable();
+			legacy.set(Department.ID, 96);
+			assertDoesNotThrow(() -> editor.tasks().update(legacy));
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	/**
+	 * Inserting an existing entity copies it into a new row, for which a value from before there was a rule about it will not do,
+	 * although fine in the existing one, as long as it is not modified
+	 */
+	@Test
+	void copyValidatesAll() throws EntityValidationException {
+		CONNECTION.startTransaction();
+		try {
+			Entity department = CONNECTION.insertSelect(CONNECTION.entities().entity(Department.TYPE)
+							.with(Department.ID, 97)
+							.with(Department.NAME, "LEGACY")
+							.build());
+			Entity underpaid = CONNECTION.insertSelect(CONNECTION.entities().entity(Employee.TYPE)
+							.with(Employee.NAME, "UNDERPAID")
+							.with(Employee.SALARY, 1000d)
+							.with(Employee.DEPARTMENT_FK, department)
+							.build());
+			TestEntityEditor employeeEditor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+			List<Entity> before = new ArrayList<>();
+			employeeEditor.events().before().insert().addConsumer(before::addAll);
+			employeeEditor.entity().set(underpaid);
+			employeeEditor.value(Employee.NAME).set("COPY");
+			assertTrue(employeeEditor.entity().valid().is());
+			EntityValidationException exception = assertThrows(EntityValidationException.class, employeeEditor::insert);
+			assertEquals(1, exception.exceptions().size());
+			assertEquals(Employee.SALARY, exception.exceptions().iterator().next().attribute());
+			assertTrue(before.isEmpty());
+			// The existing one can still be updated
+			assertDoesNotThrow(() -> employeeEditor.tasks().update());
+			employeeEditor.value(Employee.SALARY).set(2000d);
+			assertNotEquals(underpaid.get(Employee.ID), employeeEditor.insert().get(Employee.ID));
+			assertEquals(1, before.size());
+
+			// Along with its details, copied as well
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor detailEditor = new TestEntityEditor(Employee.TYPE, CONNECTION);
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(detailEditor)
+							.foreignKey(Employee.DEPARTMENT_FK)
+							.select(master -> EntityConnection.Select.where(Employee.NAME.equalTo("UNDERPAID")).build())
+							.present(EMPLOYEE_PRESENT)
+							.build());
+			departmentEditor.entity().set(department);
+			assertTrue(detailEditor.entity().exists().is());
+			departmentEditor.value(Department.ID).set(98);
+			assertThrows(EntityValidationException.class, departmentEditor::insert);
+			detailEditor.value(Employee.SALARY).set(3000d);
+			departmentEditor.insert();
+			assertEquals(98, detailEditor.entity().get().get(Employee.DEPARTMENT));
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
 
 	@Test
 	void warningsAreSoft() {
@@ -1803,7 +1909,7 @@ public final class AbstractEntityEditorTest {
 		TestEntityEditor editor = new TestEntityEditor(Employee.TYPE, CONNECTION);
 		editor.validator().set(new EntityValidator() {
 			@Override
-			public void validate(Entity entity) throws EntityValidationException {
+			public void validate(Entity entity, Operation operation) throws EntityValidationException {
 				throw new EntityValidationException(asList(
 								new AttributeValidationException(Employee.NAME, null, "first"),
 								new AttributeValidationException(Employee.NAME, null, "second")));
@@ -1829,8 +1935,8 @@ public final class AbstractEntityEditorTest {
 		}
 
 		@Override
-		public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-			EntityValidator.super.validate(entity, attribute);
+		public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+			EntityValidator.super.validate(entity, attribute, operation);
 			Double salary = entity.get(Employee.SALARY);
 			if (attribute.equals(Employee.MANAGER_ID) && entity.get(Employee.MANAGER_ID) == null
 							&& (required.get() || salary != null && salary >= 5000)) {

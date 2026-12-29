@@ -24,6 +24,7 @@ import is.codion.common.reactive.value.Value;
 import is.codion.common.utilities.resource.MessageBundle;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityValidator;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
@@ -181,7 +182,7 @@ final class EditAttributePanel<T> extends JPanel {
 		try {
 			componentValue.validate(value);
 			for (Entity entity : toUpdate) {
-				validator.validate(entity, attribute);
+				validator.validate(entity, attribute, Operation.UPDATE);
 			}
 			valid.set(true);
 			message.clear();

@@ -159,8 +159,8 @@ public interface World {
 		private static final long serialVersionUID = 1;
 
 		@Override
-		public void validate(Entity city, Attribute<?> attribute) throws AttributeValidationException {
-			EntityValidator.super.validate(city, attribute);
+		public void validate(Entity city, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+			EntityValidator.super.validate(city, attribute, operation);
 			if (attribute.equals(City.POPULATION)) {
 				// population is guaranteed to be non-null after the call to super.validate()
 				Integer cityPopulation = city.get(City.POPULATION);

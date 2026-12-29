@@ -797,7 +797,7 @@ public final class DefaultEntityEditModelTest {
 		assertTrue(editor.value(Employee.SALARY).valid().is());
 		editor.validator().set(new EntityValidator() {
 			@Override
-			public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
+			public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
 				if (attribute.equals(Employee.NAME) || attribute.equals(Employee.SALARY)) {
 					throw new AttributeValidationException(attribute, entity.get(attribute), "invalid");
 				}

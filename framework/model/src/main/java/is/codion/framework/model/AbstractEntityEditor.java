@@ -45,6 +45,7 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.EntityValidator;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.AttributeDefinition;
 import is.codion.framework.domain.entity.attribute.Column;
@@ -258,7 +259,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	@Override
 	public final void validate(Attribute<?> attribute) throws AttributeValidationException {
-		validator.getOrThrow().validate(entity.get(), attribute);
+		validator.getOrThrow().validate(entity.get(), attribute, operation(entity.get()));
 	}
 
 	@Override
@@ -270,12 +271,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	@Override
 	public final void validate(Entity entity) throws EntityValidationException {
-		if (entity.type().equals(entityDefinition.type())) {
-			validator.getOrThrow().validate(entity);
-		}
-		else {
-			entity.definition().validator().validate(entity);
-		}
+		validate(entity, operation(entity));
 	}
 
 	@Override
@@ -525,6 +521,11 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 	}
 
+	private void validate(Entity entity, Operation operation) throws EntityValidationException {
+		EntityValidator entityValidator = entity.type().equals(entityDefinition.type()) ? validator.getOrThrow() : entity.definition().validator();
+		entityValidator.validate(entity, operation);
+	}
+
 	/**
 	 * Validates the entity anew, as for a validator depending on something outside the entity
 	 */
@@ -538,7 +539,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	 * frequently spans attributes, a value required above a threshold of another for example, so updating only the
 	 * attribute which changed would leave the others stale, and validating an attribute on its own would disagree with
 	 * the entity, which validates an unmodified value of an existing entity only where its validator says so, see
-	 * {@link EntityValidator#validated(Entity, AttributeDefinition)}.
+	 * {@link EntityValidator#validated(Entity, Attribute, Operation)}.
 	 */
 	private void updateValidity(Entity instance) {
 		invalidAttributes = invalidAttributes(instance);
@@ -591,7 +592,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 	/**
 	 * The warning for one attribute, or null.
-	 * <p>Deliberately not gated on {@link EntityValidator#validated(Entity, AttributeDefinition)} the way validation is.
+	 * <p>Deliberately not gated on {@link EntityValidator#validated(Entity, Attribute, Operation)} the way validation is.
 	 * That rule exists so loading an existing record does not spray errors about fields nobody has touched — but a
 	 * warning on load is the whole point of the tier: "this record you just opened holds an odd value" is exactly the
 	 * review case. So a warning applies to an unmodified value of an existing entity, where an error would not.
@@ -632,6 +633,14 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		return entity;
+	}
+
+	/**
+	 * The one likely to follow, for when that is not known, while an entity is being edited for example. An insert for an
+	 * entity which does not exist, or one without a primary key, such as a copy of a row with its key set to null.
+	 */
+	private static Operation operation(Entity entity) {
+		return entity.exists() && entity.primaryKey().present() ? Operation.UPDATE : Operation.INSERT;
 	}
 
 	private static <T> T perform(EditorTask<T> task) throws EntityValidationException {
@@ -1281,7 +1290,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public EditorTask<Entity> insert(Entity entity) throws EntityValidationException {
 			settings.verifyInsertEnabled();
-			validate(requireNonNull(entity));
+			validate(requireNonNull(entity), Operation.INSERT);
 			entity = entity.copy().mutable();
 			persistEvents.beforeInsert(entity);
 
@@ -1291,7 +1300,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public EditorTask<Collection<Entity>> insert(Collection<Entity> entities) throws EntityValidationException {
 			settings.verifyInsertEnabled();
-			validate(requireNonNull(entities));
+			for (Entity entity : requireNonNull(entities)) {
+				validate(entity, Operation.INSERT);
+			}
 			entities = unmodifiableList(new ArrayList<>(entities));
 			persistEvents.beforeInsert(entities);
 
@@ -1310,7 +1321,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public EditorTask<Entity> update(Entity entity) throws EntityValidationException {
 			settings.verifyUpdateEnabled(1);
-			validate(requireNonNull(entity));
+			validate(requireNonNull(entity), Operation.UPDATE);
 			if (!entity.modified()) {
 				throw new IllegalStateException(NOT_MODIFIED + entity);
 			}
@@ -1323,7 +1334,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		@Override
 		public EditorTask<Collection<Entity>> update(Collection<Entity> entities) throws EntityValidationException {
 			settings.verifyUpdateEnabled(requireNonNull(entities).size());
-			validate(entities);
+			for (Entity entity : entities) {
+				validate(entity, Operation.UPDATE);
+			}
 			for (Entity entity : entities) {
 				if (!entity.modified()) {
 					throw new IllegalStateException(NOT_MODIFIED + entity);
@@ -1396,7 +1409,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void verifyInsert() throws EntityValidationException {
 			settings.verifyInsertEnabled();
 			verifyDetailsLoaded();
-			validate();
+			validate(entity().get(), Operation.INSERT);
 			for (DetailEditor detailEditor : detail.editors.values()) {
 				if (detailEditor.editor.entity().present().is()) {
 					detailTasks(detailEditor).verifyInsert();
@@ -1410,7 +1423,7 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		private void verifyUpdate() throws EntityValidationException {
 			settings.verifyUpdateEnabled(1);
 			verifyDetailsLoaded();
-			validate();
+			validate(entity().get(), Operation.UPDATE);
 			if (!entity.modified().is()) {
 				throw new IllegalStateException(NOT_MODIFIED + entity().get());
 			}
@@ -2775,12 +2788,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		@Override
-		public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
+		public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
 			if (!present.test(entity)) {
 				return;
 			}
 			try {
-				validator.validate(entity, attribute);
+				validator.validate(entity, attribute, operation);
 			}
 			catch (AttributeValidationException e) {
 				if (notExcluded(e)) {
@@ -2790,12 +2803,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		@Override
-		public void validate(Entity entity) throws EntityValidationException {
+		public void validate(Entity entity, Operation operation) throws EntityValidationException {
 			if (!present.test(entity)) {
 				return;
 			}
 			try {
-				validator.validate(entity);
+				validator.validate(entity, operation);
 			}
 			catch (EntityValidationException e) {
 				if (e.exceptions().isEmpty()) {
@@ -2820,8 +2833,8 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 		}
 
 		@Override
-		public boolean validated(Entity entity, Attribute<?> attribute) {
-			return validator.validated(entity, attribute);
+		public boolean validated(Entity entity, Attribute<?> attribute, Operation operation) {
+			return validator.validated(entity, attribute, operation);
 		}
 
 		@Override

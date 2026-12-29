@@ -39,7 +39,7 @@ public final class DetailDomain extends DomainModel {
 	public DetailDomain() {
 		super(DOMAIN);
 		add(department(), employee(), departmentExtra(), assignment(), departmentView(), sharedEmployee(), lazyEmployee(),
-						departmentNote());
+						departmentNote(), namedDepartment());
 	}
 
 	public interface Department {
@@ -47,6 +47,30 @@ public final class DetailDomain extends DomainModel {
 
 		Column<Integer> ID = TYPE.integerColumn("deptno");
 		Column<String> NAME = TYPE.stringColumn("dname");
+	}
+
+	/**
+	 * A department which exists when it had a name, whatever its key
+	 */
+	public interface NamedDepartment {
+		EntityType TYPE = DOMAIN.entityType("named_department");
+
+		Column<Integer> ID = TYPE.integerColumn("deptno");
+		Column<String> NAME = TYPE.stringColumn("dname");
+	}
+
+	EntityDefinition namedDepartment() {
+		return NamedDepartment.TYPE.as()
+						.attributes(
+										NamedDepartment.ID.as()
+														.primaryKey(),
+										NamedDepartment.NAME.as()
+														.column()
+														.maximumLength(14)
+														.nullable(false))
+						.table("employees.department")
+						.exists(department -> department.original(NamedDepartment.NAME) != null)
+						.build();
 	}
 
 	EntityDefinition department() {

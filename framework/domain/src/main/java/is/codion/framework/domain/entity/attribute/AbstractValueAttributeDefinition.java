@@ -178,15 +178,9 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 	}
 
 	private void validateNull(Entity entity, boolean nullable) throws AttributeValidationException {
-		//an entity being inserted may leave a value null which it is given on insert
-		if (!nullable && !entity.present(attribute()) && !(inserting(entity) && valueGivenOnInsert())) {
+		if (!nullable && !entity.present(attribute())) {
 			throw createNullValidationException(attribute(), caption());
 		}
-	}
-
-	// An entity which does not exist, or one without a primary key, such as a copy of a row with its key set to null
-	private static boolean inserting(Entity entity) {
-		return !entity.exists() || !entity.primaryKey().present();
 	}
 
 	private <T> Collection<AttributeValidator<T>> initializeValidators(AbstractValueAttributeDefinitionBuilder<T, ?> builder) {
@@ -204,17 +198,6 @@ abstract sealed class AbstractValueAttributeDefinition<T> extends AbstractAttrib
 
 	static AttributeValidationException createNullValidationException(Attribute<?> attribute, String caption) {
 		return new NullValueException(attribute, MessageFormat.format(MESSAGES.getString("value_is_required"), caption));
-	}
-
-	// A column given a value when a row is inserted, by a generator, or by the database for a column with a default
-	// which is not a key column. No one gives a value to an attribute which is not a column.
-	private boolean valueGivenOnInsert() {
-		if (!(this instanceof ColumnDefinition)) {
-			return false;
-		}
-		ColumnDefinition<?> column = (ColumnDefinition<?>) this;
-
-		return column.generated() || (!column.primaryKey() && column.withDefault());
 	}
 
 	// A null value is not an invalid item, whether it is allowed being the null validation's to say

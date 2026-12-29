@@ -50,9 +50,9 @@ import static java.util.Objects.requireNonNull;
  * class CustomerValidator implements EntityValidator {
  *
  *   @Override
- *   public void validate(Entity customer, Attribute<?> attribute) throws AttributeValidationException {
+ *   public void validate(Entity customer, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
  *     // Start with super.validate(), which performs null validation
- *     EntityValidator.super.validate(customer, attribute);
+ *     EntityValidator.super.validate(customer, attribute, operation);
  *     // Validate email format
  *     if (attribute.equals(Customer.EMAIL)) {
  *       String email = customer.get(Customer.EMAIL);
@@ -87,11 +87,28 @@ import static java.util.Objects.requireNonNull;
 public interface EntityValidator {
 
 	/**
+	 * What an entity is being validated for
+	 */
+	enum Operation {
+
+		/**
+		 * The entity is to be inserted, all its values are validated,
+		 * those missing which it is given on insert excluded
+		 */
+		INSERT,
+
+		/**
+		 * The entity is to be updated, only its modified values are validated,
+		 * unless the validator is {@link EntityValidator#strict()}
+		 */
+		UPDATE
+	}
+
+	/**
 	 * Specifies whether the default validator performs strict validation or not.
-	 * By default, all non-read-only attribute values are validated if the entity
-	 * is being inserted (as in, when it does not exist according to {@link Entity#exists()}).
-	 * If the entity exists and is being updated, only modified values are validated by default.
-	 * With strict validation enabled all values are always validated, regardless of whether the entity exists or not
+	 * By default, all non-read-only attribute values are validated on {@link Operation#INSERT},
+	 * and only modified values on {@link Operation#UPDATE}.
+	 * With strict validation enabled all values are always validated, whatever the operation
 	 * <ul>
 	 * <li>Value type: Boolean
 	 * <li>Default value: false
@@ -149,11 +166,12 @@ public interface EntityValidator {
 	/**
 	 * Returns true if the given entity contains only valid values according to this validator.
 	 * @param entity the entity
+	 * @param operation the operation the entity is being validated for
 	 * @return true if the given entity contains only valid values
 	 */
-	default boolean valid(Entity entity) {
+	default boolean valid(Entity entity, Operation operation) {
 		try {
-			validate(entity);
+			validate(entity, operation);
 			return true;
 		}
 		catch (EntityValidationException e) {
@@ -163,8 +181,8 @@ public interface EntityValidator {
 
 	/**
 	 * Checks if the values in the given entity are valid.
-	 * Note that by default, if the entity instance does not exist according to
-	 * {@link Entity#exists()} all values are validated, otherwise only modified values are validated.
+	 * Note that by default all values are validated on {@link Operation#INSERT},
+	 * but only modified values on {@link Operation#UPDATE}.
 	 * Use the {@link #STRICT_VALIDATION} configuration value to change the default behaviour
 	 * or override {@link #strict()} in order to configure the strictness of a specific instance.
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityValidatorSnippets" region = "validate":
@@ -178,7 +196,7 @@ public interface EntityValidator {
 	 * EntityValidator validator = entities.definition(Customer.TYPE).validator();
 	 *
 	 * try {
-	 *   validator.validate(customer);
+	 *   validator.validate(customer, Operation.INSERT);
 	 *   // Validation passed
 	 *   connection.insert(customer);
 	 * }
@@ -188,24 +206,25 @@ public interface EntityValidator {
 	 * }
 	 *
 	 * // Check if entity is valid without throwing exception
-	 * if (validator.valid(customer)) {
+	 * if (validator.valid(customer, Operation.INSERT)) {
 	 *   connection.insert(customer);
 	 * }
 	 * else {
 	 *   // Handle invalid entity
 	 * } // @end}
 	 * @param entity the entity
+	 * @param operation the operation the entity is being validated for
 	 * @throws EntityValidationException in case of one or more invalid values
 	 * @see #strict()
 	 */
-	default void validate(Entity entity) throws EntityValidationException {
+	default void validate(Entity entity, Operation operation) throws EntityValidationException {
 		List<Attribute<?>> attributes = requireNonNull(entity).definition().attributes().get().stream()
-						.filter(attribute -> validated(entity, attribute))
+						.filter(attribute -> validated(entity, attribute, operation))
 						.collect(Collectors.toList());
 		Collection<AttributeValidationException> invalid = new ArrayList<>();
 		for (Attribute<?> attribute : attributes) {
 			try {
-				validate(entity, attribute);
+				validate(entity, attribute, operation);
 			}
 			catch (AttributeValidationException e) {
 				invalid.add(e);
@@ -217,15 +236,19 @@ public interface EntityValidator {
 	}
 
 	/**
-	 * Checks if the value associated with the given attribute is valid, throws an {@link AttributeValidationException} if not
+	 * Checks if the value associated with the given attribute is valid, throws an {@link AttributeValidationException} if not.
+	 * <p>A non-nullable value may be missing on {@link Operation#INSERT} if it is given one when inserted, that is, in case of
+	 * a generated column, primary key or not, and a column with a default value provided by the database, primary key columns aside.
 	 * @param entity the entity to validate
 	 * @param attribute the attribute the value is associated with
+	 * @param operation the operation the entity is being validated for
 	 * @throws AttributeValidationException if the given value is not valid for the given attribute
 	 */
-	default void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
+	default void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
 		AttributeDefinition<?> definition = requireNonNull(entity).definition().attributes().definition(attribute);
 		if (definition instanceof ValueAttributeDefinition<?>) {
-			((ValueAttributeDefinition<?>) definition).validate(entity, nullable(entity, attribute));
+			((ValueAttributeDefinition<?>) definition).validate(entity, nullable(entity, attribute) ||
+							(requireNonNull(operation) == Operation.INSERT && DefaultEntity.valueGivenOnInsert(definition)));
 		}
 		else if (definition instanceof ForeignKeyDefinition) {
 			((ForeignKeyDefinition) definition).validate(entity, nullable(entity, attribute));
@@ -234,9 +257,9 @@ public interface EntityValidator {
 
 	/**
 	 * <p>Returns a warning for the value associated with the given attribute, a soft constraint.
-	 * <p>Where {@link #validate(Entity, Attribute)} rejects a value the entity may not carry, this reports one it may
+	 * <p>Where {@link #validate(Entity, Attribute, Operation)} rejects a value the entity may not carry, this reports one it may
 	 * carry but probably should not, an unusually large measurement or an out-of-season record for example.
-	 * A warning blocks nothing: insert and update proceed and {@link #valid(Entity)} stays true, the warning
+	 * A warning blocks nothing: insert and update proceed and {@link #valid(Entity, Operation)} stays true, the warning
 	 * only shown to whoever is looking at the value.
 	 * <p>Called whenever the entity is revalidated, which is on every value change, so keep implementations cheap.
 	 * {@snippet class = "is.codion.demos.chinook.javadoc.EntityValidatorSnippets" region = "warning":
@@ -270,14 +293,15 @@ public interface EntityValidator {
 	/**
 	 * Specifies whether the given attribute should be validated. A derived attribute is not, nor is a read-only column
 	 * or a foreign key all of whose columns are read-only, none of them being set by the one editing the entity.
-	 * Of the others, all are validated when the entity does not exist, see {@link Entity#exists()}, and the
-	 * modified ones when it does, or all of them, see {@link #strict()}.
+	 * Of the others, all are validated on {@link Operation#INSERT} and the modified ones on {@link Operation#UPDATE},
+	 * or all of them, see {@link #strict()}.
 	 * @param entity the entity
 	 * @param attribute the attribute
+	 * @param operation the operation the entity is being validated for
 	 * @return true if the value of the given attribute should be validated
 	 * @see #strict()
 	 */
-	default boolean validated(Entity entity, Attribute<?> attribute) {
+	default boolean validated(Entity entity, Attribute<?> attribute, Operation operation) {
 		AttributeDefinition<?> definition = requireNonNull(entity).definition().attributes().definition(attribute);
 		if (definition.derived()) {
 			return false;
@@ -290,21 +314,15 @@ public interface EntityValidator {
 						.allMatch(ColumnDefinition::readOnly)) {
 			return false;
 		}
-		if (!entity.exists()) {
-			// validate all values when inserting
-			return true;
-		}
 
-		// only validate modified values when updating
-		return entity.modified(definition.attribute()) || strict();
+		return requireNonNull(operation) == Operation.INSERT || entity.modified(attribute) || strict();
 	}
 
 	/**
 	 * <p>Specifies whether this validator performs strict validation or not.
-	 * By default, all non-read-only attribute values are validated if the entity
-	 * is being inserted (as in, when it does not exist according to {@link Entity#exists()}).
-	 * If the entity exists and is being updated, only modified values are validated by default.
-	 * <p>With strict validation enabled all values are always validated, regardless of whether the entity exists or not.
+	 * By default, all non-read-only attribute values are validated on {@link Operation#INSERT},
+	 * and only modified values on {@link Operation#UPDATE}.
+	 * <p>With strict validation enabled all values are always validated, whatever the operation.
 	 * <p>The default implementation simply returns the value of {@link #STRICT_VALIDATION}, override to specify
 	 * validator specific strictness.
 	 * @return true if strict validation is enabled

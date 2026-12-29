@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
+import static is.codion.framework.domain.entity.EntityValidator.Operation.INSERT;
 import static java.util.Collections.emptyMap;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -539,15 +540,15 @@ public final class AttributeDefinitionTest {
 		entity.set(longRange, maximum);
 		entity.set(decimalRange, new BigDecimal("0.1"));
 		entity.set(doubleRange, 1.5);
-		assertDoesNotThrow(() -> definition.validator().validate(entity, longRange));
-		assertDoesNotThrow(() -> definition.validator().validate(entity, decimalRange));
-		assertDoesNotThrow(() -> definition.validator().validate(entity, doubleRange));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, longRange, INSERT));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, decimalRange, INSERT));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, doubleRange, INSERT));
 		entity.set(longRange, maximum + 1);
 		entity.set(decimalRange, new BigDecimal("0.10000000000000000001"));
 		entity.set(doubleRange, 1.6);
-		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, longRange));
-		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, decimalRange));
-		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, doubleRange));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, longRange, INSERT));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, decimalRange, INSERT));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, doubleRange, INSERT));
 		// the minimum above the maximum, by one a double does not see
 		assertThrows(IllegalArgumentException.class, () -> entityType.longColumn("long_range").as().column()
 						.range(maximum + 1, maximum));
@@ -573,15 +574,15 @@ public final class AttributeDefinitionTest {
 		entity.set(maximum, Double.NaN);
 		entity.set(unbounded, Double.NaN);
 		// within no range, every comparison with it being false
-		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, minimum));
-		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, maximum));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, minimum, INSERT));
+		assertThrows(AttributeValidationException.class, () -> definition.validator().validate(entity, maximum, INSERT));
 		// without one, valid
-		assertDoesNotThrow(() -> definition.validator().validate(entity, unbounded));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, unbounded, INSERT));
 		// the infinities refused by the bound on their side only
 		entity.set(minimum, Double.POSITIVE_INFINITY);
 		entity.set(maximum, Double.NEGATIVE_INFINITY);
-		assertDoesNotThrow(() -> definition.validator().validate(entity, minimum));
-		assertDoesNotThrow(() -> definition.validator().validate(entity, maximum));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, minimum, INSERT));
+		assertDoesNotThrow(() -> definition.validator().validate(entity, maximum, INSERT));
 	}
 
 	@Test

@@ -41,10 +41,10 @@ public final class VetSpecialtyEditModel extends SwingEntityEditModel {
 	private final class VetSpecialtyValidator implements EntityValidator {
 
 		@Override
-		public void validate(Entity entity) throws EntityValidationException {
+		public void validate(Entity entity, Operation operation) throws EntityValidationException {
 			// Perform the standard validation in order to
 			// assert that all required values are present
-			EntityValidator.super.validate(entity);
+			EntityValidator.super.validate(entity, operation);
 			int rowCount = connection().count(where(and(
 							VetSpecialty.SPECIALTY.equalTo(entity.get(VetSpecialty.SPECIALTY)),
 							VetSpecialty.VET.equalTo(entity.get(VetSpecialty.VET)))));

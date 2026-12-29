@@ -49,6 +49,8 @@ import java.util.NoSuchElementException;
 import java.util.stream.Stream;
 
 import static is.codion.framework.domain.TestDomain.*;
+import static is.codion.framework.domain.entity.EntityValidator.Operation.INSERT;
+import static is.codion.framework.domain.entity.EntityValidator.Operation.UPDATE;
 import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -452,17 +454,17 @@ public final class EntitiesTest {
 
 			// Missing required foreign key
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(emp));
+							() -> validator.validate(emp, INSERT));
 			assertEquals(Employee.DEPARTMENT_FK, exception.exceptions().iterator().next().attribute());
 
 			// Fix foreign key
 			emp.set(Employee.DEPARTMENT_NO, 1);
-			assertDoesNotThrow(() -> validator.validate(emp));
+			assertDoesNotThrow(() -> validator.validate(emp, INSERT));
 
 			// Remove required salary
 			emp.set(Employee.SALARY, null);
 			exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(emp));
+							() -> validator.validate(emp, INSERT));
 			assertEquals(Employee.SALARY, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -477,12 +479,12 @@ public final class EntitiesTest {
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(emp));
+			assertDoesNotThrow(() -> validator.validate(emp, INSERT));
 
 			// Exceed max length
 			emp.set(Employee.NAME, "LooooongName");
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(emp));
+							() -> validator.validate(emp, INSERT));
 			assertEquals(Employee.NAME, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -498,15 +500,15 @@ public final class EntitiesTest {
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(emp));
+			assertDoesNotThrow(() -> validator.validate(emp, INSERT));
 
 			// Below minimum
 			emp.set(Employee.COMMISSION, 10d);
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, INSERT));
 
 			// Above maximum
 			emp.set(Employee.COMMISSION, 2100d);
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, INSERT));
 		}
 
 		@Test
@@ -520,7 +522,7 @@ public final class EntitiesTest {
 			Entity emp = entities.definition(Employee.TYPE).entity(values);
 			EntityValidator validator = new EntityValidator() {};
 
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, INSERT));
 		}
 
 		@Test
@@ -536,7 +538,7 @@ public final class EntitiesTest {
 
 			// Non-strict validation
 			EntityValidator validator = new EntityValidator() {};
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, INSERT));
 
 			emp.set(Employee.NAME, "Name");
 			emp.save();
@@ -544,10 +546,10 @@ public final class EntitiesTest {
 			// Simulate existing entity
 			emp.set(Employee.ID, 10);
 			emp.set(Employee.NAME, "1234567891000");
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, UPDATE));
 
 			emp.save(); // Not modified
-			assertDoesNotThrow(() -> validator.validate(emp)); // Non-strict passes
+			assertDoesNotThrow(() -> validator.validate(emp, UPDATE)); // Non-strict passes
 
 			// Strict validation
 			EntityValidator strictValidator = new EntityValidator() {
@@ -556,17 +558,17 @@ public final class EntitiesTest {
 					return true;
 				}
 			};
-			assertThrows(EntityValidationException.class, () -> strictValidator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> strictValidator.validate(emp, UPDATE));
 
 			emp.set(Employee.NAME, "Name");
 			emp.save();
 
 			emp.set(Employee.ID, 10);
 			emp.set(Employee.NAME, "1234567891000");
-			assertThrows(EntityValidationException.class, () -> validator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> validator.validate(emp, UPDATE));
 
 			emp.save(); // Not modified
-			assertThrows(EntityValidationException.class, () -> strictValidator.validate(emp));
+			assertThrows(EntityValidationException.class, () -> strictValidator.validate(emp, UPDATE));
 		}
 	}
 

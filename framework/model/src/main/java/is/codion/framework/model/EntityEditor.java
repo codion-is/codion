@@ -39,6 +39,7 @@ import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityType;
 import is.codion.framework.domain.entity.EntityValidator;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.ForeignKey;
@@ -152,6 +153,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * Validates the given entity, using the underlying validator.
 	 * For entities of a type other than this editor is based on,
 	 * their respective validators are used.
+	 * <p>An existing entity is validated for {@link Operation#UPDATE}, others for {@link Operation#INSERT}.
 	 * @param entity the entity to validate
 	 * @throws EntityValidationException in case the entity is invalid
 	 * @throws NullPointerException in case the entity is null
@@ -761,7 +763,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		/**
 		 * @return an {@link ObservableState} indicating the valid status of the underlying Entity.
 		 * @see #validate(Attribute)
-		 * @see EntityValidator#validate(Entity)
+		 * @see #validate(Entity)
 		 */
 		ObservableState valid();
 	}
@@ -1150,7 +1152,7 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * <p>The valid state of every value, as its {@link #error()}, follows the last validation of the entity as a whole,
 		 * so a rule spanning attributes is reflected by each value it involves, and an unmodified value of an existing
 		 * entity is valid unless the validator validates it, see
-		 * {@link EntityValidator#validated(Entity, is.codion.framework.domain.entity.attribute.Attribute)}.
+		 * {@link EntityValidator#validated(Entity, Attribute, Operation)}.
 		 * @return an {@link ObservableState} indicating the valid status of this attribute value.
 		 */
 		ObservableState valid();

@@ -21,6 +21,7 @@ package is.codion.framework.domain.entity;
 import is.codion.common.utilities.Text;
 import is.codion.framework.domain.DomainModel;
 import is.codion.framework.domain.DomainType;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.attribute.Column;
 import is.codion.framework.domain.entity.attribute.Column.Generator;
@@ -49,6 +50,8 @@ import java.util.regex.Pattern;
 
 import static is.codion.common.utilities.item.Item.item;
 import static is.codion.framework.domain.DomainType.domainType;
+import static is.codion.framework.domain.entity.EntityValidator.Operation.INSERT;
+import static is.codion.framework.domain.entity.EntityValidator.Operation.UPDATE;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -389,8 +392,8 @@ public final class EntityValidationEnhancementTest {
 
 		private static class CustomerValidator implements EntityValidator {
 			@Override
-			public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-				EntityValidator.super.validate(entity, attribute);
+			public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+				EntityValidator.super.validate(entity, attribute, operation);
 
 				if (attribute.equals(Customer.EMAIL)) {
 					String email = entity.get(Customer.EMAIL);
@@ -429,8 +432,8 @@ public final class EntityValidationEnhancementTest {
 
 		private static class ProductValidator implements EntityValidator {
 			@Override
-			public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-				EntityValidator.super.validate(entity, attribute);
+			public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+				EntityValidator.super.validate(entity, attribute, operation);
 
 				if (attribute.equals(Product.CODE)) {
 					String code = entity.get(Product.CODE);
@@ -458,8 +461,8 @@ public final class EntityValidationEnhancementTest {
 
 		private static class OrderValidator implements EntityValidator {
 			@Override
-			public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-				EntityValidator.super.validate(entity, attribute);
+			public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+				EntityValidator.super.validate(entity, attribute, operation);
 
 				if (attribute.equals(Order.ORDER_DATE)) {
 					LocalDateTime orderDate = entity.get(Order.ORDER_DATE);
@@ -487,8 +490,8 @@ public final class EntityValidationEnhancementTest {
 
 		private static class OrderItemValidator implements EntityValidator {
 			@Override
-			public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
-				EntityValidator.super.validate(entity, attribute);
+			public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
+				EntityValidator.super.validate(entity, attribute, operation);
 
 				if (attribute.equals(OrderItem.QUANTITY)) {
 					Integer quantity = entity.get(OrderItem.QUANTITY);
@@ -542,17 +545,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "John Doe")
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now remove required field and expect validation to fail
 			customer.set(Customer.NAME, null);
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.NAME, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -565,17 +569,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "Valid Name")
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate length constraint and test validation
 			customer.set(Customer.NAME, Text.leftPad("", 101, 'A')); // Exceeds 100 char limit
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.NAME, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -588,17 +593,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "Test Customer")
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate range constraint and test validation
 			customer.set(Customer.CREDIT_LIMIT, new BigDecimal("2000000")); // Exceeds max
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.CREDIT_LIMIT, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -617,7 +623,7 @@ public final class EntityValidationEnhancementTest {
 			Entity customer = entities.definition(Customer.TYPE).entity(values);
 			EntityValidator validator = new EntityValidator() {};
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(customer, Customer.STATUS));
+							() -> validator.validate(customer, Customer.STATUS, INSERT));
 			assertEquals(Customer.STATUS, exception.attribute());
 		}
 	}
@@ -635,17 +641,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "Test Customer")
 							.with(Customer.EMAIL, "valid@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate email format constraint and test validation
 			customer.set(Customer.EMAIL, "invalid-email"); // Invalid format
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.EMAIL, exception.exceptions().iterator().next().attribute());
 			assertTrue(exception.getMessage().contains("Invalid email format"));
 		}
@@ -660,12 +667,13 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.PHONE, phone)
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 		}
 
 		@ParameterizedTest
@@ -679,17 +687,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.PHONE, "+1234567890") // Valid format initially
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate phone format constraint and test validation
 			customer.set(Customer.PHONE, phone);
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.PHONE, exception.exceptions().iterator().next().attribute());
 		}
 
@@ -703,17 +712,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.BIRTH_DATE, LocalDate.now().minusYears(25))
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate birth date constraint and test validation
 			customer.set(Customer.BIRTH_DATE, LocalDate.now().plusDays(1));
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.BIRTH_DATE, exception.exceptions().iterator().next().attribute());
 			assertTrue(exception.getMessage().contains("future"));
 		}
@@ -727,17 +737,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "Test Customer")
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate country code format constraint and test validation
 			customer.set(Customer.COUNTRY_CODE, "usa"); // Should be uppercase
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.COUNTRY_CODE, exception.exceptions().iterator().next().attribute());
 		}
 	}
@@ -778,7 +789,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderItemValidator validator = new TestDomain.OrderItemValidator();
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(orderItem, OrderItem.QUANTITY));
+							() -> validator.validate(orderItem, OrderItem.QUANTITY, INSERT));
 			assertEquals(OrderItem.QUANTITY, exception.attribute());
 			assertTrue(exception.getMessage().contains("exceeds available stock"));
 		}
@@ -807,7 +818,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderItemValidator validator = new TestDomain.OrderItemValidator();
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(orderItem, OrderItem.QUANTITY));
+							() -> validator.validate(orderItem, OrderItem.QUANTITY, INSERT));
 			assertEquals(OrderItem.PRODUCT_FK, exception.attribute());
 			assertTrue(exception.getMessage().contains("inactive product"));
 		}
@@ -826,7 +837,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderItemValidator validator = new TestDomain.OrderItemValidator();
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(orderItem, OrderItem.DISCOUNT));
+							() -> validator.validate(orderItem, OrderItem.DISCOUNT, INSERT));
 			assertEquals(OrderItem.DISCOUNT, exception.attribute());
 			assertTrue(exception.getMessage().contains("cannot exceed 50%"));
 		}
@@ -844,7 +855,7 @@ public final class EntityValidationEnhancementTest {
 							.build();
 
 			TestDomain.OrderItemValidator validator = new TestDomain.OrderItemValidator();
-			assertDoesNotThrow(() -> validator.validate(orderItem));
+			assertDoesNotThrow(() -> validator.validate(orderItem, INSERT));
 		}
 	}
 
@@ -867,12 +878,12 @@ public final class EntityValidationEnhancementTest {
 							.build();
 
 			TestDomain.ProductValidator validator = new TestDomain.ProductValidator();
-			assertDoesNotThrow(() -> validator.validate(product));
+			assertDoesNotThrow(() -> validator.validate(product, INSERT));
 
 			// Now change to FOOD category without expiry date and test validation
 			product.set(Product.CATEGORY, "FOOD");
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(product, Product.EXPIRY_DATE));
+							() -> validator.validate(product, Product.EXPIRY_DATE, UPDATE));
 			assertEquals(Product.EXPIRY_DATE, exception.attribute());
 			assertTrue(exception.getMessage().contains("Food products must have an expiry date"));
 		}
@@ -892,7 +903,7 @@ public final class EntityValidationEnhancementTest {
 							.build();
 
 			TestDomain.ProductValidator validator = new TestDomain.ProductValidator();
-			assertDoesNotThrow(() -> validator.validate(product));
+			assertDoesNotThrow(() -> validator.validate(product, INSERT));
 		}
 	}
 
@@ -919,7 +930,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderValidator validator = new TestDomain.OrderValidator();
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(order));
+							() -> validator.validate(order, UPDATE));
 			assertEquals(Order.STATUS, exception.exceptions().iterator().next().attribute());
 			assertTrue(exception.getMessage().contains("Delivered orders can only be cancelled"));
 		}
@@ -943,7 +954,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderValidator validator = new TestDomain.OrderValidator();
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(order));
+							() -> validator.validate(order, UPDATE));
 			assertEquals(Order.STATUS, exception.exceptions().iterator().next().attribute());
 			assertTrue(exception.getMessage().contains("Cancelled orders cannot be modified"));
 		}
@@ -964,22 +975,22 @@ public final class EntityValidationEnhancementTest {
 			// PENDING -> PROCESSING
 			order.save();
 			order.set(Order.STATUS, "PROCESSING");
-			assertDoesNotThrow(() -> validator.validate(order));
+			assertDoesNotThrow(() -> validator.validate(order, UPDATE));
 
 			// PROCESSING -> SHIPPED
 			order.save();
 			order.set(Order.STATUS, "SHIPPED");
-			assertDoesNotThrow(() -> validator.validate(order));
+			assertDoesNotThrow(() -> validator.validate(order, UPDATE));
 
 			// SHIPPED -> DELIVERED
 			order.save();
 			order.set(Order.STATUS, "DELIVERED");
-			assertDoesNotThrow(() -> validator.validate(order));
+			assertDoesNotThrow(() -> validator.validate(order, UPDATE));
 
 			// DELIVERED -> CANCELLED
 			order.save();
 			order.set(Order.STATUS, "CANCELLED");
-			assertDoesNotThrow(() -> validator.validate(order));
+			assertDoesNotThrow(() -> validator.validate(order, UPDATE));
 		}
 	}
 
@@ -994,9 +1005,9 @@ public final class EntityValidationEnhancementTest {
 
 			class CountingValidator implements EntityValidator {
 				@Override
-				public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
+				public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
 					validationCount.incrementAndGet();
-					EntityValidator.super.validate(entity, attribute);
+					EntityValidator.super.validate(entity, attribute, operation);
 				}
 			}
 
@@ -1015,7 +1026,7 @@ public final class EntityValidationEnhancementTest {
 			customer.set(Customer.ID, 1); // Primary key indicates existing
 
 			CountingValidator validator = new CountingValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, UPDATE));
 			assertEquals(0, validationCount.get()); // No validation for unmodified
 		}
 
@@ -1027,9 +1038,9 @@ public final class EntityValidationEnhancementTest {
 			class CountingValidator implements EntityValidator {
 
 				@Override
-				public void validate(Entity entity, Attribute<?> attribute) throws AttributeValidationException {
+				public void validate(Entity entity, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
 					validationCount.incrementAndGet();
-					EntityValidator.super.validate(entity, attribute);
+					EntityValidator.super.validate(entity, attribute, operation);
 				}
 
 				@Override
@@ -1053,7 +1064,7 @@ public final class EntityValidationEnhancementTest {
 			customer.set(Customer.ID, 1);
 
 			CountingValidator validator = new CountingValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, UPDATE));
 			assertTrue(validationCount.get() > 0); // Validates even unmodified
 		}
 	}
@@ -1073,12 +1084,13 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.PHONE, nullValue) // Optional
 							.with(Customer.BIRTH_DATE, null) // Optional
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 		}
 
 		@Test
@@ -1090,17 +1102,18 @@ public final class EntityValidationEnhancementTest {
 							.with(Customer.NAME, "Test Customer")
 							.with(Customer.EMAIL, "test@example.com")
 							.with(Customer.CREDIT_LIMIT, new BigDecimal("1000"))
+							.with(Customer.LOYALTY_POINTS, 0)
 							.with(Customer.STATUS, "ACTIVE")
 							.with(Customer.COUNTRY_CODE, "US")
 							.build();
 
 			EntityValidator validator = new EntityValidator() {};
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 
 			// Now modify to violate null constraint and test validation
 			customer.set(Customer.NAME, null); // Required field
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(customer));
+							() -> validator.validate(customer, UPDATE));
 			assertEquals(Customer.NAME, exception.exceptions().iterator().next().attribute());
 			assertEquals(NullValueException.class, exception.exceptions().iterator().next().getClass());
 		}
@@ -1112,11 +1125,11 @@ public final class EntityValidationEnhancementTest {
 			Entity ticket = entities.entity(Ticket.TYPE)
 							.with(Ticket.NAME, "Ticket")
 							.build();
-			assertDoesNotThrow(() -> validator.validate(ticket));
+			assertDoesNotThrow(() -> validator.validate(ticket, INSERT));
 
 			ticket.set(Ticket.NAME, null);
 			EntityValidationException exception = assertThrows(EntityValidationException.class,
-							() -> validator.validate(ticket));
+							() -> validator.validate(ticket, INSERT));
 			assertEquals(1, exception.exceptions().size());
 			assertEquals(Ticket.NAME, exception.exceptions().iterator().next().attribute());
 			assertEquals(NullValueException.class, exception.exceptions().iterator().next().getClass());
@@ -1124,8 +1137,8 @@ public final class EntityValidationEnhancementTest {
 			// required as any other once the row exists
 			ticket.set(Ticket.ID, 1);
 			ticket.save();
-			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.NUMBER));
-			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.CODE));
+			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.NUMBER, UPDATE));
+			assertThrows(NullValueException.class, () -> validator.validate(ticket, Ticket.CODE, UPDATE));
 		}
 
 		@Test
@@ -1135,13 +1148,35 @@ public final class EntityValidationEnhancementTest {
 			Entity draft = entities.entity(Draft.TYPE).build();
 			draft.set(Draft.CODE, "A1");
 			assertFalse(draft.exists());
-			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.NOTE));
+			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.NOTE, INSERT));
 			draft.set(Draft.NOTE, "note");
-			assertDoesNotThrow(() -> validator.validate(draft));
+			assertDoesNotThrow(() -> validator.validate(draft, INSERT));
 		}
 
 		@Test
-		@DisplayName("an entity is being inserted when it does not exist, by the predicate of its definition")
+		@DisplayName("all values are validated for an insert, and the modified ones for an update, whether the entity exists or not")
+		void operation_decidesWhatIsValidated() {
+			EntityValidator validator = new EntityValidator() {};
+			Entity existing = entities.entity(Ticket.TYPE)
+							.with(Ticket.ID, 1)
+							.build();
+			assertTrue(existing.exists());
+			Entity versioned = entities.entity(Versioned.TYPE).build();
+			assertFalse(versioned.exists());
+			// without a name, and without a code
+			assertFalse(validator.valid(existing, INSERT));
+			assertTrue(validator.valid(existing, UPDATE));
+			assertFalse(validator.valid(versioned, INSERT));
+			assertTrue(validator.valid(versioned, UPDATE));
+
+			existing.set(Ticket.NAME, "Ticket");
+			assertTrue(validator.valid(existing, INSERT));
+			existing.set(Ticket.NAME, null);
+			assertFalse(validator.valid(existing, UPDATE));
+		}
+
+		@Test
+		@DisplayName("a required column with a default may be null when inserting, whatever the exists predicate says")
 		void requiredColumnWithDefault_existsPredicate_passesWhenInserting() {
 			EntityValidator validator = new EntityValidator() {};
 			// The key present from the start, and not existing, having no version
@@ -1149,13 +1184,14 @@ public final class EntityValidationEnhancementTest {
 							.with(Versioned.CODE, "A1")
 							.build();
 			assertFalse(versioned.exists());
-			assertDoesNotThrow(() -> validator.validate(versioned));
+			assertDoesNotThrow(() -> validator.validate(versioned, INSERT));
 
 			// required once it exists
 			versioned.set(Versioned.VERSION, 1);
 			versioned.save();
 			assertTrue(versioned.exists());
-			assertThrows(NullValueException.class, () -> validator.validate(versioned, Versioned.CREATED));
+			assertThrows(NullValueException.class, () -> validator.validate(versioned, Versioned.CREATED, UPDATE));
+			assertDoesNotThrow(() -> validator.validate(versioned, INSERT));
 		}
 
 		@Test
@@ -1175,9 +1211,9 @@ public final class EntityValidationEnhancementTest {
 			copy.set(Ticket.CODE, null);
 			// exists still, by its original key
 			assertTrue(copy.exists());
-			assertDoesNotThrow(() -> validator.validate(copy));
+			assertDoesNotThrow(() -> validator.validate(copy, INSERT));
 			copy.set(Ticket.NAME, null);
-			assertThrows(NullValueException.class, () -> validator.validate(copy, Ticket.NAME));
+			assertThrows(NullValueException.class, () -> validator.validate(copy, Ticket.NAME, INSERT));
 		}
 
 		@Test
@@ -1186,18 +1222,18 @@ public final class EntityValidationEnhancementTest {
 			EntityValidator validator = new EntityValidator() {};
 			Entity draft = entities.entity(Draft.TYPE).build();
 			draft.set(Draft.CODE, "A1");
-			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS));
+			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS, INSERT));
 			// a value which is no item is still invalid, the message naming the attribute, set() refusing such a value
 			Map<Attribute<?>, Object> values = new HashMap<>();
 			values.put(Draft.STATUS, "X");
 			Entity invalid = entities.definition(Draft.TYPE).entity(values);
-			InvalidItemException exception = assertThrows(InvalidItemException.class, () -> validator.validate(invalid, Draft.STATUS));
+			InvalidItemException exception = assertThrows(InvalidItemException.class, () -> validator.validate(invalid, Draft.STATUS, INSERT));
 			assertTrue(exception.getMessage().startsWith(entities.definition(Draft.TYPE).attributes().definition(Draft.STATUS).caption()));
 
 			// required as any other once the row exists, and not as an invalid item
 			draft.save();
 			assertTrue(draft.exists());
-			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.STATUS));
+			assertThrows(NullValueException.class, () -> validator.validate(draft, Draft.STATUS, UPDATE));
 		}
 
 		@Test
@@ -1215,7 +1251,7 @@ public final class EntityValidationEnhancementTest {
 							.build();
 			assertTrue(draft.exists());
 			draft.set(Draft.STATUS, null);
-			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS));
+			assertDoesNotThrow(() -> validator.validate(draft, Draft.STATUS, UPDATE));
 		}
 
 		@Test
@@ -1223,11 +1259,13 @@ public final class EntityValidationEnhancementTest {
 		void foreignKeyOnReadOnlyColumns_notValidated() {
 			EntityValidator validator = new EntityValidator() {};
 			Entity draft = entities.entity(Draft.TYPE).build();
-			assertFalse(validator.validated(draft, Draft.OWNER_ID));
-			assertFalse(validator.validated(draft, Draft.OWNER_FK));
+			for (Operation operation : Operation.values()) {
+				assertFalse(validator.validated(draft, Draft.OWNER_ID, operation));
+				assertFalse(validator.validated(draft, Draft.OWNER_FK, operation));
+			}
 			draft.set(Draft.CODE, "A1");
 			draft.set(Draft.NOTE, "note");
-			assertDoesNotThrow(() -> validator.validate(draft));
+			assertDoesNotThrow(() -> validator.validate(draft, INSERT));
 		}
 	}
 
@@ -1252,9 +1290,9 @@ public final class EntityValidationEnhancementTest {
 			// Will throw on first validation error encountered
 			// Test the email validation which should fail due to invalid format
 			assertThrows(AttributeValidationException.class,
-							() -> validator.validate(customer, Customer.EMAIL));
+							() -> validator.validate(customer, Customer.EMAIL, INSERT));
 			try {
-				validator.validate(customer);
+				validator.validate(customer, INSERT);
 				fail();
 			}
 			catch (EntityValidationException e) {
@@ -1285,7 +1323,7 @@ public final class EntityValidationEnhancementTest {
 
 			// Validation should pass
 			TestDomain.CustomerValidator validator = new TestDomain.CustomerValidator();
-			assertDoesNotThrow(() -> validator.validate(customer));
+			assertDoesNotThrow(() -> validator.validate(customer, INSERT));
 		}
 
 		@Test
@@ -1314,7 +1352,7 @@ public final class EntityValidationEnhancementTest {
 
 			TestDomain.OrderItemValidator validator = new TestDomain.OrderItemValidator();
 			AttributeValidationException exception = assertThrows(AttributeValidationException.class,
-							() -> validator.validate(orderItem, OrderItem.DISCOUNT));
+							() -> validator.validate(orderItem, OrderItem.DISCOUNT, INSERT));
 			assertTrue(exception.getMessage().contains("cannot exceed 50%"));
 
 			// Now with expensive product
@@ -1322,7 +1360,7 @@ public final class EntityValidationEnhancementTest {
 			orderItem.set(OrderItem.UNIT_PRICE, new BigDecimal("200"));
 
 			// Same high discount now allowed
-			assertDoesNotThrow(() -> validator.validate(orderItem, OrderItem.DISCOUNT));
+			assertDoesNotThrow(() -> validator.validate(orderItem, OrderItem.DISCOUNT, UPDATE));
 		}
 	}
 

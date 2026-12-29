@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static is.codion.framework.domain.entity.EntityValidator.Operation.UPDATE;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,10 +126,10 @@ public final class EditAttributePanelTest {
 		assertTrue(toUpdate.modified(Employee.SALARY));
 
 		//the panel's ok control gate validates the edited attribute alone, and passes
-		assertDoesNotThrow(() -> editor.validator().getOrThrow().validate(toUpdate, Employee.NAME));
+		assertDoesNotThrow(() -> editor.validator().getOrThrow().validate(toUpdate, Employee.NAME, UPDATE));
 		//the task validates every modified attribute, the propagated one among them, and throws.
 		//A legacy entity invalid on an unmodified attribute is not affected, EntityValidator.validated()
-		//validating only the modified values of an existing entity. The propagated value is the divergence
+		//validating only the modified values when updating. The propagated value is the divergence
 		assertThrows(EntityValidationException.class, () -> editor.tasks().update(singletonList(toUpdate)));
 	}
 }

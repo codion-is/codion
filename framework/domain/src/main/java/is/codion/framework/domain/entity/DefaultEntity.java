@@ -1009,6 +1009,19 @@ sealed class DefaultEntity implements Entity, Serializable permits ImmutableEnti
 		}
 	}
 
+	/**
+	 * A column is given a value when a row is inserted, by a generator, or by the database for a column with a default
+	 * which is not a key column. No one gives a value to an attribute which is not a column.
+	 */
+	static boolean valueGivenOnInsert(AttributeDefinition<?> definition) {
+		if (!(definition instanceof ColumnDefinition)) {
+			return false;
+		}
+		ColumnDefinition<?> column = (ColumnDefinition<?>) definition;
+
+		return column.generated() || (!column.primaryKey() && column.withDefault());
+	}
+
 	private static final class DefaultEntityValidator implements EntityValidator, Serializable {
 
 		@Serial

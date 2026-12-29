@@ -24,6 +24,7 @@ import is.codion.framework.db.EntityConnection;
 import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityValidator;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.entity.exception.AttributeValidationException;
 import is.codion.framework.domain.entity.exception.EntityValidationException;
@@ -40,9 +41,9 @@ final class EntityValidatorSnippets {
     class CustomerValidator implements EntityValidator {
 
       @Override
-      public void validate(Entity customer, Attribute<?> attribute) throws AttributeValidationException {
+      public void validate(Entity customer, Attribute<?> attribute, Operation operation) throws AttributeValidationException {
         // Start with super.validate(), which performs null validation
-        EntityValidator.super.validate(customer, attribute);
+        EntityValidator.super.validate(customer, attribute, operation);
         // Validate email format
         if (attribute.equals(Customer.EMAIL)) {
           String email = customer.get(Customer.EMAIL);
@@ -108,7 +109,7 @@ final class EntityValidatorSnippets {
     EntityValidator validator = entities.definition(Customer.TYPE).validator();
 
     try {
-      validator.validate(customer);
+      validator.validate(customer, Operation.INSERT);
       // Validation passed
       connection.insert(customer);
     }
@@ -118,7 +119,7 @@ final class EntityValidatorSnippets {
     }
 
     // Check if entity is valid without throwing exception
-    if (validator.valid(customer)) {
+    if (validator.valid(customer, Operation.INSERT)) {
       connection.insert(customer);
     }
     else {

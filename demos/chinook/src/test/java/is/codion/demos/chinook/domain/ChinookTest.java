@@ -24,6 +24,7 @@ import is.codion.framework.domain.entity.Entities;
 import is.codion.framework.domain.entity.Entity;
 import is.codion.framework.domain.entity.EntityDefinition;
 import is.codion.framework.domain.entity.EntityValidator;
+import is.codion.framework.domain.entity.EntityValidator.Operation;
 import is.codion.framework.domain.entity.attribute.Attribute;
 import is.codion.framework.domain.test.AbstractEntityFactory;
 import is.codion.framework.domain.test.DomainTest;
@@ -146,7 +147,7 @@ public class ChinookTest extends DomainTest {
 		invoiceLine.set(InvoiceLine.QUANTITY, 50);
 		assertTrue(validator.warning(invoiceLine, InvoiceLine.QUANTITY).isPresent());
 		// Soft: 50 is an odd quantity, not a forbidden one, so validation still passes.
-		assertDoesNotThrow(() -> validator.validate(invoiceLine));
+		assertDoesNotThrow(() -> validator.validate(invoiceLine, Operation.INSERT));
 	}
 
 	private static final class ChinookEntityFactory extends AbstractEntityFactory {
