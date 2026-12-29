@@ -178,6 +178,7 @@ Codion Change Log
 - ConnectionPoolMonitor bug fixed, a failed reading, the server being unreachable for a moment for example, no longer stops the statistics from being updated.
 ### is.codion.tools.swing.mcp
 - SwingMcpServer bug fixed, now listens on the loopback address only, where it listened on every network interface, without authentication.
+- SwingMcpServer bug fixed, the requests of web pages are now refused, where a page open in a browser could control the application.
 
 ## 0.18.99
 ### is.codion.common.model

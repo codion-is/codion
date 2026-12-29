@@ -23,6 +23,7 @@ import is.codion.tools.swing.robot.Controller.FocusLostException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sun.net.httpserver.Filter;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -118,10 +119,10 @@ final class SwingMcpHttpServer {
 		}));
 
 		// Register endpoints
-		server.createContext("/mcp/initialize", new InitializeHandler());
-		server.createContext("/mcp/tools/list", new ListToolsHandler());
-		server.createContext("/mcp/tools/call", new CallToolHandler());
-		server.createContext("/mcp/status", new StatusHandler());
+		createContext("/mcp/initialize", new InitializeHandler());
+		createContext("/mcp/tools/list", new ListToolsHandler());
+		createContext("/mcp/tools/call", new CallToolHandler());
+		createContext("/mcp/status", new StatusHandler());
 
 		server.start();
 
@@ -137,8 +138,11 @@ final class SwingMcpHttpServer {
 		server = null;
 	}
 
+	private void createContext(String path, HttpHandler handler) {
+		server.createContext(path, handler).getFilters().add(new WebPageFilter());
+	}
+
 	private static void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
-		addCorsHeaders(exchange);
 		byte[] responseBytes = response.getBytes(StandardCharsets.UTF_8);
 		exchange.getResponseHeaders().set(CONTENT_TYPE, APPLICATION_JSON);
 		exchange.sendResponseHeaders(statusCode, responseBytes.length);
@@ -147,35 +151,35 @@ final class SwingMcpHttpServer {
 		}
 	}
 
-	private static void addCorsHeaders(HttpExchange exchange) {
-		exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
-		exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-		exchange.getResponseHeaders().set("Access-Control-Allow-Headers", CONTENT_TYPE);
-	}
-
-	private static boolean handleCorsPreflightRequest(HttpExchange exchange) throws IOException {
-		if ("OPTIONS".equals(exchange.getRequestMethod())) {
-			addCorsHeaders(exchange);
-			exchange.sendResponseHeaders(200, -1);
-			return true;
-		}
-		return false;
-	}
-
-
 	private static String readRequestBody(HttpExchange exchange) throws IOException {
 		return new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 	}
 
+	/**
+	 * Refuses the requests of web pages, which a browser marks with their origin,
+	 * any page otherwise being able to control the application, there being no authentication.
+	 */
+	private static final class WebPageFilter extends Filter {
+
+		@Override
+		public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
+			if (exchange.getRequestHeaders().containsKey("Origin")) {
+				exchange.sendResponseHeaders(403, -1);
+				return;
+			}
+			chain.doFilter(exchange);
+		}
+
+		@Override
+		public String description() {
+			return "Refuses the requests of web pages";
+		}
+	}
 
 	private class InitializeHandler implements HttpHandler {
 
 		@Override
 		public void handle(HttpExchange exchange) throws IOException {
-			if (handleCorsPreflightRequest(exchange)) {
-				return;
-			}
-
 			if (!POST.equals(exchange.getRequestMethod())) {
 				exchange.sendResponseHeaders(405, -1);
 				return;
@@ -200,10 +204,6 @@ final class SwingMcpHttpServer {
 
 		@Override
 		public void handle(HttpExchange exchange) throws IOException {
-			if (handleCorsPreflightRequest(exchange)) {
-				return;
-			}
-
 			if (!GET.equals(exchange.getRequestMethod())) {
 				exchange.sendResponseHeaders(405, -1);
 				return;
@@ -236,10 +236,6 @@ final class SwingMcpHttpServer {
 
 		@Override
 		public void handle(HttpExchange exchange) throws IOException {
-			if (handleCorsPreflightRequest(exchange)) {
-				return;
-			}
-
 			if (!POST.equals(exchange.getRequestMethod())) {
 				exchange.sendResponseHeaders(405, -1);
 				return;
@@ -323,10 +319,6 @@ final class SwingMcpHttpServer {
 
 		@Override
 		public void handle(HttpExchange exchange) throws IOException {
-			if (handleCorsPreflightRequest(exchange)) {
-				return;
-			}
-
 			if (!GET.equals(exchange.getRequestMethod())) {
 				exchange.sendResponseHeaders(405, -1);
 				return;

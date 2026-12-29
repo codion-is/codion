@@ -38,8 +38,10 @@ import java.net.Socket;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.awt.image.BufferedImage.TYPE_INT_RGB;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -125,6 +127,52 @@ public class SwingMcpCoreTest {
 		}
 		finally {
 			server.stop();
+		}
+	}
+
+	@Test
+	void webPageRefused() throws Exception {
+		int port = availablePort();
+		AtomicInteger calls = new AtomicInteger();
+		SwingMcpHttpServer server = new SwingMcpHttpServer(port, "test", "1.0");
+		server.addTool(new HttpTool("tool", "description", Tools.INPUT_SCHEMA, arguments -> {
+			calls.incrementAndGet();
+			return "result";
+		}));
+		server.start();
+		try {
+			String response = request(port, "POST", "/mcp/tools/call", "", "{\"name\":\"tool\"}");
+			assertTrue(response.startsWith("HTTP/1.1 200 "), response);
+			assertFalse(response.contains("Access-Control-Allow"), response);
+			assertEquals(1, calls.get());
+			JsonNode tools = SwingMcpBridge.handleRequest("http://localhost:" + port + "/mcp", request("tools/list", 1));
+			assertEquals("tool", tools.get("result").get("tools").get(0).get("name").asText());
+			// a browser marks the requests of web pages, the ones it does not ask permission for first included
+			response = request(port, "POST", "/mcp/tools/call", "Origin: https://example.com\r\n", "{\"name\":\"tool\"}");
+			assertTrue(response.startsWith("HTTP/1.1 403 "), response);
+			response = request(port, "POST", "/mcp/tools/call", "Origin: null\r\n", "{\"name\":\"tool\"}");
+			assertTrue(response.startsWith("HTTP/1.1 403 "), response);
+			response = request(port, "OPTIONS", "/mcp/tools/call", "Origin: https://example.com\r\nAccess-Control-Request-Method: POST\r\n", "");
+			assertTrue(response.startsWith("HTTP/1.1 403 "), response);
+			assertFalse(response.contains("Access-Control-Allow"), response);
+			for (String path : List.of("/mcp/initialize", "/mcp/tools/list", "/mcp/status")) {
+				response = request(port, "GET", path, "Origin: https://example.com\r\n", "");
+				assertTrue(response.startsWith("HTTP/1.1 403 "), response);
+			}
+			assertEquals(1, calls.get());
+		}
+		finally {
+			server.stop();
+		}
+	}
+
+	private static String request(int port, String method, String path, String headers, String body) throws IOException {
+		try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port)) {
+			socket.setSoTimeout(5000);
+			socket.getOutputStream().write((method + " " + path + " HTTP/1.1\r\nHost: localhost:" + port + "\r\nConnection: close\r\n" +
+							headers + "Content-Length: " + body.length() + "\r\n\r\n" + body).getBytes(UTF_8));
+
+			return new String(socket.getInputStream().readAllBytes(), UTF_8);
 		}
 	}
 
