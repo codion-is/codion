@@ -255,6 +255,7 @@ public class EntityPanel extends JPanel {
 	private final Activation activation = new Activation();
 	private final Value<PanelState> editPanelState;
 	private final UnaryOperator<PanelState> editPanelStateMapper;
+	private final Value<JComponent> initialFocus = Value.nullable();
 
 	private final Config configuration;
 	private final Controls.Layout controlsLayout;
@@ -562,14 +563,30 @@ public class EntityPanel extends JPanel {
 	}
 
 	/**
-	 * Requests focus for this panel. If an edit panel is available and not hidden, the component
+	 * <p>Returns the {@link Value} controlling the component receiving the initial focus, the table for example,
+	 * instead of the edit panel, or a component displayed in place of a table. No component is specified by default.
+	 * <p>The component receives the focus when requested via {@link #requestInitialFocus()}, and when the edit panel is hidden.
+	 * Displaying the edit panel, embedded or in a window, moves the focus to the edit panel.
+	 * @return the {@link Value} controlling the component receiving the initial focus
+	 */
+	public final Value<JComponent> initialFocus() {
+		return initialFocus;
+	}
+
+	/**
+	 * Requests focus for this panel. The component specified via {@link #initialFocus()} gets the input focus, if any.
+	 * Otherwise, if an edit panel is available and not hidden, the component
 	 * defined as the initial focus component by {@link EntityEditPanel#focus()} gets the input focus.
 	 * If no edit panel is available the table panel gets the focus, otherwise the first child
 	 * component of this {@link EntityPanel} is used.
+	 * @see #initialFocus()
 	 * @see EntityEditPanel#focus()
 	 */
 	public final void requestInitialFocus() {
-		if (editPanel != null && editPanel.isShowing()) {
+		if (!initialFocus.isNull()) {
+			initialFocus.getOrThrow().requestFocusInWindow();
+		}
+		else if (editPanel != null && editPanel.isShowing()) {
 			editPanel.focus().initial().request();
 		}
 		else if (tablePanel != null) {
@@ -924,7 +941,12 @@ public class EntityPanel extends JPanel {
 				break;
 		}
 		revalidate();
-		requestInitialFocus();
+		if (editPanel.isShowing()) {
+			editPanel.focus().initial().request();
+		}
+		else {
+			requestInitialFocus();
+		}
 	}
 
 	private void displayEditWindow() {
@@ -1953,7 +1975,10 @@ public class EntityPanel extends JPanel {
 
 		@Override
 		public @Nullable Component getDefaultComponent(Container container) {
-			if (editPanel != null && editPanel.isShowing()) {
+			if (!initialFocus.isNull()) {
+				return initialFocus.get();
+			}
+			else if (editPanel != null && editPanel.isShowing()) {
 				return editPanel.focus().initial().get();
 			}
 			else if (tablePanel != null) {

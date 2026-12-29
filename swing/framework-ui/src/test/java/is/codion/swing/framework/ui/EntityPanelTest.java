@@ -30,12 +30,19 @@ import is.codion.swing.framework.ui.TestDomain.Employee;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
+import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static is.codion.swing.framework.ui.EntityPanel.ControlKeys.*;
 import static java.awt.event.InputEvent.*;
 import static java.awt.event.KeyEvent.VK_R;
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class EntityPanelTest {
@@ -123,6 +130,49 @@ public final class EntityPanelTest {
 	}
 
 	@Test
+	void initialFocus() throws InterruptedException, InvocationTargetException {
+		SwingEntityModel deptModel = new SwingEntityModel(Department.TYPE, CONNECTION);
+		List<String> requests = new ArrayList<>();
+		FocusField form = new FocusField("form", requests);
+		FocusField view = new FocusField("view", requests);
+		EntityPanel panel = new EntityPanel(deptModel, new EntityEditPanel(deptModel.editModel()) {
+			@Override
+			protected void initializeUI() {
+				focus().initial().set(form);
+				add(form);
+			}
+
+			@Override
+			public boolean isShowing() {
+				// no windows are displayed
+				return SwingUtilities.getAncestorOfClass(EntityPanel.class, this) != null;
+			}
+		}, (EntityTablePanel) null) {
+			@Override
+			protected void initializeUI() {
+				super.initializeUI();
+				add(view, BorderLayout.EAST);
+			}
+		};
+		panel.initialize();
+		SwingUtilities.invokeAndWait(requests::clear);
+
+		// the edit panel by default
+		assertRequested("form", requests, panel::requestInitialFocus);
+		assertSame(form, panel.getFocusTraversalPolicy().getDefaultComponent(panel));
+
+		panel.initialFocus().set(view);
+		assertRequested("view", requests, panel::requestInitialFocus);
+		assertSame(view, panel.getFocusTraversalPolicy().getDefaultComponent(panel));
+		// the edit panel when displayed
+		assertRequested("view", requests, () -> panel.editPanelState().set(PanelState.HIDDEN));
+		assertRequested("form", requests, () -> panel.editPanelState().set(PanelState.EMBEDDED));
+
+		panel.initialFocus().clear();
+		assertRequested("form", requests, panel::requestInitialFocus);
+	}
+
+	@Test
 	void detailPanels() {
 		SwingEntityModel deptModel = new SwingEntityModel(Department.TYPE, CONNECTION);
 		SwingEntityModel empModel = new SwingEntityModel(Employee.TYPE, CONNECTION);
@@ -201,5 +251,29 @@ public final class EntityPanelTest {
 		Object actionKey = component.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(keyStroke);
 
 		return actionKey != null && component.getActionMap().get(actionKey) == control;
+	}
+
+	private static void assertRequested(String expected, List<String> requests, Runnable request) throws InterruptedException, InvocationTargetException {
+		SwingUtilities.invokeAndWait(request);
+		// the edit panel requests the focus later
+		SwingUtilities.invokeAndWait(() -> {});
+		assertEquals(singletonList(expected), requests);
+		requests.clear();
+	}
+
+	private static final class FocusField extends JTextField {
+
+		private final String name;
+		private final List<String> requests;
+
+		private FocusField(String name, List<String> requests) {
+			this.name = name;
+			this.requests = requests;
+		}
+
+		@Override
+		public boolean requestFocusInWindow() {
+			return requests.add(name);
+		}
 	}
 }
