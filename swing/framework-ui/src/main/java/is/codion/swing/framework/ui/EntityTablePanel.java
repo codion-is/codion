@@ -2324,7 +2324,7 @@ public class EntityTablePanel extends JPanel {
 		 * Provides access to the builder for the underlying {@link FilterTable}
 		 * <p>Note that {@link FilterTable.Builder#autoStartsEdit(boolean)} is false by default, typing in an editable cell
 		 * not beginning an edit, which updates the database when it ends. F2 and a double click do, as does a key stroke
-		 * specified via {@link FilterTable.Builder#startEditing(KeyStroke)}.
+		 * specified via {@link FilterTable.Builder#startEditing(KeyStroke...)}.
 		 * @param builder the table builder
 		 * @return this Config instance
 		 */

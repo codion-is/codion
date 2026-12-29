@@ -123,6 +123,7 @@ import java.util.stream.Stream;
 
 import static is.codion.common.model.summary.TableSummaryModel.tableSummaryModel;
 import static is.codion.common.utilities.Configuration.*;
+import static is.codion.common.utilities.Nulls.rejectNulls;
 import static is.codion.common.utilities.item.Item.item;
 import static is.codion.common.utilities.resource.MessageBundle.messageBundle;
 import static is.codion.swing.common.ui.component.Components.borderLayoutPanel;
@@ -138,8 +139,7 @@ import static java.awt.event.InputEvent.ALT_DOWN_MASK;
 import static java.awt.event.InputEvent.SHIFT_DOWN_MASK;
 import static java.awt.event.KeyEvent.*;
 import static java.util.Arrays.asList;
-import static java.util.Collections.singletonList;
-import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 import static java.util.ResourceBundle.getBundle;
 import static java.util.stream.Collectors.toList;
@@ -1772,11 +1772,11 @@ public final class FilterTable<R, C> extends JTable {
 		Builder<R, C> cellEditable(BiPredicate<? super R, ? super C> cellEditable);
 
 		/**
-		 * Associates the given keyStroke with the action associated with the 'startEditing' key in the table action map.
-		 * @param keyStroke a keyStroke for triggering the 'startEditing' action
+		 * Associates the given keyStrokes with the action associated with the 'startEditing' key in the table action map.
+		 * @param keyStrokes the keyStrokes for triggering the 'startEditing' action
 		 * @return this builder instance
 		 */
-		Builder<R, C> startEditing(KeyStroke keyStroke);
+		Builder<R, C> startEditing(KeyStroke... keyStrokes);
 
 		/**
 		 * @param autoStartsEdit true if editing should start automatically
@@ -2089,9 +2089,9 @@ public final class FilterTable<R, C> extends JTable {
 		private final ControlMap controlMap = controlMap(ControlKeys.class);
 		private final Map<C, FilterTableCellRenderer<R, C, ?>> cellRenderers = new HashMap<>();
 		private final Map<C, FilterTableCellEditor<?, ?>> cellEditors = new HashMap<>();
-		private final Collection<KeyStroke> startEditKeyStrokes = new ArrayList<>();
 		private final Set<C> hiddenColumns = new HashSet<>();
 
+		private Collection<KeyStroke> startEditKeyStrokes = emptyList();
 		private Consumer<FilterTableColumn.Builder<C>> columns = new EmptyConsumer<>();
 		private Consumer<TableConditionPanel.Panels<C>> filterPanels = new EmptyConsumer<>();
 		private SummaryValues.@Nullable Factory<C> summaryValuesFactory;
@@ -2204,8 +2204,8 @@ public final class FilterTable<R, C> extends JTable {
 		}
 
 		@Override
-		public Builder<R, C> startEditing(KeyStroke keyStroke) {
-			this.startEditKeyStrokes.add(requireNonNull(keyStroke));
+		public Builder<R, C> startEditing(KeyStroke... keyStrokes) {
+			this.startEditKeyStrokes = rejectNulls(asList(requireNonNull(keyStrokes)));
 			return this;
 		}
 
