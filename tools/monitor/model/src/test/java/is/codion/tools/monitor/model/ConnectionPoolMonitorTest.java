@@ -29,9 +29,9 @@ import org.junit.jupiter.api.Test;
 import javax.swing.SwingUtilities;
 import java.lang.reflect.InvocationTargetException;
 import java.sql.Connection;
-import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -82,6 +82,29 @@ public final class ConnectionPoolMonitorTest {
 		}
 	}
 
+	@Test
+	void updatedAfterFailedReading() throws InterruptedException, InvocationTargetException {
+		// the second reading fails, as when there is no connection to the server
+		StubPool pool = new StubPool(asList(
+						new Statistics(1_000, 10, 1, 2_000),
+						null,
+						new Statistics(3_000, 110, 5, 7_000)));
+		ConnectionPoolMonitor monitor = new ConnectionPoolMonitor(pool, 1);
+		try {
+			XYDataset requests = monitor.requestsPerSecondDataset();
+			long timeout = System.currentTimeMillis() + 5_000;
+			while (requests.getItemCount(0) == 0 && System.currentTimeMillis() < timeout) {
+				Thread.sleep(50);
+			}
+			SwingUtilities.invokeAndWait(() -> {});
+			assertEquals(1, requests.getItemCount(0));
+			assertEquals(50, requests.getYValue(0, 0));
+		}
+		finally {
+			monitor.shutdown();
+		}
+	}
+
 	private static final class StubPool implements ConnectionPoolWrapper {
 
 		private final Deque<Statistics> statistics;
@@ -89,14 +112,18 @@ public final class ConnectionPoolMonitorTest {
 		private Statistics latest;
 
 		private StubPool(List<Statistics> statistics) {
-			this.statistics = new ArrayDeque<>(statistics);
+			this.statistics = new LinkedList<>(statistics);
 			this.latest = this.statistics.peekFirst();
 		}
 
 		@Override
 		public synchronized ConnectionPoolStatistics statistics(long since) {
 			if (!statistics.isEmpty()) {
-				latest = statistics.removeFirst();
+				Statistics next = statistics.removeFirst();
+				if (next == null) {
+					throw new RuntimeException("No connection");
+				}
+				latest = next;
 			}
 
 			return latest;

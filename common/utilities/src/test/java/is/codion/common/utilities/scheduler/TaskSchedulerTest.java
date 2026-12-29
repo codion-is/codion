@@ -20,11 +20,15 @@ package is.codion.common.utilities.scheduler;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static java.util.Collections.singletonList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TaskSchedulerTest {
@@ -149,6 +153,51 @@ public class TaskSchedulerTest {
 		task.proceed.release();
 		assertTrue(task.ended.tryAcquire(5, TimeUnit.SECONDS));
 		assertFalse(task.started.tryAcquire(100, TimeUnit.MILLISECONDS));
+	}
+
+	@Test
+	void exceptionStops() throws InterruptedException {
+		RuntimeException exception = new RuntimeException("The second run");
+		AtomicInteger runs = new AtomicInteger();
+		AtomicReference<TaskScheduler> scheduler = new AtomicReference<>();
+		List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+		List<Boolean> running = new CopyOnWriteArrayList<>();
+		Semaphore handled = new Semaphore(0);
+		scheduler.set(TaskScheduler.builder()
+						.task(() -> {
+							if (runs.incrementAndGet() == 2) {
+								throw exception;
+							}
+						})
+						.interval(1, TimeUnit.MILLISECONDS)
+						.threadFactory(runnable -> {
+							Thread thread = new Thread(runnable);
+							thread.setDaemon(true);
+							thread.setUncaughtExceptionHandler((t, e) -> {
+								uncaught.add(e);
+								running.add(scheduler.get().running());
+								handled.release();
+							});
+
+							return thread;
+						})
+						.build());
+		scheduler.get().start();
+		assertTrue(handled.tryAcquire(5, TimeUnit.SECONDS));
+		assertEquals(singletonList(exception), uncaught);
+		// Already stopped when the exception is handled
+		assertEquals(singletonList(false), running);
+		Thread.sleep(50);
+		assertEquals(2, runs.get());
+		scheduler.get().interval().set(2);// still stopped
+		assertFalse(scheduler.get().running());
+		// and can be started again
+		scheduler.get().start();
+		assertTrue(scheduler.get().running());
+		Thread.sleep(50);
+		assertTrue(runs.get() > 2);
+		assertTrue(scheduler.get().running());
+		scheduler.get().stop();
 	}
 
 	private static final class BlockingTask implements Runnable {

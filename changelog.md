@@ -25,6 +25,7 @@ Codion Change Log
 - Observable.changed() no longer has a default implementation, which returned a new instance on each call, a listener added via one not removed via another.
 ### is.codion.common.utilities
 - TaskScheduler bug fixed, stopping it, or changing its interval, no longer interrupts the task when running, which could close a file based H2 database for every connection, nor does a restart have it running twice at once.
+- TaskScheduler bug fixed, an exception thrown by the task now stops the scheduler and is passed on to the uncaught exception handler of its thread, where the task was never run again without a word, the scheduler seemingly still running.
 ### is.codion.common.model
 - SingleSelection.empty() added.
 - FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.
@@ -171,6 +172,7 @@ Codion Change Log
 ### is.codion.tools.monitor.model
 - ServerMonitor.DomainColumns, ReportColumns and OperationColumns, SessionMonitor.RemoteSessionColumns and SessionUserMonitor.UserHistoryColumns no longer implement TableColumns, containing the column identifiers only.
 - SessionMonitor bug fixed, searching for or copying a value in the Created column now uses the one displayed, now being formatted by the table model, where only the cell renderer did so.
+- ConnectionPoolMonitor bug fixed, a failed reading, the server being unreachable for a moment for example, no longer stops the statistics from being updated.
 
 ## 0.18.99
 ### is.codion.common.model

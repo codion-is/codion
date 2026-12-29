@@ -31,6 +31,8 @@ import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.SwingUtilities;
 import java.time.Instant;
@@ -48,6 +50,8 @@ import static java.util.Objects.requireNonNull;
  * updated on the Event Dispatch Thread, {@link #statisticsUpdated()} notified there once they have been.
  */
 public final class ConnectionPoolMonitor {
+
+	private static final Logger LOG = LoggerFactory.getLogger(ConnectionPoolMonitor.class);
 
 	private static final double THOUSAND = 1_000d;
 
@@ -128,7 +132,7 @@ public final class ConnectionPoolMonitor {
 		this.connectionRequestsPerSecondCollection.addSeries(failedRequestsPerSecond);
 		this.checkOutTimeCollection.addSeries(averageTime);
 		this.updateScheduler = TaskScheduler.builder()
-						.task(this::updateStatistics)
+						.task(this::doUpdateStatistics)
 						.interval(updateRate, TimeUnit.SECONDS)
 						.start();
 	}
@@ -294,6 +298,15 @@ public final class ConnectionPoolMonitor {
 	 */
 	public void shutdown() {
 		updateScheduler.stop();
+	}
+
+	private void doUpdateStatistics() {
+		try {
+			updateStatistics();
+		}
+		catch (Exception e) {
+			LOG.error("Error while updating connection pool statistics", e);
+		}
 	}
 
 	private void updateStatistics() {

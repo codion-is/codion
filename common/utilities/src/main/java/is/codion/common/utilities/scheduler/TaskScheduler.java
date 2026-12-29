@@ -34,6 +34,7 @@ import static java.util.Objects.requireNonNull;
  * A task scheduler based on a {@link ScheduledExecutorService}, scheduled at a fixed rate,
  * using a daemon thread by default.
  * A TaskScheduler can be stopped and restarted, the task never running more than once at a time.
+ * An exception thrown by the task stops the scheduler and is passed on to the thread's {@link Thread.UncaughtExceptionHandler}.
  * {@snippet class = "is.codion.manual.javadoc.TaskSchedulerSnippets" region = "usage":
  * TaskScheduler scheduler = builder() // @start region=usage
  *         .task(() -> System.out.println("Running wild..."))
@@ -196,11 +197,19 @@ public final class TaskScheduler {
 	}
 
 	private void run(ScheduledExecutorService executor) {
-		synchronized (taskLock) {
-			//may have been stopped while waiting for a run from before a restart
-			if (!executor.isShutdown()) {
-				task.run();
+		try {
+			synchronized (taskLock) {
+				//may have been stopped while waiting for a run from before a restart
+				if (!executor.isShutdown()) {
+					task.run();
+				}
 			}
+		}
+		catch (Throwable e) {
+			//the executor would drop the task without a word, while seemingly still running
+			executor.shutdown();
+			Thread thread = Thread.currentThread();
+			thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
 		}
 	}
 
