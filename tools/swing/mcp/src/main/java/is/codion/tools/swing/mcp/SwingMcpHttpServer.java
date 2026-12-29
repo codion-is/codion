@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -107,7 +108,8 @@ final class SwingMcpHttpServer {
 	 * @throws IOException if the server cannot be started
 	 */
 	void start() throws IOException {
-		server = HttpServer.create(new InetSocketAddress(port), 0);
+		// The loopback address only, there being no authentication
+		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
 		server.setExecutor(Executors.newCachedThreadPool(runnable -> {
 			Thread thread = new Thread(runnable);
 			thread.setDaemon(true);

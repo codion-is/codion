@@ -29,6 +29,12 @@ import org.junit.jupiter.api.Test;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +106,38 @@ public class SwingMcpCoreTest {
 
 		JsonNode called = SwingMcpBridge.handleRequest(baseUrl, request("tools/call", 3));
 		assertTrue(called.get("error").get("message").asText().startsWith("No application listening on"));
+	}
+
+	@Test
+	void loopbackOnly() throws Exception {
+		int port = availablePort();
+		SwingMcpHttpServer server = new SwingMcpHttpServer(port, "test", "1.0");
+		server.start();
+		try {
+			connect(InetAddress.getLoopbackAddress(), port);
+			// not reachable from the network, there being no authentication
+			for (NetworkInterface networkInterface : NetworkInterface.networkInterfaces().toList()) {
+				if (networkInterface.isUp() && !networkInterface.isLoopback()) {
+					networkInterface.inetAddresses().forEach(address ->
+									assertThrows(IOException.class, () -> connect(address, port), address::toString));
+				}
+			}
+		}
+		finally {
+			server.stop();
+		}
+	}
+
+	private static int availablePort() throws IOException {
+		try (ServerSocket socket = new ServerSocket(0)) {
+			return socket.getLocalPort();
+		}
+	}
+
+	private static void connect(InetAddress address, int port) throws IOException {
+		try (Socket socket = new Socket()) {
+			socket.connect(new InetSocketAddress(address, port), 1000);
+		}
 	}
 
 	private static JsonNode request(String method, int id) {

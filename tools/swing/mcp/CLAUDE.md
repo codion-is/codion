@@ -171,7 +171,7 @@ curl -X POST http://localhost:8080/mcp/tools/call -H "Content-Type: application/
 ## Configuration / limitations
 
 - `codion.tools.mcp.port` (default 8080).
-- One application at a time; fixed port; no authentication (local-development use).
+- One application at a time; fixed port; loopback address only; no authentication (local-development use).
 
 ## Future ideas
 - Dynamic port selection; multi-application support; a mouse/`invoke`-by-`Control`-name tool; richer table

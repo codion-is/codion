@@ -176,6 +176,8 @@ Codion Change Log
 - ServerMonitor.DomainColumns, ReportColumns and OperationColumns, SessionMonitor.RemoteSessionColumns and SessionUserMonitor.UserHistoryColumns no longer implement TableColumns, containing the column identifiers only.
 - SessionMonitor bug fixed, searching for or copying a value in the Created column now uses the one displayed, now being formatted by the table model, where only the cell renderer did so.
 - ConnectionPoolMonitor bug fixed, a failed reading, the server being unreachable for a moment for example, no longer stops the statistics from being updated.
+### is.codion.tools.swing.mcp
+- SwingMcpServer bug fixed, now listens on the loopback address only, where it listened on every network interface, without authentication.
 
 ## 0.18.99
 ### is.codion.common.model
