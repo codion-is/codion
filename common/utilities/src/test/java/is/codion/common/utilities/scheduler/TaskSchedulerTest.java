@@ -20,7 +20,9 @@ package is.codion.common.utilities.scheduler;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -96,5 +98,76 @@ public class TaskSchedulerTest {
 		assertTrue(counter.get() > currentCount);
 		scheduler.stop();
 		assertFalse(scheduler.running());
+	}
+
+	@Test
+	void stopDoesNotInterrupt() throws InterruptedException {
+		BlockingTask task = new BlockingTask();
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(task)
+						.interval(1, TimeUnit.MILLISECONDS)
+						.start();
+		task.started.acquire();
+		scheduler.stop();
+		assertFalse(scheduler.running());
+		task.proceed.release();
+		assertTrue(task.ended.tryAcquire(5, TimeUnit.SECONDS));
+		assertFalse(task.interrupted.get());
+	}
+
+	@Test
+	void restartDoesNotInterrupt() throws InterruptedException {
+		BlockingTask task = new BlockingTask();
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(task)
+						.interval(1, TimeUnit.MILLISECONDS)
+						.start();
+		task.started.acquire();
+		scheduler.interval().set(2);
+		assertTrue(scheduler.running());
+		// The next one waits for the one from before the restart
+		assertFalse(task.started.tryAcquire(100, TimeUnit.MILLISECONDS));
+		task.proceed.release();
+		assertTrue(task.ended.tryAcquire(5, TimeUnit.SECONDS));
+		assertFalse(task.interrupted.get());
+		assertTrue(task.started.tryAcquire(5, TimeUnit.SECONDS));
+		scheduler.stop();
+		task.proceed.release();
+	}
+
+	@Test
+	void stoppedWhileWaiting() throws InterruptedException {
+		BlockingTask task = new BlockingTask();
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(task)
+						.interval(1, TimeUnit.MILLISECONDS)
+						.start();
+		task.started.acquire();
+		scheduler.start();
+		Thread.sleep(50);// the next one now waiting
+		scheduler.stop();
+		task.proceed.release();
+		assertTrue(task.ended.tryAcquire(5, TimeUnit.SECONDS));
+		assertFalse(task.started.tryAcquire(100, TimeUnit.MILLISECONDS));
+	}
+
+	private static final class BlockingTask implements Runnable {
+
+		private final Semaphore started = new Semaphore(0);
+		private final Semaphore proceed = new Semaphore(0);
+		private final Semaphore ended = new Semaphore(0);
+		private final AtomicBoolean interrupted = new AtomicBoolean();
+
+		@Override
+		public void run() {
+			started.release();
+			try {
+				proceed.acquire();
+			}
+			catch (InterruptedException e) {
+				interrupted.set(true);
+			}
+			ended.release();
+		}
 	}
 }

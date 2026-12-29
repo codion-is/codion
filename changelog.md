@@ -23,6 +23,8 @@ Codion Change Log
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
 - AbstractObservable added, a base implementation of Observable for one holding its own value.
 - Observable.changed() no longer has a default implementation, which returned a new instance on each call, a listener added via one not removed via another.
+### is.codion.common.utilities
+- TaskScheduler bug fixed, stopping it, or changing its interval, no longer interrupts the task when running, which could close a file based H2 database for every connection, nor does a restart have it running twice at once.
 ### is.codion.common.model
 - SingleSelection.empty() added.
 - FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.

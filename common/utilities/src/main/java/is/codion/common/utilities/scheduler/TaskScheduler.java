@@ -33,7 +33,7 @@ import static java.util.Objects.requireNonNull;
 /**
  * A task scheduler based on a {@link ScheduledExecutorService}, scheduled at a fixed rate,
  * using a daemon thread by default.
- * A TaskScheduler can be stopped and restarted.
+ * A TaskScheduler can be stopped and restarted, the task never running more than once at a time.
  * {@snippet class = "is.codion.manual.javadoc.TaskSchedulerSnippets" region = "usage":
  * TaskScheduler scheduler = builder() // @start region=usage
  *         .task(() -> System.out.println("Running wild..."))
@@ -52,6 +52,7 @@ public final class TaskScheduler {
 	private static final Validator<Integer> INTERVAL_VALIDATOR = new IntervalValidator();
 
 	private final Lock lock = new Lock() {};
+	private final Lock taskLock = new Lock() {};
 	private final Runnable task;
 	private final Value<Integer> interval;
 	private final int initialDelay;
@@ -95,8 +96,9 @@ public final class TaskScheduler {
 	public TaskScheduler start() {
 		synchronized (lock) {
 			stop();
-			executorService = Executors.newSingleThreadScheduledExecutor(threadFactory);
-			executorService.scheduleAtFixedRate(task, initialDelay, interval.getOrThrow(), timeUnit);
+			ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(threadFactory);
+			executor.scheduleAtFixedRate(() -> run(executor), initialDelay, interval.getOrThrow(), timeUnit);
+			executorService = executor;
 
 			return this;
 		}
@@ -104,11 +106,12 @@ public final class TaskScheduler {
 
 	/**
 	 * Stops this TaskScheduler, if it is not running calling this method has no effect.
+	 * The task, in case it is running, is neither interrupted nor waited for.
 	 */
 	public void stop() {
 		synchronized (lock) {
 			if (running() && executorService != null) {
-				executorService.shutdownNow();
+				executorService.shutdown();
 				executorService = null;
 			}
 		}
@@ -190,6 +193,15 @@ public final class TaskScheduler {
 		 * @return a new {@link TaskScheduler}.
 		 */
 		TaskScheduler build();
+	}
+
+	private void run(ScheduledExecutorService executor) {
+		synchronized (taskLock) {
+			//may have been stopped while waiting for a run from before a restart
+			if (!executor.isShutdown()) {
+				task.run();
+			}
+		}
 	}
 
 	private void onIntervalChanged() {
