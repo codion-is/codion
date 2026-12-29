@@ -27,6 +27,7 @@ import is.codion.swing.common.ui.component.table.FilterTable;
 import is.codion.swing.common.ui.component.text.TemporalField;
 import is.codion.swing.common.ui.component.text.TextInput;
 import is.codion.swing.common.ui.control.ControlKey;
+import is.codion.swing.common.ui.dialog.Dialogs;
 import is.codion.swing.common.ui.key.KeyEvents;
 import is.codion.swing.framework.ui.component.EntityComboBox;
 import is.codion.swing.framework.ui.component.EntitySearchField;
@@ -87,7 +88,8 @@ final class KeyboardShortcutsPanel extends JPanel {
 	private static Section navigation() {
 		return new Section(message("navigation"))
 						.keys(message("navigate_up_down"), EntityPanel.ControlKeys.NAVIGATE_UP, EntityPanel.ControlKeys.NAVIGATE_DOWN)
-						.keys(message("navigate_left_right"), EntityPanel.ControlKeys.NAVIGATE_LEFT, EntityPanel.ControlKeys.NAVIGATE_RIGHT);
+						.keys(message("navigate_left_right"), EntityPanel.ControlKeys.NAVIGATE_LEFT, EntityPanel.ControlKeys.NAVIGATE_RIGHT)
+						.keys(message("navigate_windows"), Dialogs.ControlKeys.NEXT_WINDOW, Dialogs.ControlKeys.PREVIOUS_WINDOW);
 	}
 
 	private static Section resizing() {

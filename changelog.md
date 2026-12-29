@@ -80,6 +80,7 @@ Codion Change Log
 - CalendarPanel, FilterTableColumnModel.ColumnSelection.anchor() and lead(), and FilterTableSearchModel.Results.current() bug fixed, changed() now returns the same instance on each call, where a listener added via one could not be removed via another.
 - TemporalField, TemporalInput bug fixed, a date rejected by a validator while being typed no longer interrupts the edit, the exception rethrown once it has completed, where the caret did not move on, typing 2019 where dates before 2021 are rejected giving 2093.
 - ComponentValueBuilder.onBuildValue() bug fixed, the consumer is now called by build() as well, where only buildValue() called it.
+- Dialogs.ControlKeys added, CTRL-F6 and CTRL-SHIFT-F6 now move the focus between a window and the dialogs it owns.
 ### is.codion.framework.domain
 - Condition.string() now takes Entities instead of EntityDefinition, so a condition may involve other entities than its own.
 - ConditionType.get(List) removed, a custom condition now requires a column for each value, one without was never bound to the statement, and failed over json.

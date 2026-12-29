@@ -18,14 +18,45 @@
  */
 package is.codion.swing.common.ui.dialog;
 
+import is.codion.swing.common.ui.control.CommandControl;
+import is.codion.swing.common.ui.control.ControlKey;
 import is.codion.swing.common.ui.dialog.ActionDialogBuilder.ActionDialogComponentStep;
 import is.codion.swing.common.ui.dialog.OkCancelDialogBuilder.OkCancelDialogComponentStep;
 
+import static is.codion.swing.common.ui.key.KeyEvents.MENU_SHORTCUT_MASK;
+import static is.codion.swing.common.ui.key.KeyEvents.keyStroke;
+import static java.awt.event.InputEvent.SHIFT_DOWN_MASK;
+import static java.awt.event.KeyEvent.VK_F6;
+
 /**
  * A utility class for displaying Dialogs.
+ * <p>{@link ControlKeys} moves the focus between a window and the non-modal dialogs it owns,
+ * which are not always available when switching between windows using the keys of the desktop.
  * @see is.codion.swing.common.ui.component.Components
  */
 public final class Dialogs {
+
+	/**
+	 * The keys for moving the focus between a window and the dialogs it owns, in the order they were created.
+	 * Within a modal dialog these include only that dialog and the ones it owns.
+	 * <p>The keys are available in every window, once a dialog has been built, unless the focused component
+	 * or its window has another use for them. Changing a default key stroke takes effect immediately.
+	 */
+	public static final class ControlKeys {
+
+		/**
+		 * Moves the focus to the next window.<br>
+		 * Default key stroke: CTRL-F6
+		 */
+		public static final ControlKey<CommandControl> NEXT_WINDOW = CommandControl.key("nextWindow", keyStroke(VK_F6, MENU_SHORTCUT_MASK));
+		/**
+		 * Moves the focus to the previous window.<br>
+		 * Default key stroke: CTRL-SHIFT-F6
+		 */
+		public static final ControlKey<CommandControl> PREVIOUS_WINDOW = CommandControl.key("previousWindow", keyStroke(VK_F6, MENU_SHORTCUT_MASK | SHIFT_DOWN_MASK));
+
+		private ControlKeys() {}
+	}
 
 	private Dialogs() {}
 

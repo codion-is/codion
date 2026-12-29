@@ -1050,6 +1050,7 @@ is/codion/swing/framework/ui/KeyboardShortcutsPanel_is_IS.properties
 |move_selection|Move selection|Færa val
 |navigate_left_right|Navigate left/right|Flakka hægri/vinstri
 |navigate_up_down|Navigate up/down|Flakka upp/niður
+|navigate_windows|Navigate between a window and its dialogs|Flakka á milli glugga
 |navigation|Navigation|Flakk
 |previous_next_day|Previous/next day|Fyrri/næsti dagur
 |previous_next_hour|Previous/next hour|Fyrri/næsta klukkustund

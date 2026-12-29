@@ -36,6 +36,7 @@ You can navigate the application using either keyboard or mouse:
 * **Between panels** - Click into a panel or use kbd:[Ctrl + T] for table, kbd:[Ctrl + E] for edit panel
 * **Between fields** - Press kbd:[Enter] or kbd:[Tab] to move forward, kbd:[Shift + Enter] or kbd:[Shift + Tab] to move backward
 * **Between tabs** - Click a tab or use kbd:[Ctrl + Alt + &#x2190;/&#x2192;] to navigate left/right
+* **Between windows** - Use kbd:[Ctrl + F6] to move between the application window and any dialogs left open, kbd:[Ctrl + Shift + F6] to move in the opposite direction
 * **Within tables** - Use arrow keys to move between rows and columns
 
 TIP: Codion applications are designed for keyboard-first navigation. Once you learn a few <<Keyboard shortcuts>>, you can work much faster without reaching for the mouse.
@@ -657,6 +658,8 @@ NOTE: On macOS, use kbd:[⌘] (Command) instead of kbd:[Ctrl] for all shortcuts 
 
 |kbd:[Ctrl + Alt + &#x2191;/&#x2193;]|Navigate up/down
 |kbd:[Ctrl + Alt + &#x2190;/&#x2192;]|Navigate left/right
+|kbd:[Ctrl + F6]|Next window, the application window and any dialogs left open
+|kbd:[Ctrl + Shift + F6]|Previous window
 |===
 
 [cols="1,3"]

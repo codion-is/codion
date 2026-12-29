@@ -48,6 +48,7 @@ public abstract class AbstractDialogBuilder<B extends DialogBuilder<B>> implemen
 
 	static {
 		UIManagerDefaults.initialize();
+		WindowNavigation.initialize();
 	}
 
 	protected final List<KeyEvents.Builder> keyEventBuilders = new ArrayList<>(1);

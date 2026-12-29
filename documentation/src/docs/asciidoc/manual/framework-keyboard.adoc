@@ -39,6 +39,7 @@ For key bindings beyond the built-in controls, the {url-javadoc}{swing-common-ui
 A few defaults worth knowing from the start, since they shape how applications feel:
 
 * *Navigation*: CTRL-ALT-UP/DOWN between master and detail panels, CTRL-ALT-LEFT/RIGHT between siblings — focus follows.
+* *Windows*: CTRL-F6 between a window and the non-modal dialogs it owns, CTRL-SHIFT-F6 in the opposite direction.
 * *Focus*: CTRL-E edit panel, CTRL-T table, CTRL-I initial input field, CTRL-F table search field.
 * *Table*: INSERT adds, CTRL-INSERT edits the selected row, SHIFT-INSERT edits one value for the whole selection, DELETE deletes.
 * *Transfer focus on enter*: ENTER moves to the next input component in edit panels, so data entry never touches the mouse.
