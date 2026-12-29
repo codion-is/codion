@@ -26,6 +26,8 @@ Codion Change Log
 ### is.codion.common.utilities
 - TaskScheduler bug fixed, stopping it, or changing its interval, no longer interrupts the task when running, which could close a file based H2 database for every connection, nor does a restart have it running twice at once.
 - TaskScheduler bug fixed, an exception thrown by the task now stops the scheduler and is passed on to the uncaught exception handler of its thread, where the task was never run again without a word, the scheduler seemingly still running.
+- TaskScheduler.Task added, replacing Runnable, a task now able to throw a checked exception.
+- TaskScheduler.Builder.onException() added, for handling an exception thrown by the task, the scheduler carrying on unless the handler stops it.
 ### is.codion.common.model
 - SingleSelection.empty() added.
 - FilterTableModel.TableColumns.builder() added, for specifying the columns one at a time, by identifier, type, caption and value, instead of implementing TableColumns.

@@ -138,13 +138,13 @@ final class DefaultConnectionPoolCounter {
 		}
 	}
 
-	private final class StatisticsCollector implements Runnable {
+	private final class StatisticsCollector implements TaskScheduler.Task {
 
 		/**
 		 * Adds the current state of the pool to the snapshot connection pool log
 		 */
 		@Override
-		public void run() {
+		public void execute() {
 			synchronized (snapshotStatistics) {
 				snapshotStatistics.addLast(connectionPool.updateState(snapshotStatistics.removeFirst()));
 			}

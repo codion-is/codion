@@ -132,8 +132,9 @@ public final class ConnectionPoolMonitor {
 		this.connectionRequestsPerSecondCollection.addSeries(failedRequestsPerSecond);
 		this.checkOutTimeCollection.addSeries(averageTime);
 		this.updateScheduler = TaskScheduler.builder()
-						.task(this::doUpdateStatistics)
+						.task(this::updateStatistics)
 						.interval(updateRate, TimeUnit.SECONDS)
+						.onException((scheduler, exception) -> LOG.error("Error while updating connection pool statistics", exception))
 						.start();
 	}
 
@@ -298,15 +299,6 @@ public final class ConnectionPoolMonitor {
 	 */
 	public void shutdown() {
 		updateScheduler.stop();
-	}
-
-	private void doUpdateStatistics() {
-		try {
-			updateStatistics();
-		}
-		catch (Exception e) {
-			LOG.error("Error while updating connection pool statistics", e);
-		}
 	}
 
 	private void updateStatistics() {

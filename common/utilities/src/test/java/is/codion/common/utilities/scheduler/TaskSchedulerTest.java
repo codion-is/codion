@@ -23,26 +23,30 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
+import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
+import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TaskSchedulerTest {
 
-	private final Runnable runnable = () -> {};
+	private final TaskScheduler.Task task = () -> {};
 
 	@Test
 	void constructorNegativeInterval() {
-		assertThrows(IllegalArgumentException.class, () -> TaskScheduler.builder().task(runnable).interval(-1, TimeUnit.SECONDS));
+		assertThrows(IllegalArgumentException.class, () -> TaskScheduler.builder().task(task).interval(-1, TimeUnit.SECONDS));
 	}
 
 	@Test
 	void constructorNegativeInitialDelay() {
-		assertThrows(IllegalArgumentException.class, () -> TaskScheduler.builder().task(runnable)
+		assertThrows(IllegalArgumentException.class, () -> TaskScheduler.builder().task(task)
 						.interval(1, TimeUnit.SECONDS)
 						.initialDelay(-1));
 	}
@@ -54,21 +58,28 @@ public class TaskSchedulerTest {
 
 	@Test
 	void constructorNullTimUnit() {
-		assertThrows(NullPointerException.class, () -> TaskScheduler.builder().task(runnable)
+		assertThrows(NullPointerException.class, () -> TaskScheduler.builder().task(task)
 						.interval(1, null));
 	}
 
 	@Test
 	void constructorNullThreadFactory() {
-		assertThrows(NullPointerException.class, () -> TaskScheduler.builder().task(runnable)
+		assertThrows(NullPointerException.class, () -> TaskScheduler.builder().task(task)
 						.interval(1, TimeUnit.SECONDS)
 						.threadFactory(null));
 	}
 
 	@Test
+	void constructorNullOnException() {
+		assertThrows(NullPointerException.class, () -> TaskScheduler.builder().task(task)
+						.interval(1, TimeUnit.SECONDS)
+						.onException(null));
+	}
+
+	@Test
 	void setIntervalNegative() {
 		assertThrows(IllegalArgumentException.class, () -> TaskScheduler.builder()
-						.task(runnable)
+						.task(task)
 						.interval(1, TimeUnit.SECONDS)
 						.build()
 						.interval()
@@ -157,7 +168,7 @@ public class TaskSchedulerTest {
 
 	@Test
 	void exceptionStops() throws InterruptedException {
-		RuntimeException exception = new RuntimeException("The second run");
+		Exception exception = new Exception("The second run");
 		AtomicInteger runs = new AtomicInteger();
 		AtomicReference<TaskScheduler> scheduler = new AtomicReference<>();
 		List<Throwable> uncaught = new CopyOnWriteArrayList<>();
@@ -170,17 +181,11 @@ public class TaskSchedulerTest {
 							}
 						})
 						.interval(1, TimeUnit.MILLISECONDS)
-						.threadFactory(runnable -> {
-							Thread thread = new Thread(runnable);
-							thread.setDaemon(true);
-							thread.setUncaughtExceptionHandler((t, e) -> {
-								uncaught.add(e);
-								running.add(scheduler.get().running());
-								handled.release();
-							});
-
-							return thread;
-						})
+						.threadFactory(threadFactory(e -> {
+							uncaught.add(e);
+							running.add(scheduler.get().running());
+							handled.release();
+						}))
 						.build());
 		scheduler.get().start();
 		assertTrue(handled.tryAcquire(5, TimeUnit.SECONDS));
@@ -200,7 +205,108 @@ public class TaskSchedulerTest {
 		scheduler.get().stop();
 	}
 
-	private static final class BlockingTask implements Runnable {
+	@Test
+	void onExceptionCarriesOn() throws InterruptedException {
+		List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+		List<TaskScheduler> schedulers = new CopyOnWriteArrayList<>();
+		List<Exception> exceptions = new CopyOnWriteArrayList<>();
+		AtomicInteger runs = new AtomicInteger();
+		Semaphore fourth = new Semaphore(0);
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(() -> {
+							if (runs.incrementAndGet() == 4) {
+								fourth.release();
+							}
+							else if (runs.get() < 4) {
+								throw new Exception("Run " + runs.get());
+							}
+						})
+						.interval(1, TimeUnit.MILLISECONDS)
+						.threadFactory(threadFactory(uncaught::add))
+						.onException((taskScheduler, exception) -> {
+							schedulers.add(taskScheduler);
+							exceptions.add(exception);
+						})
+						.start();
+		assertTrue(fourth.tryAcquire(5, TimeUnit.SECONDS));
+		assertTrue(scheduler.running());
+		scheduler.stop();
+		assertEquals(asList("Run 1", "Run 2", "Run 3"), exceptions.stream()
+						.map(Exception::getMessage)
+						.collect(toList()));
+		schedulers.forEach(taskScheduler -> assertSame(scheduler, taskScheduler));
+		assertTrue(uncaught.isEmpty());
+	}
+
+	@Test
+	void onExceptionStops() throws InterruptedException {
+		List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+		AtomicInteger runs = new AtomicInteger();
+		Semaphore handled = new Semaphore(0);
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(() -> {
+							throw new Exception("Run " + runs.incrementAndGet());
+						})
+						.interval(1, TimeUnit.MILLISECONDS)
+						.threadFactory(threadFactory(uncaught::add))
+						.onException((taskScheduler, exception) -> {
+							if (runs.get() == 3) {
+								taskScheduler.stop();
+								handled.release();
+							}
+						})
+						.start();
+		assertTrue(handled.tryAcquire(5, TimeUnit.SECONDS));
+		assertFalse(scheduler.running());
+		Thread.sleep(50);
+		assertEquals(3, runs.get());
+		assertTrue(uncaught.isEmpty());
+	}
+
+	@Test
+	void onExceptionNotHandled() throws InterruptedException {
+		// Thrown by the handler, and an error, which does not reach it
+		RuntimeException exception = new RuntimeException("The handler");
+		assertUncaught(() -> {
+			throw new Exception("The task");
+		}, exception, exception);
+		Error error = new AssertionError("The task");
+		assertUncaught(() -> {
+			throw error;
+		}, exception, error);
+	}
+
+	private static void assertUncaught(TaskScheduler.Task task, RuntimeException thrownByHandler, Throwable expected) throws InterruptedException {
+		List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+		Semaphore handled = new Semaphore(0);
+		TaskScheduler scheduler = TaskScheduler.builder()
+						.task(task)
+						.interval(1, TimeUnit.MILLISECONDS)
+						.threadFactory(threadFactory(e -> {
+							uncaught.add(e);
+							handled.release();
+						}))
+						.onException((taskScheduler, exception) -> {
+							throw thrownByHandler;
+						})
+						.start();
+		assertTrue(handled.tryAcquire(5, TimeUnit.SECONDS));
+		assertFalse(scheduler.running());
+		Thread.sleep(50);
+		assertEquals(singletonList(expected), uncaught);
+	}
+
+	private static ThreadFactory threadFactory(Consumer<Throwable> uncaught) {
+		return runnable -> {
+			Thread thread = new Thread(runnable);
+			thread.setDaemon(true);
+			thread.setUncaughtExceptionHandler((t, e) -> uncaught.accept(e));
+
+			return thread;
+		};
+	}
+
+	private static final class BlockingTask implements TaskScheduler.Task {
 
 		private final Semaphore started = new Semaphore(0);
 		private final Semaphore proceed = new Semaphore(0);
@@ -208,7 +314,7 @@ public class TaskSchedulerTest {
 		private final AtomicBoolean interrupted = new AtomicBoolean();
 
 		@Override
-		public void run() {
+		public void execute() {
 			started.release();
 			try {
 				proceed.acquire();

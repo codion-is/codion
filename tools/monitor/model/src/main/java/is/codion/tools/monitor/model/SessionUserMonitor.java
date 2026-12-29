@@ -99,6 +99,7 @@ public final class SessionUserMonitor {
 		this.updateScheduler = TaskScheduler.builder()
 						.task(this::refreshUserHistoryTableModel)
 						.interval(updateRate, TimeUnit.SECONDS)
+						.onException((scheduler, exception) -> LOG.error("Error while refreshing user history table model", exception))
 						.start();
 	}
 
@@ -215,21 +216,16 @@ public final class SessionUserMonitor {
 		}
 	}
 
-	private void refreshUserHistoryTableModel() {
-		try {
-			userHistoryTableModel.items().refresh();
-			long lastMaintenanceTime = server.lastMaintenance();
-			if (lastMaintenanceTime > 0L) {
-				LocalDateTime maintenanceTime = ofInstant(ofEpochMilli(lastMaintenanceTime), serverTimeZone);
-				maintenanceTimeFormatted.set(maintenanceTime.format(MAINTENANCE_TIME_FORMATTER));
-				// Maintenance is not on time if the last maintenance was started more than two intervals ago
-				maintenanceOnTime.set(ZonedDateTime.now(serverTimeZone)
-								.minusSeconds(maintenanceInterval() * 2L)
-								.isBefore(maintenanceTime.atZone(serverTimeZone)));
-			}
-		}
-		catch (Exception e) {
-			LOG.error("Error while refreshing user history table model", e);
+	private void refreshUserHistoryTableModel() throws RemoteException {
+		userHistoryTableModel.items().refresh();
+		long lastMaintenanceTime = server.lastMaintenance();
+		if (lastMaintenanceTime > 0L) {
+			LocalDateTime maintenanceTime = ofInstant(ofEpochMilli(lastMaintenanceTime), serverTimeZone);
+			maintenanceTimeFormatted.set(maintenanceTime.format(MAINTENANCE_TIME_FORMATTER));
+			// Maintenance is not on time if the last maintenance was started more than two intervals ago
+			maintenanceOnTime.set(ZonedDateTime.now(serverTimeZone)
+							.minusSeconds(maintenanceInterval() * 2L)
+							.isBefore(maintenanceTime.atZone(serverTimeZone)));
 		}
 	}
 

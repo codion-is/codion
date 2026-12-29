@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 import static java.util.Objects.requireNonNull;
 
@@ -34,7 +35,8 @@ import static java.util.Objects.requireNonNull;
  * A task scheduler based on a {@link ScheduledExecutorService}, scheduled at a fixed rate,
  * using a daemon thread by default.
  * A TaskScheduler can be stopped and restarted, the task never running more than once at a time.
- * An exception thrown by the task stops the scheduler and is passed on to the thread's {@link Thread.UncaughtExceptionHandler}.
+ * An exception thrown by the task stops the scheduler and is passed on to the thread's {@link Thread.UncaughtExceptionHandler},
+ * unless a handler is specified, see {@link Builder#onException(BiConsumer)}.
  * {@snippet class = "is.codion.manual.javadoc.TaskSchedulerSnippets" region = "usage":
  * TaskScheduler scheduler = builder() // @start region=usage
  *         .task(() -> System.out.println("Running wild..."))
@@ -54,7 +56,8 @@ public final class TaskScheduler {
 
 	private final Lock lock = new Lock() {};
 	private final Lock taskLock = new Lock() {};
-	private final Runnable task;
+	private final Task task;
+	private final @Nullable BiConsumer<TaskScheduler, Exception> onException;
 	private final Value<Integer> interval;
 	private final int initialDelay;
 	private final TimeUnit timeUnit;
@@ -64,6 +67,7 @@ public final class TaskScheduler {
 
 	private TaskScheduler(DefaultBuilder builder) {
 		this.task = builder.task;
+		this.onException = builder.onException;
 		this.interval = Value.builder()
 						.nonNull(builder.interval)
 						.validator(INTERVAL_VALIDATOR)
@@ -135,6 +139,20 @@ public final class TaskScheduler {
 	}
 
 	/**
+	 * A task run by a {@link TaskScheduler}
+	 */
+	@FunctionalInterface
+	public interface Task {
+
+		/**
+		 * Executes the task.
+		 * @throws Exception in case of an exception
+		 * @see Builder#onException(BiConsumer)
+		 */
+		void execute() throws Exception;
+	}
+
+	/**
 	 * A builder for {@link TaskScheduler}
 	 */
 	public sealed interface Builder {
@@ -148,7 +166,7 @@ public final class TaskScheduler {
 			 * @param task the task to run
 			 * @return a new {@link Builder.IntervalStep} instance.
 			 */
-			Builder.IntervalStep task(Runnable task);
+			Builder.IntervalStep task(Task task);
 		}
 
 		/**
@@ -185,6 +203,16 @@ public final class TaskScheduler {
 		Builder name(String name);
 
 		/**
+		 * <p>Specifies a handler for an exception thrown by the task, called on the scheduler thread,
+		 * the scheduler carrying on unless the handler stops it.
+		 * <p>By default, the scheduler stops and the exception is passed on to the thread's {@link Thread.UncaughtExceptionHandler},
+		 * as is always the case for an {@link Error}, and for an exception thrown by the handler.
+		 * @param onException receives this scheduler and the exception
+		 * @return this builder instance
+		 */
+		Builder onException(BiConsumer<TaskScheduler, Exception> onException);
+
+		/**
 		 * Builds and starts a new {@link TaskScheduler}.
 		 * @return a new {@link TaskScheduler}.
 		 */
@@ -201,7 +229,7 @@ public final class TaskScheduler {
 			synchronized (taskLock) {
 				//may have been stopped while waiting for a run from before a restart
 				if (!executor.isShutdown()) {
-					task.run();
+					execute();
 				}
 			}
 		}
@@ -210,6 +238,18 @@ public final class TaskScheduler {
 			executor.shutdown();
 			Thread thread = Thread.currentThread();
 			thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
+		}
+	}
+
+	private void execute() throws Exception {
+		try {
+			task.execute();
+		}
+		catch (Exception e) {
+			if (onException == null) {
+				throw e;
+			}
+			onException.accept(this, e);
 		}
 	}
 
@@ -224,16 +264,16 @@ public final class TaskScheduler {
 	private static final class DefaultTaskStep implements Builder.TaskStep {
 
 		@Override
-		public Builder.IntervalStep task(Runnable task) {
+		public Builder.IntervalStep task(Task task) {
 			return new DefaultIntervalStep(requireNonNull(task));
 		}
 	}
 
 	private static final class DefaultIntervalStep implements Builder.IntervalStep {
 
-		private final Runnable task;
+		private final Task task;
 
-		private DefaultIntervalStep(Runnable task) {
+		private DefaultIntervalStep(Task task) {
 			this.task = task;
 		}
 
@@ -247,15 +287,16 @@ public final class TaskScheduler {
 
 		private static final Builder.TaskStep TASK = new DefaultTaskStep();
 
-		private final Runnable task;
+		private final Task task;
 		private final int interval;
 		private final TimeUnit timeUnit;
 
 		private int initialDelay;
 		private @Nullable ThreadFactory threadFactory;
 		private @Nullable String name;
+		private @Nullable BiConsumer<TaskScheduler, Exception> onException;
 
-		private DefaultBuilder(Runnable task, int interval, TimeUnit timeUnit) {
+		private DefaultBuilder(Task task, int interval, TimeUnit timeUnit) {
 			if (interval <= 0) {
 				throw new IllegalArgumentException("Interval must be a positive integer");
 			}
@@ -282,6 +323,12 @@ public final class TaskScheduler {
 		@Override
 		public Builder name(String name) {
 			this.name = requireNonNull(name);
+			return this;
+		}
+
+		@Override
+		public Builder onException(BiConsumer<TaskScheduler, Exception> onException) {
+			this.onException = requireNonNull(onException);
 			return this;
 		}
 

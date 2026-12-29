@@ -53,6 +53,16 @@ include::{dir-source}/is/codion/manual/common/utilities/scheduler/TaskSchedulerD
 
 NOTE: When using a custom `threadFactory()`, the `name()` setting is ignored since the ThreadFactory has full control over thread creation.
 
+=== Exceptions
+
+An exception thrown by the task stops the scheduler and is passed on to the uncaught exception handler of its thread.
+Use `onException()` to handle it instead, the scheduler then carries on, unless the handler stops it:
+
+[source,java,indent=0]
+----
+include::{dir-source}/is/codion/manual/common/utilities/scheduler/TaskSchedulerDemo.java[tags=taskSchedulerException]
+----
+
 === Common Use Cases
 
 TaskScheduler is ideal for:

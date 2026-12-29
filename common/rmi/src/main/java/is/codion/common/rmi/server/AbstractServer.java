@@ -110,6 +110,7 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 						.interval(configuration.connectionMaintenanceInterval(), TimeUnit.MILLISECONDS)
 						.initialDelay(configuration.connectionMaintenanceInterval())
 						.name("Connection maintenance")
+						.onException((scheduler, exception) -> LOG.error("Exception while maintaining connections", exception))
 						.build();
 		connectionLimit(configuration.connectionLimit());
 		this.shutdownHook = new Thread(this::shutdown);
@@ -718,18 +719,13 @@ public abstract class AbstractServer<T extends Remote, A extends ServerAdmin> im
 		}
 	}
 
-	private final class MaintenanceTask implements Runnable {
+	private final class MaintenanceTask implements TaskScheduler.Task {
 
 		@Override
-		public void run() {
+		public void execute() throws Exception {
 			lastMaintenance = currentTimeMillis();
-			try {
-				if (connectionCount() > 0) {
-					maintainConnections(new ArrayList<>(connections.values()));
-				}
-			}
-			catch (Exception e) {
-				LOG.error("Exception while maintaining connections", e);
+			if (connectionCount() > 0) {
+				maintainConnections(new ArrayList<>(connections.values()));
 			}
 		}
 	}

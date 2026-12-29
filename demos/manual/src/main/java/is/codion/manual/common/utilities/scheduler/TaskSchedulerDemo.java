@@ -20,6 +20,8 @@ package is.codion.manual.common.utilities.scheduler;
 
 import is.codion.common.utilities.scheduler.TaskScheduler;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 public final class TaskSchedulerDemo {
@@ -74,6 +76,27 @@ public final class TaskSchedulerDemo {
 										})
 										.start();
 		//end::taskSchedulerCustomThreadFactory[]
+	}
+
+	void taskSchedulerException() {
+		//tag::taskSchedulerException[]
+		// Carry on after an exception, unless the file is gone
+		TaskScheduler scheduler =
+						TaskScheduler.builder()
+										.task(this::processFile)
+										.interval(30, TimeUnit.SECONDS)
+										.onException((taskScheduler, exception) -> {
+											System.out.println("Processing failed: " + exception.getMessage());
+											if (exception instanceof FileNotFoundException) {
+												taskScheduler.stop();
+											}
+										})
+										.start();
+		//end::taskSchedulerException[]
+	}
+
+	private void processFile() throws IOException {
+		// Processing logic here
 	}
 
 	private void performMaintenance() {

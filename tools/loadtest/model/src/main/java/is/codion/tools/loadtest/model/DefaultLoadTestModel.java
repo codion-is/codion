@@ -263,7 +263,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		return ((com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getProcessCpuLoad();
 	}
 
-	private final class ChartUpdateTask implements Runnable {
+	private final class ChartUpdateTask implements TaskScheduler.Task {
 
 		private static final int SCENARIO_UPDATE_INTERVAL = 5;
 		private static final double PERCENTILE = 95;
@@ -271,7 +271,7 @@ final class DefaultLoadTestModel<T> implements LoadTestModel<T> {
 		private Statistics intervalStatistics = loadTest.statistics();
 
 		@Override
-		public void run() {
+		public void execute() {
 			updateChartData();
 			updateScenarioChartData();
 		}
