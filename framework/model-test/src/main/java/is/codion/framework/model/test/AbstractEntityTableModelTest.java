@@ -502,8 +502,54 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 			assertEquals(SYNCED, editor.value(Department.NAME).get());
 			assertEquals("dirty", editor.value(Department.LOCATION).get());
 
-			// still the same entity
+			// still the same entity, once selected as well
+			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 98)));
+			assertEquals("dirty", editor.value(Department.LOCATION).get());
 			assertEquals(0, changing.get());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	public void editorKeptOnRefreshWhenAnotherSelected() throws EntityValidationException {
+		// An entity copied from the selected one, which stays selected. The selection notifies with a fresher
+		// instance of that one when refreshed, or replaced, without another one having been selected.
+		T tableModel = createTableModel(Department.TYPE, connection());
+		R editor = tableModel.editModel().editor();
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			tableModel.items().refresh();
+			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 10)));
+			editor.value(Department.ID).set(98);
+			editor.value(Department.NAME).set("Name");
+			editor.insert();
+			assertEquals(10, tableModel.selection().item().get().get(Department.ID));
+
+			// neither is given the values of the other
+			updateName(98, SYNCED, connection);
+			updateName(10, REFRESHED, connection);
+			tableModel.items().refresh();
+			assertEquals(REFRESHED, tableModel.selection().item().get().get(Department.NAME));
+			assertEquals(98, editor.value(Department.ID).get());
+			assertEquals(SYNCED, editor.value(Department.NAME).get());
+
+			editor.value(Department.LOCATION).set("dirty");
+			tableModel.items().refresh();
+			assertEquals("dirty", editor.value(Department.LOCATION).get());
+			tableModel.replace(singletonList(updateName(10, REPLACED, connection)));
+			assertEquals(REPLACED, tableModel.selection().item().get().get(Department.NAME));
+			assertEquals("dirty", editor.value(Department.LOCATION).get());
+
+			// another one selected, the editor holding it when the change is notified
+			List<Integer> held = new ArrayList<>();
+			tableModel.selection().item().changed().addListener(() -> held.add(editor.value(Department.ID).get()));
+			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 20)));
+			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 10)));
+			assertEquals(asList(20, 10), held);
+			assertEquals(REPLACED, editor.value(Department.NAME).get());
 		}
 		finally {
 			connection.rollbackTransaction();

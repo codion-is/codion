@@ -315,7 +315,9 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		editModel.editor().events().after().update().addConsumer(this::onUpdate);
 		editModel.editor().events().after().delete().addConsumer(this::onDelete);
 		editModel.editor().entity().addListener(this::onEntityChanged);
-		selection().item().addConsumer(this::onSelectionChanged);
+		selection().item().addConsumer(this::onSelectionReplaced);
+		//not via current(), notified after the consumers of changed(), which would find the previous entity in the editor
+		selection().item().changed().addConsumer(change -> onSelectionChanged(change.current()));
 
 		orderQuery.addConsumer(enabled ->
 						queryModel.orderBy().set(enabled ? orderBy().orElse(null) : null));
@@ -415,36 +417,45 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	}
 
 	/**
-	 * <p>Syncs the editor with the selection. A selected entity other than the one the editor holds is set as the
-	 * editor entity. The selection also notifies when the instance it refers to is replaced, as a refresh or an
-	 * update does, the replacement being the same entity by {@link Entity#equals(Object)}; an unmodified editor then
-	 * takes the fresher values, while an edit in progress is kept, a refresh must not clobber it. A write based on
-	 * the stale instance is caught by optimistic locking.
+	 * <p>Syncs the editor with the selection when another entity is selected, setting it as the editor entity, unless it
+	 * is the one the editor holds.
 	 * <p>A cleared selection resets an editor holding an existing entity, one holding an entity which doesn't exist
 	 * is left as is, the selection having been cleared for it, see {@link #onEntityChanged()}.
 	 * @param selected the selected entity, null if the selection was cleared
 	 */
 	private void onSelectionChanged(@Nullable Entity selected) {
-		if (selected != null) {
-			warnOnMissingKey(selected);
-		}
 		EditorEntity editorEntity = editModel.editor().entity();
 		if (selected == null) {
 			if (editorEntity.exists().is()) {
 				editorEntity.defaults();
 			}
 		}
-		else if (selected.equals(editorEntity.get())) {
-			replaceUnmodified(editorEntity, selected);
-		}
 		else {
-			editorEntity.set(selected);
+			warnOnMissingKey(selected);
+			if (!selected.equals(editorEntity.get())) {
+				editorEntity.set(selected);
+			}
+		}
+	}
+
+	/**
+	 * Syncs the editor with the selected instance. The selection also notifies when the instance it refers to is
+	 * replaced, as a refresh or an update does, the replacement being the same entity by {@link Entity#equals(Object)};
+	 * an unmodified editor holding it then takes the fresher values, while an edit in progress is kept, a refresh must
+	 * not clobber it. A write based on the stale instance is caught by optimistic locking. An editor holding another
+	 * entity, one just inserted for example, is left as is, no other entity having been selected.
+	 * @param selected the selected entity, null if the selection was cleared
+	 */
+	private void onSelectionReplaced(@Nullable Entity selected) {
+		EditorEntity editorEntity = editModel.editor().entity();
+		if (selected != null && selected.equals(editorEntity.get())) {
+			replaceUnmodified(editorEntity, selected);
 		}
 	}
 
 	/**
 	 * Gives the editor the fresher values of the entity it holds when that one isn't selected, a newly inserted one
-	 * for example, a selected one bringing its own, see {@link #onSelectionChanged(Entity)}.
+	 * for example, a selected one bringing its own, see {@link #onSelectionReplaced(Entity)}.
 	 * @param entities the entities possibly containing a fresher instance of the one the editor holds
 	 */
 	private void refreshEditor(Collection<Entity> entities) {
