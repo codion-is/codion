@@ -145,18 +145,18 @@ final class EditorInspector extends JPanel {
 	private static final class EditorComponentsPanel extends JPanel {
 
 		private static final TableColumns<AttributeRow, AttributeColumn> COLUMNS = TableColumns.builder()
-						.column(AttributeColumn.ATTRIBUTE, String.class, "Attribute", (AttributeRow row) -> row.attribute)
-						.column(AttributeColumn.PRESENT, Boolean.class, "Present", row -> row.present)
-						.column(AttributeColumn.VALID, Boolean.class, "Valid", row -> row.valid)
-						.column(AttributeColumn.WARNED, Boolean.class, "Warned", row -> row.warned)
-						.column(AttributeColumn.WARNING, String.class, "Warning", row -> row.warning)
-						.column(AttributeColumn.MODIFIED, Boolean.class, "Modified", row -> row.modified)
-						.column(AttributeColumn.PERSISTS, Boolean.class, "Persists", row -> row.persists)
-						.column(AttributeColumn.COMPONENT, Boolean.class, "Component", row -> row.component)
-						.column(AttributeColumn.VALUE, String.class, "Value", row -> row.value)
-						.column(AttributeColumn.ORIGINAL, String.class, "Original", row -> row.original)
-						.column(AttributeColumn.DEFAULT, String.class, "Default", row -> row.defaultValue)
-						.column(AttributeColumn.ERROR, String.class, "Error", row -> row.error)
+						.column(AttributeColumn.ATTRIBUTE, String.class, (AttributeRow row) -> row.attribute, "Attribute")
+						.column(AttributeColumn.PRESENT, Boolean.class, row -> row.present, "Present")
+						.column(AttributeColumn.VALID, Boolean.class, row -> row.valid, "Valid")
+						.column(AttributeColumn.WARNED, Boolean.class, row -> row.warned, "Warned")
+						.column(AttributeColumn.WARNING, String.class, row -> row.warning, "Warning")
+						.column(AttributeColumn.MODIFIED, Boolean.class, row -> row.modified, "Modified")
+						.column(AttributeColumn.PERSISTS, Boolean.class, row -> row.persists, "Persists")
+						.column(AttributeColumn.COMPONENT, Boolean.class, row -> row.component, "Component")
+						.column(AttributeColumn.VALUE, String.class, row -> row.value, "Value")
+						.column(AttributeColumn.ORIGINAL, String.class, row -> row.original, "Original")
+						.column(AttributeColumn.DEFAULT, String.class, row -> row.defaultValue, "Default")
+						.column(AttributeColumn.ERROR, String.class, row -> row.error, "Error")
 						.build();
 
 		private EditorComponentsPanel(EditorComponents components) {

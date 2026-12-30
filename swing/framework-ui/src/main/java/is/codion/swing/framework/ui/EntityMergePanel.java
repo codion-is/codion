@@ -260,18 +260,18 @@ public final class EntityMergePanel extends JPanel {
 		String mineCaption = builder.mineCaption;
 		String theirsCaption = builder.theirsCaption;
 		TableColumns.Builder<AttributeMerge<?>, MergeColumn> columns = TableColumns.builder()
-						.column(MergeColumn.ATTRIBUTE, String.class, MESSAGES.getString("attribute"), (AttributeMerge<?> row) ->
-										merge.mine().definition().attributes().definition(row.attribute()).caption());
+						.column(MergeColumn.ATTRIBUTE, String.class, (AttributeMerge<?> row) ->
+										merge.mine().definition().attributes().definition(row.attribute()).caption(), MESSAGES.getString("attribute"));
 		// without a base, neither who changed a value nor its original known
 		merge.base().ifPresent(base -> columns
-						.column(MergeColumn.CHANGE, String.class, MESSAGES.getString("changed"), row ->
-										change(row, mineCaption, theirsCaption))
-						.column(MergeColumn.BASE, String.class, builder.baseCaption, row ->
-										row.change() == EntityMerge.Change.UNKNOWN ? "" : base.formatted(row.attribute())));
+						.column(MergeColumn.CHANGE, String.class, row ->
+										change(row, mineCaption, theirsCaption), MESSAGES.getString("changed"))
+						.column(MergeColumn.BASE, String.class, row ->
+										row.change() == EntityMerge.Change.UNKNOWN ? "" : base.formatted(row.attribute()), builder.baseCaption));
 
 		return columns
-						.column(MergeColumn.MINE, String.class, mineCaption, row -> merge.mine().formatted(row.attribute()))
-						.column(MergeColumn.THEIRS, String.class, theirsCaption, row -> merge.theirs().formatted(row.attribute()))
+						.column(MergeColumn.MINE, String.class, row -> merge.mine().formatted(row.attribute()), mineCaption)
+						.column(MergeColumn.THEIRS, String.class, row -> merge.theirs().formatted(row.attribute()), theirsCaption)
 						.build();
 	}
 

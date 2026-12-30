@@ -61,8 +61,8 @@ public final class Narrator {
 					messageBundle(Narrator.class, getBundle(Narrator.class.getName()));
 
 	private static final TableColumns<KeyStrokeDescription, Integer> COLUMNS = TableColumns.builder()
-					.column(0, String.class, MESSAGES.getString("keystrokes"), KeyStrokeDescription::keyStroke)
-					.column(1, String.class, MESSAGES.getString("description"), KeyStrokeDescription::description)
+					.column(0, String.class, KeyStrokeDescription::keyStroke, MESSAGES.getString("keystrokes"))
+					.column(1, String.class, KeyStrokeDescription::description, MESSAGES.getString("description"))
 					.build();
 
 	/**

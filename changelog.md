@@ -49,6 +49,7 @@ Codion Change Log
 - Worker bug fixed, an onWorking or onStarted handler throwing an exception, which fails the task, no longer prevents the remaining ones from being called, one otherwise called when done without having been called when started.
 - Worker.cancel() now cancels a task until its onDone handlers are called, where it did until its outcome was handled, so that the outcome is no longer discarded when an onDone or onWorking handler executes the next task.
 - FilterModel.IncludedItems, FilterModel.ExcludedItems and FilterTreeModel.VisibleNodes bug fixed, a listener or consumer changing them again now supersedes the notification in progress, as for Value, those after it hearing the current items alone, where the items replaced were the last ones they heard.
+- FilterTableModel.TableColumns.Builder.column() caption parameter moved last.
 ### is.codion.common.db
 - ErrorType.EXCLUSION_CONSTRAINT added, a row conflicting with an existing one according to an exclusion constraint on PostgreSQL, overlapping it for example, where the message was the one from the database.
 - Database.quotedGeneratedKeys() added, true for Oracle and Db2.

@@ -104,26 +104,26 @@ final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 	private static final class Column<R, T> {
 
 		private final Class<T> type;
-		private final String caption;
 		private final Function<? super R, ? extends @Nullable T> value;
+		private final String caption;
 
-		private Column(Class<T> type, String caption, Function<? super R, ? extends @Nullable T> value) {
+		private Column(Class<T> type, Function<? super R, ? extends @Nullable T> value, String caption) {
 			this.type = requireNonNull(type);
-			this.caption = requireNonNull(caption);
 			this.value = requireNonNull(value);
+			this.caption = requireNonNull(caption);
 		}
 	}
 
 	private static final class DefaultColumnStep implements Builder.ColumnStep {
 
 		@Override
-		public <R, C, T> Builder<R, C> column(C identifier, Class<T> type, Function<R, ? extends @Nullable T> value) {
+		public <R, C, T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value) {
 			return new DefaultBuilder<R, C>().column(identifier, type, value);
 		}
 
 		@Override
-		public <R, C, T> Builder<R, C> column(C identifier, Class<T> type, String caption, Function<R, ? extends @Nullable T> value) {
-			return new DefaultBuilder<R, C>().column(identifier, type, caption, value);
+		public <R, C, T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value, String caption) {
+			return new DefaultBuilder<R, C>().column(identifier, type, value, caption);
 		}
 	}
 
@@ -138,12 +138,12 @@ final class DefaultTableColumns<R, C> implements TableColumns<R, C> {
 
 		@Override
 		public <T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value) {
-			return column(identifier, type, requireNonNull(identifier).toString(), value);
+			return column(identifier, type, value, requireNonNull(identifier).toString());
 		}
 
 		@Override
-		public <T> Builder<R, C> column(C identifier, Class<T> type, String caption, Function<? super R, ? extends @Nullable T> value) {
-			if (columns.putIfAbsent(requireNonNull(identifier), new Column<>(type, caption, value)) != null) {
+		public <T> Builder<R, C> column(C identifier, Class<T> type, Function<? super R, ? extends @Nullable T> value, String caption) {
+			if (columns.putIfAbsent(requireNonNull(identifier), new Column<>(type, value, caption)) != null) {
 				throw new IllegalArgumentException("Column has already been specified: " + identifier);
 			}
 

@@ -38,7 +38,7 @@ public final class DefaultTableColumnsTest {
 	}
 
 	private static final TableColumns<Person, PersonColumn> COLUMNS = TableColumns.builder()
-					.column(PersonColumn.NAME, String.class, "Full name", Person::name)
+					.column(PersonColumn.NAME, String.class, Person::name, "Full name")
 					.column(PersonColumn.AGE, Integer.class, person -> person.age)
 					.column(PersonColumn.ADDRESS, Object.class, person -> person.address)
 					.build();
