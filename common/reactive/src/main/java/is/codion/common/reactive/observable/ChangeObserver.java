@@ -24,8 +24,8 @@ import is.codion.common.reactive.observer.Observer;
  * Observes the changes of an {@link Observable}, notified with a {@link Change} when the observable notifies a value
  * differing from the one before, by {@link java.util.Objects#deepEquals(Object, Object)}.
  * <p>{@link #previous()} and {@link #current()} observe the values themselves, for a method reference taking the value:
- * {@code observable.changed().current().addConsumer(this::load)}. On a change, the consumers of this observer are
- * notified first, then those of {@link #previous()}, then those of {@link #current()}.
+ * {@code observable.changed().current().addConsumer(this::load)}. Both are notified along with
+ * the listeners and consumers of this observer, in the order added, each at the place of its first listener or consumer.
  * @param <T> the value type
  * @see Observable#changed()
  */

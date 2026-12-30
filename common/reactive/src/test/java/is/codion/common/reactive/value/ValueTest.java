@@ -191,11 +191,12 @@ public class ValueTest {
 		changed.addConsumer(change);
 		changed.previous().addConsumer(previous);
 		value.set(2);
-		assertEquals(asList("1->2", "previous 1", "current 2"), notified);
+		//in the order added
+		assertEquals(asList("current 2", "1->2", "previous 1"), notified);
 		changed.removeConsumer(change);
 		changed.current().removeConsumer(current);
 		value.set(3);
-		assertEquals(asList("1->2", "previous 1", "current 2", "previous 2"), notified);
+		assertEquals(asList("current 2", "1->2", "previous 1", "previous 2"), notified);
 		changed.previous().removeConsumer(previous);
 		reads.set(0);
 		value.set(4);
@@ -260,12 +261,26 @@ public class ValueTest {
 			}
 		});
 		value.changed().addConsumer(change -> changes.add("after " + change.previous() + "->" + change.current()));
+		List<String> previous = new ArrayList<>();
+		value.changed().previous().addConsumer(previous::add);
 		value.set("a");
 		assertEquals("B", value.get());
 		assertEquals(asList("a", "A", "B"), before);
 		assertEquals(asList("A", "B"), after);
 		assertEquals(asList("null->A", "A->B", "after A->B"), changes);
-		assertEquals(asList("B"), currents);
+		assertEquals(asList("A", "B"), currents);//added before the one superseding
+		assertEquals(asList("A"), previous);
+
+		Value<String> another = Value.nullable();
+		another.changed().current().addConsumer(current -> {
+			if ("a".equals(current)) {
+				another.set("b");
+			}
+		});
+		List<String> superseded = new ArrayList<>();
+		another.changed().current().addConsumer(superseded::add);
+		another.set("a");
+		assertEquals(asList("b"), superseded);
 	}
 
 	@Test
@@ -289,9 +304,9 @@ public class ValueTest {
 		value.set(2);
 		value.clear();
 		assertEquals(asList(
-						"change 0 1", "previous 0", "current 1",
-						"change 1 2", "previous 1", "current 2",
-						"change 2 null", "previous 2", "current null"), notified);
+						"change 0 1", "current 1", "previous 0",
+						"change 1 2", "current 2", "previous 1",
+						"change 2 null", "current null", "previous 2"), notified);
 		assertEquals(1, two.get());
 	}
 

@@ -23,6 +23,7 @@ Codion Change Log
 - DefaultStateCombination bug fixed, is() now reads the states combined, where it returned the value last notified, a combination of combinations going off and on again when two of the states changed at once, although it was satisfied before and after.
 - AbstractObservable added, a base implementation of Observable for one holding its own value.
 - Observable.changed() no longer has a default implementation, which returned a new instance on each call, a listener added via one not removed via another.
+- ChangeObserver.previous() and current() are now notified in the order they were first listened to, along with the listeners and consumers of the ChangeObserver itself, as when() is, where those of the ChangeObserver were always notified first, then those of previous() and last those of current().
 ### is.codion.common.utilities
 - TaskScheduler bug fixed, stopping it, or changing its interval, no longer interrupts the task when running, which could close a file based H2 database for every connection, nor does a restart have it running twice at once.
 - TaskScheduler bug fixed, an exception thrown by the task now stops the scheduler and is passed on to the uncaught exception handler of its thread, where the task was never run again without a word, the scheduler seemingly still running.

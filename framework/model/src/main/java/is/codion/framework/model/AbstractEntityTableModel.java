@@ -316,8 +316,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		editModel.editor().events().after().delete().addConsumer(this::onDelete);
 		editModel.editor().entity().addListener(this::onEntityChanged);
 		selection().item().addConsumer(this::onSelectionReplaced);
-		//not via current(), notified after the consumers of changed(), which would find the previous entity in the editor
-		selection().item().changed().addConsumer(change -> onSelectionChanged(change.current()));
+		selection().item().changed().current().addConsumer(this::onSelectionChanged);
 
 		orderQuery.addConsumer(enabled ->
 						queryModel.orderBy().set(enabled ? orderBy().orElse(null) : null));

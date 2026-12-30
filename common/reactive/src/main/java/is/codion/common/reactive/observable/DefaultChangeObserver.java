@@ -24,16 +24,16 @@ import is.codion.common.reactive.observer.Observer;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 import static is.codion.common.reactive.observable.Change.change;
 import static java.util.Objects.deepEquals;
 
 /**
- * Subscribes to the observable only while this observer, {@link #previous()} or {@link #current()} has listeners or
- * consumers, subscribing on the first and unsubscribing on the last, as a conditional does, so that the values are
- * neither read nor compared while nobody is listening.
+ * Subscribes to the observable only while it has listeners or consumers, {@link #previous()} and {@link #current()}
+ * subscribing to this one in turn, on the first and unsubscribing on the last, as a conditional does, so that the
+ * values are neither read nor compared while nobody is listening.
  * @param <T> the value type
  */
 final class DefaultChangeObserver<T> extends AbstractObserver<Change<T>>
@@ -41,13 +41,10 @@ final class DefaultChangeObserver<T> extends AbstractObserver<Change<T>>
 
 	private final Observable<T> observable;
 	private final Runnable notifyChange = this::notifyChange;
-	private final ValueObserver previous = new ValueObserver();
-	private final ValueObserver current = new ValueObserver();
-	private final Set<Object> listened = new HashSet<>(3);
+	private final ValueObserver previous = new ValueObserver(Change::previous);
+	private final ValueObserver current = new ValueObserver(Change::current);
 
 	private @Nullable T value;
-	//the changes notified, a nested one included
-	private int changes = 0;
 
 	DefaultChangeObserver(Observable<T> observable) {
 		this.observable = observable;
@@ -65,34 +62,17 @@ final class DefaultChangeObserver<T> extends AbstractObserver<Change<T>>
 
 	@Override
 	public void onFirstListener() {
-		listened(this, true);
+		//the value as it is now, the previous value of the first change from here on
+		T currentValue = observable.get();
+		synchronized (this) {
+			value = currentValue;
+		}
+		observable.addListener(notifyChange);
 	}
 
 	@Override
 	public void onLastListener() {
-		listened(this, false);
-	}
-
-	/**
-	 * @param part this observer, previous() or current()
-	 * @param listened true if the part gained its first listener, false if it lost its last
-	 */
-	private synchronized void listened(Object part, boolean listened) {
-		boolean subscribed = !this.listened.isEmpty();
-		if (listened) {
-			this.listened.add(part);
-		}
-		else {
-			this.listened.remove(part);
-		}
-		if (!subscribed && !this.listened.isEmpty()) {
-			//the value as it is now, the previous value of the first change from here on
-			value = observable.get();
-			observable.addListener(notifyChange);
-		}
-		else if (subscribed && this.listened.isEmpty()) {
-			observable.removeListener(notifyChange);
-		}
+		observable.removeListener(notifyChange);
 	}
 
 	//a listener rather than a consumer, reading the current value, not the one notified, which a listener before
@@ -106,32 +86,31 @@ final class DefaultChangeObserver<T> extends AbstractObserver<Change<T>>
 			value = newValue;
 		}
 		if (!deepEquals(previousValue, newValue)) {
-			int change = ++changes;
 			notifyListeners(change(previousValue, newValue));
-			//unless superseded by a nested change, which notified them already
-			if (change == changes) {
-				previous.notify(previousValue);
-			}
-			if (change == changes) {
-				current.notify(newValue);
-			}
 		}
 	}
 
 	private final class ValueObserver extends AbstractObserver<T> implements Listeners.Hooks, Listeners.Superseding {
 
+		private final Function<Change<T>, @Nullable T> value;
+		private final Consumer<Change<T>> consumer = this::notify;
+
+		private ValueObserver(Function<Change<T>, @Nullable T> value) {
+			this.value = value;
+		}
+
 		@Override
 		public void onFirstListener() {
-			listened(this, true);
+			DefaultChangeObserver.this.addConsumer(consumer);
 		}
 
 		@Override
 		public void onLastListener() {
-			listened(this, false);
+			DefaultChangeObserver.this.removeConsumer(consumer);
 		}
 
-		private void notify(@Nullable T value) {
-			notifyListeners(value);
+		private void notify(Change<T> change) {
+			notifyListeners(value.apply(change));
 		}
 	}
 }
