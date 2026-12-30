@@ -84,6 +84,7 @@ A value the editor holds travels with the entity on each update, so one which is
 == Inserting, updating and deleting
 
 {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.html#insert()[insert()], {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.html#update()[update()] and {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.html#delete()[delete()] operate on the entity being edited and return the resulting entity (or entities, for the collection variants).
+An entity inserted stays in the editor, its row selected in the table model, unless inserted via *insert(true)*, which resets the editor to its default values, ready for the next one.
 The entity is validated before insert and update, using the {url-javadoc}{framework-model}/is/codion/framework/model/EntityEditor.html#validator()[validator()], and an invalid entity fails with an *EntityValidationException* — the same validation continuously reflected by the *valid()* states and *error()* of each editor value.
 Those assume an existing entity is being edited in order to update it, only its modified values being validated. When it is inserted as a new row all its values are.
 

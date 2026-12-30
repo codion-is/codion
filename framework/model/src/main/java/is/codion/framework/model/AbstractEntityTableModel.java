@@ -362,10 +362,22 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		OnInsert onInsertAction = onInsert.getOrThrow();
 		if (onInsertAction != OnInsert.DO_NOTHING && !entitiesToAdd.isEmpty()) {
 			// The inserted rows do not invalidate the selection, which the items model preserves by item.
-			// The selection notifies only when it actually changes, so the editor is left holding the
-			// inserted entity, leaving the clear-after-insert decision to the UI.
 			items().included().add(onInsertAction == OnInsert.PREPEND ? 0 : items().included().size(), entitiesToAdd);
+			selectInserted(entitiesToAdd);
 			restartRefresh();
+		}
+	}
+
+	/**
+	 * Selects the entity in the editor in case it is among the ones inserted, the editor not having been reset. One
+	 * filtered out is left alone, selecting it would clear the selection, and the editor with it.
+	 */
+	private void selectInserted(Collection<Entity> inserted) {
+		EditorEntity editorEntity = editModel.editor().entity();
+		Entity entity = editorEntity.get();
+		//a new entity given the key of an existing one is equal to that one
+		if (editorEntity.exists().is() && inserted.contains(entity) && items().included().contains(entity)) {
+			selection().item().set(entity);
 		}
 	}
 

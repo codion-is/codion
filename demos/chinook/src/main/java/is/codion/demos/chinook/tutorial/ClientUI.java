@@ -59,10 +59,8 @@ public final class ClientUI {
 		// create a Control for inserting a new Artist
 		Control insertControl = Control.action(actionEvent -> {
 			try {
-				// insert the entity
-				editor.insert();
-				// clear the edit model after a successful insert
-				editor.entity().defaults();
+				// insert the entity, clearing the editor after a successful insert
+				editor.insert(true);
 			}
 			catch (DatabaseException | EntityValidationException e) {
 				JOptionPane.showMessageDialog((JTextField) actionEvent.getSource(),
@@ -127,10 +125,8 @@ public final class ClientUI {
 		// create a Control for inserting a new Album row
 		Control insertControl = Control.action(actionEvent -> {
 			try {
-				// insert the entity
-				editor.insert();
-				// clear the edit model after a successful insert
-				editor.entity().defaults();
+				// insert the entity, clearing the editor after a successful insert
+				editor.insert(true);
 				// and transfer the focus to the combo box
 				artistComboBox.requestFocusInWindow();
 			}

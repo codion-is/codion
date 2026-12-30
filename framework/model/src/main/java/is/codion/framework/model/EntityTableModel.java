@@ -135,6 +135,8 @@ public interface EntityTableModel<E extends EntityEditModel<R>, R extends Entity
 	void refresh(Collection<Entity.Key> keys);
 
 	/**
+	 * An entity added which the {@link #editor()} holds, one inserted without
+	 * {@link EntityEditor.EditorTasks#insert(boolean) clearing} it, is selected, unless filtered out.
 	 * @return the {@link Value} controlling the action to perform when entities are inserted via the associated edit model
 	 * @see #ON_INSERT
 	 */

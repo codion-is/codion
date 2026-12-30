@@ -1348,7 +1348,8 @@ public abstract class EntityEditPanel extends JPanel {
 		}
 
 		/**
-		 * @param clearAfterInsert controls whether the UI should be cleared after insert has been performed
+		 * @param clearAfterInsert controls whether the UI should be cleared after insert has been performed, the entity
+		 * inserted otherwise being selected in the table model
 		 * @return this Config instance
 		 */
 		public Config clearAfterInsert(boolean clearAfterInsert) {
@@ -2115,7 +2116,7 @@ public abstract class EntityEditPanel extends JPanel {
 			if (!confirm || editPanel.confirmInsert(singleton(editPanel.editor().entity().get()))) {
 				try {
 					Dialogs.progressWorker()
-									.task(editPanel.editor().tasks().insert()::perform)
+									.task(editPanel.editor().tasks().insert(clear)::perform)
 									.title(MESSAGES.getString("inserting"))
 									.owner(editPanel)
 									.onResult(this::handleResult)
@@ -2130,9 +2131,6 @@ public abstract class EntityEditPanel extends JPanel {
 
 		private void handleResult(Result<Entity> result) {
 			Entity inserted = result.handle();
-			if (clear) {
-				editPanel.editor().entity().defaults();
-			}
 			onInsert.forEach(consumer -> consumer.accept(inserted));
 			if (requestFocus) {
 				editPanel.inputFocus.afterInsert().request();

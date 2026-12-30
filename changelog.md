@@ -153,6 +153,8 @@ Codion Change Log
 - AbstractEntityTableModel bug fixed, an entity in the editor without being selected, a newly inserted one for example, is now given the fresher values its row receives, where updating it was refused as modified by someone else, an invoice whose total had changed by adding a line for example.
 - AbstractEntityTableModel bug fixed, refreshing no longer sets the selected entity in an editor holding another one, a newly inserted copy of it for example, discarding an edit of that one in progress.
 - AbstractEntityTableModel bug fixed, the selection is now restored when the editor refuses another entity, the user choosing not to lose unsaved modifications for example, where the entity refused stayed selected, its details then displayed along with the one being edited.
+- EntityEditor.insert(boolean) and EditorTasks.insert(boolean) added, specifying whether the editor is reset once the entity has been inserted, which is before the after insert events are fired, as when deleting.
+- AbstractEntityTableModel bug fixed, an entity inserted is now selected if the editor still holds it, where the detail models did not notice the editor being cleared later on, still displaying its details, those entered for the next one added to it.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.
@@ -170,6 +172,7 @@ Codion Change Log
 - EntityDialogs.editEntityDialog() bug fixed, an entity without all its values, a combo box or search model selecting some of the attributes only for example, or without the entities it references, one from a foreign key value for example, is now refreshed, where the fields showed no value, an edit of one not saved.
 - EntitySearchField bug fixed, a search being performed is now cancelled when the value of the field is set, the entity being edited changing for example, where what it found was then selected for the next one.
 - EntityPanel.initialFocus() added, the component receiving the initial focus, the table instead of the edit panel for example, or a component displayed in place of a table.
+- EntityEditPanel bug fixed, now cleared after insert before the after insert events are fired, where inserting a copy of the selected entity also cleared the reference to the one inserted from the detail panels, ForeignKeyModelLink.clearValueOnEmptySelection() being true.
 ### is.codion.tools.generator.domain
 - DomainSource bug fixed, a table or column name which is no Java identifier, having a space or a hyphen, starting with a digit or a Java keyword, no longer fails the generation, now PER_CENT, _2nd and package_ for example, and the column is no longer excluded.
 - DomainSource bug fixed, the description of an entity type in the i18n properties no longer starts with an equals sign.

@@ -148,7 +148,7 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		//the indexed insert shifts the rows at and below the insertion point
 		assertEquals(selected, deptModel.selection().item().get());
 		//and since the selection never actually changed, the editor was not defaulted via the
-		//selection sync, leaving the clear-after-insert decision to the UI
+		//selection sync
 		assertEquals(selected.primaryKey(), deptModel.editor().entity().get().primaryKey());
 
 		deptModel.editor().delete(singletonList(dept));
@@ -165,7 +165,7 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		Entity other = deptModel.items().included().get(2);
 		assertNotEquals(selected, other);
 
-		//the UI insert flow leaves the inserted entity in the editor, which is not the selected row
+		//set by other means than selecting it, the editor holds an entity which is not the selected row
 		deptModel.editor().entity().set(other);
 		assertEquals(other.primaryKey(), deptModel.editor().entity().get().primaryKey());
 
@@ -178,7 +178,7 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		deptModel.editor().insert(singletonList(dept));
 
 		//preserving the selection re-notifies it, but the selection did not actually change,
-		//so the editor must not be resynced from it, which would discard the inserted entity
+		//so the editor must not be resynced from it, which would discard the entity it holds
 		assertEquals(other.primaryKey(), deptModel.editor().entity().get().primaryKey());
 		assertEquals(selected, deptModel.selection().item().get());
 
@@ -226,6 +226,73 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		assertEquals(count + 3, deptModel.items().included().size());
 
 		deptModel.editor().delete(asList(dept, dept2, dept3));
+	}
+
+	@Test
+	public void insertedSelectedUnlessCleared() throws EntityValidationException {
+		T tableModel = createDepartmentTableModel();
+		R editor = tableModel.editor();
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			tableModel.items().refresh();
+			Entity.Key ten = tableModel.entities().primaryKey(Department.TYPE, 10);
+			AtomicInteger changing = new AtomicInteger();
+			editor.entity().changing().addListener(changing::incrementAndGet);
+
+			// nothing selected
+			insert(editor, 91, "New", false);
+			assertHeld(tableModel, 91, 91);
+			// a copy of the one selected
+			insert(editor, 92, "Copy", false);
+			assertHeld(tableModel, 92, 92);
+			// the editor holding it already, nor is it asked about when cleared
+			insert(editor, 93, "Cleared", true);
+			assertHeld(tableModel, null, null);
+			insert(editor, 94, "Cleared", true);
+			assertHeld(tableModel, null, null);
+			assertEquals(0, changing.get());
+			assertEquals(1, tableModel.items().included().get().stream()
+							.filter(department -> department.get(Department.ID).equals(94))
+							.count());
+
+			// filtered out, or not added, it can't be selected, trying to would clear the selection, and the editor with it
+			tableModel.select(singletonList(ten));
+			tableModel.filters().get(Department.NAME).set().notEqualTo("Filtered");
+			insert(editor, 95, "Filtered", false);
+			assertHeld(tableModel, 95, 10);
+			tableModel.filters().get(Department.NAME).clear();
+			tableModel.onInsert().set(EntityTableModel.OnInsert.DO_NOTHING);
+			insert(editor, 96, "Not added", false);
+			assertHeld(tableModel, 96, 10);
+
+			// a new one given the key of the one inserted, by other means than the editor itself, isn't that one
+			tableModel.onInsert().set(EntityTableModel.OnInsert.APPEND);
+			editor.entity().defaults();
+			editor.value(Department.ID).set(97);
+			editor.insert(singletonList(tableModel.entities().entity(Department.TYPE)
+							.with(Department.ID, 97)
+							.with(Department.NAME, "Other")
+							.build()));
+			assertHeld(tableModel, 97, null);
+			assertFalse(editor.entity().exists().is());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	private static <R extends EntityEditor<R>> void insert(R editor, int id, String name, boolean clear) throws EntityValidationException {
+		editor.value(Department.ID).set(id);
+		editor.value(Department.NAME).set(name);
+		assertEquals(id, editor.insert(clear).get(Department.ID));
+	}
+
+	private void assertHeld(T tableModel, Integer held, Integer selected) {
+		assertEquals(held, tableModel.editor().value(Department.ID).get());
+		assertEquals(selected, tableModel.selection().item().optional()
+						.map(department -> department.get(Department.ID))
+						.orElse(null));
 	}
 
 	@Test
@@ -460,8 +527,8 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 
 	@Test
 	public void editorRefreshedWhenNotSelected() throws EntityValidationException {
-		// A newly inserted entity is held by the editor without being selected, so the selection does not
-		// bring the editor the fresher values its row is given.
+		// An entity set by other means than selecting it is held by the editor without being selected, so the
+		// selection does not bring the editor the fresher values its row is given.
 		T tableModel = createTableModel(Department.TYPE, connection());
 		R editor = tableModel.editModel().editor();
 		EntityConnection connection = tableModel.connection();
@@ -470,7 +537,7 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 			editor.value(Department.ID).set(98);
 			editor.value(Department.NAME).set("Name");
 			editor.value(Department.LOCATION).set("Location");
-			editor.insert();
+			editor.entity().set(editor.insert(true));
 			assertTrue(tableModel.selection().empty().is());
 			AtomicInteger changing = new AtomicInteger();
 			editor.entity().changing().addListener(changing::incrementAndGet);
@@ -516,18 +583,19 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 
 	@Test
 	public void editorKeptOnRefreshWhenAnotherSelected() throws EntityValidationException {
-		// An entity copied from the selected one, which stays selected. The selection notifies with a fresher
-		// instance of that one when refreshed, or replaced, without another one having been selected.
+		// Another entity than the selected one, set by other means than selecting it. The selection notifies with a
+		// fresher instance of the selected one when refreshed, or replaced, without another one having been selected.
 		T tableModel = createTableModel(Department.TYPE, connection());
 		R editor = tableModel.editModel().editor();
 		EntityConnection connection = tableModel.connection();
 		connection.startTransaction();
 		try {
 			tableModel.items().refresh();
-			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 10)));
 			editor.value(Department.ID).set(98);
 			editor.value(Department.NAME).set("Name");
-			editor.insert();
+			Entity inserted = editor.insert(true);
+			tableModel.select(singleton(tableModel.entities().primaryKey(Department.TYPE, 10)));
+			editor.entity().set(inserted);
 			assertEquals(10, tableModel.selection().item().get().get(Department.ID));
 
 			// neither is given the values of the other
@@ -595,9 +663,10 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 
 	@Test
 	public void selectionRestoredWhenRefusedForInserted() throws EntityValidationException {
-		// newly inserted, the editor holds an entity which isn't the selected one, none being selected
+		// newly inserted, but not added, the editor holds an entity which isn't the selected one, none being selected
 		// or the one it was copied from, the selection restored neither resetting nor replacing it
 		T tableModel = createTableModel(Department.TYPE, connection());
+		tableModel.onInsert().set(EntityTableModel.OnInsert.DO_NOTHING);
 		R editor = tableModel.editModel().editor();
 		AtomicInteger asked = new AtomicInteger();
 		EntityConnection connection = tableModel.connection();

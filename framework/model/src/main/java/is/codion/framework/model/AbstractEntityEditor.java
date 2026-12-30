@@ -325,6 +325,11 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 	}
 
 	@Override
+	public final Entity insert(boolean clear) throws EntityValidationException {
+		return perform(tasks().insert(clear));
+	}
+
+	@Override
 	public final Collection<Entity> insert(Collection<Entity> entities) throws EntityValidationException {
 		return perform(tasks().insert(entities));
 	}
@@ -1273,18 +1278,27 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 
 		@Override
 		public EditorTask<Entity> insert() throws EntityValidationException {
-			return insert(e -> {});
+			return insert(false);
+		}
+
+		@Override
+		public EditorTask<Entity> insert(boolean clear) throws EntityValidationException {
+			return insert(e -> {}, clear);
 		}
 
 		@Override
 		public EditorTask<Entity> insert(Consumer<Entity> before) throws EntityValidationException {
+			return insert(before, false);
+		}
+
+		private EditorTask<Entity> insert(Consumer<Entity> before, boolean clear) throws EntityValidationException {
 			verifyInsert();
 			Entity entity = entity().get().copy().mutable();
 			removeGeneratedValues(entity);
 			removeDatabaseDefaultNulls(entity);
 			persistEvents.beforeInsert(entity);
 
-			return detail.editors.isEmpty() ? new InsertEditor(entity, before) : new InsertDetail(entity, before);
+			return detail.editors.isEmpty() ? new InsertEditor(entity, before, clear) : new InsertDetail(entity, before, clear);
 		}
 
 		@Override
@@ -1510,22 +1524,34 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			return new ReplaceEntity(entity, held);
 		}
 
+		private Result<Entity> reset(Entity inserted, Held held) {
+			return () -> {
+				if (held.current()) {
+					entity.resetDefaults(true, true);
+				}
+
+				return inserted;
+			};
+		}
+
 		private final class InsertDetail implements EditorTask<Entity> {
 
 			private final Entity entity;
 			private final Held held = new Held();
 			private final Collection<EditorTask<Entity>> tasks = new ArrayList<>(detail.editors.size());
 			private final Consumer<Entity> before;
+			private final boolean clear;
 
 			private @Nullable Entity inserted;
 
-			private InsertDetail(Entity entity, Consumer<Entity> before) throws EntityValidationException {
+			private InsertDetail(Entity entity, Consumer<Entity> before, boolean clear) throws EntityValidationException {
 				this.entity = entity;
 				this.before = requireNonNull(before);
+				this.clear = clear;
 				for (DetailEditor detailEditor : detail.editors.values()) {
 					if (detailEditor.editor.entity().present().is()) {
-						tasks.add(detailEditor.editor.tasks(connection).insert(detail ->
-										detailEditor.link.beforeInsert.apply(detail, inserted(), connection)));
+						tasks.add(detailTasks(detailEditor).insert(detail ->
+										detailEditor.link.beforeInsert.apply(detail, inserted(), connection), clear));
 					}
 				}
 			}
@@ -1540,10 +1566,14 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				before.accept(entity);
 				inserted = persistence.get().insert(entity, connection);
 				Collection<Result<Entity>> detail = detail();
-				Result<Entity> replace = replace(inserted, held).perform();
+				Result<Entity> result = clear ? reset(inserted, held) : replace(inserted, held).perform();
 				return () -> {
+					if (clear && held.current()) {
+						//the details are reset as they are handled, ahead of the entity, see DefaultEditorEntity.resetDetails()
+						AbstractEntityEditor.this.entity.detailsPending = true;
+					}
 					detail.forEach(Result::handle);
-					replace.handle();
+					result.handle();
 					persistEvents.afterInsert(inserted);
 
 					return inserted;
@@ -1671,10 +1701,12 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 			private final Entity entity;
 			private final Held held = new Held();
 			private final Consumer<Entity> before;
+			private final boolean clear;
 
-			private InsertEditor(Entity entity, Consumer<Entity> before) {
+			private InsertEditor(Entity entity, Consumer<Entity> before, boolean clear) {
 				this.entity = entity;
 				this.before = requireNonNull(before);
+				this.clear = clear;
 			}
 
 			@Override
@@ -1682,9 +1714,9 @@ public abstract class AbstractEntityEditor<R extends AbstractEntityEditor<R>> im
 				LOG.debug(INSERT, entity);
 				before.accept(entity);
 				Entity inserted = persistence.get().insert(entity, connection);
-				Result<Entity> replace = replace(inserted, held).perform();
+				Result<Entity> result = clear ? reset(inserted, held) : replace(inserted, held).perform();
 				return () -> {
-					replace.handle();
+					result.handle();
 					persistEvents.afterInsert(inserted);
 
 					return inserted;

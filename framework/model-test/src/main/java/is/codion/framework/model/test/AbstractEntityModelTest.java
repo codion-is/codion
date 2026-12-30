@@ -20,6 +20,7 @@ package is.codion.framework.model.test;
 
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.reactive.value.Value;
+import is.codion.common.reactive.value.ValueSet;
 import is.codion.common.utilities.Operator;
 import is.codion.common.utilities.user.User;
 import is.codion.framework.db.EntityConnection;
@@ -300,7 +301,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 
 			departmentModel.editor().value(Department.ID).set(-10);
 			departmentModel.editor().value(Department.NAME).set("New dept");
-			Entity inserted = departmentModel.editor().insert();
+			Entity inserted = departmentModel.editor().insert(true);
 
 			assertEquals(deptCondition.operands().in().get(), singleton(inserted));
 		}
@@ -332,7 +333,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 			departmentModel.editor().value(Department.ID).set(-11);
 			departmentModel.editor().value(Department.NAME).set("New dept2");
 
-			departmentModel.editor().insert();
+			departmentModel.editor().insert(true);
 			assertTrue(deptCondition.operands().in().get().isEmpty());
 		}
 		finally {
@@ -364,7 +365,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 		try {
 			departmentModel.editor().value(Department.ID).set(-10);
 			departmentModel.editor().value(Department.NAME).set("New dept");
-			Entity inserted = departmentModel.editor().insert();
+			Entity inserted = departmentModel.editor().insert(true);
 
 			assertEquals(departmentEditModelValue.get(), inserted);
 
@@ -377,7 +378,7 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 
 			departmentModel.editor().value(Department.ID).set(-12);
 			departmentModel.editor().value(Department.NAME).set("New dept3");
-			departmentModel.editor().insert();
+			departmentModel.editor().insert(true);
 
 			assertSame(currentDept, departmentEditModelValue.get());
 		}
@@ -407,8 +408,56 @@ public abstract class AbstractEntityModelTest<M extends EntityModel<M, E, T, R>,
 			departmentModel.editor().value(Department.ID).set(-11);
 			departmentModel.editor().value(Department.NAME).set("New dept2");
 
-			departmentModel.editor().insert();
+			departmentModel.editor().insert(true);
 			assertTrue(departmentEditModelValue.isNull());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	public void detailOfInserted() throws EntityValidationException {
+		M departmentModel = createDepartmentModelWithoutDetailModel();
+		if (!departmentModel.containsTableModel()) {
+			return;
+		}
+		M employeeModel = createEmployeeModel();
+		departmentModel.detail().add(ForeignKeyModelLink.builder()
+						.model(employeeModel)
+						.foreignKey(Employee.DEPARTMENT_FK)
+						.active(true)
+						.clearValueOnEmptySelection(true)
+						.clearConditionOnEmptySelection(true)
+						.setConditionOnInsert(false)
+						.setValueOnInsert(true)
+						.build());
+		Value<Entity> departmentValue = employeeModel.editor().value(Employee.DEPARTMENT_FK);
+		ValueSet<Entity> departmentCondition = employeeModel.tableModel().query().conditions()
+						.get(Employee.DEPARTMENT_FK).operands().in();
+
+		EntityConnection connection = departmentModel.connection();
+		connection.startTransaction();
+		try {
+			departmentModel.tableModel().items().refresh();
+			Entity.Key ten = connection.entities().primaryKey(Department.TYPE, 10);
+
+			// each a copy of the one selected, the one kept is then selected, its details along with it
+			departmentModel.tableModel().select(singletonList(ten));
+			departmentModel.editor().value(Department.ID).set(-10);
+			Entity kept = departmentModel.editor().insert();
+			assertEquals(singleton(kept), departmentCondition.get());
+			assertEquals(kept, departmentValue.get());
+			departmentModel.editor().entity().defaults();
+			assertTrue(departmentCondition.get().isEmpty());
+			assertNull(departmentValue.get());
+
+			// the one cleared is the one the next detail is for
+			departmentModel.tableModel().select(singletonList(ten));
+			departmentModel.editor().value(Department.ID).set(-11);
+			Entity cleared = departmentModel.editor().insert(true);
+			assertTrue(departmentCondition.get().isEmpty());
+			assertEquals(cleared, departmentValue.get());
 		}
 		finally {
 			connection.rollbackTransaction();

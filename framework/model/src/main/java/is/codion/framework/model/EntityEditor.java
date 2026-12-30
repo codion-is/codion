@@ -222,6 +222,19 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 
 	/**
 	 * Note: This method must be called on the UI thread in case a panel has been based on this editor.
+	 * Performs an insert on the active entity, as {@link #insert()} does, the editor then reset to its default values in
+	 * case {@code clear} is true, see {@link EditorTasks#insert(boolean)}.
+	 * @param clear true if the editor is to be reset, false if it is to hold the entity inserted
+	 * @return the inserted entity
+	 * @throws DatabaseException in case of a database exception
+	 * @throws EntityValidationException in case validation fails, or the {@link #persistence()} refuses
+	 * @throws IllegalStateException in case inserting is not enabled
+	 * @see #insert()
+	 */
+	Entity insert(boolean clear) throws EntityValidationException;
+
+	/**
+	 * Note: This method must be called on the UI thread in case a panel has been based on this editor.
 	 * Performs an insert on the given entities.
 	 * @param entities the entities to insert
 	 * @return a list containing the inserted entities
@@ -381,9 +394,9 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 	 * Must be called on the UI thread if the editor is linked to UI components.
 	 * The returned task should be executed promptly, not cached for later use.
 	 * <p>The result of a task persisting the active entity replaces it with the one persisted, or resets it after a
-	 * delete, unless the editor has moved on to another entity since the task was created, being set, replaced by one
-	 * with another primary key, or reset, which it then leaves alone, the "after" events firing all the same. An edit
-	 * made to the active entity meanwhile does not move it on, and is overwritten.
+	 * delete, or an insert {@link #insert(boolean) clearing} it, unless the editor has moved on to another entity since the
+	 * task was created, being set, replaced by one with another primary key, or reset, which it then leaves alone, the
+	 * "after" events firing all the same. An edit made to the active entity meanwhile does not move it on, and is overwritten.
 	 */
 	interface EditorTasks {
 
@@ -403,6 +416,18 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * details of the active entity, see {@link DetailEditors}
 		 */
 		EditorTask<Entity> insert() throws EntityValidationException;
+
+		/**
+		 * As {@link #insert()}, the editor then reset to its default values in case {@code clear} is true, where it
+		 * otherwise holds the entity inserted. As for a {@link #delete()}, it is reset before the "after" events are
+		 * fired, {@link EditorEntity#changing()} not being notified.
+		 * @param clear true if the editor is to be reset, false if it is to hold the entity inserted
+		 * @return a task for inserting the active entity
+		 * @throws EntityValidationException in case of validation failure
+		 * @throws IllegalStateException in case inserting is not enabled, or the detail editors do not hold the
+		 * details of the active entity, see {@link DetailEditors}
+		 */
+		EditorTask<Entity> insert(boolean clear) throws EntityValidationException;
 
 		/**
 		 * As {@link #insert()}, with the given consumer called on the entity inserted, on the thread performing the task.
@@ -631,8 +656,8 @@ public interface EntityEditor<R extends EntityEditor<R>> {
 		 * subtree is touched. The post-change counterpart is {@link #changed()}.
 		 * <p>Throwing a {@link is.codion.common.model.CancelException} from a listener cancels the
 		 * change. Note that {@link #replace(Entity)} does not notify it, nor do detail editors
-		 * when reset as part of a master operation, nor a delete, which resets the editor to its defaults notifying
-		 * {@link #changed()}, a delete not being cancellable.
+		 * when reset as part of a master operation, nor a delete, or an insert {@link EditorTasks#insert(boolean) clearing}
+		 * it, which reset the editor to its defaults notifying {@link #changed()}, neither being cancellable.
 		 * @return a sensor notified each time the entity is about to change
 		 * @see #set(Entity)
 		 * @see #defaults()

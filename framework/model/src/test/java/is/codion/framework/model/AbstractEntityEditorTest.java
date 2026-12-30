@@ -18,6 +18,7 @@
  */
 package is.codion.framework.model;
 
+import is.codion.common.model.CancelException;
 import is.codion.common.model.component.combobox.FilterComboBoxModel;
 import is.codion.common.reactive.observable.Change;
 import is.codion.common.reactive.observable.Observable;
@@ -1344,6 +1345,106 @@ public final class AbstractEntityEditorTest {
 	}
 
 	@Test
+	void insertClearing() throws EntityValidationException {
+		CONNECTION.startTransaction();
+		try {
+			TestEntityEditor editor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			editor.value(Department.NAME).persist().set(true);
+			List<Entity> changed = new ArrayList<>();
+			editor.entity().addConsumer(changed::add);
+			List<Entity> replaced = new ArrayList<>();
+			editor.entity().replaced().addConsumer(replaced::add);
+			// what the editor holds when the insert is notified
+			List<Integer> held = new ArrayList<>();
+			editor.events().after().insert().addListener(() -> held.add(editor.value(Department.ID).get()));
+
+			// a new one
+			editor.value(Department.ID).set(77);
+			editor.value(Department.NAME).set("NEW");
+			assertEquals("NEW", editor.insert(true).get(Department.NAME));
+			assertCleared(editor, held);
+			assertEquals(1, changed.size());
+
+			// a copy of an existing one, modified, but stored, so there is nothing to ask about
+			editor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(77)));
+			editor.value(Department.ID).set(78);
+			assertTrue(editor.entity().modified().is());
+			Runnable refuse = () -> {
+				throw new CancelException();
+			};
+			editor.entity().changing().addListener(refuse);
+			changed.clear();
+			assertEquals(78, editor.tasks().insert(true).perform().handle().get(Department.ID));
+			assertCleared(editor, held);
+			assertEquals(1, changed.size());
+			assertEquals(emptyList(), replaced);
+			assertEquals(2, CONNECTION.select(Department.ID.in(77, 78)).size());
+
+			// kept
+			editor.value(Department.ID).set(79);
+			editor.insert(false);
+			assertEquals(singletonList(79), held);
+			assertEquals(79, editor.value(Department.ID).get());
+			assertTrue(editor.entity().exists().is());
+			assertEquals(1, changed.size());
+			assertEquals(1, replaced.size());
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	private static void assertCleared(TestEntityEditor editor, List<Integer> held) {
+		assertEquals(singletonList(null), held);
+		held.clear();
+		assertFalse(editor.entity().exists().is());
+		assertFalse(editor.entity().modified().is());
+		assertNull(editor.value(Department.ID).get());
+		// persistent
+		assertEquals("NEW", editor.value(Department.NAME).get());
+	}
+
+	@Test
+	void insertClearingDetail() throws EntityValidationException {
+		CONNECTION.startTransaction();
+		try {
+			insertExtra(10, "ten");
+			TestEntityEditor departmentEditor = new TestEntityEditor(Department.TYPE, CONNECTION);
+			TestEntityEditor extraEditor = new TestEntityEditor(DepartmentExtra.TYPE, CONNECTION);
+			// always present, being without a predicate
+			departmentEditor.detail().add(EditorLink.builder()
+							.editor(extraEditor)
+							.foreignKey(DepartmentExtra.DEPARTMENT_FK)
+							.build());
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			// a copy of an existing one, the editor itself unmodified, as one with a generated key would be
+			departmentEditor.events().before().insert().addConsumer(entities ->
+							entities.forEach(entity -> entity.set(Department.ID, 57)));
+			List<Boolean> exists = new ArrayList<>();
+			extraEditor.events().after().insert().addListener(() -> exists.add(extraEditor.entity().exists().is()));
+			departmentEditor.events().after().insert().addListener(() -> exists.add(departmentEditor.entity().exists().is()));
+			// the detail is reset ahead of the master, without being taken for one to insert
+			List<Boolean> modified = new ArrayList<>();
+			departmentEditor.entity().modified().addConsumer(modified::add);
+
+			assertEquals(57, departmentEditor.insert(true).get(Department.ID));
+			assertEquals(asList(false, false), exists);
+			assertEquals(emptyList(), modified);
+			assertFalse(departmentEditor.entity().exists().is());
+			assertNull(extraEditor.value(DepartmentExtra.DESCRIPTION).get());
+			assertEquals("ten", CONNECTION.selectSingle(DepartmentExtra.DEPARTMENT.equalTo(57)).get(DepartmentExtra.DESCRIPTION));
+			// the details are not pending
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			extraEditor.value(DepartmentExtra.DESCRIPTION).set("edited");
+			assertEquals(singletonList(true), modified);
+			update(departmentEditor);
+		}
+		finally {
+			CONNECTION.rollbackTransaction();
+		}
+	}
+
+	@Test
 	void persistResultLeavesMovedOnEditorAlone() throws EntityValidationException {
 		// the result of a persist task replaced, or reset, the entity of an editor set to another one since the task
 		// was created, after notifying the other
@@ -1376,13 +1477,23 @@ public final class AbstractEntityEditorTest {
 			assertEquals(10, editor.value(Department.ID).get());
 			assertEquals(2, after.size());
 
+			// insert, clearing
+			editor.entity().defaults();
+			editor.value(Department.ID).set(78);
+			editor.value(Department.NAME).set("NEW");
+			result = editor.tasks().insert(true).perform();
+			editor.entity().set(ten);
+			result.handle();
+			assertEquals(10, editor.value(Department.ID).get());
+			assertEquals(3, after.size());
+
 			// delete, of the department just inserted
 			editor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(77)));
 			result = editor.tasks().delete().perform();
 			editor.entity().set(ten);
 			result.handle();
 			assertEquals(10, editor.value(Department.ID).get());
-			assertEquals(3, after.size());
+			assertEquals(4, after.size());
 
 			// an edit is not moving on, the result applied over it
 			editor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(40)));
@@ -1452,6 +1563,18 @@ public final class AbstractEntityEditorTest {
 			assertEquals(40, departmentEditor.value(Department.ID).get());
 			assertEquals("forty", extraEditor.value(DepartmentExtra.DESCRIPTION).get());
 			assertEquals("ten edited", CONNECTION.selectSingle(DepartmentExtra.DEPARTMENT.equalTo(10)).get(DepartmentExtra.DESCRIPTION));
+
+			// inserted as a new one, clearing
+			departmentEditor.value(Department.ID).set(41);
+			result = departmentEditor.tasks().insert(true).perform();
+			departmentEditor.entity().set(CONNECTION.selectSingle(Department.ID.equalTo(10)));
+			result.handle();
+			assertEquals(10, departmentEditor.value(Department.ID).get());
+			assertEquals("ten edited", extraEditor.value(DepartmentExtra.DESCRIPTION).get());
+			assertEquals("forty", CONNECTION.selectSingle(DepartmentExtra.DEPARTMENT.equalTo(41)).get(DepartmentExtra.DESCRIPTION));
+			assertFalse(departmentEditor.entity().modified().is());
+			extraEditor.value(DepartmentExtra.DESCRIPTION).set("ten");
+			update(departmentEditor);
 		}
 		finally {
 			CONNECTION.rollbackTransaction();
