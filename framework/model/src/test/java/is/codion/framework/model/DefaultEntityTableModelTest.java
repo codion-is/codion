@@ -45,8 +45,7 @@ import java.util.prefs.Preferences;
 import static is.codion.common.model.preferences.JsonPreferences.jsonPreferences;
 import static is.codion.framework.domain.entity.condition.Condition.keys;
 import static java.util.Collections.singletonList;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Exercises the shared {@link AbstractEntityTableModelTest} contract against a minimal, toolkit-free concrete
@@ -118,6 +117,37 @@ public final class DefaultEntityTableModelTest extends
 		loading.get(0).perform().handle();
 		assertEquals("edited", departmentModel.editor().value(Department.LOCATION).get());
 		assertEquals("fresher", tableModel.selection().item().get().get(Department.NAME));
+	}
+
+	@Test
+	void populatedValueLoadedOnceOnReplace() {
+		// loaded in the background each time the editor is given a fresher instance of the entity it holds,
+		// the editor notifying once it has been
+		List<EditorTask<Entity>> loading = new ArrayList<>();
+		TestEntityEditModel editModel = new TestEntityEditModel(new TestEntityEditor(Employee.TYPE, connection()) {
+			@Override
+			protected void execute(EditorTask<Entity> task) {
+				loading.add(task);
+			}
+		});
+		TestEntityEditor editor = editModel.editor();
+		editor.value(Employee.DATA).populate().set(true);
+		TestEntityTableModel tableModel = createTableModel(editModel);
+		tableModel.items().refresh();
+		tableModel.selection().index().set(0);
+		loading.remove(0).perform().handle();
+		List<Entity> replaced = new ArrayList<>();
+		editor.entity().replaced().addConsumer(replaced::add);
+
+		Entity fresher = tableModel.selection().item().get().copy().mutable();
+		fresher.set(Employee.NAME, "fresher");
+		fresher.save();
+		tableModel.replace(singletonList(fresher));
+		assertEquals("fresher", editor.value(Employee.NAME).get());
+		assertEquals(1, loading.size());
+		assertTrue(replaced.isEmpty());
+		loading.remove(0).perform().handle();
+		assertEquals(1, replaced.size());
 	}
 
 	@Override

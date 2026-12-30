@@ -186,6 +186,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	public final void replace(Collection<Entity> entities) {
 		items().replace(requireNonNull(entities).stream()
 						.collect(toMap(identity(), identity())));
+		refreshEditor(entities);
 		restartRefresh();
 	}
 
@@ -370,6 +371,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 										.builder()
 										.originalPrimaryKey()
 										.build(), Map.Entry::getValue)));
+		refreshEditor(updatedEntities.values());
 		restartRefresh();
 	}
 
@@ -433,13 +435,34 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 			}
 		}
 		else if (selected.equals(editorEntity.get())) {
-			//the same entity, a fresher instance, the editor takes its values unless an edit is in progress
-			if (!editorEntity.modified().is() && !editorEntity.get().valuesEqual(selected)) {
-				editorEntity.replace(selected);
-			}
+			replaceUnmodified(editorEntity, selected);
 		}
 		else {
 			editorEntity.set(selected);
+		}
+	}
+
+	/**
+	 * Gives the editor the fresher values of the entity it holds when that one isn't selected, a newly inserted one
+	 * for example, a selected one bringing its own, see {@link #onSelectionChanged(Entity)}.
+	 * @param entities the entities possibly containing a fresher instance of the one the editor holds
+	 */
+	private void refreshEditor(Collection<Entity> entities) {
+		EditorEntity editorEntity = editModel.editor().entity();
+		Entity entity = editorEntity.get();
+		//a new entity given the key of an existing one is equal to that one
+		if (editorEntity.exists().is() && !entity.equals(selection().item().get())) {
+			entities.stream()
+							.filter(entity::equals)
+							.findFirst()
+							.ifPresent(fresher -> replaceUnmodified(editorEntity, fresher));
+		}
+	}
+
+	//the same entity, a fresher instance, the editor takes its values unless an edit is in progress
+	private static void replaceUnmodified(EditorEntity editorEntity, Entity fresher) {
+		if (!editorEntity.modified().is() && !editorEntity.get().valuesEqual(fresher)) {
+			editorEntity.replace(fresher);
 		}
 	}
 
@@ -468,6 +491,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		if (delivered != null) {
 			query = null;
 			delivered.delivered();
+			refreshEditor(items().get());
 		}
 	}
 

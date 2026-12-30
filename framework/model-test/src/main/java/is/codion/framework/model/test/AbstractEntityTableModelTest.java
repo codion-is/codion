@@ -457,6 +457,82 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 	}
 
 	@Test
+	public void editorRefreshedWhenNotSelected() throws EntityValidationException {
+		// A newly inserted entity is held by the editor without being selected, so the selection does not
+		// bring the editor the fresher values its row is given.
+		T tableModel = createTableModel(Department.TYPE, connection());
+		R editor = tableModel.editModel().editor();
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			editor.value(Department.ID).set(98);
+			editor.value(Department.NAME).set("Name");
+			editor.value(Department.LOCATION).set("Location");
+			editor.insert();
+			assertTrue(tableModel.selection().empty().is());
+			AtomicInteger changing = new AtomicInteger();
+			editor.entity().changing().addListener(changing::incrementAndGet);
+
+			tableModel.replace(singletonList(updateName(98, SYNCED, connection)));
+			assertEquals(SYNCED, tableModel.items().included().get(0).get(Department.NAME));
+			assertEquals(SYNCED, editor.value(Department.NAME).get());
+			assertFalse(editor.entity().modified().is());
+			assertTrue(tableModel.selection().empty().is());
+
+			// not refused, as modified by someone else
+			editor.value(Department.LOCATION).set("Edited");
+			editor.update();
+
+			updateName(98, REFRESHED, connection);
+			tableModel.items().refresh();
+			assertTrue(tableModel.selection().empty().is());
+			assertEquals(REFRESHED, editor.value(Department.NAME).get());
+
+			// updated by other means than the editor itself, as table editing does
+			Entity edited = connection.selectSingle(Department.ID.equalTo(98));
+			edited.set(Department.NAME, SYNCED);
+			editor.tasks().update(singletonList(edited)).perform().handle();
+			assertEquals(SYNCED, editor.value(Department.NAME).get());
+			assertEquals("Edited", editor.value(Department.LOCATION).get());
+
+			// an edit in progress is kept
+			editor.value(Department.LOCATION).set("dirty");
+			tableModel.replace(singletonList(updateName(98, REPLACED, connection)));
+			tableModel.items().refresh();
+			assertEquals(SYNCED, editor.value(Department.NAME).get());
+			assertEquals("dirty", editor.value(Department.LOCATION).get());
+
+			// still the same entity
+			assertEquals(0, changing.get());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
+	public void newEntityKeptOnReplace() {
+		// A new entity given the key of an existing one is equal to its row, without being that one.
+		T tableModel = createTableModel(Department.TYPE, connection());
+		tableModel.items().refresh();
+		R editor = tableModel.editModel().editor();
+		editor.value(Department.ID).set(10);
+		editor.value(Department.NAME).set("New");
+		assertFalse(editor.entity().exists().is());
+
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			tableModel.replace(singletonList(updateName(10, REPLACED, connection)));
+			assertEquals("New", editor.value(Department.NAME).get());
+			assertFalse(editor.entity().exists().is());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	@Test
 	public void selectionFollowsPrimaryKeyUpdate() throws EntityValidationException {
 		// The updated entity replaces the selected one under a new key, the selection follows it.
 		T tableModel = createTableModel(Department.TYPE, connection());
@@ -818,6 +894,14 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		jobFilter.enabled().set(false);
 		tableModel.items().filter();
 		assertEquals(total, tableModel.items().included().size());
+	}
+
+	// Behind the model's back
+	private static Entity updateName(int departmentId, String name, EntityConnection connection) {
+		Entity department = connection.selectSingle(Department.ID.equalTo(departmentId));
+		department.set(Department.NAME, name);
+
+		return connection.updateSelect(department);
 	}
 
 	private static void assertSortedByName(List<Entity> items, boolean ascending) {
