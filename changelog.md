@@ -151,6 +151,7 @@ Codion Change Log
 - AbstractEntityEditor bug fixed, all the values of an entity being inserted are now validated, whether it exists or not, where only the modified ones were for one which does, one created with a primary key value, or an existing one being copied into a new row.
 - AbstractEntityTableModel bug fixed, an entity in the editor without being selected, a newly inserted one for example, is now given the fresher values its row receives, where updating it was refused as modified by someone else, an invoice whose total had changed by adding a line for example.
 - AbstractEntityTableModel bug fixed, refreshing no longer sets the selected entity in an editor holding another one, a newly inserted copy of it for example, discarding an edit of that one in progress.
+- AbstractEntityTableModel bug fixed, the selection is now restored when the editor refuses another entity, the user choosing not to lose unsaved modifications for example, where the entity refused stayed selected, its details then displayed along with the one being edited.
 ### is.codion.swing.framework.ui
 - EntityApplication bug fixed, an uncaught exception is now logged once the application has exited, where it was displayed, a table being refreshed while exiting leaving an error dialog and the application running.
 - EntityEditPanel.InputFocus bug fixed, a spinner now receives the focus when requested, as the initial component or after insert for example, where the focus stayed where it was.

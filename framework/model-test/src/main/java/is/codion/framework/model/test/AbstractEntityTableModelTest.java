@@ -18,6 +18,7 @@
  */
 package is.codion.framework.model.test;
 
+import is.codion.common.model.CancelException;
 import is.codion.common.model.condition.ConditionModel;
 import is.codion.common.model.condition.ConditionModel.Wildcard;
 import is.codion.common.model.filter.SortOrder;
@@ -41,6 +42,7 @@ import is.codion.framework.model.test.TestDomain.Employee;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -554,6 +556,101 @@ public abstract class AbstractEntityTableModelTest<E extends EntityEditModel<R>,
 		finally {
 			connection.rollbackTransaction();
 		}
+	}
+
+	@Test
+	public void selectionRestoredWhenRefused() {
+		T tableModel = createTableModel(Department.TYPE, connection());
+		tableModel.items().refresh();
+		R editor = tableModel.editModel().editor();
+		List<Entity> rows = tableModel.items().included().get();
+		tableModel.selection().items().set(asList(rows.get(1), rows.get(2)));
+		editor.value(Department.NAME).set("edited");
+		AtomicInteger asked = new AtomicInteger();
+		editor.entity().changing().addListener(() -> {
+			asked.incrementAndGet();
+			throw new CancelException();
+		});
+		List<List<Entity>> selected = new ArrayList<>();
+		tableModel.selection().items().addConsumer(selected::add);
+
+		// another one selected, one added before the one in the editor, that one deselected, and all of them
+		assertThrows(CancelException.class, () -> tableModel.selection().item().set(rows.get(3)));
+		assertRefused(tableModel, rows);
+		assertThrows(CancelException.class, () -> tableModel.selection().items().add(rows.get(0)));
+		assertRefused(tableModel, rows);
+		assertThrows(CancelException.class, () -> tableModel.selection().items().remove(rows.get(1)));
+		assertRefused(tableModel, rows);
+		assertThrows(CancelException.class, () -> tableModel.selection().clear());
+		assertRefused(tableModel, rows);
+		assertEquals(4, asked.get());
+		// as if nothing had been selected
+		assertTrue(selected.isEmpty());
+
+		// the editor holding the same one, there is nothing to refuse
+		tableModel.selection().items().remove(rows.get(2));
+		assertEquals(singletonList(singletonList(rows.get(1))), selected);
+		assertEquals(4, asked.get());
+	}
+
+	@Test
+	public void selectionRestoredWhenRefusedForInserted() throws EntityValidationException {
+		// newly inserted, the editor holds an entity which isn't the selected one, none being selected
+		// or the one it was copied from, the selection restored neither resetting nor replacing it
+		T tableModel = createTableModel(Department.TYPE, connection());
+		R editor = tableModel.editModel().editor();
+		AtomicInteger asked = new AtomicInteger();
+		EntityConnection connection = tableModel.connection();
+		connection.startTransaction();
+		try {
+			tableModel.items().refresh();
+			Entity.Key ten = tableModel.entities().primaryKey(Department.TYPE, 10);
+			for (List<Entity.Key> selected : asList(Collections.<Entity.Key>emptyList(), singletonList(ten))) {
+				tableModel.select(selected);
+				editor.value(Department.ID).set(98 + selected.size());
+				editor.value(Department.NAME).set("Name");
+				Entity inserted = editor.insert();
+				editor.value(Department.NAME).set("edited");
+				Runnable refuse = () -> {
+					asked.incrementAndGet();
+					throw new CancelException();
+				};
+				editor.entity().changing().addListener(refuse);
+				assertThrows(CancelException.class, () -> tableModel.select(singletonList(tableModel.entities().primaryKey(Department.TYPE, 20))));
+				editor.entity().changing().removeListener(refuse);
+				assertEquals(1, asked.getAndSet(0));
+				assertEquals(selected, new ArrayList<>(Entity.primaryKeys(tableModel.selection().items().get())));
+				assertEquals(inserted, editor.entity().get());
+				assertEquals("edited", editor.value(Department.NAME).get());
+			}
+			// not refused
+			tableModel.select(singletonList(tableModel.entities().primaryKey(Department.TYPE, 20)));
+			assertEquals(20, editor.value(Department.ID).get());
+		}
+		finally {
+			connection.rollbackTransaction();
+		}
+	}
+
+	private void assertRefused(T tableModel, List<Entity> rows) {
+		assertEquals(asList(rows.get(1), rows.get(2)), tableModel.selection().items().get());
+		assertEquals(rows.get(1), tableModel.selection().item().get());
+		assertEquals("edited", tableModel.editModel().editor().value(Department.NAME).get());
+	}
+
+	@Test
+	public void newSelectionRefusedForNewEntity() {
+		// a new entity has no row to go back to
+		T tableModel = createTableModel(Department.TYPE, connection());
+		tableModel.items().refresh();
+		R editor = tableModel.editModel().editor();
+		editor.value(Department.NAME).set("New");
+		editor.entity().changing().addListener(() -> {
+			throw new CancelException();
+		});
+		assertThrows(CancelException.class, () -> tableModel.selection().index().set(0));
+		assertTrue(tableModel.selection().empty().is());
+		assertEquals("New", editor.value(Department.NAME).get());
 	}
 
 	@Test

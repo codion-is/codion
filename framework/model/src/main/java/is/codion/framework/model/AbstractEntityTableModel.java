@@ -18,6 +18,7 @@
  */
 package is.codion.framework.model;
 
+import is.codion.common.model.CancelException;
 import is.codion.common.model.component.table.FilterTableModel;
 import is.codion.common.model.component.table.FilterTableSort;
 import is.codion.common.model.condition.ConditionModel;
@@ -55,8 +56,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
-import static java.util.Collections.singleton;
-import static java.util.Collections.unmodifiableList;
+import static java.util.Collections.*;
 import static java.util.Objects.requireNonNull;
 import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.toList;
@@ -84,6 +84,9 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	// The query last prepared, the one a result delivered is of, a refresh superseded having its result discarded
 	private @Nullable Query query;
 	private boolean missingKeyWarned = false;
+	// The entities selected, as last notified, which is after the editor has been given the selected one
+	private List<Entity> selected = emptyList();
+	private boolean restoringSelection = false;
 
 	/**
 	 * Instantiates a table model whose items are not provided by its query model, the query model having no conditions.
@@ -317,6 +320,7 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 		editModel.editor().entity().addListener(this::onEntityChanged);
 		selection().item().addConsumer(this::onSelectionReplaced);
 		selection().item().changed().current().addConsumer(this::onSelectionChanged);
+		selection().items().addConsumer(entities -> selected = entities);
 
 		orderQuery.addConsumer(enabled ->
 						queryModel.orderBy().set(enabled ? orderBy().orElse(null) : null));
@@ -420,9 +424,34 @@ public abstract class AbstractEntityTableModel<E extends EntityEditModel<R>, R e
 	 * is the one the editor holds.
 	 * <p>A cleared selection resets an editor holding an existing entity, one holding an entity which doesn't exist
 	 * is left as is, the selection having been cleared for it, see {@link #onEntityChanged()}.
+	 * <p>An editor refusing it, one being modified for example, has the selection go back to what it was.
 	 * @param selected the selected entity, null if the selection was cleared
 	 */
 	private void onSelectionChanged(@Nullable Entity selected) {
+		if (!restoringSelection) {
+			try {
+				setEntity(selected);
+			}
+			catch (CancelException e) {
+				restoreSelection();
+				throw e;
+			}
+		}
+	}
+
+	// The entity in the editor isn't necessarily among those restored, a newly inserted one for example, which the
+	// selection would then replace or reset
+	private void restoreSelection() {
+		restoringSelection = true;
+		try {
+			selection().items().restore(selected);
+		}
+		finally {
+			restoringSelection = false;
+		}
+	}
+
+	private void setEntity(@Nullable Entity selected) {
 		EditorEntity editorEntity = editModel.editor().entity();
 		if (selected == null) {
 			if (editorEntity.exists().is()) {
